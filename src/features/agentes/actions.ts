@@ -202,5 +202,5 @@ export async function confirmarPropuestaDeHugo(input: z.input<typeof confirmarPr
 export async function tokenHiloFase(hiloId: string) {
   await requireUser();
   const id = z.uuid().parse(hiloId);
-  return getClientSubscriptionToken(inngest, { channel: canalHiloFase(id), topics: ["texto", "trabajo", "edicion", "listo"] });
+  return getClientSubscriptionToken(inngest, { channel: canalHiloFase(id), topics: ["texto", "trabajo", "listo"] });
 }

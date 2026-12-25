@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MensajeFase, MensajeHilo } from "@/db/schema";
-import { armarHiloFase, armarHiloProyecto, contestandoEnHilo, mensajesDeHiloFase } from "./hilo";
+import type { IdeacionHilo } from "@/features/ideacion/hilo";
+import { armarHiloFase, armarHiloProyecto, contestandoEnHilo, mensajesDeHiloFase, modoDelChat, propuestaVigente } from "./hilo";
 
 const ahora = new Date("2026-12-13T15:00:00Z");
 const hace = (min: number) => new Date(ahora.getTime() - min * 60_000).toISOString();
@@ -68,6 +69,68 @@ describe("armarHiloProyecto", () => {
 
   it("los mensajes de antes de guardar la etapa toman la de su hilo", () => {
     expect(armar([], [mensaje("equipo", hace(40)), mensaje("hugo", hace(39))], "estructuracion").map((i) => i.origen)).toEqual(["fase", "fase"]);
+  });
+});
+
+const corrida = (id: string, min: number, extra: Partial<IdeacionHilo> = {}): IdeacionHilo => ({
+  id, proyectoId: "p1", estado: "esperando_revision", hiloId: "h1", origen: "equipo", basadaEn: null, iniciadaPor: "u1", indicaciones: "Solo Quinchía",
+  createdAt: new Date(hace(min)), updatedAt: new Date(hace(min)), traza: [], rondas: 1, busquedasWeb: 0, respuestas: [], preguntas: null, error: null,
+  perfil: { nombre: `Idea ${id}` }, validacion: { pasa: true, resumen: "Bien", observaciones: [] }, revisadaEn: null, revisadaPor: null, comentarioRevision: null,
+  ...extra,
+} as unknown as IdeacionHilo);
+
+describe("Ideación en el chat común", () => {
+  const armar = (ideaciones: IdeacionHilo[], mensajes: MensajeFase[]) =>
+    armarHiloProyecto({ ideaciones, mensajesIdea: [], mensajes, hilo: HILO, faseHilo: "ideacion", usuarioId: "u1", ahora });
+  const enIdea = (de: MensajeFase["de"], min: number, ideacionId: string | null, extra: Partial<MensajeFase> = {}) =>
+    mensaje(de, hace(min), { etapa: "ideacion", ideacionId, ...extra });
+  const tipos = (items: ReturnType<typeof armar>) => items.map((i) => (i.origen === "etapa" ? i.etapa : i.item.tipo));
+
+  it("la idea que se confirmó en una tarjeta no se repite como pedido, y lo sugerido antes deja de valer", () => {
+    const items = armar([corrida("a", 20, { origen: "hilo" })], [enIdea("equipo", 30, null), enIdea("hugo", 29, null)]);
+    expect(tipos(items)).toEqual(["mensaje", "mensaje", "trabajo", "resultado"]);
+    const respuesta = items[1];
+    expect(respuesta.origen === "fase" && respuesta.item.tipo === "mensaje" && respuesta.item.vigente).toBe(false);
+  });
+
+  it("lo último que dijo Hugo sobre la idea sigue vigente", () => {
+    const items = armar([corrida("a", 40)], [enIdea("equipo", 30, "a"), enIdea("hugo", 29, "a")]);
+    const respuesta = items.at(-1);
+    expect(respuesta?.origen === "fase" && respuesta.item.tipo === "mensaje" && respuesta.item.vigente).toBe(true);
+  });
+
+  it("reconoce la tarjeta que espera confirmación solo si es lo último del chat", () => {
+    const accion = { tipo: "aprobar_idea" as const, indicaciones: null, confirmacion: null, lanzada: null };
+    const chat = [enIdea("equipo", 30, "a"), enIdea("hugo", 29, "a", { accion })];
+    expect(propuestaVigente(armar([corrida("a", 40)], chat))).toBe("aprobar_idea");
+    expect(propuestaVigente(armar([corrida("a", 40)], [...chat, enIdea("equipo", 20, "a")]))).toBeNull();
+    expect(propuestaVigente([])).toBeNull();
+  });
+
+  it("dice que cambió la ficha después del dictamen, aunque se haya cambiado desde otro chat", () => {
+    const edicion = [{ tipo: "idea" as const, ideacionId: "a", cambios: [{ campo: "problema" as const, indice: null, antes: "x", despues: "y" }] }];
+    const resultado = armar([corrida("a", 40)], [enIdea("hugo", 20, "a", { hiloId: "otro", edicion })]).at(-1);
+    expect(resultado?.origen === "idea" && resultado.item.tipo === "resultado" && resultado.item.editados).toHaveLength(1);
+  });
+
+  it("marca cuándo se pasa a hablar de una versión ideada en otro chat", () => {
+    const items = armar([corrida("a", 60), corrida("b", 40, { hiloId: "otro" })], [enIdea("equipo", 50, "a"), enIdea("equipo", 30, "b")]);
+    expect(tipos(items).slice(-3)).toEqual(["mensaje", "version", "mensaje"]);
+  });
+
+  it("la corrida de la idea manda sobre el compositor, solo en Ideación", () => {
+    const modo = (ultima: IdeacionHilo | undefined, contestando = false, fase: "ideacion" | "estructuracion" = "ideacion") =>
+      modoDelChat({ fase, ultima, hilo: HILO, contestando, ahora });
+    expect(modo(undefined)).toBe("idear");
+    expect(modo(undefined, true)).toBe("pensando");
+    expect(modo(corrida("a", 5, { estado: "ideando" }), true)).toBe("trabajando");
+    expect(modo(corrida("a", 5))).toBe("revision");
+    expect(modo(corrida("a", 5), true)).toBe("pensando");
+    expect(modo(corrida("a", 5, { estado: "aprobada" }))).toBe("conversar");
+    expect(modo(corrida("a", 5), false, "estructuracion")).toBe("conversar");
+    const preguntas = [{ id: "p", pregunta: "¿Cuál?", porQue: "", opciones: [] }] as never;
+    expect(modo(corrida("a", 5, { estado: "esperando_respuestas", preguntas }))).toBe("preguntas");
+    expect(modo(corrida("a", 5, { estado: "esperando_respuestas", preguntas, hiloId: "otro" }))).toBe("preguntas_en_otro_hilo");
   });
 });
 

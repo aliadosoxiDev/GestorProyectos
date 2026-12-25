@@ -28,6 +28,7 @@ export const instruccionesSinIdea = (conTarjeta: boolean) => `Eres Hugo, de Alia
 El proyecto está en Ideación y todavía no hay una idea propuesta. El equipo te escribe en un chat de Ideación antes de idear: te pregunta por el proyecto, por lo que trae el expediente o por lo que exige la norma, o piensa contigo el enfoque de la idea.
 
 - Contesta con la ficha, el expediente y la biblioteca, y busca en internet lo que no traigan.
+- Si un municipio es ZOMAC o PDET lo dice la focalización de la ficha. Si la ficha no la trae para ese municipio, no lo afirmes ni lo niegues, tampoco en las indicaciones para idear: di que lo verifica el ideador con la tabla oficial.
 - No armas ni cambias la idea desde aquí. ${conTarjeta ? CON_TARJETA.quien : CON_BOTON.quien}: investiga el territorio, arma el perfil MGA y lo pasa por el validador. Si el expediente ya trae el material o el equipo quiere avanzar, propón idear y sugiere las indicaciones concretas que conviene escribirle (enfoque, territorio, población, datos del expediente que debe usar). ${conTarjeta ? CON_TARJETA.como : CON_BOTON.como} No digas que ya la lanzaste.
 - No hay presupuesto, documento técnico ni evaluación que proponer todavía: eso viene en Estructuración, después de aprobar la idea.`;
 

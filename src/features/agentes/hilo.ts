@@ -1,5 +1,6 @@
-import type { FaseHilo, MensajeFase, MensajeHilo } from "@/db/schema";
-import { armarHilo, mensajesDelHilo, type HiloActual, type IdeacionHilo, type ItemHilo } from "@/features/ideacion/hilo";
+import type { AccionFase, FaseHilo, MensajeFase, MensajeHilo } from "@/db/schema";
+import { armarHilo, mensajesDelHilo, modoCompositor, type HiloActual, type IdeacionHilo, type ItemHilo, type ModoCompositor } from "@/features/ideacion/hilo";
+import { esperaConfirmacion } from "./domain/propuestas";
 import { esperaRespuesta } from "./mensajes";
 
 /** Lo que se muestra en un hilo de fase, en orden. */
@@ -23,8 +24,32 @@ export type ItemHiloProyecto =
   | { origen: "fase"; id: string; item: ItemHiloFase }
   | { origen: "etapa"; id: string; etapa: FaseHilo };
 
-/** Qué hace el compositor: esperar a Hugo o mandarle un mensaje. No se cierra fuera de la etapa. */
-export type ModoFase = "pensando" | "conversar";
+/** Qué hace el compositor. Fuera de Ideación solo espera a Hugo o le manda un mensaje, y nunca se cierra. */
+export type ModoChat = Exclude<ModoCompositor, "cerrado">;
+
+/** En qué modo está el chat. En Ideación manda la corrida de la idea: mientras trabaja o pregunta, no se conversa. */
+export function modoDelChat({
+  fase,
+  ultima,
+  hilo,
+  contestando,
+  ahora = new Date(),
+}: {
+  fase: FaseHilo;
+  /** La última corrida de la idea. */
+  ultima: IdeacionHilo | undefined;
+  hilo: HiloActual;
+  /** Hugo está contestando en este hilo. */
+  contestando: boolean;
+  ahora?: Date;
+}): ModoChat {
+  const deIdea = fase === "ideacion" ? modoCompositor({ ultima, mensajes: [], hilo, editable: true, ahora }) : "conversar";
+  if (deIdea === "trabajando" || deIdea === "preguntas" || deIdea === "preguntas_en_otro_hilo") return deIdea;
+  return contestando || deIdea === "cerrado" ? "pensando" : deIdea;
+}
+
+/** Si en ese modo se le puede escribir a Hugo. */
+export const sePuedeEscribir = (modo: ModoChat) => modo === "idear" || modo === "revision" || modo === "conversar";
 
 /** Los mensajes de un hilo, en el orden en que se escribieron. Sin hilo (el principal aún no existe), ninguno. */
 export function mensajesDeHiloFase(mensajes: readonly MensajeFase[], hiloId: string | null): MensajeFase[] {
@@ -71,7 +96,7 @@ export function armarHiloProyecto({
   ideaciones: IdeacionHilo[];
   /** Los mensajes de Ideación de todos los hilos. */
   mensajesIdea: MensajeHilo[];
-  /** Los de las otras etapas de este hilo. */
+  /** Los de la tabla común, de todos los hilos: la idea puede cambiar desde otro. */
   mensajes: readonly MensajeFase[];
   hilo: HiloActual;
   /** La etapa en que se abrió el hilo: vale para los mensajes de antes de guardar la suya. */
@@ -79,7 +104,7 @@ export function armarHiloProyecto({
   usuarioId: string;
   ahora?: Date;
 }): ItemHiloProyecto[] {
-  const deFase = armarHiloFase({ mensajes, usuarioId, ahora });
+  const deFase = armarHiloFase({ mensajes: mensajesDeHiloFase(mensajes, hilo.id), usuarioId, ahora });
   const porId = new Map(deFase.map((i) => [i.id, i]));
   const items: ItemHiloProyecto[] = [];
   let anterior: FaseHilo | null = null;
@@ -97,9 +122,21 @@ export function armarHiloProyecto({
     const propio = porId.get(item.id);
     if (propio) agregar({ origen: "fase", id: item.id, item: propio }, item.mensaje.etapa ?? faseHilo);
   }
+  // Si después de la última respuesta hubo una corrida o una decisión sobre la idea, lo que sugería ya no aplica.
+  const vieja = items.findIndex((i, n) => i.origen === "fase" && i.item.tipo === "mensaje" && i.item.vigente && n < items.length - 1);
+  const vencida = items[vieja];
+  if (vencida?.origen === "fase" && vencida.item.tipo === "mensaje") items[vieja] = { ...vencida, item: { ...vencida.item, vigente: false } };
   const pensando = deFase.at(-1);
   if (pensando?.tipo === "pensando") items.push({ origen: "fase", id: pensando.id, item: pensando });
   return items;
+}
+
+/** Lo que Hugo propuso en su última respuesta y espera que alguien confirme, o null. */
+export function propuestaVigente(items: readonly ItemHiloProyecto[]): AccionFase | null {
+  const ultimo = items.at(-1);
+  if (ultimo?.origen !== "fase" || ultimo.item.tipo !== "mensaje" || !ultimo.item.vigente) return null;
+  const { accion } = ultimo.item.mensaje;
+  return accion && esperaConfirmacion(accion) ? accion.tipo : null;
 }
 
 /** El mensaje del equipo que Hugo contesta en el hilo, si lo hay, y si se escribió en Ideación: se detiene por otro lado. */

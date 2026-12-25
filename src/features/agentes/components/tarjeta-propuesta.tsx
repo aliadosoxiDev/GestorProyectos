@@ -66,7 +66,7 @@ export function TarjetaPropuesta({
         </div>
         {nota && (
           <div className="space-y-0.5">
-            <p className="font-medium text-slate-500 dark:text-slate-400">{accion.tipo === "redactar" ? "Indicaciones" : "Nota de la revisión"}</p>
+            <p className="font-medium text-slate-500 dark:text-slate-400">{accion.tipo === "redactar" || accion.tipo === "idear" ? "Indicaciones" : "Nota de la revisión"}</p>
             <p className="max-h-40 overflow-y-auto leading-relaxed whitespace-pre-wrap text-slate-700 dark:text-slate-200">{nota}</p>
           </div>
         )}

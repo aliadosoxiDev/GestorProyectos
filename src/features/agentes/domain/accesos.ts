@@ -28,9 +28,10 @@ const DE_EDICION: Record<EdicionFase["tipo"], UbicacionEscritorio> = {
  * que escribió el modelo. Lo deshecho, lo que falló y lo que nadie ha
  * confirmado no llevan a ninguna parte.
  */
-export function accesosDelMensaje({ accion, edicion, deshecha }: Pick<MensajeFase, "accion" | "edicion" | "deshecha">): UbicacionEscritorio[] {
+export function accesosDelMensaje({ accion, edicion, deshecha, validacion }: Pick<MensajeFase, "accion" | "edicion" | "deshecha" | "validacion">): UbicacionEscritorio[] {
   const lugares = [
     ...(deshecha ? [] : (edicion ?? []).map((e) => DE_EDICION[e.tipo])),
+    ...(validacion ? [DE_EDICION.idea] : []),
     ...(accion?.lanzada === true ? [DE_ACCION[accion.tipo]] : []),
   ];
   return lugares.filter((l, i) => lugares.findIndex((o) => o.carpeta === l.carpeta && o.pieza === l.pieza) === i);

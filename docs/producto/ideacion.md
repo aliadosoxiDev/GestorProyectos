@@ -164,8 +164,10 @@ Por qué es así: [incidente](../incidentes/2026-12-validador-daba-por-buenas-ci
 
 ## El hilo del agente
 
-El *Agente ideador* es un hilo, no un formulario por estado
-(`features/ideacion/components/agente-ideacion.tsx`, armado en `features/ideacion/hilo.ts`). Reúne
+En Ideación el equipo trabaja en el mismo chat que en las demás etapas (`AgenteFase`, ver
+[Agentes de fase](agentes-de-fase.md)), no en un formulario por estado. Las corridas de la idea las
+arma `features/ideacion/hilo.ts` y sus botones están en
+`features/agentes/components/controles-ideacion.tsx`. El hilo reúne
 en orden lo que pidió cada persona, lo que hizo Hugo, sus preguntas, la idea que propuso con el
 dictamen del validador, cada revisión y lo que se habló. Así queda la trazabilidad de lo pedido y lo
 hecho aunque se haya ideado varias veces.
@@ -186,7 +188,7 @@ se ve en los demás.
   trabajo, sus preguntas y su resultado. Un ajuste que Hugo lanza desde un hilo sigue en ese hilo, y
   uno pedido al revisar sigue en el hilo de la versión rechazada.
 - Un hilo sigue de una versión de la idea a la siguiente: cada mensaje guarda la versión sobre la
-  que se escribió (`mensajes_hilo.ideacion_id`), o ninguna si se escribió antes de idear. Si la
+  que se escribió (`ideacion_id`), o ninguna si se escribió antes de idear. Si la
   conversación pasa a una versión ideada en otro hilo, el hilo lo marca con una línea.
 - Al pasar a Estructuración la conversación sigue en el mismo hilo (ver
   [Agentes de fase](agentes-de-fase.md#el-hilo)). Si el proyecto vuelve a Ideación, lo escrito después
@@ -200,7 +202,7 @@ del expediente y de la biblioteca que leyó (y los que no cupieron), si propuso 
 y cada dictamen del validador. Se muestra plegado en una línea con su resumen, y desplegado mientras
 trabaja. Las ideaciones anteriores a la traza muestran solo sus totales (búsquedas y versiones).
 
-Hay un solo compositor abajo y lo que se escribe depende del momento (`modoCompositor`): sin idea,
+Hay un solo compositor abajo y lo que se escribe depende del momento (`modoDelChat`): sin idea,
 o con la idea fallida (`sinIdeaPropuesta`), lo escrito es una pregunta para Hugo y el botón *Idear*
 de arriba del compositor lanza la ideación con lo escrito como indicaciones. El ideador recibe
 además lo que se habló en ese chat antes de la primera idea (`textoConversacionPrevia`): lo del
@@ -210,21 +212,23 @@ detiene. Con la idea propuesta (en revisión o aprobada) el mensaje va a Hugo, y
 
 ### Preguntar antes de idear
 
-Antes de que haya una idea, `escribirAHugo` guarda la pregunta sin versión de la idea
-(`ideacion_id` null) y `conversar-idea` la contesta con el motor de los hilos del proyecto
-(`responderEnFase`), con las instrucciones y el contexto de `server/consultar-sin-idea.ts`: la
-ficha, el inventario del expediente, los criterios de la línea y el índice de la biblioteca. Hugo
-lee el expediente, la biblioteca e internet, cuenta y sugiere respuestas, pero no cambia nada: si el
-expediente ya sostiene la idea o el equipo quiere avanzar, propone idear y sugiere las indicaciones.
-La respuesta se ve en vivo por el canal del hilo, porque todavía no hay una idea. Mientras Hugo
-contesta no se puede idear en ese hilo.
+Antes de que haya una idea, `escribirAHugoEnFase` guarda la pregunta sin versión de la idea
+(`ideacion_id` null) y `conversar-fase` la contesta (`features/agentes/server/turno-ideacion.ts`) con
+las instrucciones y el contexto de `server/consultar-sin-idea.ts`: la ficha, el inventario del
+expediente, los criterios de la línea y el índice de la biblioteca. Hugo lee el expediente, la
+biblioteca e internet y cuenta, pero no cambia nada. Si le piden idear, o el expediente ya sostiene la
+idea y el equipo quiere avanzar, la propone con `proponerIdear`: una tarjeta con las indicaciones
+escritas, que una persona confirma. Mientras Hugo contesta no se puede idear en ese hilo.
 
 ### Conversar sobre la idea
 
 Lo que el equipo escribe sobre una idea propuesta no lanza de una vez otra versión. La Server Action
-`escribirAHugo` lo guarda como una fila de `mensajes_hilo` en el hilo abierto (o abre el hilo, si es
-nuevo) y la función de Inngest `conversar-idea` (`inngest/functions/conversar-idea.ts`) decide con
-`features/agentes/server/conversar-idea.ts`:
+`escribirAHugoEnFase` lo guarda como una fila de `mensajes_fase` en el hilo abierto (o abre el hilo, si
+es nuevo) y la función de Inngest `conversar-fase` (`inngest/functions/conversar-fase.ts`) decide con
+`features/agentes/server/conversar-idea.ts`. Rehacer y aprobar la idea quedan como una
+[tarjeta](agentes-de-fase.md#tarjetas-de-propuesta) que una persona confirma. Lo de antes del chat común
+sigue en `mensajes_hilo` y se lee de ahí (ver
+[el plan](../planes/2026-12-un-solo-chat-con-hugo.md)):
 
 - **Respuesta**: una pregunta, una opinión o un cambio sin decir cuál ("¿podemos cambiar el objetivo
   general?"). Hugo contesta en el hilo con el perfil, el dictamen, la investigación y la ficha, y si
@@ -313,7 +317,7 @@ acotada. Lo mismo vale para el dictamen del validador, con tope de 16.000 tokens
 - **Lo que hizo** queda en el mensaje (`trabajo`, un `TrabajoMensaje`): cada búsqueda, página,
   consulta a la biblioteca, edición de la ficha y validación en orden, y las páginas que pudo citar. El hilo lo muestra plegado sobre la
   respuesta con su resumen ("2 búsquedas en internet y 1 consulta a la biblioteca"). Mientras contesta,
-  `conversar-idea` publica cada paso en el tópico `trabajo` del canal apenas Hugo pide la herramienta, y
+  `conversar-fase` publica cada paso en el tópico `trabajo` del canal apenas Hugo pide la herramienta, y
   `RespuestaEnVivo` lo muestra antes de que llegue el texto.
 - **Lo que encontró** con fuente va en `hallazgos` del mensaje, y además se suma al informe de la
   investigación de la idea, en la sección *Encontrado al conversar con el equipo*
@@ -348,13 +352,13 @@ Cada ideación guarda de dónde sale en `origen`: `equipo` (la pidió el equipo)
 pedidos al revisar la anterior) o `hilo` (ajuste que Hugo lanzó desde el hilo). El hilo y la
 historia lo usan para no repetir un ajuste como pedido ni como revisión.
 
-Solo se le escribe sobre la última versión de la idea (`escribirAHugo` lo verifica), así nunca
+Solo se le escribe sobre la última versión de la idea (`escribirAHugoEnFase` toma siempre esa), así nunca
 quedan dos ideaciones corriendo en el mismo proyecto.
 
-La respuesta se ve mientras Hugo la escribe: `conversar-idea` publica el texto parcial en el canal
-de Inngest Realtime de la ideación (`features/ideacion/canal.ts`) y el hilo lo muestra con
-`RespuestaEnVivo`, que pide su token con la Server Action `tokenHiloIdea`. Al guardar la respuesta
-publica `listo` y el hilo se refresca. Si el canal no conecta, el refresco periódico la trae igual.
+La respuesta se ve mientras Hugo la escribe: `conversar-fase` publica el texto parcial en el canal del
+hilo (`features/agentes/canal.ts`) y el hilo lo muestra con `RespuestaEnVivoFase`. Lo que reescribe en
+la ficha va por el canal de la idea (`features/ideacion/canal.ts`), que es donde escucha la ficha. Al
+guardar la respuesta publica `listo` en los dos y la página se refresca. Si el canal no conecta, el refresco periódico la trae igual.
 
 Una edición también se ve en la ficha: el orbe de Hugo entra por el borde derecho, vuela hasta
 el campo, marca el texto anterior como seleccionado y escribe el nuevo a su ritmo, campo por campo,
@@ -366,20 +370,20 @@ La máquina que lo anima es pura (`features/ideacion/reproduccion.ts`) y la dibu
 se repite, y con movimiento reducido el texto nuevo aparece de una vez.
 
 Mientras Hugo contesta en un hilo no se puede escribir otro mensaje en ese hilo
-(`agregarMensajeHilo` bloquea la fila del hilo y lo impide), pero sí en otro. Los turnos de un mismo
-proyecto van de a uno aunque lleguen de hilos distintos (la concurrencia de `conversar-idea` es por
+(`agregarMensajeFase` bloquea la fila del hilo y lo impide), pero sí en otro. Los turnos de un mismo
+proyecto van de a uno aunque lleguen de hilos distintos (la concurrencia de `conversar-fase` es por
 proyecto), porque todos cambian la misma ficha. Además, la ficha editada solo se guarda si es todavía
 la que Hugo leyó: si otro hilo o un deshacer la cambió mientras tanto, el mensaje se guarda sin los
 cambios y Hugo pide que se lo repitan. Si a los 12 minutos no hay respuesta, el mensaje se da por
 perdido y se puede escribir de nuevo. Si Hugo contesta después de que el equipo escribió otro
 mensaje en el hilo, esa respuesta tardía se descarta y Hugo contesta el mensaje nuevo. Cada
-respuesta guarda en `respondeA` el mensaje que contesta: si `conversar-idea` se reintenta después de
-guardarla, reusa la que quedó (`respuestaGuardada`) en vez de contestar otra vez. Lo que se manda a ajustes desde el
+respuesta guarda en `respondeA` el mensaje que contesta: si `conversar-fase` se reintenta después de
+guardarla, reusa la que quedó (`respuestaGuardadaFase`) en vez de contestar otra vez. Lo que se manda a ajustes desde el
 perfil de la izquierda o con **Pedirle a Hugo** llega a este compositor.
 
 Mientras Hugo contesta en el hilo abierto, el botón de enviar se vuelve **Detener**. La Server
-Action `detenerRespuestaHugo` deja en el hilo una respuesta de error a ese mensaje ("Respuesta
-detenida…", `RESPUESTA_DETENIDA`), así el hilo queda libre de inmediato. `conversar-idea` mira cada
+Action `detenerRespuestaEnFase` deja en el hilo una respuesta de error a ese mensaje ("Respuesta
+detenida…", `RESPUESTA_DETENIDA`), así el hilo queda libre de inmediato. `conversar-fase` mira cada
 2 segundos si el mensaje que contesta sigue siendo el último del hilo (`vigilarDetencion`) y, si
 no, corta el modelo con `abortSignal` y no guarda nada de lo que alcanzó a hacer: ni la respuesta,
 ni los cambios a la ficha, ni el ajuste. Un turno que estaba en cola detrás de otro del proyecto y

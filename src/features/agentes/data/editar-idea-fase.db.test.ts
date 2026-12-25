@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { ideaciones, mensajesFase, type MensajeFase } from "@/db/schema";
 import { asegurarHiloPrincipal } from "@/features/conversaciones/data/asegurar-hilo-principal";
 import { crearIdeacion } from "@/features/ideacion/data/crear-ideacion";
+import { listarMensajesIdeacion } from "@/features/ideacion/data/listar-mensajes-ideacion";
 import { crearProyecto, crearUsuario } from "@test/db/fixtures";
 import { perfilBase } from "@test/fixtures/perfil-idea";
 import { NOTA_EDICION_NO_GUARDADA } from "../domain/edicion";
@@ -71,5 +72,19 @@ describe("la ficha de la idea en el chat común, contra Postgres", () => {
     const { ideacionId, respuesta, idea } = await preparar();
     expect(await agregarMensajeFase({ ...respuesta, respondeA: crypto.randomUUID() }, idea)).toBe("descartado");
     expect((await ideaDe(ideacionId)).perfil).toEqual(perfilBase);
+  });
+
+  it("la ficha lee lo que se habló en el chat común, y un aviso de error queda sobre la misma versión", async () => {
+    const { ideacionId, respuesta, idea, usuario } = await preparar();
+    await agregarMensajeFase(respuesta, idea);
+    const pregunta: MensajeFase = { ...respuesta, id: crypto.randomUUID(), de: "equipo", texto: "¿Y esto?", autor: usuario, edicion: undefined, en: new Date(Date.now() + 10).toISOString() };
+    await agregarMensajeFase(pregunta);
+    const aviso: MensajeFase = { hiloId: pregunta.hiloId, id: crypto.randomUUID(), de: "hugo" as const, texto: "No pude", autor: null, respondeA: pregunta.id, error: true, en: new Date(Date.now() + 20).toISOString() };
+    expect(await agregarMensajeFase(aviso)).toBe("agregado");
+    expect((await mensajeDe(aviso.id)).datos.etapa).toBe("ideacion");
+
+    const leidos = await listarMensajesIdeacion(ideacionId);
+    expect(leidos.map((m) => m.texto)).toEqual(["Lo reescribí.", "¿Y esto?", "No pude"]);
+    expect(leidos[0].edicion).toEqual([{ campo: "problema", indice: null, antes: perfilBase.problema, despues: NUEVO }]);
   });
 });

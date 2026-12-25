@@ -6,19 +6,17 @@ import { AgenteFase } from "@/features/agentes/components/agente-fase";
 import { listarMensajesProyecto } from "@/features/agentes/data/listar-mensajes-proyecto";
 import { cambiosVigentes } from "@/features/agentes/domain/edicion";
 import { motivoProyectoCerrado } from "@/features/agentes/domain/fases";
-import { resumenEstructuracion, resumenFormulacion } from "@/features/agentes/etapa";
+import { resumenEstructuracion, resumenFormulacion, resumenIdeacion } from "@/features/agentes/etapa";
 import { resultadosEnEtapa } from "@/features/evaluaciones/domain/exigencia";
 import { PanelHugoProyecto } from "@/features/chat/components/panel-hugo-proyecto";
 import { listarConversaciones } from "@/features/chat/data/listar-conversaciones";
 import { modelosElegibles } from "@/lib/ai/modelos-elegibles";
 import { evaluacionDesactualizada } from "@/features/evaluaciones/domain/pasos";
-import { aprobarIdea } from "@/features/formatos/actions";
 import { AvisoFormatosFallidos } from "@/features/formatos/components/aviso-formatos-fallidos";
 import { EstadoFormatosHugo } from "@/features/formatos/components/estado-formatos-hugo";
 import { LlenarFormatos } from "@/features/formatos/components/llenar-formatos";
 import { obtenerFormatosPagina, obtenerFormulacionPagina } from "@/features/escritorio/server/consultas-pagina";
 import { formatosEnProceso } from "@/features/formatos/domain/estados";
-import { AgenteIdeacion } from "@/features/ideacion/components/agente-ideacion";
 import { listarHilos } from "@/features/conversaciones/data/listar-hilos";
 import { listarIdeaciones } from "@/features/ideacion/data/listar-ideaciones";
 import { listarMensajesHilos } from "@/features/ideacion/data/listar-mensajes-hilos";
@@ -84,7 +82,7 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
   const enEstructuracion = proyecto.estado === "expediente" || proyecto.estado === "en_evaluacion" || proyecto.estado === "en_revision";
   const enFormulacion = proyecto.estado === "en_formulacion";
   const cerrado = motivoProyectoCerrado(proyecto.estado) !== null;
-  // Los hilos son los mismos en todas las etapas. Pasada la ideación, contesta con todas sus herramientas.
+  // El chat es el mismo en todas las etapas.
   const actual = etapaDe(proyecto.estado);
   const rutaFormatos = rutaEscritorio(proyecto.id, "idea", "formatos");
 
@@ -123,26 +121,6 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
 
   // Las copias de la biblioteca no cuentan: el ideador no espera su texto.
   const propios = proyecto.documentos.filter((d) => d.referencia === null);
-  const hilosIdea = (
-    <AgenteIdeacion
-      proyectoId={proyecto.id}
-      ideaciones={ideaciones}
-      hilos={hilos}
-      mensajes={mensajes}
-      posteriores={mensajesProyecto}
-      usuarioId={usuario.id}
-      editable={enIdeacion}
-      accionFormatos={accionFormatos}
-      onAprobar={aprobarIdea}
-      modelos={modelos}
-      expediente={{
-        total: propios.length,
-        pendientes: propios.filter((d) => !d.estadoTexto).length,
-        copiando: copiandoPorPrimeraVez(proyecto.carpetaDrive),
-      }}
-    />
-  );
-
   // Solo lo que el visor necesita para abrir lo que citan las respuestas de Hugo.
   const fuentes = proyecto.documentos.map((d) => ({
     id: d.id, nombre: d.nombre, mimeType: d.mimeType, tamanoBytes: d.tamanoBytes, numero: d.numero,
@@ -159,23 +137,25 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
               proyectoId={proyecto.id}
               tieneConsultas={consultas.length > 0}
             >
-              {actual.id === "ideacion" ? (
-                hilosIdea
-              ) : (
-                <AgenteFase
-                  proyectoId={proyecto.id}
-                  fase={actual.id}
-                  hilos={hilos}
-                  mensajes={mensajesProyecto}
-                  ideaciones={ideaciones}
-                  mensajesIdea={mensajes}
-                  usuarioId={usuario.id}
-                  deLaEtapa={enEstructuracion || enFormulacion}
-                  cerrado={cerrado}
-                  modelos={modelos}
-                  etapa={actual.id === "estructuracion" ? etapaEstructuracion : etapaFormulacion}
-                />
-              )}
+              <AgenteFase
+                proyectoId={proyecto.id}
+                fase={actual.id}
+                hilos={hilos}
+                mensajes={mensajesProyecto}
+                ideaciones={ideaciones}
+                mensajesIdea={mensajes}
+                usuarioId={usuario.id}
+                deLaEtapa={enIdeacion || enEstructuracion || enFormulacion}
+                cerrado={cerrado}
+                modelos={modelos}
+                etapa={{ ideacion: resumenIdeacion(ideacion), estructuracion: etapaEstructuracion, formulacion: etapaFormulacion }[actual.id]}
+                expediente={{
+                  total: propios.length,
+                  pendientes: propios.filter((d) => !d.estadoTexto).length,
+                  copiando: copiandoPorPrimeraVez(proyecto.carpetaDrive),
+                }}
+                accionFormatos={accionFormatos}
+              />
             </PanelHugoProyecto>
           </FuentesExpedienteProvider>
         }

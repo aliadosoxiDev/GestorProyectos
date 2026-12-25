@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
+import { startTransition, useEffect, useMemo, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
 import { Check, CircleAlert, Loader2, PencilLine, Sparkles, Undo2, X } from "lucide-react";
-import type { EdicionFase, Hilo, MensajeFase, MensajeHilo } from "@/db/schema";
+import type { EdicionFase, FaseHilo, Hilo, MensajeFase, MensajeHilo, OpcionHilo, RespuestaIdea } from "@/db/schema";
 import { AvisoAgente, ErrorAgente } from "@/components/hugo/agente-hugo";
 import { AutoRefresco } from "@/components/estado/auto-refresco";
 import { HaloHugo } from "@/components/hugo/hugo-identidad";
@@ -17,35 +17,41 @@ import { revisarEvaluacion } from "@/features/evaluaciones/actions";
 import { revisarFormulacion } from "@/features/formulacion/actions";
 import { BurbujaEquipo, CHIP, esEtiqueta, etiquetaDe, Hora, DESVANECIDO_HILO, MARGEN_COMPOSITOR, MARGEN_HILO, MensajeHugo } from "@/features/conversaciones/components/piezas-hilo";
 import { BotonIrAlFinal, useSeguirHilo } from "@/features/conversaciones/components/seguir-hilo";
-import { principalDelProyecto } from "@/features/conversaciones/hilos";
-import { detenerRespuestaHugo } from "@/features/ideacion/actions";
+import { principalDelProyecto, TITULO_HILO_PRINCIPAL } from "@/features/conversaciones/hilos";
+import { aprobarIdea } from "@/features/formatos/actions";
+import { cancelarIdea, deshacerEdicion, detenerRespuestaHugo, responderPreguntasIdea, solicitarIdea } from "@/features/ideacion/actions";
 import { EntradaHilo } from "@/features/ideacion/components/entrada-hilo";
-import type { IdeacionHilo } from "@/features/ideacion/hilo";
-import { mensajesPendientes } from "@/features/ideacion/mensajes-hilo";
+import { ideacionReintentable } from "@/features/ideacion/domain/estados";
+import { avisoExpedienteAMedias, type LecturaExpediente } from "@/features/ideacion/domain/lectura";
+import { conNota, resolverRespuestas } from "@/features/ideacion/domain/preguntas";
+import { corridaEnHilo, type IdeacionHilo } from "@/features/ideacion/hilo";
+import { ajusteEnCamino, mensajesPendientes } from "@/features/ideacion/mensajes-hilo";
 import { SelectorHilos } from "@/features/conversaciones/components/selector-hilos";
 import { pesos, porcentaje } from "@/features/presupuesto/domain/pesos";
 import { AccesosEscritorio } from "@/features/proyectos/components/accesos-escritorio";
 import { useEspacioProyecto, usePantallaProyecto } from "@/features/proyectos/components/espacio-proyecto";
 import { conAdjuntos, FUENTE_ADJUNTAR, useAdjuntarAlExpediente } from "@/features/expediente/components/adjuntar-al-expediente";
 import { LineaBloqueo } from "@/features/proyectos/components/pedirle-a-hugo";
+import { enumerar } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 import { confirmarPropuestaDeHugo, deshacerCambioDeHugo, detenerRespuestaEnFase, escribirAHugoEnFase } from "../actions";
 import { accesosDelMensaje } from "../domain/accesos";
 import { etiquetaCambio } from "@/features/ideacion/domain/edicion";
 import { etiquetaEdicion, NOMBRE_VEREDICTO } from "../domain/edicion";
-import type { ResumenEtapa } from "../etapa";
-import { NOMBRE_AGENTE, NOMBRE_FASE, type FaseAgente } from "../domain/fases";
-import { armarHiloProyecto, contestandoEnHilo, mensajesDeHiloFase, type ItemHiloFase, type ModoFase } from "../hilo";
+import type { ResumenEtapa, RevisionEtapa } from "../etapa";
+import { NOMBRE_AGENTE, NOMBRE_FASE } from "../domain/fases";
+import { armarHiloProyecto, contestandoEnHilo, mensajesDeHiloFase, modoDelChat, propuestaVigente, sePuedeEscribir, type ItemHiloFase, type ModoChat } from "../hilo";
 import { accionEnCamino, pendientesFase } from "../mensajes";
 import { codigoConError, codigoDePasos } from "@/features/conversaciones/components/codigo-hugo";
 import { frasesDeTrabajoFase, resumenTrabajoFase } from "../trabajo";
 import { RespuestaEnVivoFase } from "./respuesta-en-vivo-fase";
+import { AvisosIdeacion, BotonesIdeacion, NotasDeIdea, sumarSugerencia } from "./controles-ideacion";
 import { TarjetaPropuesta } from "./tarjeta-propuesta";
 import { ESFUERZOS, esfuerzoPorDefecto, type Esfuerzo, type OpcionModelo } from "@/lib/esfuerzos";
 
-const SIN_ELECCIONES: Record<string, string> = {};
-
-const BIENVENIDA: Record<FaseAgente, string> = {
+const BIENVENIDA: Record<FaseHilo, string> = {
+  ideacion:
+    "Pregúntale a Hugo por el expediente o la norma, o pídele que arme la idea. Investiga el territorio, arma el perfil MGA en la carpeta Idea y lo pasa por el validador. Después cambias la ficha desde aquí.",
   estructuracion:
     "Pregúntale a Hugo qué falta en el expediente, por qué un requisito no cumple o cómo quedó el presupuesto. Pídele que evalúe el expediente, que arme el presupuesto o que corrija un requisito que el evaluador leyó mal, y lo hace desde aquí.",
   formulacion:
@@ -58,15 +64,37 @@ const BIENVENIDA_OTRA_ETAPA =
 
 const BIENVENIDA_CERRADO = "El proyecto ya está listo o radicado. Hugo contesta lo que le preguntes, pero no cambia nada desde el chat.";
 
-const PLACEHOLDER: Record<FaseAgente, string> = {
+const PLACEHOLDER: Record<FaseHilo, string> = {
+  ideacion: "Pregúntale a Hugo o dile qué cambiar",
   estructuracion: "Pregúntale a Hugo o pídele que evalúe o arme el presupuesto",
   formulacion: "Pregúntale a Hugo o pídele cambios al documento",
 };
 
+const TEXTO_APROBAR: Record<RevisionEtapa["tipo"], string> = {
+  idea: "Aprobar idea",
+  evaluacion: "Aprobar y pasar a formulación",
+  formulacion: "Aprobar documento",
+};
+
+/** Lo que dice el compositor cuando no espera un mensaje cualquiera. */
+const PLACEHOLDER_MODO: Partial<Record<ModoChat, string>> = {
+  idear: "Pregúntale a Hugo, o escribe indicaciones y pulsa Idear",
+  trabajando: "Hugo está trabajando en la idea",
+  pensando: "Hugo está contestando",
+  preguntas: "Responde con tus palabras o elige opciones arriba",
+  preguntas_en_otro_hilo: "Hugo espera tus respuestas en otro chat",
+};
+
+/** En Ideación arranca en alto, que es como trabaja el ideador. En las demás etapas, el del modelo. */
+const esfuerzoInicial = (fase: FaseHilo, esfuerzos: readonly Esfuerzo[]): Esfuerzo =>
+  fase === "ideacion" && esfuerzos.includes("high") ? "high" : esfuerzoPorDefecto(esfuerzos);
+
 /**
- * Hugo desde Estructuración en adelante, en el mismo hilo que viene de Ideación: lo que pidió el equipo, lo que leyó y buscó Hugo y lo que contestó o
- * lanzó, en orden. Un solo compositor abajo, con el estado de la etapa encima
- * y la decisión (aprobar o rechazar) a la mano cuando toca.
+ * El chat del proyecto con Hugo, el mismo en todas las etapas: lo que pidió el
+ * equipo, lo que leyó y buscó Hugo y lo que contestó o lanzó, en orden. Un solo
+ * compositor abajo, con el estado de la etapa encima y la decisión (aprobar o
+ * rechazar) a la mano cuando toca. En Ideación muestra además las corridas de
+ * la idea y las preguntas de Hugo, y deja lanzarla con el botón Idear.
  */
 export function AgenteFase({
   proyectoId,
@@ -80,14 +108,16 @@ export function AgenteFase({
   cerrado,
   modelos,
   etapa,
+  expediente,
+  accionFormatos,
 }: {
   proyectoId: string;
-  fase: FaseAgente;
+  fase: FaseHilo;
   /** Los hilos del proyecto, de todas sus etapas. */
   hilos: Hilo[];
-  /** Lo escrito en esos hilos desde Estructuración, en orden. */
+  /** Lo escrito en esos hilos, en orden, menos lo de Ideación de antes del chat común. */
   mensajes: MensajeFase[];
-  /** Las corridas de la idea y lo que se habló en Ideación: el chat las conserva arriba. */
+  /** Las corridas de la idea, y lo que se habló en Ideación antes del chat común. */
   ideaciones: IdeacionHilo[];
   mensajesIdea: MensajeHilo[];
   usuarioId: string;
@@ -97,6 +127,10 @@ export function AgenteFase({
   cerrado: boolean;
   modelos: OpcionModelo[];
   etapa: ResumenEtapa;
+  /** Cuántos documentos del expediente ya se pueden leer: Hugo los necesita para idear. */
+  expediente: LecturaExpediente;
+  /** En Ideación, con la idea aprobada: cómo van los formatos. */
+  accionFormatos?: ReactNode;
 }) {
   // Un solo Hugo en todo el proyecto: el chat principal sigue siendo el mismo al cambiar de etapa.
   const principal = principalDelProyecto(hilos);
@@ -109,40 +143,51 @@ export function AgenteFase({
   const hiloNuevo = activoId !== null && !existente;
   const abrirHilo = (id: string | null) => {
     setElegido(id);
+    setElecciones({});
     setError(null);
     if (vistaPrevia?.lugar === "lado") vistaPrevia.cerrar();
   };
 
   const faseHilo = existente?.fase ?? fase;
   // Las corridas de antes de los hilos se ven en el principal de Ideación.
-  const principalIdea = Boolean(existente?.principal) && faseHilo === "ideacion";
+  const principalIdea = existente ? existente.principal && faseHilo === "ideacion" : activoId === null;
   const hilo = useMemo(() => ({ id: activoId, principal: principalIdea }), [activoId, principalIdea]);
   const delHilo = useMemo(() => mensajesDeHiloFase(mensajes, activoId), [mensajes, activoId]);
   const ultimoTextoHugo = delHilo.findLast((m) => m.de === "hugo" && !m.error)?.texto ?? null;
   useAutoVistaPreviaHugo(activoId ?? "principal", ultimoTextoHugo);
   const items = useMemo(
-    () => armarHiloProyecto({ ideaciones, mensajesIdea, mensajes: delHilo, hilo, faseHilo, usuarioId }),
-    [ideaciones, mensajesIdea, delHilo, hilo, faseHilo, usuarioId],
+    () => armarHiloProyecto({ ideaciones, mensajesIdea, mensajes, hilo, faseHilo, usuarioId }),
+    [ideaciones, mensajesIdea, mensajes, hilo, faseHilo, usuarioId],
   );
   // También espera lo que se preguntó en Ideación justo antes de pasar de etapa.
   const contestando = contestandoEnHilo({ mensajesIdea, mensajes: delHilo, hilo });
-  const modo: ModoFase = contestando ? "pensando" : "conversar";
+  const enIdeacion = fase === "ideacion";
+  const ultima = ideaciones.at(-1);
+  const modo = modoDelChat({ fase, ultima, hilo, contestando: contestando !== null });
+  const conversa = sePuedeEscribir(modo);
   const pendientes = [...pendientesFase(mensajes), ...mensajesPendientes(mensajesIdea)];
   // Hugo dejó lista una acción y el código todavía no la lanza: se sigue refrescando hasta verla.
-  const lanzando = accionEnCamino(mensajes);
+  const lanzando = accionEnCamino(mensajes) || (enIdeacion && ajusteEnCamino(mensajesIdea, ultima?.id));
+  const avisoExpediente = modo === "idear" ? avisoExpedienteAMedias(expediente) : null;
+  // Si Hugo trabaja en la idea desde otro chat, aquí se avisa dónde.
+  const corridaAparte = enIdeacion && ultima && !corridaEnHilo(ultima, hilo) ? (hilos.find((h) => h.id === ultima.hiloId) ?? principal) : undefined;
 
   const [texto, setTexto] = useState("");
   // Optimista: se quita en el mismo pintado en que llega el hilo actualizado. Con
   // un estado normal, el hilo quedaba vacío un instante entre lo uno y lo otro.
   const [enviando, setEnviando] = useOptimistic<string | null>(null);
+  // Las respuestas a las preguntas de Hugo se ven en su sitio mientras se envían, no como burbuja aparte.
+  const [respuestasEnVuelo, setRespuestasEnVuelo] = useOptimistic<RespuestaIdea[] | null>(null);
+  const [elecciones, setElecciones] = useState<Record<string, string>>({});
   const [pendiente, iniciar] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [pulso, setPulso] = useState(false);
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const [modelo, setModelo] = useState(modelos[0]?.id);
-  const [esfuerzo, setEsfuerzo] = useState<Esfuerzo>(esfuerzoPorDefecto(modelos[0]?.esfuerzos ?? []));
+  const [esfuerzo, setEsfuerzo] = useState<Esfuerzo>(esfuerzoInicial(fase, modelos[0]?.esfuerzos ?? []));
   const esfuerzos = (modelos.find((m) => m.id === modelo) ?? modelos[0])?.esfuerzos ?? [];
-  const esfuerzoVigente = esfuerzos.includes(esfuerzo) ? esfuerzo : esfuerzoPorDefecto(esfuerzos);
+  const esfuerzoVigente = esfuerzos.includes(esfuerzo) ? esfuerzo : esfuerzoInicial(fase, esfuerzos);
+  const eleccion = { modelo, esfuerzo: esfuerzoVigente };
   // Logos, fotos o soportes que el equipo adjunta desde el + del compositor: van al expediente.
   const adjuntos = useAdjuntarAlExpediente(proyectoId, setError);
 
@@ -176,15 +221,19 @@ export function AgenteFase({
   const { scrollRef, contenidoRef, hayMas, seguir } = useSeguirHilo(elegido ?? "principal");
 
   /** Envía y vacía el compositor. Si falla, lo escrito vuelve. Con `limpiar` en false conserva lo que se estaba escribiendo. */
-  const ejecutar = (mostrar: string | null, accion: () => Promise<unknown>, limpiar = true) => {
+  const ejecutar = (mostrar: string | null, accion: () => Promise<unknown>, limpiar = true, enVuelo: RespuestaIdea[] | null = null) => {
     const escrito = texto;
     setError(null);
     if (limpiar) setTexto("");
     if (mostrar) seguir("pregunta");
+    else if (enVuelo) seguir("final");
     iniciar(async () => {
       setEnviando(mostrar);
+      setRespuestasEnVuelo(enVuelo);
       try {
         await accion();
+        // Después de un await hay que volver a entrar a la transición.
+        if (limpiar) startTransition(() => setElecciones({}));
       } catch (err) {
         if (limpiar) setTexto((prev) => (prev.trim() ? `${escrito}\n${prev}` : escrito));
         setError(err instanceof Error ? err.message : "No se pudo enviar. Intenta de nuevo.");
@@ -193,20 +242,72 @@ export function AgenteFase({
   };
 
   const mandar = (mensaje: string, limpiar = true) => {
-    if (pendiente || modo !== "conversar") return;
+    if (pendiente || !conversa) return;
     const limpio = mensaje.trim();
     if (!limpio) {
-      setError("Escribe tu pregunta o lo que necesitas.");
+      setError(modo === "idear" ? "Escribe tu pregunta, o pulsa Idear para que Hugo arme la idea." : "Escribe tu pregunta o lo que necesitas.");
       areaRef.current?.focus();
       return;
     }
     ejecutar(
       limpio,
       () =>
-        escribirAHugoEnFase({ proyectoId, hiloId: activoId, hiloNuevo, texto: limpio, modelo, esfuerzo: esfuerzoVigente, pantalla }),
+        escribirAHugoEnFase({ proyectoId, hiloId: activoId, hiloNuevo, texto: limpio, ...eleccion, pantalla }),
       limpiar,
     );
   };
+
+  const reintentar = ideacionReintentable(ultima);
+  // El ideador lee lo que se habló en este chat antes de la primera idea (ver `textoConversacionPrevia`).
+  const conversado =
+    !ultima?.perfil &&
+    items.some((i) => i.origen !== "etapa" && i.item.tipo === "mensaje" && i.item.mensaje.de === "equipo" && !i.item.mensaje.ideacionId);
+  const textoIdear = texto.trim()
+    ? "Idear con estas indicaciones"
+    : conversado
+      ? reintentar ? "Reintentar con lo conversado" : "Idear con lo conversado"
+      : reintentar ? "Reintentar con las mismas indicaciones" : "Idear";
+
+  /** Lanza la ideación con esas indicaciones. Solo con su botón: Enter le escribe a Hugo. */
+  const idear = (indicaciones: string | null, limpiar = true) => {
+    if (pendiente || modo !== "idear") return;
+    ejecutar(
+      indicaciones || "Idear con lo que hay en la ficha",
+      () => solicitarIdea({ proyectoId, indicaciones: indicaciones || null, hiloId: activoId, hiloNuevo, ...eleccion }),
+      limpiar,
+    );
+  };
+
+  /** Responde las preguntas que Hugo hizo antes de armar el perfil, con lo elegido y lo escrito. */
+  const responder = (escrito: string) => {
+    if (pendiente || modo !== "preguntas" || !ultima?.preguntas) return;
+    const { id: ideacionId, preguntas } = ultima;
+    const limpio = escrito.trim();
+    const sinElegir = preguntas.filter((p) => !elecciones[p.id]);
+    if (!limpio && sinElegir.length === preguntas.length) {
+      setError("Elige una opción, escribe tu respuesta o deja que Hugo decida.");
+      return;
+    }
+    // Con una sola pregunta abierta, lo escrito es su respuesta. Si no, va como indicación aparte.
+    const comoRespuesta = limpio && sinElegir.length === 1 ? sinElegir[0].id : null;
+    const respuestas = [
+      ...Object.entries(elecciones).map(([preguntaId, opcionId]) => ({ preguntaId, opcionId, otra: null })),
+      ...(comoRespuesta ? [{ preguntaId: comoRespuesta, opcionId: null, otra: limpio }] : []),
+    ];
+    const nota = comoRespuesta ? null : limpio || null;
+    ejecutar(null, () => responderPreguntasIdea({ ideacionId, respuestas, nota, ...eleccion }), true, conNota(resolverRespuestas(preguntas, respuestas), nota));
+  };
+
+  const queHugoDecida = () => {
+    if (pendiente || !ultima?.preguntas) return;
+    const { id: ideacionId, preguntas } = ultima;
+    ejecutar(null, () => responderPreguntasIdea({ ideacionId, respuestas: [], nota: null, ...eleccion }), true, resolverRespuestas(preguntas, []));
+  };
+
+  const elegirRespuesta = (preguntaId: string, opcionId: string) =>
+    setElecciones(({ [preguntaId]: anterior, ...resto }) => (anterior === opcionId ? resto : { ...resto, [preguntaId]: opcionId }));
+
+  const elegirOpcion = ({ mensaje, accion }: OpcionHilo) => (accion === "idear" ? idear(mensaje, false) : mandar(mensaje, false));
 
   const decidir = (aprobada: boolean) => {
     const { revision } = etapa;
@@ -214,6 +315,7 @@ export function AgenteFase({
     const nota = texto.trim() || null;
     const mostrar = aprobada ? `Apruebo${nota ? `. ${nota}` : ""}` : `Rechazo la evaluación${nota ? `. ${nota}` : ""}`;
     ejecutar(mostrar, async () => {
+      if (revision.tipo === "idea") return aprobarIdea({ ideacionId: revision.id, comentario: nota });
       if (revision.tipo === "evaluacion") return revisarEvaluacion({ evaluacionId: revision.id, aprobada, comentario: nota });
       const resultado = await revisarFormulacion({ formulacionId: revision.id, aprobada: true, edicionRevisada: revision.edicion, comentario: nota });
       if (resultado?.error) throw new Error(resultado.error);
@@ -228,7 +330,7 @@ export function AgenteFase({
       null,
       async () => {
         setConfirmando(mensajeId);
-        const resultado = await confirmarPropuestaDeHugo({ proyectoId, mensajeId });
+        const resultado = await confirmarPropuestaDeHugo({ proyectoId, mensajeId, ...eleccion });
         if (resultado?.error) throw new Error(resultado.error);
       },
       false,
@@ -242,12 +344,23 @@ export function AgenteFase({
   };
 
   const detener = () => {
-    if (pendiente || !contestando) return;
+    if (pendiente) return;
     setError(null);
-    const { hiloId, mensajeId, enIdeacion } = contestando;
+    if (modo === "trabajando" && ultima) {
+      iniciar(async () => {
+        try {
+          await cancelarIdea({ ideacionId: ultima.id });
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "No se pudo detener la ideación.");
+        }
+      });
+      return;
+    }
+    if (!contestando) return;
+    const { hiloId, mensajeId, enIdeacion: deAntes } = contestando;
     iniciar(async () => {
       try {
-        await (enIdeacion ? detenerRespuestaHugo : detenerRespuestaEnFase)({ hiloId, mensajeId });
+        await (deAntes ? detenerRespuestaHugo : detenerRespuestaEnFase)({ hiloId, mensajeId });
       } catch (err) {
         setError(err instanceof Error ? err.message : "No se pudo detener la respuesta.");
       }
@@ -258,6 +371,10 @@ export function AgenteFase({
   // Los atajos de la etapa sirven también en un chat que viene de otra, mientras no se haya escrito en esta.
   const estrenaEtapa = delHilo.every((m) => (m.etapa ?? faseHilo) !== fase);
   const atajos = estrenaEtapa && !enviando && modo === "conversar" ? etapa.atajos : [];
+  // Mientras Hugo contesta sobre la idea puede estar cambiando la ficha: se aprueba cuando termine.
+  // Con la tarjeta de Hugo a la vista, el mismo botón abajo sobra, salvo que se esté escribiendo una nota.
+  const enTarjeta = texto.trim() ? null : propuestaVigente(items);
+  const revision = enIdeacion && (modo !== "revision" || enTarjeta === "aprobar_idea") ? null : etapa.revision;
   // En pantalla completa el hilo va en una columna centrada
   // y, vacío, el compositor en el centro con la bienvenida encima.
   const completo = usePantallaCompletaHugo();
@@ -266,7 +383,12 @@ export function AgenteFase({
   return (
     <div className="relative isolate flex min-h-0 flex-1 flex-col">
       {sinMensajes && <HaloHugo completo={completo} className={completo ? undefined : "opacity-55 dark:opacity-90"} />}
-      <AutoRefresco activo={pendientes.length > 0 || lanzando || etapa.trabajando} cadaMs={lanzando ? 3000 : 5000} />
+      <AutoRefresco
+        activo={pendientes.length > 0 || lanzando || etapa.trabajando || modo === "trabajando"}
+        cadaMs={lanzando || modo === "trabajando" ? 3000 : 5000}
+      />
+      {/* El conteo del aviso baja solo. Va despacio: leer un expediente grande toma minutos. */}
+      <AutoRefresco activo={avisoExpediente !== null && pendientes.length === 0} cadaMs={20_000} />
       <SelectorHilos
         hilos={ordenados}
         etiqueta={(h) => (h.id !== principal?.id && (h.principal || h.fase !== fase) ? NOMBRE_FASE[h.fase] : null)}
@@ -293,8 +415,24 @@ export function AgenteFase({
             {items.map((entrada) => {
               if (entrada.origen === "etapa") return <CambioDeEtapa key={entrada.id} etapa={NOMBRE_FASE[entrada.etapa]} />;
               if (entrada.origen === "idea") {
-                // Lo de Ideación queda como registro: sin botones para cambiar una idea ya aprobada.
-                return <EntradaHilo key={entrada.id} item={entrada.item} proyectoId={proyectoId} elecciones={SIN_ELECCIONES} respuestasEnVuelo={null} />;
+                // Pasada Ideación queda como registro: sin botones para cambiar una idea ya aprobada.
+                return (
+                  <EntradaHilo
+                    key={entrada.id}
+                    item={entrada.item}
+                    proyectoId={proyectoId}
+                    elecciones={elecciones}
+                    respuestasEnVuelo={respuestasEnVuelo}
+                    onElegir={modo === "preguntas" && !pendiente ? elegirRespuesta : undefined}
+                    onOpcion={enIdeacion && conversa && !pendiente ? elegirOpcion : undefined}
+                    onDeshacer={
+                      enIdeacion && conversa && !pendiente
+                        ? (ideacionId, mensajeId) => ejecutar(null, () => deshacerEdicion({ ideacionId, mensajeId }), false)
+                        : undefined
+                    }
+                    rutaEstructurar={enIdeacion ? `/proyectos/${proyectoId}/estructurar` : undefined}
+                  />
+                );
               }
               return (
                 <EntradaHiloFase
@@ -302,10 +440,11 @@ export function AgenteFase({
                   item={entrada.item}
                   proyectoId={proyectoId}
                   usuarioId={usuarioId}
-                  onOpcion={modo === "conversar" && !pendiente ? (m) => mandar(m, false) : undefined}
-                  onDeshacer={!cerrado && !pendiente && modo === "conversar" ? deshacer : undefined}
-                  onConfirmar={modo === "conversar" ? confirmar : undefined}
-                  onAjustar={modo === "conversar" ? escribirPedido : undefined}
+                  onOpcion={conversa && !pendiente ? (m) => mandar(m, false) : undefined}
+                  // La ficha es una sola: no se deshace mientras Hugo la lee para contestar en otro chat.
+                  onDeshacer={!cerrado && !pendiente && conversa && !(enIdeacion && pendientes.length > 0) ? deshacer : undefined}
+                  onConfirmar={conversa ? confirmar : undefined}
+                  onAjustar={conversa ? escribirPedido : undefined}
                   confirmando={confirmando}
                   revisionId={etapa.revision?.id ?? null}
                 />
@@ -331,26 +470,37 @@ export function AgenteFase({
           <div className={cn("mx-auto flex w-full flex-col gap-2", hero ? "max-w-2xl" : "max-w-[58rem]")}>
             {etapa.texto && <LineaEtapa texto={etapa.texto} trabajando={etapa.trabajando} centrada={hero} className={cn(hero && "order-4")} />}
 
-            {(etapa.revision || atajos.length > 0) && (
-              <div className={cn("flex flex-wrap items-center gap-1.5", hero && "order-3 justify-center pt-2")}>
-                {etapa.revision && (
+            {(revision || atajos.length > 0 || enIdeacion) && (
+              <div className={cn("flex flex-wrap items-center gap-1.5 empty:hidden", hero && "order-3 justify-center pt-2")}>
+                {revision && (
                   <>
                     <button
                       type="button"
                       onClick={() => decidir(true)}
-                      disabled={pendiente || etapa.revision.bloqueo !== null}
+                      disabled={pendiente || revision.bloqueo !== null}
                       className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-emerald-700 px-3 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
                     >
                       <Check size={12} />
-                      {texto.trim() ? "Aprobar con esta nota" : etapa.revision.tipo === "evaluacion" ? "Aprobar y pasar a formulación" : "Aprobar documento"}
+                      {texto.trim() ? "Aprobar con esta nota" : TEXTO_APROBAR[revision.tipo]}
                     </button>
-                    {etapa.revision.tipo === "evaluacion" && (
+                    {revision.tipo === "evaluacion" && (
                       <button type="button" onClick={() => decidir(false)} disabled={pendiente} className={CHIP}>
                         <X size={11} />
                         Rechazar
                       </button>
                     )}
                   </>
+                )}
+                {enIdeacion && enTarjeta !== "idear" && (
+                  <BotonesIdeacion
+                    modo={modo}
+                    textoIdear={textoIdear}
+                    pendiente={pendiente}
+                    accionFormatos={accionFormatos}
+                    onIdear={() => idear(texto.trim() || (reintentar ? (ultima?.indicaciones ?? null) : null))}
+                    onQueDecida={queHugoDecida}
+                    onSugerencia={(s) => setTexto((prev) => sumarSugerencia(prev, s))}
+                  />
                 )}
                 {atajos.map((a) => (
                   <button key={a.etiqueta} type="button" title={a.mensaje} disabled={pendiente} onClick={() => mandar(a.mensaje, false)} className={CHIP}>
@@ -361,12 +511,30 @@ export function AgenteFase({
               </div>
             )}
 
-            {etapa.revision?.bloqueo && (
+            {revision?.bloqueo && (
               <LineaBloqueo
-                bloqueo={etapa.revision.bloqueo}
+                bloqueo={revision.bloqueo}
                 onPedir={escribirPedido}
                 disabled={modo === "pensando" || pendiente}
                 className={cn(hero && "order-3 justify-center")}
+              />
+            )}
+
+            {enIdeacion && (
+              <AvisosIdeacion
+                modo={modo}
+                otroChat={
+                  corridaAparte
+                    ? {
+                        titulo: corridaAparte.principal ? TITULO_HILO_PRINCIPAL : corridaAparte.titulo,
+                        abrir: () => abrirHilo(corridaAparte.id === principal?.id ? null : corridaAparte.id),
+                      }
+                    : null
+                }
+                avisoExpediente={avisoExpediente}
+                escrito={texto}
+                textoIdear={textoIdear}
+                centrado={hero}
               />
             )}
 
@@ -398,7 +566,7 @@ export function AgenteFase({
                   if (error) setError(null);
                 }}
                 inputRef={areaRef}
-                onSend={(escrito, { attachments }) => mandar(conAdjuntos(escrito, attachments))}
+                onSend={(escrito, { attachments }) => (modo === "preguntas" ? responder : mandar)(conAdjuntos(escrito, attachments))}
                 sources={[FUENTE_ADJUNTAR]}
                 onAttach={adjuntos.adjuntar}
                 models={modelos.map((m) => ({ key: m.id, name: m.nombre, logo: m.logo ?? undefined }))}
@@ -409,11 +577,12 @@ export function AgenteFase({
                 onEffortChange={(e) => {
                   if (esEtiqueta(e)) setEsfuerzo(ESFUERZOS[e]);
                 }}
-                busy={contestando !== null}
+                busy={contestando !== null || modo === "trabajando"}
                 onStop={detener}
-                disabled={modo === "pensando" || pendiente}
+                disabled={!(conversa || modo === "preguntas") || pendiente}
+                allowEmpty={modo === "preguntas" && Object.keys(elecciones).length > 0}
                 maxLength={3000}
-                placeholder={modo === "pensando" ? "Hugo está contestando" : PLACEHOLDER[fase]}
+                placeholder={PLACEHOLDER_MODO[modo] ?? PLACEHOLDER[fase]}
                 ariaLabel={`Mensaje para el ${NOMBRE_AGENTE[fase].toLowerCase()}`}
               />
             </div>
@@ -441,7 +610,7 @@ function Bienvenida({
   hiloAparte,
   grande = false,
 }: {
-  fase: FaseAgente;
+  fase: FaseHilo;
   deLaEtapa: boolean;
   cerrado: boolean;
   hiloAparte: boolean;
@@ -564,7 +733,10 @@ function CambiosDeHugo({
   deshecha: { en: Date; propia: boolean } | null;
   onDeshacer?: () => void;
 }) {
-  const resumen = ediciones.map(etiquetaEdicion);
+  // De la ficha se dice qué campos cambiaron: es lo que el equipo busca en ella.
+  const resumen = ediciones.map((e) =>
+    e.tipo === "idea" ? `en la ficha: ${enumerar([...new Set(e.cambios.map((c) => etiquetaCambio(c.campo, c.indice, c.operacion)))])}` : etiquetaEdicion(e),
+  );
   return (
     <div className="flex flex-wrap items-start gap-x-3 gap-y-1.5">
       <details className="group min-w-0 text-xs text-slate-500 dark:text-slate-400">
@@ -721,6 +893,7 @@ function EntradaHiloFase({
           }
         />
       )}
+      <NotasDeIdea mensaje={mensaje} />
       {mensaje.accion &&
         (mensaje.accion.confirmacion === undefined ? (
           <AccionDelMensaje accion={mensaje.accion} />

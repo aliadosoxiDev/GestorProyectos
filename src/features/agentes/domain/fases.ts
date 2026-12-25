@@ -1,11 +1,12 @@
 import type { EstadoProyecto, FaseHilo } from "@/db/schema";
 import { etapaDe } from "@/features/proyectos/domain/etapas";
 
-/** Las fases con un agente que trabaja en hilos aparte de la ideación. */
+/** Las etapas en que Hugo trabaja con el proyecto entero. En Ideación trabaja sobre la idea. */
 export const FASES_AGENTE = ["estructuracion", "formulacion"] as const;
 export type FaseAgente = (typeof FASES_AGENTE)[number];
 
-export const NOMBRE_AGENTE: Record<FaseAgente, string> = {
+export const NOMBRE_AGENTE: Record<FaseHilo, string> = {
+  ideacion: "Agente ideador",
   estructuracion: "Agente evaluador",
   formulacion: "Agente formulador",
 };

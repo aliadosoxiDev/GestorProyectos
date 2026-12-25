@@ -1,6 +1,7 @@
 # Agentes de Estructuración y Formulación: hilos con Hugo
 
-En Estructuración y Formulación el panel de Hugo funciona igual que el del ideador: el
+El panel de Hugo es un solo chat en todas las etapas. Aquí se cuenta cómo funciona y lo propio de
+Estructuración y Formulación. Lo de la idea está en [Ideación](ideacion.md#el-hilo-del-agente). El
 *Agente evaluador* y el *Agente formulador* son hilos de conversación, no tarjetas con un botón y
 pasos fijos. El equipo le pregunta a Hugo, le pide que busque o lea algo, que cambie un capítulo o
 corrija un requisito en su sitio, y que lance la evaluación, el presupuesto o la redacción del
@@ -20,10 +21,10 @@ chat", "Chat principal"). En el código, la base de datos y esta documentación 
 - La etapa sale del estado del proyecto y no del hilo (`faseDelProyecto`). Decide qué contexto lee
   Hugo primero y qué sugiere. Cada mensaje guarda en `datos.etapa` la suya, y el hilo marca con una
   línea dónde cambió (`armarHiloProyecto`).
-- Lo escrito desde Estructuración va en `mensajes_fase`, y lo de Ideación, en `mensajes_hilo`, atado a
-  una versión de la idea. Un hilo puede tener de los dos: se juntan por fecha al mostrarlo y cuando
+- Los mensajes van en `mensajes_fase`, y los de Ideación, atados a una versión de la idea. Lo que se
+  escribió en Ideación antes del chat común sigue en `mensajes_hilo`. Un hilo puede tener de los dos: se juntan por fecha al mostrarlo y cuando
   Hugo lo relee, y un mensaje solo entra si nadie espera respuesta en ninguna de las dos tablas
-  (`ultimoMensajeDeHilo`). Lo de Ideación se ve como registro, sin deshacer ni aprobar.
+  (`ultimoMensajeDeHilo`). Pasada Ideación, lo de esa etapa se ve como registro, sin deshacer ni aprobar.
 - El componente es `AgenteFase` (`features/agentes/components/agente-fase.tsx`) y usa las mismas
   piezas que el ideador (`features/conversaciones/components/piezas-hilo.tsx`): burbujas del equipo,
   respuestas de Hugo en Markdown, la línea plegada con lo que hizo y las respuestas sugeridas bajo
@@ -78,8 +79,9 @@ quedan fuera tanto del resumen como de la búsqueda.
 
 `escribirAHugoEnFase` guarda el mensaje y manda `fase/mensaje`. La función de Inngest
 `conversar-fase` contesta en las tres etapas: `server/turno-ideacion.ts` trabaja sobre la idea y
-`server/turno-etapa.ts`, sobre el proyecto desde Estructuración. La pantalla de Ideación todavía escribe
-por `conversar-idea` (ver [el plan](../planes/2026-12-un-solo-chat-con-hugo.md)).
+`server/turno-etapa.ts`, sobre el proyecto desde Estructuración. `conversar-idea`
+ya no recibe mensajes y se borra en un deploy posterior (ver
+[el plan](../planes/2026-12-un-solo-chat-con-hugo.md)).
 
 `conversar-fase` (`inngest/functions/conversar-fase.ts`) contesta con el motor
 `responderEnFase` (`features/agentes/server/conversar-fase.ts`), que comparte lo del ideador:

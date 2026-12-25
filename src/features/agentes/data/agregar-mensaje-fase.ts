@@ -19,7 +19,9 @@ import { guardarIdeaDelTurno, type IdeaDelTurno } from "./guardar-idea-del-turno
  *
  * Si la respuesta trae cambios en su sitio (`edicion`), se aplican en la misma
  * transacción: una respuesta descartada no deja nada cambiado. El mensaje
- * guarda solo los que se aplicaron y avisa si alguno no se pudo. Lo que deja
+ * guarda solo los que se aplicaron y avisa si alguno no se pudo.
+ * Una respuesta queda sobre la misma versión de la idea y en la misma etapa que
+ * el mensaje que contesta, también si es un aviso de que no se pudo. Lo que deja
  * en la idea (la ficha, el dictamen, el informe y las cuentas) va en `idea`.
  */
 export async function agregarMensajeFase(mensaje: MensajeFase, idea?: IdeaDelTurno): Promise<"agregado" | "descartado"> {
@@ -35,6 +37,11 @@ export async function agregarMensajeFase(mensaje: MensajeFase, idea?: IdeaDelTur
       return "descartado";
     }
 
+    const [contestado] = mensaje.respondeA
+      ? await tx.select({ ideacionId: mensajesFase.ideacionId, datos: mensajesFase.datos }).from(mensajesFase).where(eq(mensajesFase.id, mensaje.respondeA))
+      : [];
+    const etapa = mensaje.etapa ?? contestado?.datos.etapa;
+
     const fichaGuardada = idea ? await guardarIdeaDelTurno(tx, idea) : false;
     const aplicadas: EdicionFase[] = [];
     for (const edicion of mensaje.edicion ?? []) {
@@ -47,13 +54,14 @@ export async function agregarMensajeFase(mensaje: MensajeFase, idea?: IdeaDelTur
       ...mensaje,
       texto: faltaron ? `${mensaje.texto}\n\n${NOTA_EDICION_NO_GUARDADA}` : mensaje.texto,
       edicion: aplicadas.length > 0 ? aplicadas : undefined,
+      ...(etapa ? { etapa } : {}),
     };
 
     const en = new Date(mensaje.en);
     await tx.insert(mensajesFase).values({
       id: mensaje.id,
       hiloId: mensaje.hiloId,
-      ideacionId: mensaje.ideacionId ?? null,
+      ideacionId: mensaje.ideacionId ?? contestado?.ideacionId ?? null,
       de: mensaje.de,
       respondeA: mensaje.respondeA,
       texto: guardado.texto,

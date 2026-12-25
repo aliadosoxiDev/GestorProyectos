@@ -15,6 +15,7 @@ import { criteriosParaProyecto } from "@/features/criterios/server/contexto";
 import { contestarEnEtapa } from "@/features/agentes/server/turno-etapa";
 import { contestarEnIdeacion, type SalidaIdeacion } from "@/features/agentes/server/turno-ideacion";
 import { lanzarAccionFase } from "@/features/agentes/server/lanzar-accion";
+import { canalHiloIdea } from "@/features/ideacion/canal";
 import { textoPantalla } from "@/features/proyectos/pantalla";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
@@ -85,11 +86,18 @@ export const conversarFaseFn = inngest.createFunction(
       if (hasta === -1) throw new NonRetriableError(`El mensaje ${mensajeId} no está en el hilo`);
       const autor = mensajes[hasta].autor;
       const canal = canalHiloFase(hiloId);
+      // La ficha de la idea muestra lo que Hugo reescribe: escucha el canal de esa versión.
+      const ideacionId = mensajes[hasta].ideacionId ?? null;
+      const canalFicha = ideacionId ? canalHiloIdea(ideacionId) : null;
+      const avisarListo = async () => {
+        await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
+        if (canalFicha) await enVivo(() => inngest.realtime.publish(canalFicha.listo, { mensajeId }));
+      };
 
       // Un reintento después de guardar la respuesta la reusa: no se le pregunta otra vez al modelo.
       const previa = respuestaGuardadaFase(mensajes, mensajeId);
       if (previa) {
-        await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
+        await avisarListo();
         return {
           guardada: true,
           respuestaId: previa.id,
@@ -101,14 +109,13 @@ export const conversarFaseFn = inngest.createFunction(
       }
       // Detenida o ya contestada antes de que le llegara el turno: no se le pregunta al modelo.
       if (mensajes.at(-1)?.id !== mensajeId) {
-        await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
+        await avisarListo();
         return { guardada: false, respuestaId: null, accion: null, autor, recompilar: [], datosCambiados: false };
       }
 
       // Los criterios aprobados de la línea van con el contexto de la etapa, que se lee del caché.
       const criterios = await criteriosParaProyecto(proyectoId);
       const historial = historialParaHugo(mensajes.slice(0, hasta + 1));
-      const ideacionId = mensajes[hasta].ideacionId ?? null;
 
       const detencion = vigilarDetencion(hiloId, mensajeId);
       try {
@@ -128,7 +135,9 @@ export const conversarFaseFn = inngest.createFunction(
                 ideacionId,
                 historial,
                 criterios,
-                alEditar: (cambios) => enVivo(() => inngest.realtime.publish(canal.edicion, { mensajeId, cambios })),
+                alEditar: async (cambios) => {
+                  if (canalFicha) await enVivo(() => inngest.realtime.publish(canalFicha.edicion, { mensajeId, cambios }));
+                },
               })
             : contestarEnEtapa({ ...enVivoDelTurno, proyectoId, hiloId, fase, historial, criterios, autor });
         const salida = await contestar().catch((err: unknown) => {
@@ -139,7 +148,7 @@ export const conversarFaseFn = inngest.createFunction(
         if (!salida) throw new NonRetriableError(`El proyecto ${proyectoId} o su idea ya no existe`);
         if (salida === "detenida") {
           // El equipo la detuvo: el hilo ya tiene la respuesta detenida y no se lanza nada.
-          await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
+          await avisarListo();
           return { guardada: false, respuestaId: null, accion: null, autor, recompilar: [], datosCambiados: false };
         }
 
@@ -162,7 +171,7 @@ export const conversarFaseFn = inngest.createFunction(
           ...(edicion.length > 0 ? { edicion } : {}),
         };
         const resultado = await agregarMensajeFase(mensaje, salida.idea);
-        await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
+        await avisarListo();
         const guardada = resultado === "agregado";
         // Los capítulos que cambió: su PDF se vuelve a armar. Si cambió el modelo o el presupuesto, el documento se pone al día.
         const recompilar = guardada ? [...new Set(edicion.flatMap((e) => (e.tipo === "capitulo" ? [e.formulacionId] : [])))] : [];

@@ -1,4 +1,4 @@
-import type { EstadoEvaluacion, EstadoFormulacion, OpcionHilo } from "@/db/schema";
+import type { EstadoEvaluacion, EstadoFormulacion, EstadoIdeacion, OpcionHilo } from "@/db/schema";
 import { evaluacionEnProceso } from "@/features/evaluaciones/domain/estados";
 import { cumplimientoDe } from "@/features/evaluaciones/domain/pasos";
 import type { VeredictoEnEtapa } from "@/features/evaluaciones/domain/exigencia";
@@ -18,6 +18,7 @@ export type BloqueoRevision = { motivo: string; pedido: string };
 
 /** Lo que la persona decide desde el panel del agente: aprobar la evaluación o el documento. */
 export type RevisionEtapa =
+  | { tipo: "idea"; id: string; resumen: string; bloqueo: null }
   | {
       tipo: "evaluacion";
       id: string;
@@ -48,6 +49,13 @@ export type ResumenEtapa = {
 };
 
 const atajo = (etiqueta: string, mensaje = etiqueta): OpcionHilo => ({ etiqueta, mensaje });
+
+/** En Ideación lo que corre se ve en el hilo. Encima del compositor solo va la decisión sobre la idea en revisión. */
+export function resumenIdeacion(ultima: { id: string; estado: EstadoIdeacion } | undefined): ResumenEtapa {
+  const revision: RevisionEtapa | null =
+    ultima?.estado === "esperando_revision" ? { tipo: "idea", id: ultima.id, resumen: "La idea espera tu revisión.", bloqueo: null } : null;
+  return { texto: null, trabajando: false, revision, atajos: [] };
+}
 
 export function resumenEstructuracion({
   evaluacion,

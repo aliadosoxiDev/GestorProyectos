@@ -2,7 +2,7 @@ import type { EstadoIdeacion, EventoIdea, Ideacion, MensajeFase, MensajeHilo, Me
 import { hugoContestando } from "./conversacion";
 import { camposEditados } from "./domain/edicion";
 import { ideacionEnProceso, ideacionVencida, PASOS_EN_PROCESO, pasoEnCurso } from "./domain/estados";
-import { mensajesDeIdeacion, mensajesPendientes } from "@/features/ideacion/mensajes-hilo";
+import { mensajeComunAIdea, mensajesDeIdeacion, mensajesPendientes } from "@/features/ideacion/mensajes-hilo";
 import { PREGUNTA_NOTA } from "./domain/preguntas";
 
 /** Lo que el hilo necesita de cada ideación: todo menos el informe de la investigación. */
@@ -118,7 +118,7 @@ export function armarHilo({
 }: {
   ideaciones: IdeacionHilo[];
   mensajes: MensajeHilo[];
-  /** Los mensajes de las etapas siguientes, de todos los hilos. */
+  /** Los mensajes de la tabla común, de todos los hilos: los de Ideación de ahora y los de las etapas siguientes. */
   posteriores?: readonly MensajeFase[];
   hilo: HiloActual;
   usuarioId: string;
@@ -129,7 +129,8 @@ export function armarHilo({
   // Ideaciones de las que Hugo lanzó otra versión desde un hilo.
   const ajustadasDesdeHilo = new Set(ideaciones.flatMap((i) => (i.origen === "hilo" && i.basadaEn ? [i.basadaEn] : [])));
   // Mientras Hugo contesta en cualquier hilo no se deshace: su respuesta guarda la ficha que leyó.
-  const alguienContestando = mensajesPendientes(mensajes, ahora).length > 0;
+  const todos = [...mensajes, ...posteriores.map(mensajeComunAIdea)];
+  const alguienContestando = mensajesPendientes(todos, ahora).length > 0;
 
   // Cada entrada lleva su fecha y se ordena al final. Una corrida es un bloque: sus partes van juntas.
   const entradas: { en: Date; items: ItemHilo[] }[] = [];
@@ -139,7 +140,8 @@ export function armarHilo({
     const bloque: ItemHilo[] = [];
     const base = i.basadaEn ? porId.get(i.basadaEn) : undefined;
     // Los ajustes ya se ven en la revisión o en el mensaje de Hugo que los lanzó: no se repiten como pedido.
-    const vieneDeAjustes = i.origen !== "equipo" && base !== undefined;
+    // Tampoco la que Hugo propuso y el equipo confirmó: está en su tarjeta, aunque sea la primera.
+    const vieneDeAjustes = i.origen === "hilo" || (i.origen !== "equipo" && base !== undefined);
     if (!vieneDeAjustes) {
       bloque.push({
         tipo: "pedido",
@@ -187,7 +189,7 @@ export function armarHilo({
         validacion: i.validacion,
         rondas: i.rondas,
         enRevision: i.estado === "esperando_revision",
-        editados: camposEditados(mensajesDeIdeacion(mensajes, i.id)),
+        editados: camposEditados(mensajesDeIdeacion(todos, i.id)),
       });
     }
     entradas.push({ en: i.createdAt, items: bloque });
@@ -213,13 +215,17 @@ export function armarHilo({
 
   const propios = mensajesDelHilo(mensajes, hilo);
   let versionAnterior: string | null = null;
-  for (const m of propios) {
+  /** Si la conversación pasa a otra versión que no se ideó en este hilo, se dice cuál. */
+  const marcarVersion = (m: { id: string; en: string; ideacionId?: string | null }) => {
     const i = m.ideacionId ? porId.get(m.ideacionId) : undefined;
-    // Si la conversación pasa a otra versión que no se ideó en este hilo, se dice cuál.
     if (versionAnterior !== null && m.ideacionId !== versionAnterior && i && !corridaEnHilo(i, hilo)) {
       entradas.push({ en: new Date(m.en), items: [{ tipo: "version", id: `${m.id}:version`, nombre: i.perfil?.nombre ?? null }] });
     }
-    versionAnterior = m.ideacionId;
+    versionAnterior = m.ideacionId ?? null;
+  };
+  for (const m of propios) {
+    const i = m.ideacionId ? porId.get(m.ideacionId) : undefined;
+    marcarVersion(m);
     entradas.push({
       en: new Date(m.en),
       items: [
@@ -240,6 +246,7 @@ export function armarHilo({
 
   for (const m of posteriores) {
     if (m.hiloId !== hilo.id) continue;
+    if (m.etapa === "ideacion") marcarVersion(m);
     entradas.push({ en: new Date(m.en), items: [{ tipo: "posterior", id: m.id, en: new Date(m.en), mensaje: m, propio: m.autor === usuarioId }] });
   }
 

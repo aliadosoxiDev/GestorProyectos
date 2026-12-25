@@ -1,4 +1,4 @@
-import type { DatosMensajeHilo, FilaMensajeFase, FilaMensajeHilo, MensajeHilo, MensajeIdea } from "@/db/schema";
+import type { DatosMensajeHilo, FilaMensajeFase, FilaMensajeHilo, MensajeFase, MensajeHilo, MensajeIdea, TrabajoMensaje } from "@/db/schema";
 import { ESPERA_RESPUESTA_HUGO_MS } from "@/features/conversaciones/conversacion";
 
 /*
@@ -41,6 +41,32 @@ export function mensajeDeOtraEtapa(fila: FilaMensajeFase, ideacionId: string | n
     respondeA: fila.respondeA,
     ajuste: null,
     ...(fila.datos.error ? { error: true } : {}),
+  };
+}
+
+/**
+ * Un mensaje del chat común como lo leen la ficha y el hilo de la idea: de sus
+ * cambios, solo los de la versión sobre la que se escribió.
+ */
+export function mensajeComunAIdea(m: MensajeFase): MensajeHilo {
+  const cambios = (m.edicion ?? []).flatMap((e) => (e.tipo === "idea" && e.ideacionId === m.ideacionId ? e.cambios : []));
+  return {
+    id: m.id,
+    hiloId: m.hiloId,
+    ideacionId: m.ideacionId ?? null,
+    de: m.de,
+    texto: m.texto,
+    en: m.en,
+    autor: m.autor,
+    respondeA: m.respondeA,
+    ajuste: null,
+    ...(cambios.length > 0 ? { edicion: cambios } : {}),
+    ...(m.deshecha ? { deshecha: m.deshecha } : {}),
+    // En Ideación solo hay pasos de los que ya conoce el hilo de la idea.
+    ...(m.trabajo ? { trabajo: m.trabajo as TrabajoMensaje } : {}),
+    ...(m.hallazgos ? { hallazgos: m.hallazgos } : {}),
+    ...(m.validacion ? { validacion: m.validacion } : {}),
+    ...(m.error ? { error: true } : {}),
   };
 }
 

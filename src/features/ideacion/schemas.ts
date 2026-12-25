@@ -6,9 +6,7 @@ import { LINEAS_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { MODALIDADES } from "@/features/catalogos/modalidades";
 import { TIPOLOGIAS_IDS } from "@/features/catalogos/tipologias";
 import { TIPOS } from "@/features/catalogos/tipos-intervencion";
-import { MAX_TEXTO_MENSAJE } from "@/features/conversaciones/conversacion";
 import { CLAVES_CAMPOS_EDITABLES, CLAVES_LISTAS, CLAVES_LISTAS_DE_TEXTO, type OperacionFicha } from "./domain/edicion";
-import { pantallaSchema } from "@/features/proyectos/pantalla";
 
 /** Lo que pide la persona al lanzar una ideación o al pedir ajustes. */
 const indicaciones = z.string().trim().max(3000);
@@ -48,17 +46,6 @@ export const respuestasIdeaSchema = z.object({
   /** Lo que el equipo escribió en el hilo al responder, aparte de las opciones. */
   nota: z.string().trim().max(3000).nullish(),
   ...eleccionModeloSchema.shape,
-});
-
-/** Lo que el equipo le escribe a Hugo sobre una idea ya propuesta. */
-export const mensajeIdeaSchema = z.object({
-  proyectoId: z.uuid(),
-  /** La versión de la idea sobre la que se escribe. Null antes de idear: una pregunta sobre el proyecto. */
-  ideacionId: z.uuid().nullable(),
-  ...hiloDestinoSchema.shape,
-  texto: z.string().trim().min(1, "Escribe algo").max(MAX_TEXTO_MENSAJE),
-  ...eleccionModeloSchema.shape,
-  pantalla: pantallaSchema.optional(),
 });
 
 export const detenerRespuestaSchema = z.object({
