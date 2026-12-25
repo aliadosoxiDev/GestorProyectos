@@ -180,6 +180,11 @@ export const formatosSolicitados = eventType("formatos/solicitados", {
   }),
 });
 
+/** El equipo detuvo el llenado de los formatos del proyecto. */
+export const formatosCancelados = eventType("formatos/cancelados", {
+  schema: z.object({ proyectoId: z.uuid() }),
+});
+
 /**
  * Se pide a Hugo el paquete de certificados de un proyecto. Con `planificar`
  * primero prepara el paquete (anexo y documentos propuestos) y después redacta
@@ -191,6 +196,11 @@ export const certificadosSolicitados = eventType("certificados/solicitados", {
     planificar: z.boolean(),
     ids: z.array(z.uuid()),
   }),
+});
+
+/** El equipo detuvo a Hugo mientras preparaba el paquete o redactaba los certificados del proyecto. */
+export const certificadosCancelados = eventType("certificados/cancelados", {
+  schema: z.object({ proyectoId: z.uuid() }),
 });
 
 export const revisionCertificadosSolicitada = eventType("certificados/revision-solicitada", {

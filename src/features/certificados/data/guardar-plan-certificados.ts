@@ -2,6 +2,7 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { planesCertificados, type FichaMaestra, type FuenteAnexo } from "@/db/schema";
+import { planEnCorrida } from "./corrida-sigue";
 import { registrarEnExpediente, type Archivo } from "./registrar-en-expediente";
 
 /**
@@ -14,11 +15,14 @@ export async function guardarPlanCertificados({
   proyectoId,
   anexo,
   archivo,
+  corrida,
   ...datos
 }: {
   proyectoId: string;
   anexo: FuenteAnexo | null;
   archivo: Archivo | null;
+  /** La corrida que lo preparó (ver `marcarPlanCertificados`): si la detuvieron, no se guarda. */
+  corrida?: Date;
   fichaMaestra: FichaMaestra;
   resumen: string;
   avisos: string[];
@@ -28,8 +32,8 @@ export async function guardarPlanCertificados({
 }) {
   return db.transaction(async (tx) => {
     const donde = eq(planesCertificados.proyectoId, proyectoId);
-    const [actual] = await tx.select({ anexoDocumentoId: planesCertificados.anexoDocumentoId }).from(planesCertificados).where(donde);
-    if (!actual) throw new Error(`El plan de certificados no está preparado para el proyecto ${proyectoId}`);
+    const [actual] = await tx.select({ anexoDocumentoId: planesCertificados.anexoDocumentoId }).from(planesCertificados).where(corrida ? planEnCorrida({ proyectoId, corrida }) : donde).for("update");
+    if (!actual) throw new Error(`El plan de certificados no está preparado para el proyecto ${proyectoId}, o se detuvo`);
 
     const registrado = archivo ? await registrarEnExpediente(tx, proyectoId, actual.anexoDocumentoId, archivo) : null;
     await tx

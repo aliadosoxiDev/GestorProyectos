@@ -4,9 +4,12 @@ import { db } from "@/db";
 import { documentos, formatosLlenados, versionesDocumento } from "@/db/schema";
 import { crearIdeacion } from "@/features/ideacion/data/crear-ideacion";
 import { crearProyecto, crearUsuario } from "@test/db/fixtures";
+import { detenerFormatosDe } from "./detener-formatos";
 import { encolarFormato } from "./encolar-formato";
+import { formatoSigue } from "./formato-sigue";
 import { guardarFormatoLlenado } from "./guardar-formato-llenado";
 import { marcarFormatoFallido } from "./marcar-formato-fallido";
+import { marcarFormatoLlenando } from "./marcar-formato-llenando";
 import { prepararFormatos } from "./preparar-formatos";
 
 const FORMATO = "plantilla-requerimientos-mga";
@@ -98,9 +101,13 @@ describe("formatos llenados contra Postgres", () => {
   });
 
   it("marca el fallo sin quitar el documento que ya había", async () => {
-    const { proyecto } = await preparar();
+    const { proyecto, preparar: prepararOtraVez } = await preparar();
     const { documentoId } = await guardarFormatoLlenado(lleno(proyecto.id, `${proyecto.id}/uno.xlsx`));
 
+    // Una corrida que llega tarde no daña el que ya quedó listo.
+    await marcarFormatoFallido({ proyectoId: proyecto.id, formato: FORMATO, error: "Sin red" });
+    expect((await db.select().from(formatosLlenados).where(eq(formatosLlenados.proyectoId, proyecto.id)))[0].estado).toBe("listo");
+    await prepararOtraVez();
     await marcarFormatoFallido({ proyectoId: proyecto.id, formato: FORMATO, error: "Sin red" });
 
     const [fila] = await db.select().from(formatosLlenados).where(eq(formatosLlenados.proyectoId, proyecto.id));
@@ -126,5 +133,23 @@ describe("formatos llenados contra Postgres", () => {
     expect(porFormato.get(FORMATO)).toMatchObject({ estado: "pendiente", error: null, finalizadoEn: null, documentoId: docFallido.documentoId });
     expect(porFormato.get(otro)).toMatchObject({ estado: "listo", documentoId: docOtro.documentoId });
     expect(porFormato.get("certificado-alcalde")).toMatchObject({ estado: "pendiente", documentoId: null });
+  });
+
+  it("detener conserva los listos, y la corrida detenida no guarda ni toca la siguiente", async () => {
+    const { proyecto, preparar: prepararOtraVez } = await preparar();
+    const de = { proyectoId: proyecto.id, formato: FORMATO };
+    const vieja = (await marcarFormatoLlenando(de))!;
+    expect(await formatoSigue({ ...de, corrida: vieja })).toBe(true);
+    expect(await detenerFormatosDe(proyecto.id)).toBe(true);
+    expect(await formatoSigue({ ...de, corrida: vieja })).toBe(false);
+    expect(await marcarFormatoLlenando(de)).toBeNull();
+
+    await prepararOtraVez();
+    await new Promise((r) => setTimeout(r, 5));
+    const nueva = (await marcarFormatoLlenando(de))!;
+    await expect(guardarFormatoLlenado({ ...lleno(proyecto.id, `${proyecto.id}/tarde.xlsx`), corrida: vieja })).rejects.toThrow("se detuvo");
+    expect(await formatoSigue({ ...de, corrida: nueva })).toBe(true);
+    await guardarFormatoLlenado({ ...lleno(proyecto.id, `${proyecto.id}/nueva.xlsx`), corrida: nueva });
+    expect(await detenerFormatosDe(proyecto.id)).toBe(false);
   });
 });

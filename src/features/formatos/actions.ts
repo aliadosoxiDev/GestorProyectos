@@ -5,8 +5,10 @@ import { z } from "zod";
 import { obtenerIdeaAprobada } from "@/features/ideacion/data/obtener-idea-aprobada";
 import { revisionIdeaSchema } from "@/features/ideacion/schemas";
 import { inngest } from "@/inngest/client";
-import { formatosSolicitados } from "@/inngest/events";
+import { formatosCancelados, formatosSolicitados } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
+import { YA_NO_CORRE } from "@/lib/detencion";
+import { detenerFormatosDe } from "./data/detener-formatos";
 import { encolarFormato } from "./data/encolar-formato";
 import { listarFormatos } from "./data/listar-formatos";
 import { obtenerInsumosFormatos } from "./data/obtener-insumos-formatos";
@@ -46,6 +48,21 @@ export async function llenarFormatos(proyectoId: string) {
   await prepararFormatosIdea({ proyectoId: id, ideacionId: idea.id });
   await inngest.send(formatosSolicitados.create({ proyectoId: id, ideacionId: idea.id }));
   refresh();
+}
+
+/** Detiene los formatos en cola o llenándose. Los que ya quedaron listos siguen en el expediente. */
+export async function detenerFormatos(proyectoId: string) {
+  await requireUser();
+  const id = z.uuid().parse(proyectoId);
+  const detenidos = await detenerFormatosDe(id);
+  if (detenidos) {
+    // Si no se puede avisar, la corrida se detiene sola al ver que los formatos ya no están en proceso.
+    await inngest
+      .send(formatosCancelados.create({ proyectoId: id }))
+      .catch((err: unknown) => console.warn("formatos: no se pudo avisar a Inngest que se cancelaron:", err));
+  }
+  refresh();
+  return detenidos ? undefined : { error: YA_NO_CORRE };
 }
 
 const formatoIndividualSchema = z.object({

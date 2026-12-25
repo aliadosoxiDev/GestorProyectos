@@ -1,6 +1,7 @@
 import { NonRetriableError } from "inngest";
 import { FORMATOS, type IdFormato } from "@/features/formatos/domain/catalogo";
 import { encolarFormato } from "@/features/formatos/data/encolar-formato";
+import { formatoSigue } from "@/features/formatos/data/formato-sigue";
 import { marcarFormatoFallido } from "@/features/formatos/data/marcar-formato-fallido";
 import { marcarFormatoLlenando } from "@/features/formatos/data/marcar-formato-llenando";
 import { obtenerInsumosFormatos } from "@/features/formatos/data/obtener-insumos-formatos";
@@ -9,7 +10,8 @@ import { prepararFormatosIdea } from "@/features/formatos/server/preparar-format
 import { obtenerIdeaAprobada } from "@/features/ideacion/data/obtener-idea-aprobada";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
-import { documentoRegistrado, formatosSolicitados } from "../events";
+import { conDetencion } from "../con-detencion";
+import { documentoRegistrado, formatosCancelados, formatosSolicitados } from "../events";
 
 /**
  * Llena los formatos de la ART que le tocan al proyecto en la etapa en que va
@@ -25,6 +27,7 @@ export const llenarFormatosFn = inngest.createFunction(
   {
     id: "llenar-formatos",
     triggers: [formatosSolicitados],
+    cancelOn: [{ event: formatosCancelados, match: "data.proyectoId" }],
     retries: 2,
     concurrency: { key: "event.data.proyectoId", limit: 1 },
   },
@@ -56,10 +59,14 @@ export const llenarFormatosFn = inngest.createFunction(
       ids.map((id) =>
         step
           .run(`llenar-${id}`, async () => {
-            await marcarFormatoLlenando({ proyectoId, formato: id });
+            const corrida = await marcarFormatoLlenando({ proyectoId, formato: id });
+            if (!corrida) throw new NonRetriableError(`El llenado de ${id} se detuvo`);
             const { proyecto, perfil, investigacion } = await insumos(ideacionId);
             try {
-              return await llenarFormato({ proyecto, perfil, investigacion, formato: FORMATOS[id as IdFormato] });
+              return await conDetencion(
+                () => formatoSigue({ proyectoId, formato: id, corrida }),
+                (abortSignal) => llenarFormato({ proyecto, perfil, investigacion, formato: FORMATOS[id as IdFormato], corrida, abortSignal }),
+              );
             } finally {
               await flushTelemetria();
             }

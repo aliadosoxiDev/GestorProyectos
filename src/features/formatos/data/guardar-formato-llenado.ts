@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, isNull, max } from "drizzle-orm";
 import { db } from "@/db";
 import { documentos, formatosLlenados, versionesDocumento } from "@/db/schema";
+import { enCorrida } from "./formato-sigue";
 
 type FormatoLleno = {
   proyectoId: string;
@@ -12,6 +13,8 @@ type FormatoLleno = {
   modelo: string;
   tokensEntrada: number;
   tokensSalida: number;
+  /** La corrida que lo llenó (ver `marcarFormatoLlenando`): si la detuvieron, no se guarda. */
+  corrida?: Date;
 };
 
 /**
@@ -21,11 +24,11 @@ type FormatoLleno = {
  * reemplazar un documento a mano. Si alguien lo quitó, crea uno nuevo.
  * Devuelve el documento y la versión creada.
  */
-export async function guardarFormatoLlenado({ proyectoId, formato, documento, ...datos }: FormatoLleno) {
+export async function guardarFormatoLlenado({ proyectoId, formato, documento, corrida, ...datos }: FormatoLleno) {
   return db.transaction(async (tx) => {
     const donde = and(eq(formatosLlenados.proyectoId, proyectoId), eq(formatosLlenados.formato, formato));
-    const [actual] = await tx.select({ documentoId: formatosLlenados.documentoId }).from(formatosLlenados).where(donde);
-    if (!actual) throw new Error(`El formato ${formato} no está preparado para el proyecto ${proyectoId}`);
+    const [actual] = await tx.select({ documentoId: formatosLlenados.documentoId }).from(formatosLlenados).where(corrida ? enCorrida({ proyectoId, formato, corrida }) : donde).for("update");
+    if (!actual) throw new Error(`El formato ${formato} no está preparado para el proyecto ${proyectoId}, o se detuvo`);
 
     const { nombre, ...archivo } = documento;
     const [vigente] = actual.documentoId

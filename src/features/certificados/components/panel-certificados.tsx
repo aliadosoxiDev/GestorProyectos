@@ -19,10 +19,13 @@ import {
 } from "lucide-react";
 import { AutoRefresco } from "@/components/estado/auto-refresco";
 import { IconoDocumento } from "@/components/documentos/icono-documento";
+import { BotonDetener } from "@/components/hugo/boton-detener";
 import { CLASE_TARJETA_HUGO, HaloHugo, MarcaHugo } from "@/components/hugo/hugo-identidad";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { ThoughtLine } from "@/components/ui/thought-line";
+import { DETENIDO_POR_EL_EQUIPO } from "@/lib/detencion";
 import { cn } from "@/lib/utils";
+import { detenerCertificados } from "../actions";
 import type { CertificadoListado, PaqueteCertificados } from "../data/listar-certificados";
 import { firmaCertificado, nombreCertificado, tipoCertificado, type TipoCertificado } from "../domain/catalogo";
 import { paqueteEnProceso, revisionReciente } from "../domain/estados";
@@ -145,10 +148,13 @@ export function PanelCertificados({
           </div>
 
           {activo ? (
-            <span className="inline-flex shrink-0 items-center gap-1.5 tabular-nums text-xs font-medium text-slate-600 dark:text-slate-300">
-              <Loader2 size={13} className="animate-spin text-blue-600 dark:text-blue-400" />
-              {planificando ? "Preparando el paquete" : `${terminados} de ${activos.length} procesados`}
-            </span>
+            <div className="flex flex-wrap items-center justify-end gap-3">
+              <span className="inline-flex shrink-0 items-center gap-1.5 tabular-nums text-xs font-medium text-slate-600 dark:text-slate-300">
+                <Loader2 size={13} className="animate-spin text-blue-600 dark:text-blue-400" />
+                {planificando ? "Preparando el paquete" : `${terminados} de ${activos.length} procesados`}
+              </span>
+              <BotonDetener detener={detenerCertificados.bind(null, proyectoId)} />
+            </div>
           ) : (
             <div className="flex flex-wrap items-center justify-end gap-2">
               {listos > 0 && (
@@ -586,6 +592,14 @@ function Estado({ certificado: c }: { certificado: CertificadoListado | null }) 
         </span>
       );
     case "fallido":
+      if (c.error === DETENIDO_POR_EL_EQUIPO) {
+        return (
+          <span className={cn(pill, "bg-slate-100 text-slate-600 dark:bg-white/8 dark:text-slate-300")}>
+            <CircleDashed size={11} className="shrink-0" />
+            {c.error}
+          </span>
+        );
+      }
       return (
         <span className={cn(pill, "bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300")}>
           <AlertCircle size={11} className="shrink-0" />

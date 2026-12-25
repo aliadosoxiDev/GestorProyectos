@@ -21,7 +21,7 @@ export function estadoPasoPresupuesto(
   proyecto: { opcion: OpcionVinculacion | null; fase: FaseProyecto | null },
 ): EstadoPasoPresupuesto {
   if (fila?.estado === "armando") return { estado: "actual", detalle: "Hugo lo está armando" };
-  if (fila?.estado === "fallido") return { estado: "alerta", detalle: "Falló, vuelve a armarlo" };
+  if (fila?.estado === "fallido") return { estado: "alerta", detalle: "No terminó, vuelve a armarlo" };
   if (!fila?.presupuesto) return { estado: "actual", detalle: "Listo para armar" };
 
   const total = calcularPresupuesto(fila.presupuesto).total;

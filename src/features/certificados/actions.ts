@@ -5,10 +5,12 @@ import { z } from "zod";
 import { MODALIDADES } from "@/features/catalogos/modalidades";
 import { guardarModalidad } from "./data/guardar-modalidad";
 import { inngest } from "@/inngest/client";
-import { certificadosSolicitados, revisionCertificadosSolicitada } from "@/inngest/events";
+import { certificadosCancelados, certificadosSolicitados, revisionCertificadosSolicitada } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
+import { YA_NO_CORRE } from "@/lib/detencion";
 import { agregarCertificado as agregarAlPaquete } from "./data/agregar-certificado";
 import { descartarCertificado } from "./data/descartar-certificado";
+import { detenerPaquete } from "./data/detener-paquete";
 import { encolarCertificado } from "./data/encolar-certificado";
 import { listarCertificados } from "./data/listar-certificados";
 import { obtenerProyectoCertificados } from "./data/obtener-proyecto-certificados";
@@ -71,6 +73,21 @@ export async function confirmarCertificados(input: Aprobacion) {
   const ids = await aprobarPlan(proyectoId, plan.updatedAt, fichaMaestra, filas);
   await inngest.send(certificadosSolicitados.create({ proyectoId, planificar: false, ids: ids.map(f => f.id) }));
   refresh();
+}
+
+/** Detiene a Hugo mientras prepara el paquete o redacta. Los documentos que ya quedaron listos no cambian. */
+export async function detenerCertificados(proyectoId: string) {
+  await requireUser();
+  const id = z.uuid().parse(proyectoId);
+  const detenido = await detenerPaquete(id);
+  if (detenido) {
+    // Si no se puede avisar, la corrida se detiene sola al ver que los documentos ya no están en proceso.
+    await inngest
+      .send(certificadosCancelados.create({ proyectoId: id }))
+      .catch((err: unknown) => console.warn("certificados: no se pudo avisar a Inngest que se cancelaron:", err));
+  }
+  refresh();
+  return detenido ? undefined : { error: YA_NO_CORRE };
 }
 
 async function paqueteEditable(proyectoId: string) {

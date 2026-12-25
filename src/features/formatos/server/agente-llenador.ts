@@ -73,6 +73,7 @@ export async function llenarConIdea({
   presupuesto = null,
   formato,
   contenido,
+  abortSignal,
 }: {
   proyecto: Proyecto;
   perfil: PerfilIdea;
@@ -81,6 +82,7 @@ export async function llenarConIdea({
   presupuesto?: string | null;
   formato: Formato;
   contenido: string;
+  abortSignal?: AbortSignal;
 }) {
   const presentacion =
     formato.archivo === "xlsx"
@@ -105,6 +107,7 @@ export async function llenarConIdea({
           },
         ],
         maxOutputTokens: MAX_SALIDA[formato.archivo],
+        abortSignal,
         ...muestreoDeterminista(),
         // `reasoning` llega a DeepInfra y al worker local como `reasoning_effort`, y en
         // DeepSeek el razonamiento cuenta dentro de `maxOutputTokens`. En Claude manda el

@@ -46,7 +46,15 @@ export type PlanDeHugo = SalidaPlan & { anexo: FuenteAnexo | null; modelo: strin
  * las herramientas del Excel y propone los documentos que dependen del
  * expediente (secretaría del sector, alcaldes, plan de vida, cotizaciones).
  */
-export async function planificarConHugo({ insumos, leerLibro }: { insumos: InsumosCertificados; leerLibro: ReturnType<typeof lectorDeLibros> }): Promise<PlanDeHugo> {
+export async function planificarConHugo({
+  insumos,
+  leerLibro,
+  abortSignal,
+}: {
+  insumos: InsumosCertificados;
+  leerLibro: ReturnType<typeof lectorDeLibros>;
+  abortSignal?: AbortSignal;
+}): Promise<PlanDeHugo> {
   const { proyecto, documentos } = insumos;
   const anexo = herramientasAnexo(leerLibro);
   const herramientas: ToolSet = {
@@ -73,6 +81,7 @@ export async function planificarConHugo({ insumos, leerLibro }: { insumos: Insum
         tools: herramientas,
         stopWhen: isStepCount(MAX_PASOS),
         maxOutputTokens: 12_000,
+        abortSignal,
         providerOptions: opcionesAnthropic({ effort: "medium" }),
         telemetry: { functionId: "planificar-certificados-lectura" },
       });
@@ -96,6 +105,7 @@ export async function planificarConHugo({ insumos, leerLibro }: { insumos: Insum
       toolChoice: "none",
       output: Output.object({ schema: planCertificadosSchema }),
       maxOutputTokens: 6_000,
+      abortSignal,
       providerOptions: opcionesAnthropic({ effort: "low" }),
       telemetry: { functionId: "planificar-certificados" },
     });

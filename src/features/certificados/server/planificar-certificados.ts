@@ -38,10 +38,10 @@ const nombreAnexo = (titulo: string) => `${titulo.replace(/[\\/:*?"<>|]+/g, " ")
  * expediente, y suma al paquete los documentos que propone. Devuelve las
  * versiones creadas para extraer su texto.
  */
-export async function planificarCertificados(insumos: InsumosCertificados) {
+export async function planificarCertificados(insumos: InsumosCertificados, { corrida, abortSignal }: { corrida: Date; abortSignal?: AbortSignal }) {
   const { proyecto, documentos, plan } = insumos;
   const leerLibro = lectorDeLibros(documentos);
-  const hugo = await planificarConHugo({ insumos, leerLibro });
+  const hugo = await planificarConHugo({ insumos, leerLibro, abortSignal });
 
   const avisos: string[] = [];
   const departamental = esDepartamental(proyecto);
@@ -93,6 +93,7 @@ export async function planificarCertificados(insumos: InsumosCertificados) {
   ficha.fichaMaestra.huellaInterna = insumos.huellaInterna;
   ficha.fichaMaestra.seleccion = { propuestas };
   return guardarPlanCertificados({
+    corrida,
     fichaMaestra: ficha.fichaMaestra,
     proyectoId: proyecto.id,
     anexo: archivo ? hugo.anexo : null,

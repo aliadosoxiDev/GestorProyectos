@@ -111,7 +111,7 @@ function textoPresupuestoFase({ proyecto, presupuesto, idea }: ContextoFase): st
   const cabecera = "=== PRESUPUESTO Y CRONOGRAMA ===";
   if (!fila) return `${cabecera}\nNadie los ha armado todavía.`;
   const estado =
-    fila.estado === "armando" ? "Hugo los está armando ahora." : fila.estado === "fallido" ? `El último armado falló: ${fila.error ?? "sin detalle"}.` : "";
+    fila.estado === "armando" ? "Hugo los está armando ahora." : fila.estado === "fallido" ? `El último armado no terminó: ${fila.error ?? "sin detalle"}.` : "";
   if (!fila.presupuesto) return [cabecera, estado || "Nadie los ha armado todavía."].join("\n");
   return [
     cabecera,

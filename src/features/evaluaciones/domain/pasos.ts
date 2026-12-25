@@ -116,7 +116,7 @@ export function pasosDelProyecto(entrada: Entrada): [Paso, Paso, Paso] {
       : evaluacionEnProceso(evaluacion.estado)
         ? { estado: "actual", detalle: "En proceso" }
         : evaluacion.estado === "fallida"
-          ? { estado: "alerta", detalle: "Falló, vuelve a ejecutarla" }
+          ? { estado: "alerta", detalle: "No terminó, vuelve a ejecutarla" }
           : evaluacionDesactualizada(entrada)
             ? { estado: "alerta", detalle: "El expediente cambió" }
             : {

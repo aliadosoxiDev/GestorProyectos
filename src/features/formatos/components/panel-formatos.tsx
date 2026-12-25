@@ -1,11 +1,14 @@
 import { AlertCircle, CheckCircle2, ChevronDown, CircleDashed, Clock, Download, Loader2, PencilLine } from "lucide-react";
 import { AutoRefresco } from "@/components/estado/auto-refresco";
+import { BotonDetener } from "@/components/hugo/boton-detener";
 import { CLASE_TARJETA_HUGO, HaloHugo, MarcaHugo } from "@/components/hugo/hugo-identidad";
 import { IconoDocumento } from "@/components/documentos/icono-documento";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import type { FormatoLlenado } from "@/db/schema";
+import { DETENIDO_POR_EL_EQUIPO } from "@/lib/detencion";
 import { cn } from "@/lib/utils";
+import { detenerFormatos } from "../actions";
 import { FORMATOS, ordenarFormatos, type IdFormato } from "../domain/catalogo";
 import { formatosEnProceso } from "../domain/estados";
 import { nombreFormato as nombreDe, type FormatoPorLlenar } from "../domain/vista";
@@ -103,6 +106,7 @@ export function PanelFormatos({
                 </span>
               )
             )}
+            {enProceso && <BotonDetener detener={detenerFormatos.bind(null, proyectoId)} />}
             {permitirLlenar && <LlenarFormatos proyectoId={proyectoId} />}
           </div>
         </div>
@@ -146,7 +150,7 @@ export function PanelFormatos({
                 : "En esta etapa no hay formatos por llenar."
               : listos === total
                 ? `${completos} ${completos === 1 ? "completo" : "completos"} y ${borradores} ${borradores === 1 ? "borrador" : "borradores"} con datos por conseguir. Están en el expediente.`
-                : `${listos} de ${total} formatos quedaron listos en el expediente. Puedes reintentar los que fallaron.`}
+                : `${listos} de ${total} formatos quedaron listos en el expediente. Puedes reintentar los que faltan.`}
           </p>
         )}
       </div>
@@ -168,7 +172,11 @@ export function PanelFormatos({
                 <CircleDashed size={14} className="mt-0.5 shrink-0 text-slate-400" />
                 <span className="min-w-0 flex-1">
                   <span className="font-medium">{d.nombre}.</span> {d.motivo}
-                  {d.error && <span className="block text-xs text-slate-500 dark:text-slate-400">El último intento falló. {d.error}</span>}
+                  {d.error && (
+                    <span className="block text-xs text-slate-500 dark:text-slate-400">
+                      {d.error === DETENIDO_POR_EL_EQUIPO ? d.error : `El último intento falló. ${d.error}`}
+                    </span>
+                  )}
                 </span>
                 {d.formato && !activo && <RehacerFormato proyectoId={proyectoId} formato={d.formato} modo="adelantar" />}
               </li>
@@ -254,6 +262,14 @@ function Estado({ formato }: { formato: FormatoConDocumento }) {
         </p>
       );
     case "fallido":
+      if (formato.error === DETENIDO_POR_EL_EQUIPO) {
+        return (
+          <p className={`${clase} text-slate-500 dark:text-slate-400`}>
+            <CircleDashed size={12} className="shrink-0" />
+            {formato.error}
+          </p>
+        );
+      }
       return (
         <p className={`${clase} text-red-700 dark:text-red-300`}>
           <AlertCircle size={12} className="shrink-0" />

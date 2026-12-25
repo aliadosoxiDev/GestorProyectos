@@ -74,7 +74,7 @@ export function estadoDocumento(f: { estado: EstadoFormulacion; updatedAt: Date 
   if (!f) return { estado: "actual", detalle: "Listo para redactar" };
   if (formulacionVencida(f, ahora)) return { estado: "alerta", detalle: "Sin avance, intenta de nuevo" };
   if (formulacionEnProceso(f.estado)) return { estado: "actual", detalle: "Hugo está trabajando en él" };
-  if (f.estado === "fallida") return { estado: "alerta", detalle: "Falló, vuelve a redactarlo" };
+  if (f.estado === "fallida") return { estado: "alerta", detalle: "No terminó, vuelve a redactarlo" };
   if (f.estado === "rechazada") return { estado: "alerta", detalle: "Ajustes solicitados" };
   if (f.estado === "aprobada") return { estado: "hecho", detalle: "Aprobado" };
   return { estado: "actual", detalle: "Espera tu revisión" };

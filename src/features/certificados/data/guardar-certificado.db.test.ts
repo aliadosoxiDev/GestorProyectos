@@ -12,13 +12,16 @@ import { crearDocumentoConVersion, crearProyecto } from "@test/db/fixtures";
 import { agregarCertificado } from "./agregar-certificado";
 import { archivosDelPaquete } from "./archivos-del-paquete";
 import { agregarPropuestos } from "./agregar-propuestos";
+import { certificadosSiguen, planSigue } from "./corrida-sigue";
 import { descartarCertificado } from "./descartar-certificado";
+import { detenerPaquete } from "./detener-paquete";
 import { encolarCertificado } from "./encolar-certificado";
 import { guardarCertificado } from "./guardar-certificado";
 import { guardarPlanCertificados } from "./guardar-plan-certificados";
 import { listarCertificados } from "./listar-certificados";
 import { listarPorRedactar } from "./listar-por-redactar";
 import { marcarCertificados } from "./marcar-certificados";
+import { marcarPlanCertificados } from "./marcar-plan-certificados";
 import { obtenerInsumosCertificados } from "./obtener-insumos-certificados";
 import { obtenerProyectoCertificados } from "./obtener-proyecto-certificados";
 import { prepararCertificados } from "./preparar-certificados";
@@ -191,6 +194,37 @@ describe("paquete de certificados contra Postgres", () => {
     expect(await obtenerProyectoCertificados(crypto.randomUUID())).toBeUndefined();
   });
 
+  it("detener conserva los listos, y la corrida detenida no guarda ni toca la siguiente", async () => {
+    const { id: proyectoId } = await crearProyecto({ estado: "expediente" });
+    await prepararCertificados({ proyectoId, fijos: FIJOS, indicaciones: null });
+    const filas = await listarPorRedactar(proyectoId);
+    const [listo, enCurso] = FIJOS.map((tipo) => filas.find((f) => f.tipo === tipo)!.id);
+    const estados = async () => new Map((await listarCertificados(proyectoId)).certificados.map((c) => [c.id, c.estado]));
+
+    const delPlan = (await marcarPlanCertificados({ proyectoId, estado: "redactando" }))!;
+    const vieja = (await marcarCertificados({ proyectoId, ids: [listo, enCurso], estado: "redactando" }))!;
+    await guardarCertificado({ ...redactado(proyectoId, listo, "listo"), corrida: vieja });
+    expect(await certificadosSiguen({ proyectoId, ids: [enCurso], corrida: vieja })).toBe(true);
+    expect(await planSigue({ proyectoId, corrida: delPlan })).toBe(true);
+
+    expect(await detenerPaquete(proyectoId)).toBe(true);
+    expect(await detenerPaquete(proyectoId)).toBe(false);
+    expect(await estados()).toEqual(new Map([[listo, "listo"], [enCurso, "fallido"]]));
+    expect(await planSigue({ proyectoId, corrida: delPlan })).toBe(false);
+    expect(await marcarPlanCertificados({ proyectoId, estado: "redactando" })).toBeNull();
+    await expect(guardarPlanCertificados({ ...plan(proyectoId, "tarde"), corrida: delPlan })).rejects.toThrow("se detuvo");
+    expect(await marcarCertificados({ proyectoId, ids: [enCurso], estado: "redactando" })).toBeNull();
+
+    await encolarCertificado({ proyectoId, id: enCurso });
+    await new Promise((r) => setTimeout(r, 5));
+    const nueva = (await marcarCertificados({ proyectoId, ids: [enCurso], estado: "redactando" }))!;
+    expect(await certificadosSiguen({ proyectoId, ids: [enCurso], corrida: vieja })).toBe(false);
+    await expect(guardarCertificado({ ...redactado(proyectoId, enCurso, "tarde"), corrida: vieja })).rejects.toThrow("se detuvo");
+    expect((await estados()).get(enCurso)).toBe("redactando");
+    await guardarCertificado({ ...redactado(proyectoId, enCurso, "nueva"), corrida: nueva });
+    expect((await estados()).get(enCurso)).toBe("listo");
+  });
+
   it("trae para el zip el Word actual de cada documento activo y el anexo, sin los quitados", async () => {
     const proyecto = await crearProyecto({ estado: "ideacion" });
     await prepararCertificados({ proyectoId: proyecto.id, fijos: FIJOS, indicaciones: null });
@@ -210,6 +244,7 @@ describe("paquete de certificados contra Postgres", () => {
     ]);
     expect(paquete?.anexo).toEqual({ nombre: `anexo-zip.xlsx`, storagePath: `${proyecto.id}/anexo-zip.xlsx` });
     expect(paquete?.bloqueos.length).toBeGreaterThan(0);
+    await encolarCertificado({ proyectoId: proyecto.id, id: id("afectacion") });
     await marcarCertificados({ proyectoId: proyecto.id, ids: [id("afectacion")], estado: "fallido" });
     expect((await archivosDelPaquete(proyecto.id))?.archivos.map(a => a.tipo)).toEqual(["alcalde"]);
     await guardarPlanCertificados({ ...plan(proyecto.id, "sin-anexo"), anexo: null, archivo: null });

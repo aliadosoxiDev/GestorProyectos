@@ -44,11 +44,15 @@ export async function llenarFormato({
   perfil,
   investigacion,
   formato,
+  corrida,
+  abortSignal,
 }: {
   proyecto: Proyecto;
   perfil: PerfilIdea;
   investigacion: string | null;
   formato: Formato;
+  corrida: Date;
+  abortSignal?: AbortSignal;
 }) {
   const bytes = await original(formato);
 
@@ -64,7 +68,7 @@ export async function llenarFormato({
         `La versión vigente del formato ${formato.nombre} no tiene las hojas ${faltan.join(", ")}: la ART pudo cambiar el formato. Revisa su configuración antes de llenarlo.`,
       );
     }
-    consumo = await llenarConIdea({ proyecto, perfil, investigacion, formato, contenido: textoCuadricula(bytes, formato.hojas) });
+    consumo = await llenarConIdea({ abortSignal, proyecto, perfil, investigacion, formato, contenido: textoCuadricula(bytes, formato.hojas) });
     if (consumo.resultado.archivo !== "xlsx") throw new Error("El llenador devolvió párrafos para un Excel");
     // En la plantilla MGA, lo que tiene el modelo va después y pisa lo del llenador: el modelo manda.
     // Se lee al terminar Hugo, porque el modelo se arma al aprobar la idea, a la vez que empieza el llenado.
@@ -86,7 +90,7 @@ export async function llenarFormato({
     const presupuesto = fila?.presupuesto
       ? textoPresupuesto({ presupuesto: fila.presupuesto, cronograma: fila.cronograma, opcion: proyecto.opcion, fase: proyecto.fase })
       : null;
-    consumo = await llenarConIdea({ proyecto, perfil, investigacion, presupuesto, formato, contenido: textoParrafos(await parrafosDocx(bytes)) });
+    consumo = await llenarConIdea({ abortSignal, proyecto, perfil, investigacion, presupuesto, formato, contenido: textoParrafos(await parrafosDocx(bytes)) });
     if (consumo.resultado.archivo !== "docx") throw new Error("El llenador devolvió celdas para un Word");
     const escrito = await escribirDocx(bytes, consumo.resultado.salida.parrafos);
     archivo = escrito.bytes;
@@ -103,6 +107,7 @@ export async function llenarFormato({
   const { documentoId, versionId } = await guardarFormatoLlenado({
     proyectoId: proyecto.id,
     formato: formato.id,
+    corrida,
     documento: { nombre, storagePath, mimeType, tamanoBytes: archivo.byteLength },
     pendientes: nota ? [nota, ...pendientes] : pendientes,
     llenados,

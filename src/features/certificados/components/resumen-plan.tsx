@@ -11,6 +11,7 @@ import {
   FileText,
   Sparkles,
 } from "lucide-react";
+import { DETENIDO_POR_EL_EQUIPO } from "@/lib/detencion";
 import { cn } from "@/lib/utils";
 import type { PlanListado } from "../data/listar-certificados";
 
@@ -61,7 +62,9 @@ export function ResumenPlan({
               </span>
             )}
           </div>
-          {plan.estado === "fallido" ? (
+          {plan.estado === "fallido" && plan.error === DETENIDO_POR_EL_EQUIPO ? (
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">El equipo detuvo la preparación del paquete. Vuelve a pedirla cuando quieras.</p>
+          ) : plan.estado === "fallido" ? (
             <p className="mt-1 flex items-start gap-1.5 text-xs text-rose-700 dark:text-rose-300">
               <AlertCircle size={13} className="mt-0.5 shrink-0" />
               <span className="min-w-0 break-words">

@@ -24,10 +24,10 @@ function pieDePagina(ficha: { dato: string; detalle: string }[], nombreProyecto:
 }
 
 /** Hugo lee una vez el expediente para todos los documentos de un tipo que se piden. */
-export async function leerTipoCertificado({ insumos, tipo }: { insumos: InsumosCertificados; tipo: TipoCertificado }) {
+export async function leerTipoCertificado({ insumos, tipo, abortSignal }: { insumos: InsumosCertificados; tipo: TipoCertificado; abortSignal?: AbortSignal }) {
   const otros = certificadosDelProyecto(insumos.proyecto).tipos.filter((t) => t.id !== tipo.id && !t.propuesto);
   const pedidos: Pedido[] = insumos.pedidos.map((p) => ({ ambito: p.ambito, motivo: p.motivo, indicaciones: p.indicaciones }));
-  return leerParaCertificado({ insumos, tipo, pedidos, otros, leerLibro: lectorDeLibros(insumos.documentos) });
+  return leerParaCertificado({ insumos, tipo, pedidos, otros, leerLibro: lectorDeLibros(insumos.documentos), abortSignal });
 }
 
 /**
@@ -74,11 +74,15 @@ export async function escribirYGuardarCertificado({
   tipo,
   id,
   lectura,
+  corrida,
+  abortSignal,
 }: {
   insumos: InsumosCertificados;
   tipo: TipoCertificado;
   id: string;
   lectura: LecturaCertificado;
+  corrida: Date;
+  abortSignal?: AbortSignal;
 }) {
   const { proyecto, documentos } = insumos;
   const pedido = insumos.pedidos.find((p) => p.id === id);
@@ -97,7 +101,7 @@ export async function escribirYGuardarCertificado({
     }, proyecto.municipios);
   };
 
-  let hugo = await escribirCertificado({ insumos, tipo, pedido, lectura, leerLibro });
+  let hugo = await escribirCertificado({ abortSignal, insumos, tipo, pedido, lectura, leerLibro });
   let contenido = await conTablasDe(hugo.certificado);
 
   // El control corre aquí, antes del Word: Hugo corrige una vez lo que falló y el código remata lo confirmado.
@@ -125,10 +129,11 @@ export async function escribirYGuardarCertificado({
     try {
       const anterior = { certificado: hugo.certificado, pendientes: hugo.pendientes, fuentes: hugo.fuentes };
       const datos = documento ? datosConfirmados(documento) : [];
-      const corregido = await escribirCertificado({ insumos, tipo, pedido, lectura, leerLibro, correccion: { anterior, errores, datos } });
+      const corregido = await escribirCertificado({ abortSignal, insumos, tipo, pedido, lectura, leerLibro, correccion: { anterior, errores, datos } });
       hugo = { ...corregido, usage: { entrada: hugo.usage.entrada + corregido.usage.entrada, salida: hugo.usage.salida + corregido.usage.salida } };
       contenido = await conTablasDe(corregido.certificado);
     } catch (err) {
+      abortSignal?.throwIfAborted();
       console.error("certificados: Hugo no pudo corregir el documento, se guarda la primera entrega:", err);
     }
   }
@@ -149,6 +154,7 @@ export async function escribirYGuardarCertificado({
   return guardarCertificado({
     proyectoId: proyecto.id,
     id,
+    corrida,
     documento: { nombre, storagePath, mimeType: DOCX_MIME, tamanoBytes: bytes.byteLength },
     contenido,
     pendientes,

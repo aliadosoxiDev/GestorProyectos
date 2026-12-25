@@ -82,7 +82,10 @@ esa sección no llena ningún certificado: `certificadosEnSeccionPropia` (en
    función `redactar-certificados-tipo` lee **una vez** por tipo (los doce alcaldes comparten la
    lectura) y escribe cada documento en un paso propio, a la vez, con la lectura en caché. Así cada
    paso cabe en el tiempo de la función y escribir doce cuesta poco más que escribir uno. Si un
-   documento agota sus reintentos queda `fallido` sin detener a los demás.
+   documento agota sus reintentos queda `fallido` sin detener a los demás. *Detener*
+   (`detenerCertificados`) cancela el plan y los documentos en cola o en curso, corta la llamada al
+   modelo y deja los listos. Cada corrida se reconoce por el momento en que marcó la fila
+   (`marcarCertificados`), así que una detenida no guarda sobre la siguiente.
 4. Al leer (`server/agente-certificador.ts`), Hugo busca en el expediente, lee tablas completas,
    consulta la biblioteca y, con tope de tres, internet. Toda tabla que sale de filas de un Excel la
    arma con `armarTabla` sobre el anexo o sobre otro libro del expediente: filtra, agrupa, cuenta y

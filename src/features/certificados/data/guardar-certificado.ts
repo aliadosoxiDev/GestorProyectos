@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { certificados, type CertificadoRedactado } from "@/db/schema";
+import { certificadosEnCorrida } from "./corrida-sigue";
 import { registrarEnExpediente, type Archivo } from "./registrar-en-expediente";
 
 /**
@@ -12,11 +13,14 @@ export async function guardarCertificado({
   proyectoId,
   id,
   documento,
+  corrida,
   ...datos
 }: {
   proyectoId: string;
   id: string;
   documento: Archivo;
+  /** La corrida que lo redactó (ver `marcarCertificados`): si la detuvieron, no se guarda. */
+  corrida?: Date;
   contenido: CertificadoRedactado;
   pendientes: string[];
   fuentes: string[];
@@ -26,8 +30,8 @@ export async function guardarCertificado({
 }) {
   return db.transaction(async (tx) => {
     const donde = and(eq(certificados.proyectoId, proyectoId), eq(certificados.id, id));
-    const [actual] = await tx.select({ documentoId: certificados.documentoId }).from(certificados).where(donde);
-    if (!actual) throw new Error(`El certificado ${id} no está preparado para el proyecto ${proyectoId}`);
+    const [actual] = await tx.select({ documentoId: certificados.documentoId }).from(certificados).where(corrida ? certificadosEnCorrida({ proyectoId, ids: [id], corrida }) : donde).for("update");
+    if (!actual) throw new Error(`El certificado ${id} no está preparado para el proyecto ${proyectoId}, o se detuvo`);
 
     const principal = await registrarEnExpediente(tx, proyectoId, actual.documentoId, documento);
     await tx

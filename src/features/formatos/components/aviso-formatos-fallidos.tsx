@@ -9,8 +9,8 @@ import { ArrowRight, TriangleAlert } from "lucide-react";
 export function AvisoFormatosFallidos({ fallidos, href }: { fallidos: number; href: string }) {
   const texto =
     fallidos === 1
-      ? "1 formato no se pudo llenar. Revísalo en Formatos"
-      : `${fallidos} formatos no se pudieron llenar. Revísalos en Formatos`;
+      ? "1 formato quedó sin llenar. Revísalo en Formatos"
+      : `${fallidos} formatos quedaron sin llenar. Revísalos en Formatos`;
 
   return (
     <Link

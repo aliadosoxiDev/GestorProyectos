@@ -67,7 +67,9 @@ de costos y certificado de precios unitarios.
    sigue en el expediente como cualquier archivo.
 2. La función de Inngest `llenar-formatos` (`inngest/functions/llenar-formatos.ts`) deja cada formato
    en pendiente y los llena a la vez, un paso por formato. Si uno agota sus reintentos queda
-   `fallido` sin detener a los demás.
+   `fallido` sin detener a los demás. *Detener* (`detenerFormatos`) cancela los que están en cola o
+   llenándose, corta la llamada al modelo y deja los listos. Los detenidos se reintentan uno a uno.
+   Si el proyecto avanza de etapa, entran otra vez con lo que falta.
 3. Por cada formato (`features/formatos/server/llenar-formato.ts`): descarga el original de la biblioteca
    (sincronizado de la ART o subido por el equipo), lo pasa a texto (las celdas de las hojas o los párrafos numerados), el
    agente llenador (`server/agente-llenador.ts`, con la guía de `server/guias.ts`) decide qué

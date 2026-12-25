@@ -1,4 +1,5 @@
 import { NonRetriableError } from "inngest";
+import { certificadosSiguen, planSigue } from "@/features/certificados/data/corrida-sigue";
 import { listarPorRedactar } from "@/features/certificados/data/listar-por-redactar";
 import { marcarCertificados } from "@/features/certificados/data/marcar-certificados";
 import { marcarPlanCertificados } from "@/features/certificados/data/marcar-plan-certificados";
@@ -11,7 +12,8 @@ import { escribirYGuardarCertificado, leerTipoCertificado } from "@/features/cer
 import { revisarPaquete } from "@/features/certificados/server/revisar-paquete";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
-import { certificadosSolicitados, certificadosTipoSolicitado, documentoRegistrado, revisionCertificadosSolicitada } from "../events";
+import { conDetencion } from "../con-detencion";
+import { certificadosCancelados, certificadosSolicitados, certificadosTipoSolicitado, documentoRegistrado, revisionCertificadosSolicitada } from "../events";
 
 const mensajeDe = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -26,6 +28,7 @@ export const redactarCertificadosFn = inngest.createFunction(
   {
     id: "redactar-certificados",
     triggers: [certificadosSolicitados],
+    cancelOn: [{ event: certificadosCancelados, match: "data.proyectoId" }],
     retries: 2,
     concurrency: { key: "event.data.proyectoId", limit: 1 },
   },
@@ -35,11 +38,15 @@ export const redactarCertificadosFn = inngest.createFunction(
     if (planificar) {
       const plan = await step
         .run("planificar", async () => {
-          await marcarPlanCertificados({ proyectoId, estado: "redactando" });
+          const corrida = await marcarPlanCertificados({ proyectoId, estado: "redactando" });
+          if (!corrida) throw new NonRetriableError("La preparación del paquete se detuvo");
           const insumos = await obtenerInsumosCertificados({ proyectoId });
           if (!insumos) throw new NonRetriableError(`El proyecto ${proyectoId} no existe`);
           try {
-            return await planificarCertificados(insumos);
+            return await conDetencion(
+              () => planSigue({ proyectoId, corrida }),
+              (abortSignal) => planificarCertificados(insumos, { corrida, abortSignal }),
+            );
           } finally {
             await flushTelemetria();
           }
@@ -79,6 +86,7 @@ export const redactarCertificadosTipoFn = inngest.createFunction(
   {
     id: "redactar-certificados-tipo",
     triggers: [certificadosTipoSolicitado],
+    cancelOn: [{ event: certificadosCancelados, match: "data.proyectoId" }],
     retries: 2,
     concurrency: { key: "event.data.proyectoId", limit: 3 },
   },
@@ -98,11 +106,19 @@ export const redactarCertificadosTipoFn = inngest.createFunction(
       return insumos;
     };
 
+    // Un paso aparte: el momento identifica la corrida en todos los que siguen.
+    const marca = await step.run("marcar-redactando", () => marcarCertificados({ proyectoId, ids, estado: "redactando" }));
+    if (!marca) return { proyectoId, listos: 0, fallidos: 0, detenidos: ids.length };
+    const corrida = new Date(marca);
+    /** Corta la llamada al modelo si el equipo detiene la redacción de estos documentos. */
+    const vigilada = <T>(deEstos: readonly string[], trabajo: (abortSignal: AbortSignal) => Promise<T>) =>
+      conDetencion(() => certificadosSiguen({ proyectoId, ids: deEstos, corrida }), trabajo);
+
     const lectura = await step
       .run("leer", async () => {
-        await marcarCertificados({ proyectoId, ids, estado: "redactando" });
         try {
-          return await leerTipoCertificado({ insumos: await insumosDe(), tipo });
+          const insumos = await insumosDe();
+          return await vigilada(ids, (abortSignal) => leerTipoCertificado({ insumos, tipo, abortSignal }));
         } finally {
           await flushTelemetria();
         }
@@ -119,7 +135,10 @@ export const redactarCertificadosTipoFn = inngest.createFunction(
           .run(`escribir-${id}`, async () => {
             try {
               // La lectura vuelve del paso como JSON: los mensajes del SDK son JSON, así que llegan iguales.
-              return await escribirYGuardarCertificado({ insumos: await insumosDe(), tipo, id, lectura: lectura as unknown as LecturaCertificado });
+              const insumos = await insumosDe();
+              return await vigilada([id], (abortSignal) =>
+                escribirYGuardarCertificado({ insumos, tipo, id, lectura: lectura as unknown as LecturaCertificado, corrida, abortSignal }),
+              );
             } finally {
               await flushTelemetria();
             }

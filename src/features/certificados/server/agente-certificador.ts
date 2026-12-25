@@ -135,12 +135,14 @@ export async function leerParaCertificado({
   pedidos,
   otros,
   leerLibro,
+  abortSignal,
 }: {
   insumos: InsumosCertificados;
   tipo: TipoCertificado;
   pedidos: readonly Pedido[];
   otros: readonly TipoCertificado[];
   leerLibro: Lector;
+  abortSignal?: AbortSignal;
 }): Promise<LecturaCertificado> {
   const { herramientas, tablas } = herramientasDe(insumos, leerLibro);
   return propagateAttributes({ traceName: "leer-certificado", sessionId: insumos.proyecto.id, tags: ["certificados", tipo.id] }, async () => {
@@ -159,6 +161,7 @@ export async function leerParaCertificado({
         tools: herramientas,
         stopWhen: isStepCount(MAX_PASOS),
         maxOutputTokens: 12_000,
+        abortSignal,
         providerOptions: opcionesAnthropic({ effort: "medium" }),
         telemetry: { functionId: "redactar-certificado-lectura" },
       });
@@ -197,6 +200,7 @@ export async function escribirCertificado({
   lectura,
   leerLibro,
   correccion,
+  abortSignal,
 }: {
   insumos: InsumosCertificados;
   tipo: TipoCertificado;
@@ -204,6 +208,7 @@ export async function escribirCertificado({
   lectura: LecturaCertificado;
   leerLibro: Lector;
   correccion?: Correccion;
+  abortSignal?: AbortSignal;
 }): Promise<CertificadoDeHugo> {
   const { herramientas } = herramientasDe(insumos, leerLibro);
   const mensajes = lectura.mensajes.map((m, i) => (i === lectura.mensajes.length - 1 ? ({ ...m, providerOptions: CACHE } as ModelMessage) : m));
@@ -225,6 +230,7 @@ export async function escribirCertificado({
       toolChoice: "none",
       output: Output.object({ schema: certificadoRedactadoSchema }),
       maxOutputTokens: 24_000,
+      abortSignal,
       providerOptions: opcionesAnthropic({ effort: "low" }),
       telemetry: { functionId: correccion ? "corregir-certificado" : "redactar-certificado" },
     });
