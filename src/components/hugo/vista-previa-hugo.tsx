@@ -21,6 +21,8 @@ export type ArchivoVistaPrevia = {
   formato: "pdf" | "docx" | "xlsx" | "xlsm";
 };
 
+const ETIQUETA_FORMATO: Record<ArchivoVistaPrevia["formato"], string> = { pdf: "PDF", docx: "Word", xlsx: "Excel", xlsm: "Excel" };
+
 const RUTA_HUGO = String.raw`api\/documentos-hugo\/(${CARPETA_ARCHIVO_HUGO})\/(${NOMBRE_ARCHIVO_HUGO})`;
 const PATRON_URL_HUGO = new RegExp(String.raw`(?:^|\/)${RUTA_HUGO}(?=[?#]|$)`, "i");
 const PATRON_ENLACES_HUGO = new RegExp(String.raw`\/${RUTA_HUGO}`, "gi");
@@ -227,7 +229,7 @@ export function PanelVistaPrevia({ archivo, onCerrar, className }: { archivo: Ar
             {archivo.nombre}
           </span>
           <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600 uppercase dark:bg-white/10 dark:text-slate-300">
-            {archivo.formato === "pdf" ? "PDF" : "Word"}
+            {ETIQUETA_FORMATO[archivo.formato]}
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-1">
