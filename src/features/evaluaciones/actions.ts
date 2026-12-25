@@ -3,7 +3,8 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
-import { evaluacionSinCambios, lanzarEvaluacion, motivoParaNoEvaluar } from "./server/lanzar-evaluacion";
+import { YA_NO_CORRE } from "@/lib/detencion";
+import { detenerEvaluacionDe, evaluacionSinCambios, lanzarEvaluacion, motivoParaNoEvaluar } from "./server/lanzar-evaluacion";
 import { revisarEvaluacionDe } from "./server/revisar-evaluacion";
 import { revisionSchema } from "./schemas";
 
@@ -34,6 +35,14 @@ export async function solicitarEvaluacion(
   await lanzarEvaluacion({ proyectoId: id, iniciadaPor: usuario.id });
   refresh();
   return { estado: "iniciada" };
+}
+
+/** Detiene la evaluación en curso: no guarda resultados y se puede volver a pedir enseguida. */
+export async function detenerEvaluacion(evaluacionId: string) {
+  await requireUser();
+  const detenida = await detenerEvaluacionDe(z.uuid().parse(evaluacionId));
+  refresh();
+  return detenida ? undefined : { error: YA_NO_CORRE };
 }
 
 export async function revisarEvaluacion(input: z.input<typeof revisionSchema>) {

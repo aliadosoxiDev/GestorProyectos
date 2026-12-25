@@ -104,6 +104,9 @@ export const estadoEvaluacion = pgEnum("estado_evaluacion", [
   "fallida",
 ]);
 
+/** Estados en los que el agente evaluador todavía trabaja. */
+export const ESTADOS_EVALUACION_EN_PROCESO = ["pendiente", "en_curso"] as const satisfies readonly (typeof estadoEvaluacion.enumValues)[number][];
+
 export const veredicto = pgEnum("veredicto", ["cumple", "parcial", "no_cumple", "no_aplica"]);
 
 /**

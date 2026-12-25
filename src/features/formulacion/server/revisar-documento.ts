@@ -37,10 +37,11 @@ export async function revisarDocumento(
   documento: DocumentoTecnico,
   ronda: number,
   grupos?: Parameters<typeof revisarPorConfirmar>[0],
+  abortSignal?: AbortSignal,
 ): Promise<{ validacion: ValidacionFormulacion; usage: Awaited<ReturnType<typeof validarDocumento>>["usage"]; omitidos: string[] }> {
   const resuelto = documentoConDatos(documento, datos.datos);
   const contexto = await contextoFormulacion(datos, { proporcionReferencia: PROPORCION_REFERENCIA });
-  const { validacion, usage } = await validarDocumento({ contexto, documento: resuelto, proyectoId: datos.proyecto.id, ronda });
+  const { validacion, usage } = await validarDocumento({ contexto, documento: resuelto, proyectoId: datos.proyecto.id, ronda, abortSignal });
   // El documento guardado conserva los vacíos juntos. Solo se sabe que faltan si no hay ninguno. Se cuenta
   // sobre lo que redactó el formulador: un dato que falta en el modelo lo marca su coherencia, no esto.
   const salidas = grupos ?? (documento.vacios.length ? {} : Object.fromEntries(GRUPOS.map((g) => [g.id, grupoDelDocumento(documento, g)])));

@@ -1,7 +1,8 @@
 import "server-only";
 import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
 import { inngest } from "@/inngest/client";
-import { formulacionSolicitada } from "@/inngest/events";
+import { formulacionCancelada, formulacionSolicitada } from "@/inngest/events";
+import { DETENIDO_POR_EL_EQUIPO } from "@/lib/detencion";
 import { crearFormulacion } from "../data/crear-formulacion";
 import { marcarFormulacionFallida } from "../data/marcar-formulacion-fallida";
 import { obtenerUltimaFormulacion } from "../data/obtener-ultima-formulacion";
@@ -22,6 +23,16 @@ export async function lanzarFormulacion(valores: { proyectoId: string; iniciadaP
     throw err;
   }
   return formulacion;
+}
+
+/** Detiene una formulación en proceso. Devuelve false si ya había terminado. */
+export async function detenerFormulacionDe(formulacionId: string): Promise<boolean> {
+  if (!(await marcarFormulacionFallida({ formulacionId, error: DETENIDO_POR_EL_EQUIPO }))) return false;
+  // Si no se puede avisar, la corrida se detiene sola al ver que ya no está en proceso.
+  await inngest
+    .send(formulacionCancelada.create({ formulacionId }))
+    .catch((err: unknown) => console.warn("formulación: no se pudo avisar a Inngest que se canceló:", err));
+  return true;
 }
 
 /**
@@ -76,5 +87,6 @@ export async function redactarDocumento({
     });
   }
 
-  return lanzarFormulacion({ proyectoId, iniciadaPor, indicaciones, basadaEn: ultima?.documento ? ultima.id : null });
+  // Una que se detuvo o falló no dejó documento: se parte del mismo del que ella partía, para no perder lo ya redactado.
+  return lanzarFormulacion({ proyectoId, iniciadaPor, indicaciones, basadaEn: ultima?.documento ? ultima.id : (ultima?.basadaEn ?? null) });
 }

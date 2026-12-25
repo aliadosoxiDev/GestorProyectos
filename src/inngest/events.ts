@@ -14,6 +14,11 @@ export const evaluacionSolicitada = eventType("evaluacion/solicitada", {
   }),
 });
 
+/** El equipo detuvo la evaluación en curso, o se dio por vencida. */
+export const evaluacionCancelada = eventType("evaluacion/cancelada", {
+  schema: z.object({ evaluacionId: z.uuid() }),
+});
+
 /** Un humano aprobó o rechazó el resultado de una evaluación. */
 export const evaluacionRevisada = eventType("evaluacion/revisada", {
   schema: z.object({
@@ -139,6 +144,11 @@ export const formulacionSolicitada = eventType("formulacion/solicitada", {
   }),
 });
 
+/** El equipo detuvo la redacción del documento técnico. */
+export const formulacionCancelada = eventType("formulacion/cancelada", {
+  schema: z.object({ formulacionId: z.uuid() }),
+});
+
 /**
  * Hugo cambió en su sitio un capítulo del documento técnico, el equipo deshizo el cambio o cambiaron
  * los datos que el documento muestra: hay que volver a validarlo y a armar el PDF.
@@ -200,7 +210,14 @@ export const certificadosTipoSolicitado = eventType("certificados/tipo-solicitad
 export const presupuestoSolicitado = eventType("presupuesto/solicitado", {
   schema: z.object({
     proyectoId: z.uuid(),
+    /** Cuándo se pidió (`armandoDesde`): distingue esta corrida de otra del mismo proyecto. Los eventos anteriores no la traen. */
+    corrida: z.iso.datetime().optional(),
   }),
+});
+
+/** El equipo detuvo a Hugo mientras armaba el presupuesto. */
+export const presupuestoCancelado = eventType("presupuesto/cancelado", {
+  schema: z.object({ proyectoId: z.uuid(), corrida: z.iso.datetime() }),
 });
 
 export const turnoGuardado = eventType("hilos/turno-guardado", {

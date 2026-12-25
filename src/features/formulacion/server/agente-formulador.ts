@@ -73,10 +73,11 @@ export type EntradaFormulador = {
   ronda: number;
   /** Qué cambió del planteamiento si este grupo se rehace por él (ver `cambiosDelHilo`). Va como etiqueta de la traza. */
   hilo?: readonly string[];
+  abortSignal?: AbortSignal;
 };
 
 export async function redactarGrupo(entrada: EntradaFormulador) {
-  const { contexto, grupo, proyectoId, indicaciones, planteamiento, anterior, correccion, ronda, hilo = [] } = entrada;
+  const { contexto, grupo, proyectoId, indicaciones, planteamiento, anterior, correccion, ronda, hilo = [], abortSignal } = entrada;
   const capitulos = CAPITULOS.filter((c) => (grupo.capitulos as readonly string[]).includes(c.id));
 
   const cierre: string[] = [`=== ESTRUCTURA DEL DOCUMENTO TÉCNICO ===\n${ESTRUCTURA}`];
@@ -124,6 +125,7 @@ export async function redactarGrupo(entrada: EntradaFormulador) {
         messages: [{ role: "user", content: [...contexto.partes, { type: "text", text: cierre.join("\n\n") }] }],
         output: Output.object({ schema: salidaFormuladorSchema }),
         maxOutputTokens: MAX_SALIDA,
+        abortSignal,
         providerOptions: opcionesAnthropic({ effort: "medium" }),
         telemetry: { functionId: "agente-formulador" },
       }).catch((err: unknown) => {

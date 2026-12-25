@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
 import { AlertTriangle, CalendarRange, Info, Loader2, ShieldAlert, Sparkles, Table2 } from "lucide-react";
 import type { EquipoCosteado, FaseProyecto, OpcionVinculacion, Presupuesto } from "@/db/schema";
+import { BotonDetener } from "@/components/hugo/boton-detener";
+import { DETENIDO_POR_EL_EQUIPO } from "@/lib/detencion";
 import { cn } from "@/lib/utils";
+import { detenerArmado } from "../actions";
 import { alertasPresupuesto, type AlertaPresupuesto } from "../domain/alertas";
 import { calcularPresupuesto, TARIFA_GMF, type EquipoCalculado, type PresupuestoCalculado } from "../domain/calculo";
 import { resumenCronograma } from "../domain/cronograma";
@@ -360,11 +363,24 @@ export function PanelPresupuesto({ proyecto, vista }: { proyecto: Proyecto; vist
   if (!presupuesto && !armando && fila?.estado !== "fallido") return <Vacio proyectoId={proyecto.id} />;
 
   const aviso = armando ? (
-    <p className="flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900 dark:border-blue-500/30 dark:bg-blue-950/40 dark:text-blue-200">
-      <Loader2 size={16} className="shrink-0 animate-spin" />
-      Hugo está leyendo el expediente, buscando precios y armando el cronograma. Puede tardar unos minutos.
-      {presupuesto && " Mientras tanto puedes seguir corrigiendo el anterior."}
-    </p>
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900 dark:border-blue-500/30 dark:bg-blue-950/40 dark:text-blue-200">
+      <p className="flex min-w-0 flex-1 basis-72 items-start gap-2">
+        <Loader2 size={16} className="mt-0.5 shrink-0 animate-spin" />
+        <span>
+          Hugo está leyendo el expediente, buscando precios y armando el cronograma. Puede tardar unos minutos.
+          {presupuesto && " Mientras tanto puedes seguir corrigiendo el anterior."}
+        </span>
+      </p>
+      <BotonDetener detener={detenerArmado.bind(null, proyecto.id)} />
+    </div>
+  ) : fila?.estado === "fallido" && fila.error === DETENIDO_POR_EL_EQUIPO ? (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 dark:border-white/10 dark:bg-[#121824] dark:text-slate-300">
+      <p className="flex items-start gap-2">
+        <Info size={16} className="mt-0.5 shrink-0" />
+        El equipo detuvo a Hugo antes de terminar.{presupuesto && " Lo que había antes sigue igual."}
+      </p>
+      <BotonArmarPresupuesto proyectoId={proyecto.id} rearmar={!!presupuesto} />
+    </div>
   ) : fila?.estado === "fallido" ? (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900 dark:border-rose-500/30 dark:bg-rose-950/40 dark:text-rose-200">
       <p className="flex items-start gap-2">

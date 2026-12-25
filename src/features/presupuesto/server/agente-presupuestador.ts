@@ -200,7 +200,7 @@ async function contextoPresupuesto(insumos: InsumosPresupuesto, preferencias: st
 /** Una llamada con salida estructurada sobre el contexto común. */
 async function llamar<T>(
   contexto: ContextoPresupuesto,
-  { pedido, schema, funcion, reasoning }: { pedido: string; schema: z.ZodType<T>; funcion: string; reasoning?: "medium" },
+  { pedido, schema, funcion, reasoning, abortSignal }: { pedido: string; schema: z.ZodType<T>; funcion: string; reasoning?: "medium"; abortSignal?: AbortSignal },
 ) {
   const resultado = await generateText({
     model: await modelo("presupuestador"),
@@ -210,6 +210,7 @@ async function llamar<T>(
     // Lo que razona también cuenta como salida: la matriz de riesgos llegó a gastar 27.000.
     // Más de 48.000 no alcanzan a salir en los 300 s de la función.
     maxOutputTokens: reasoning ? 48_000 : 32_000,
+    abortSignal,
     ...(reasoning && { reasoning }),
     providerOptions: opcionesAnthropic({ effort: "high" }),
     telemetry: { functionId: funcion },
@@ -226,7 +227,7 @@ async function llamar<T>(
 }
 
 /** Lee el expediente y la ficha y propone el presupuesto, sin los precios que hay que buscar. */
-export async function proponerPresupuesto(insumos: InsumosPresupuesto, preferencias = "") {
+export async function proponerPresupuesto(insumos: InsumosPresupuesto, preferencias = "", abortSignal?: AbortSignal) {
   const contexto = await contextoPresupuesto(insumos, preferencias);
   const idModelo = await nombreModelo("presupuestador");
   return propagateAttributes({ traceName: "armar-presupuesto", sessionId: insumos.proyecto.id, tags: ["presupuestador"] }, async () => {
@@ -234,6 +235,7 @@ export async function proponerPresupuesto(insumos: InsumosPresupuesto, preferenc
       pedido: [textoAnterior(insumos.anterior), "Arma el presupuesto del proyecto."].filter(Boolean).join("\n\n"),
       schema: propuestaPresupuestoSchema,
       funcion: "agente-presupuestador",
+      abortSignal,
     });
     return { propuesta: salida, modelo: idModelo, omitidos: contexto.omitidos, usage };
   });
@@ -256,13 +258,14 @@ function pedidoCronograma(presupuesto: Presupuesto, anterior: Cronograma | null)
 }
 
 /** Con el presupuesto ya armado, propone el cronograma sobre el mismo contexto. */
-export async function proponerCronograma(insumos: InsumosPresupuesto, presupuesto: Presupuesto, preferencias = "") {
+export async function proponerCronograma(insumos: InsumosPresupuesto, presupuesto: Presupuesto, preferencias = "", abortSignal?: AbortSignal) {
   const contexto = await contextoPresupuesto(insumos, preferencias);
   return propagateAttributes({ traceName: "armar-cronograma", sessionId: insumos.proyecto.id, tags: ["presupuestador"] }, async () => {
     const { salida, usage } = await llamar(contexto, {
       pedido: pedidoCronograma(presupuesto, insumos.cronogramaAnterior),
       schema: propuestaCronogramaSchema,
       funcion: "agente-cronograma",
+      abortSignal,
     });
     return { propuesta: salida, usage };
   });
@@ -301,7 +304,7 @@ Valora los 18 eventos y estima el costo eventual de las familias. Reglas del ane
 }
 
 /** Con el presupuesto y el cronograma ya armados, propone la matriz que sustenta el contingente. */
-export async function proponerRiesgos(insumos: InsumosPresupuesto, presupuesto: Presupuesto, cronograma: Cronograma, preferencias = "") {
+export async function proponerRiesgos(insumos: InsumosPresupuesto, presupuesto: Presupuesto, cronograma: Cronograma, preferencias = "", abortSignal?: AbortSignal) {
   const contexto = await contextoPresupuesto(insumos, preferencias);
   const bases = basesContingente(presupuesto);
   return propagateAttributes({ traceName: "valorar-riesgos", sessionId: insumos.proyecto.id, tags: ["presupuestador"] }, async () => {
@@ -309,6 +312,7 @@ export async function proponerRiesgos(insumos: InsumosPresupuesto, presupuesto: 
       pedido: pedidoRiesgos(presupuesto, cronograma, insumos.proyecto, bases),
       schema: propuestaRiesgosSchema,
       funcion: "agente-riesgos-contingente",
+      abortSignal,
       // DeepSeek no razona si no se le pide, y sin razonar dejaba la matriz vacía.
       reasoning: "medium",
     });

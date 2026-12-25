@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { type EvaluacionVersion, evaluaciones, evaluacionVersiones, proyectos, requisitos, resultadosRequisito, versionesDocumento } from "@/db/schema";
+import { ESTADOS_EVALUACION_EN_PROCESO, type EvaluacionVersion, evaluaciones, evaluacionVersiones, proyectos, requisitos, resultadosRequisito, versionesDocumento } from "@/db/schema";
 import type { ComprobacionRequisito, ResultadoComprobacion } from "@/db/schema";
 import { catalogoDe } from "@/features/catalogos/clasificacion";
 import type { ComprobacionConsolidada, SalidaConsolidada } from "../domain/consolidar";
@@ -41,6 +41,7 @@ function comprobacionesGuardadas(
  * Guarda el veredicto consolidado por requisito (con los votos de cada corrida),
  * las versiones de los documentos que leyó, y deja la evaluación esperando revisión.
  * Es idempotente: si el paso de Inngest se reintenta, reemplaza los resultados.
+ * Devuelve false, sin guardar nada, si la evaluación se detuvo o ya se revisó.
  */
 export async function guardarResultados({
   evaluacionId,
@@ -111,7 +112,14 @@ export async function guardarResultados({
       : [];
   });
 
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
+    // Bloquea la fila: quien la detenga a la vez espera, y encuentra la evaluación terminada.
+    const [vigente] = await tx
+      .select({ id: evaluaciones.id })
+      .from(evaluaciones)
+      .where(and(eq(evaluaciones.id, evaluacionId), inArray(evaluaciones.estado, [...ESTADOS_EVALUACION_EN_PROCESO, "esperando_revision"])))
+      .for("update");
+    if (!vigente) return false;
     await tx.delete(resultadosRequisito).where(eq(resultadosRequisito.evaluacionId, evaluacionId));
     if (filas.length > 0) await tx.insert(resultadosRequisito).values(filas);
     await tx.delete(evaluacionVersiones).where(eq(evaluacionVersiones.evaluacionId, evaluacionId));
@@ -156,5 +164,6 @@ export async function guardarResultados({
       })
       .where(eq(evaluaciones.id, evaluacionId));
     await tx.update(proyectos).set({ estado: "en_revision" }).where(eq(proyectos.id, proyectoId));
+    return true;
   });
 }

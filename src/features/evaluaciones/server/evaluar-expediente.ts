@@ -20,6 +20,7 @@ export async function evaluarExpediente({
   criterios,
   corrida,
   lectura,
+  abortSignal,
 }: {
   proyecto: EntradaEvaluador["proyecto"];
   requisitos: Requisito[];
@@ -29,11 +30,12 @@ export async function evaluarExpediente({
   /** Número de la corrida dentro de la evaluación (ver `consolidarCorridas`). */
   corrida?: number;
   lectura?: LecturaLotes;
+  abortSignal?: AbortSignal;
 }) {
   // Los libros grandes llegan compactados, igual que a la lectura por lotes.
   const { entradas, compactadas } = compactarEntradas(await entradasExpediente(documentos, descargarDocumento));
   const seleccion = lectura ? aplicarLotes(entradas, lectura) : entradas;
-  const resultado = await evaluarCompletitud({ proyecto, requisitos, documentos: seleccion, presupuesto, criterios }, { corrida });
+  const resultado = await evaluarCompletitud({ proyecto, requisitos, documentos: seleccion, presupuesto, criterios }, { corrida, abortSignal });
   if (resultado.finishReason !== "stop") {
     throw new Error(`El modelo terminó con finishReason=${resultado.finishReason}`);
   }

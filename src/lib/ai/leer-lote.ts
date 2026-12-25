@@ -17,7 +17,7 @@ const respuestaLote = z.object({
 
 /** La IA señala posiciones. Solo la aplicación puede reconstruir citas del texto original. */
 export async function seleccionarEvidencias({
-  lote, segmentos, catalogo, model, instructions, functionId, proyecto, esfuerzo,
+  lote, segmentos, catalogo, model, instructions, functionId, proyecto, esfuerzo, abortSignal,
 }: {
   lote: Segmento[];
   segmentos: { segmento: number; nombre: string; bloques: { bloque: number; texto: string }[] }[];
@@ -32,6 +32,7 @@ export async function seleccionarEvidencias({
    * de tokens que nadie lee por cada lote.
    */
   esfuerzo?: Esfuerzo;
+  abortSignal?: AbortSignal;
 }) {
   const { output, finishReason, totalUsage } = await generateText({
     model,
@@ -39,6 +40,7 @@ export async function seleccionarEvidencias({
     prompt: JSON.stringify({ proyecto, catalogo, segmentos }),
     output: Output.object({ schema: respuestaLote }),
     maxOutputTokens: 12_000,
+    abortSignal,
     ...(esfuerzo && { reasoning: esfuerzo, providerOptions: opcionesAnthropic({ effort: esfuerzo }) }),
     ...muestreoDeterminista(),
     telemetry: { functionId },

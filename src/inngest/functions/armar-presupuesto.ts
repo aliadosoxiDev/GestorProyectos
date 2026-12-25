@@ -8,7 +8,7 @@ import { conservarEstimados } from "@/features/presupuesto/domain/conservar-esti
 import { guardarPresupuesto } from "@/features/presupuesto/data/guardar-presupuesto";
 import { MINUTOS_PARA_ARMAR } from "@/features/presupuesto/domain/estado";
 import { hoyEnColombia } from "@/features/presupuesto/domain/fecha";
-import { marcarArmando } from "@/features/presupuesto/data/marcar-armando";
+import { armadoSigue } from "@/features/presupuesto/data/armado-sigue";
 import { marcarFallido } from "@/features/presupuesto/data/marcar-fallido";
 import { obtenerInsumosPresupuesto } from "@/features/presupuesto/data/obtener-insumos-presupuesto";
 import { obtenerPresupuesto } from "@/features/presupuesto/data/obtener-presupuesto";
@@ -31,7 +31,8 @@ import { ACUERDO_MARCO } from "@/lib/ai/herramientas/acuerdos-marco";
 import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
-import { datosProyectoCambiados, presupuestoSolicitado } from "../events";
+import { conDetencion } from "../con-detencion";
+import { datosProyectoCambiados, presupuestoCancelado, presupuestoSolicitado } from "../events";
 
 /** Veces que se vuelve a leer y a guardar si el equipo guardó mientras Hugo trabajaba. */
 const INTENTOS_GUARDADO = 3;
@@ -52,30 +53,33 @@ export const armarPresupuestoFn = inngest.createFunction(
   {
     id: "armar-presupuesto",
     triggers: [presupuestoSolicitado],
+    cancelOn: [{ event: presupuestoCancelado, match: "data.corrida" }],
     retries: 2,
     concurrency: { key: "event.data.proyectoId", limit: 1 },
     // Una corrida que pasa del tope se cancela, y la página la da por perdida (`features/presupuesto/domain/estado.ts`).
     timeouts: { finish: `${MINUTOS_PARA_ARMAR}m` },
     onFailure: async ({ event, error }) => {
-      const { proyectoId } = event.data.event.data as { proyectoId: string };
-      await marcarFallido({ proyectoId, error: error.message });
+      const { proyectoId, corrida } = event.data.event.data as { proyectoId: string; corrida?: string };
+      await marcarFallido({ proyectoId, corrida: corrida ? new Date(corrida) : undefined, error: error.message });
     },
   },
   async ({ event, step }) => {
     const { proyectoId } = event.data;
+    const corridaActual = event.data.corrida ? new Date(event.data.corrida) : undefined;
+    /** Corta la llamada al modelo si el equipo detiene esta corrida. */
+    const vigilada = <T>(trabajo: (abortSignal: AbortSignal) => Promise<T>) =>
+      conDetencion(() => armadoSigue({ proyectoId, corrida: corridaActual }), trabajo);
     const preferencias = await step.run("preferencias-proyecto", () => preferenciasProyecto(proyectoId));
     // Los criterios aprobados de la línea del proyecto: se fijan al empezar, como las preferencias.
     const criterios = await step.run("criterios-linea", () => criteriosParaProyecto(proyectoId));
     const indicaciones = [preferencias, criterios].filter(Boolean).join("\n\n");
-
-    await step.run("marcar-armando", () => marcarArmando(proyectoId));
 
     // La fecha sale del paso para que sea la misma si Inngest repite la función.
     const propuesto = await step.run("proponer-presupuesto", async () => {
       const insumos = await obtenerInsumosPresupuesto(proyectoId);
       if (!insumos) throw new NonRetriableError(`Proyecto ${proyectoId} no existe`);
       try {
-        const resultado = await proponerPresupuesto(insumos, indicaciones);
+        const resultado = await vigilada((abortSignal) => proponerPresupuesto(insumos, indicaciones, abortSignal));
         const fecha = hoyEnColombia();
         const presupuesto = reutilizarPreciosCalculados(
           insumos.anterior,
@@ -116,7 +120,7 @@ export const armarPresupuestoFn = inngest.createFunction(
       const insumos = await obtenerInsumosPresupuesto(proyectoId);
       if (!insumos) throw new NonRetriableError(`Proyecto ${proyectoId} no existe`);
       try {
-        const resultado = await proponerCronograma(insumos, propuesto.presupuesto, indicaciones);
+        const resultado = await vigilada((abortSignal) => proponerCronograma(insumos, propuesto.presupuesto, indicaciones, abortSignal));
         const cronograma = cronogramaDePropuesta(resultado.propuesta, {
           anterior: insumos.cronogramaAnterior,
           presupuesto: propuesto.presupuesto,
@@ -138,7 +142,7 @@ export const armarPresupuestoFn = inngest.createFunction(
           const insumos = await obtenerInsumosPresupuesto(proyectoId);
           if (!insumos) throw new NonRetriableError(`Proyecto ${proyectoId} no existe`);
           try {
-            return await buscarPrecios(insumos.proyecto, lote);
+            return await vigilada((abortSignal) => buscarPrecios(insumos.proyecto, lote, abortSignal));
           } finally {
             await flushTelemetria();
           }
@@ -190,7 +194,9 @@ export const armarPresupuestoFn = inngest.createFunction(
         if (insumos.proyecto.modalidad !== "oxi_reconstruccion") return null;
         try {
           const { cotizado, cronograma } = await conLoDelEquipo();
-          const { propuesta, bases, usage } = await proponerRiesgos(insumos, cotizado.presupuesto, cronograma, indicaciones);
+          const { propuesta, bases, usage } = await vigilada((abortSignal) =>
+            proponerRiesgos(insumos, cotizado.presupuesto, cronograma, indicaciones, abortSignal),
+          );
           const delExpediente = citaDelExpediente(insumos.documentos.map((d) => d.nombre));
           const matriz = matrizDePropuesta(propuesta, { bases, delExpediente });
           return { matriz, observaciones: observacionesDeRiesgos(propuesta, matriz), usage };
@@ -217,6 +223,7 @@ export const armarPresupuestoFn = inngest.createFunction(
       };
       // Si el equipo guardó mientras Hugo trabajaba, se vuelve a leer y se respeta su cambio.
       for (let intento = 0; intento < INTENTOS_GUARDADO; intento++) {
+        if (!(await armadoSigue({ proyectoId, corrida: corridaActual }))) throw new NonRetriableError("El armado del presupuesto se detuvo");
         const { actual, cronograma, cotizado } = await conLoDelEquipo();
         // Si la matriz falló, sigue la anterior con las cifras nuevas.
         const riesgos = valoracion ? (valoracion.matriz ?? actual?.presupuesto?.riesgos) : undefined;
@@ -227,6 +234,7 @@ export const armarPresupuestoFn = inngest.createFunction(
           cronograma,
           version: actual?.version ?? 0,
           editadoPor: null,
+          soloSiArma: { corrida: corridaActual },
           corrida: { ...corrida, observaciones: [...observaciones, ...cotizado.observaciones, ...(valoracion?.observaciones ?? [])] },
         });
         if (guardado.guardado) {

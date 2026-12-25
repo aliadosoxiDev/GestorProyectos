@@ -1,5 +1,7 @@
 import { NonRetriableError } from "inngest";
 import { consolidarCorridas, CORRIDAS_POR_EVALUACION } from "@/features/evaluaciones/domain/consolidar";
+import { avanzarEvaluacion } from "@/features/evaluaciones/data/avanzar-evaluacion";
+import { evaluacionSigue } from "@/features/evaluaciones/data/evaluacion-sigue";
 import { guardarResultados } from "@/features/evaluaciones/data/guardar-resultados";
 import { marcarEnCurso } from "@/features/evaluaciones/data/marcar-en-curso";
 import { marcarFallida } from "@/features/evaluaciones/data/marcar-fallida";
@@ -11,7 +13,8 @@ import { leerLote, planearLotes, verificarPlan } from "@/features/evaluaciones/s
 import { huellaEvaluacion } from "@/features/evaluaciones/server/huella";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
-import { evaluacionRevisada, evaluacionSolicitada, formatosSolicitados } from "../events";
+import { conDetencion } from "../con-detencion";
+import { evaluacionCancelada, evaluacionRevisada, evaluacionSolicitada, formatosSolicitados } from "../events";
 
 /** Lotes que se leen a la vez: los independientes no esperan uno tras otro, sin saturar al proveedor. */
 const LOTES_EN_PARALELO = 5;
@@ -36,24 +39,31 @@ export const evaluarCompletitudFn = inngest.createFunction(
   {
     id: "evaluar-completitud",
     triggers: [evaluacionSolicitada],
+    cancelOn: [{ event: evaluacionCancelada, match: "data.evaluacionId" }],
     retries: 2,
     // Una evaluación a la vez por proyecto.
     concurrency: { key: "event.data.proyectoId", limit: 1 },
     onFailure: async ({ event, error }) => {
-      const { evaluacionId, proyectoId } = event.data.event.data as {
-        evaluacionId: string;
-        proyectoId: string;
-      };
-      await marcarFallida({ evaluacionId, proyectoId, error: error.message });
+      const { evaluacionId } = event.data.event.data as { evaluacionId: string };
+      await marcarFallida({ evaluacionId, error: error.message });
     },
   },
   async ({ event, step }) => {
     const { evaluacionId, proyectoId } = event.data;
 
-    await step.run("marcar-en-curso", () => marcarEnCurso({ evaluacionId, proyectoId }));
+    const yaNoCorre = () => new NonRetriableError(`La evaluación ${evaluacionId} ya no está en proceso`);
+    /** Cada paso con IA deja constancia de que la corrida avanza y se corta si el equipo la detiene. */
+    const vigilada = async <T>(trabajo: (abortSignal: AbortSignal) => Promise<T>) => {
+      await avanzarEvaluacion(evaluacionId);
+      return conDetencion(() => evaluacionSigue(evaluacionId), trabajo);
+    };
+
+    await step.run("marcar-en-curso", async () => {
+      if (!(await marcarEnCurso({ evaluacionId, proyectoId }))) throw yaNoCorre();
+    });
 
     // Cada lote se lee una sola vez. Las tres corridas votan sobre las mismas evidencias.
-    const plan = await step.run("preparar-lotes", () => planearLotes(proyectoId));
+    const plan = await step.run("preparar-lotes", () => vigilada(() => planearLotes(proyectoId)));
     const lecturas: Awaited<ReturnType<typeof leerLote>>[] = [];
     if (plan) {
       for (let desde = 0; desde < plan.lotes.length; desde += LOTES_EN_PARALELO) {
@@ -61,7 +71,7 @@ export const evaluarCompletitudFn = inngest.createFunction(
         lecturas.push(...(await Promise.all(tanda.map((lote, i) =>
           step.run(`leer-lote-${desde + i}`, async () => {
             try {
-              return await leerLote(proyectoId, plan, lote);
+              return await vigilada((abortSignal) => leerLote(proyectoId, plan, lote, abortSignal));
             } catch (err) {
               throw sinReintento(err);
             } finally {
@@ -87,7 +97,7 @@ export const evaluarCompletitudFn = inngest.createFunction(
           if (insumos.documentos.length === 0) throw new NonRetriableError("El proyecto no tiene documentos");
 
           if (plan) await verificarPlan(insumos, plan);
-          const resultado = await evaluarExpediente({ ...insumos, corrida: numero, lectura });
+          const resultado = await vigilada((abortSignal) => evaluarExpediente({ ...insumos, corrida: numero, lectura, abortSignal }));
           // La huella y las versiones leídas salen de los mismos insumos que leyó la primera corrida.
           return {
             ...resultado,
@@ -110,8 +120,8 @@ export const evaluarCompletitudFn = inngest.createFunction(
     const corridas = [primera, ...resto];
 
     const consumos = [...lecturas, ...corridas].map((c) => c.usage);
-    await step.run("guardar-resultados", () =>
-      guardarResultados({
+    await step.run("guardar-resultados", async () => {
+      const guardados = await guardarResultados({
         evaluacionId,
         proyectoId,
         salida: consolidarCorridas(corridas.map((c) => c.salida), primera.preguntas),
@@ -126,8 +136,9 @@ export const evaluarCompletitudFn = inngest.createFunction(
           cacheLectura: suma(consumos, (c) => c.cacheLectura),
           cacheEscritura: suma(consumos, (c) => c.cacheEscritura),
         },
-      }),
-    );
+      });
+      if (!guardados) throw yaNoCorre();
+    });
 
     // Human-in-the-loop: el flujo se pausa (sin consumir cómputo) hasta que
     // alguien del equipo apruebe o rechace la evaluación.

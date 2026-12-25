@@ -30,11 +30,13 @@ export async function validarDocumento({
   documento,
   proyectoId,
   ronda,
+  abortSignal,
 }: {
   contexto: ContextoFormulacion;
   documento: DocumentoTecnico;
   proyectoId: string;
   ronda: number;
+  abortSignal?: AbortSignal;
 }) {
   return propagateAttributes(
     { traceName: "validar-documento-tecnico", sessionId: proyectoId, tags: ["validador", "formulacion", `ronda-${ronda}`] },
@@ -53,6 +55,7 @@ export async function validarDocumento({
         ],
         output: Output.object({ schema: salidaValidadorSchema }),
         maxOutputTokens: 12_000,
+        abortSignal,
         ...muestreoDeterminista(),
         providerOptions: opcionesAnthropic({ effort: "high" }),
         telemetry: { functionId: "agente-validador-documento" },

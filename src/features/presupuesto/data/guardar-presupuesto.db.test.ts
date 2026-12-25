@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Cronograma, Presupuesto } from "@/db/schema";
 import { crearProyecto, crearUsuario } from "@test/db/fixtures";
 import { guardarPresupuesto } from "./guardar-presupuesto";
-import { marcarArmando } from "./marcar-armando";
+import { armadoSigue } from "./armado-sigue";
 import { marcarFallido } from "./marcar-fallido";
 import { obtenerPresupuesto } from "./obtener-presupuesto";
 import { solicitarArmado } from "./solicitar-armado";
@@ -53,7 +53,7 @@ describe("presupuesto contra Postgres", () => {
 
   it("Hugo marca que está armando sin tocar la versión, guarda su corrida y deja el error si falla", async () => {
     const proyecto = await crearProyecto();
-    await marcarArmando(proyecto.id);
+    await solicitarArmado(proyecto.id);
     expect(await obtenerPresupuesto(proyecto.id)).toMatchObject({ estado: "armando", version: 0, presupuesto: null });
 
     const corrida = { modelo: "claude-sonnet-5-5", tokensEntrada: 100, tokensSalida: 20, observaciones: ["Sin cotizaciones"], documentosOmitidos: [] };
@@ -61,7 +61,7 @@ describe("presupuesto contra Postgres", () => {
     expect(await obtenerPresupuesto(proyecto.id)).toMatchObject({ estado: "listo", version: 1, ...corrida });
 
     // Volver a armar deja a la vista lo que había, y si falla también.
-    await marcarArmando(proyecto.id);
+    await solicitarArmado(proyecto.id);
     await marcarFallido({ proyectoId: proyecto.id, error: "Sin conexión" });
     expect(await obtenerPresupuesto(proyecto.id)).toMatchObject({
       estado: "fallido",
@@ -75,22 +75,22 @@ describe("presupuesto contra Postgres", () => {
     const proyecto = await crearProyecto();
     const paula = await crearUsuario();
     await guardarPresupuesto({ proyectoId: proyecto.id, presupuesto: presupuesto(0.05), cronograma, version: 0, editadoPor: null });
-    await marcarArmando(proyecto.id);
+    await solicitarArmado(proyecto.id);
     await guardarPresupuesto({ proyectoId: proyecto.id, presupuesto: presupuesto(0.08), cronograma, version: 1, editadoPor: paula });
     expect(await obtenerPresupuesto(proyecto.id)).toMatchObject({ estado: "armando", version: 2, editadoPor: paula });
   });
 
   it("pedir que lo arme lo deja armando de una vez, y un segundo pedido no entra", async () => {
     const proyecto = await crearProyecto();
-    expect(await solicitarArmado(proyecto.id)).toBe(true);
+    expect(await solicitarArmado(proyecto.id)).toBeInstanceOf(Date);
     expect(await obtenerPresupuesto(proyecto.id)).toMatchObject({ estado: "armando", version: 0, presupuesto: null });
-    expect(await solicitarArmado(proyecto.id)).toBe(false);
+    expect(await solicitarArmado(proyecto.id)).toBeNull();
 
     // Con una corrida terminada o fallida se puede volver a pedir, y conserva lo guardado.
     await guardarPresupuesto({ proyectoId: proyecto.id, presupuesto: presupuesto(0.05), cronograma, version: 0, editadoPor: null });
-    expect(await solicitarArmado(proyecto.id)).toBe(true);
+    expect(await solicitarArmado(proyecto.id)).toBeInstanceOf(Date);
     await marcarFallido({ proyectoId: proyecto.id, error: "Sin conexión" });
-    expect(await solicitarArmado(proyecto.id)).toBe(true);
+    expect(await solicitarArmado(proyecto.id)).toBeInstanceOf(Date);
     expect(await obtenerPresupuesto(proyecto.id)).toMatchObject({ estado: "armando", error: null, version: 1, presupuesto: { porcentajeContingente: 0.05 } });
   });
 
@@ -101,9 +101,28 @@ describe("presupuesto contra Postgres", () => {
       .update(presupuestos)
       .set({ armandoDesde: sql`now() - make_interval(mins => ${MINUTOS_ARMADO_VENCIDO + 1})` })
       .where(sql`${presupuestos.proyectoId} = ${proyecto.id}`);
-    expect(await solicitarArmado(proyecto.id)).toBe(true);
+    expect(await solicitarArmado(proyecto.id)).toBeInstanceOf(Date);
     const fila = await obtenerPresupuesto(proyecto.id);
     expect(Date.now() - fila!.armandoDesde!.getTime()).toBeLessThan(60_000);
+  });
+
+  it("una corrida detenida no guarda ni toca la que se pidió después", async () => {
+    const proyecto = await crearProyecto();
+    const vieja = (await solicitarArmado(proyecto.id))!;
+    expect(await armadoSigue({ proyectoId: proyecto.id, corrida: vieja })).toBe(true);
+    expect(await marcarFallido({ proyectoId: proyecto.id, error: "Detenido" })).toEqual({ corrida: vieja });
+    expect(await armadoSigue({ proyectoId: proyecto.id, corrida: vieja })).toBe(false);
+    expect(await marcarFallido({ proyectoId: proyecto.id, error: "Otra vez" })).toBeNull();
+
+    await new Promise((r) => setTimeout(r, 5));
+    const nueva = (await solicitarArmado(proyecto.id))!;
+    const guardar = (corrida: Date) =>
+      guardarPresupuesto({ proyectoId: proyecto.id, presupuesto: presupuesto(0.05), cronograma, version: 0, editadoPor: null, soloSiArma: { corrida } });
+    expect(await armadoSigue({ proyectoId: proyecto.id, corrida: vieja })).toBe(false);
+    expect(await marcarFallido({ proyectoId: proyecto.id, corrida: vieja, error: "Tarde" })).toBeNull();
+    expect((await guardar(vieja)).guardado).toBe(false);
+    expect(await obtenerPresupuesto(proyecto.id)).toMatchObject({ estado: "armando", error: null, version: 0 });
+    expect((await guardar(nueva)).guardado).toBe(true);
   });
 
   it("dos primeros guardados a la vez: solo entra uno", async () => {

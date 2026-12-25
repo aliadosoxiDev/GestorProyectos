@@ -75,7 +75,7 @@ export type PreciosBuscados = {
  * proveedor activo no busca en internet: los precios quedan pendientes para
  * el equipo.
  */
-export async function buscarPrecios(proyecto: Proyecto, pendientes: PrecioPendiente[]): Promise<PreciosBuscados | null> {
+export async function buscarPrecios(proyecto: Proyecto, pendientes: PrecioPendiente[], abortSignal?: AbortSignal): Promise<PreciosBuscados | null> {
   const web = busquedaWeb({ maxUses: MAX_BUSQUEDAS });
   if (!web.conBusquedaWeb) return null;
 
@@ -110,6 +110,7 @@ export async function buscarPrecios(proyecto: Proyecto, pendientes: PrecioPendie
         tools: web.herramientas,
         stopWhen: isStepCount(MAX_PASOS),
         maxOutputTokens: 12_000,
+        abortSignal,
         providerOptions: opcionesAnthropic({ effort: "medium" }),
         telemetry: { functionId: "buscar-precios" },
       });
@@ -133,6 +134,7 @@ export async function buscarPrecios(proyecto: Proyecto, pendientes: PrecioPendie
       toolChoice: "none",
       output: Output.object({ schema: preciosConEvidencia }),
       maxOutputTokens: 8_000,
+      abortSignal,
       providerOptions: opcionesAnthropic({ effort: "low" }),
       telemetry: { functionId: "buscar-precios-lista" },
     });

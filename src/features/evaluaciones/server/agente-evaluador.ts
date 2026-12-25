@@ -154,7 +154,7 @@ export function priorizarDocumento(d: DocumentoEntrada) {
  * Los requisitos con comprobaciones quedan con el veredicto que sale de las
  * respuestas (ver `../comprobaciones`).
  */
-export async function evaluarCompletitud(entrada: EntradaEvaluador, { corrida = 1 }: { corrida?: number } = {}) {
+export async function evaluarCompletitud(entrada: EntradaEvaluador, { corrida = 1, abortSignal }: { corrida?: number; abortSignal?: AbortSignal } = {}) {
   const { proyecto, requisitos, documentos } = entrada;
 
   const comprobaciones = comprobacionesDelProyecto(requisitos, proyecto.tipologia);
@@ -231,6 +231,7 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador, { corrida = 
         ],
         output: Output.object({ schema: salidaEvaluadorSchema }),
         maxOutputTokens: 32_000,
+        abortSignal,
         ...muestreoDeterminista(),
         providerOptions: opcionesAnthropic({ effort: "high" }),
         telemetry: { functionId: "agente-evaluador" },

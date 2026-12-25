@@ -4,6 +4,7 @@ import { preferenciasProyecto } from "@/features/conversaciones/server/preferenc
 import { criteriosParaProyecto } from "@/features/criterios/server/contexto";
 import { GRUPOS, type Grupo, type IdGrupo } from "@/features/formulacion/domain/capitulos";
 import { avanzarFormulacion } from "@/features/formulacion/data/avanzar-formulacion";
+import { formulacionSigue } from "@/features/formulacion/data/formulacion-sigue";
 import { guardarFormulacion, type ConsumoFormulacion } from "@/features/formulacion/data/guardar-formulacion";
 import { marcarFormulacionFallida } from "@/features/formulacion/data/marcar-formulacion-fallida";
 import { obtenerInsumosFormulacion } from "@/features/formulacion/data/obtener-insumos-formulacion";
@@ -26,7 +27,8 @@ import {
 import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
-import { datosProyectoCambiados, formulacionSolicitada } from "../events";
+import { conDetencion } from "../con-detencion";
+import { datosProyectoCambiados, formulacionCancelada, formulacionSolicitada } from "../events";
 
 type Redaccion = { salida: SalidaGrupo; modelo: string; omitidos: string[]; usage: ConsumoFormulacion };
 type Revision = { validacion: ValidacionFormulacion; usage: ConsumoFormulacion };
@@ -46,6 +48,7 @@ export const formularDocumentoFn = inngest.createFunction(
   {
     id: "formular-documento",
     triggers: [formulacionSolicitada],
+    cancelOn: [{ event: formulacionCancelada, match: "data.formulacionId" }],
     retries: 2,
     // Inngest cuenta steps, no corridas: con límite 1 los grupos en paralelo
     // irían uno por uno. Que no corran dos formulaciones del mismo proyecto lo
@@ -68,6 +71,9 @@ export const formularDocumentoFn = inngest.createFunction(
         throw new NonRetriableError(`La formulación ${formulacionId} ya no está en proceso`);
       }
     };
+
+    /** Corta la llamada al modelo si el equipo detiene la redacción. */
+    const vigilada = <T>(trabajo: (abortSignal: AbortSignal) => Promise<T>) => conDetencion(() => formulacionSigue(formulacionId), trabajo);
 
     const leerInsumos = async () => {
       const datos = await obtenerInsumosFormulacion(formulacionId);
@@ -98,7 +104,7 @@ export const formularDocumentoFn = inngest.createFunction(
         const datos = await insumos();
         try {
           const contexto = await contextoFormulacion(datos, { proporcionReferencia: PROPORCION_REFERENCIA });
-          const r = await redactarGrupo({
+          const r = await vigilada((abortSignal) => redactarGrupo({
             contexto,
             grupo,
             proyectoId,
@@ -108,7 +114,8 @@ export const formularDocumentoFn = inngest.createFunction(
             correccion,
             ronda,
             hilo,
-          });
+            abortSignal,
+          }));
           // Las tablas que salen del modelo MGA y del presupuesto, y la duración, las pone el código.
           return { ...r, salida: conVistas(r.salida, datos.datos), omitidos: contexto.omitidos };
         } catch (err) {
@@ -145,7 +152,7 @@ export const formularDocumentoFn = inngest.createFunction(
         await avanzar({ estado: "validando" });
         const datos = await insumos();
         try {
-          const { validacion, usage } = await revisarDocumento(datos, actual, numero, porGrupo);
+          const { validacion, usage } = await vigilada((abortSignal) => revisarDocumento(datos, actual, numero, porGrupo, abortSignal));
           return { validacion, usage };
         } catch (err) {
           if (err instanceof ExpedienteDemasiadoGrandeError) throw new NonRetriableError(err.message);

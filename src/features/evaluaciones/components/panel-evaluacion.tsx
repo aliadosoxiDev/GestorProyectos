@@ -17,11 +17,14 @@ import {
   XCircle,
 } from "lucide-react";
 import { EstadoBadge } from "@/components/estado/estado-badge";
+import { BotonDetener } from "@/components/hugo/boton-detener";
 import { CLASE_TARJETA_HUGO, HaloHugo } from "@/components/hugo/hugo-identidad";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { MagicBento, type MagicBentoItem } from "@/components/ui/magic-bento";
 import type { RiesgoEvaluacion, SeveridadRiesgo } from "@/db/schema";
 import { BotonAbrirHugo } from "@/features/proyectos/components/espacio-proyecto";
+import { DETENIDO_POR_EL_EQUIPO } from "@/lib/detencion";
+import { detenerEvaluacion } from "../actions";
 import { BotonEvaluarHugo } from "./boton-evaluar-hugo";
 import { evaluacionEnProceso } from "../domain/estados";
 import type { EvaluacionDetalle } from "../types";
@@ -167,6 +170,18 @@ export function PanelEvaluacion({
 
   if (evaluacionEnProceso(evaluacion.estado)) return <PanelEnProceso evaluacion={evaluacion} />;
 
+  if (evaluacion.estado === "fallida" && evaluacion.error === DETENIDO_POR_EL_EQUIPO) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#121824]">
+        <p className="flex items-start gap-3 text-sm text-slate-700 dark:text-slate-300">
+          <Info size={16} className="mt-0.5 shrink-0 text-slate-500 dark:text-slate-400" />
+          El equipo detuvo la evaluación antes de terminar. No quedaron resultados.
+        </p>
+        {proyectoId && <BotonEvaluarHugo proyectoId={proyectoId} />}
+      </div>
+    );
+  }
+
   if (evaluacion.estado === "fallida") {
     return (
       <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 dark:border-red-500/30 dark:bg-red-950/40">
@@ -212,6 +227,9 @@ function PanelEnProceso({ evaluacion }: { evaluacion: EvaluacionDetalle }) {
               : "La evaluación espera turno en la cola de ejecución."}{" "}
             La vista se actualiza sola al terminar.
           </p>
+          <div className="mt-auto flex justify-end">
+            <BotonDetener detener={detenerEvaluacion.bind(null, evaluacion.id)} />
+          </div>
         </div>
       ),
     },

@@ -1,10 +1,13 @@
-import { AlertCircle, CheckCircle2, Circle, Download, ExternalLink, FileCode2, Loader2, PencilLine } from "lucide-react";
+import { AlertCircle, CheckCircle2, Circle, Download, ExternalLink, FileCode2, Info, Loader2, PencilLine } from "lucide-react";
 import { AutoRefresco } from "@/components/estado/auto-refresco";
+import { BotonDetener } from "@/components/hugo/boton-detener";
 import { DictamenValidador } from "@/components/hugo/dictamen-validador";
 import { CLASE_TARJETA_HUGO, HaloHugo } from "@/components/hugo/hugo-identidad";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import type { Formulacion } from "@/db/schema";
 import { BotonAbrirHugo } from "@/features/proyectos/components/espacio-proyecto";
+import { DETENIDO_POR_EL_EQUIPO } from "@/lib/detencion";
+import { detenerFormulacion } from "../actions";
 import { BotonRearmarPdf } from "./boton-rearmar-pdf";
 import { BotonRedactarHugo } from "./boton-redactar-hugo";
 import { capituloPorId } from "../domain/capitulos";
@@ -63,6 +66,21 @@ export function PanelFormulacion({
   }
 
   if (formulacionEnProceso(formulacion.estado)) return <EnProceso formulacion={formulacion} />;
+
+  if (formulacion.estado === "fallida" && formulacion.error === DETENIDO_POR_EL_EQUIPO) {
+    return (
+      <div className={`${TARJETA} flex flex-wrap items-center justify-between gap-3`}>
+        <p className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
+          <Info size={16} className="mt-0.5 shrink-0 text-slate-500 dark:text-slate-400" />
+          <span>
+            El equipo detuvo la redacción antes de terminar.
+            {formulacion.basadaEn && " La próxima parte del documento anterior."}
+          </span>
+        </p>
+        {editable && <BotonRedactarHugo proyectoId={proyectoId} />}
+      </div>
+    );
+  }
 
   if (formulacion.estado === "fallida" || !formulacion.documento || !formulacion.validacion || !formulacion.pdfPath) {
     return (
@@ -240,6 +258,9 @@ function EnProceso({ formulacion }: { formulacion: Formulacion }) {
             ? "En cola."
             : "Redactar el documento completo toma varios minutos."}
       </p>
+      <div className="flex justify-end">
+        <BotonDetener detener={detenerFormulacion.bind(null, formulacion.id)} />
+      </div>
     </div>
   );
 }

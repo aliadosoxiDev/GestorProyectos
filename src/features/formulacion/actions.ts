@@ -5,11 +5,12 @@ import { z } from "zod";
 import { inngest } from "@/inngest/client";
 import { formulacionEditada } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
+import { YA_NO_CORRE } from "@/lib/detencion";
 import { anotarErrorPdf } from "./data/anotar-error-pdf";
 import { obtenerFormulacion } from "./data/obtener-formulacion";
 import { dictamenVigente } from "./domain/estados";
 import { rearmarPdfSchema, revisionFormulacionSchema, solicitudFormulacionSchema } from "./schemas";
-import { redactarDocumento } from "./server/lanzar-formulacion";
+import { detenerFormulacionDe, redactarDocumento } from "./server/lanzar-formulacion";
 import { revisarDocumento } from "./server/revisar-formulacion";
 
 /** La formulación corre en Inngest: estas acciones solo registran y disparan el evento. */
@@ -23,6 +24,14 @@ export async function solicitarFormulacion(input: z.input<typeof solicitudFormul
   const { proyectoId, indicaciones } = solicitudFormulacionSchema.parse(input);
   await redactarDocumento({ proyectoId, iniciadaPor: usuario.id, indicaciones: indicaciones || null });
   refresh();
+}
+
+/** Detiene la redacción en curso. La siguiente parte del mismo documento del que partía esta. */
+export async function detenerFormulacion(formulacionId: string) {
+  await requireUser();
+  const detenida = await detenerFormulacionDe(z.uuid().parse(formulacionId));
+  refresh();
+  return detenida ? undefined : { error: YA_NO_CORRE };
 }
 
 /**

@@ -1,23 +1,40 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray, lt } from "drizzle-orm";
 import { db } from "@/db";
-import { evaluaciones, proyectos } from "@/db/schema";
+import { ESTADOS_EVALUACION_EN_PROCESO, evaluaciones, proyectos } from "@/db/schema";
 
-/** La evaluación falló definitivamente: se guarda el error y el proyecto vuelve al expediente. */
+/**
+ * La evaluación falló definitivamente, la detuvieron o se dio por vencida: se
+ * guarda el error y el proyecto vuelve al expediente, si había alcanzado a
+ * pasar a evaluación. Solo toca una evaluación en proceso. Con
+ * `sinAvanzarDesde`, solo si no avanzó desde entonces. Devuelve si la marcó.
+ */
 export async function marcarFallida({
   evaluacionId,
-  proyectoId,
   error,
+  sinAvanzarDesde,
 }: {
   evaluacionId: string;
-  proyectoId: string;
   error: string;
+  sinAvanzarDesde?: Date;
 }) {
-  await db.transaction(async (tx) => {
-    await tx
+  return db.transaction(async (tx) => {
+    const [marcada] = await tx
       .update(evaluaciones)
       .set({ estado: "fallida", error, finalizadaEn: new Date() })
-      .where(eq(evaluaciones.id, evaluacionId));
-    await tx.update(proyectos).set({ estado: "expediente" }).where(eq(proyectos.id, proyectoId));
+      .where(
+        and(
+          eq(evaluaciones.id, evaluacionId),
+          inArray(evaluaciones.estado, [...ESTADOS_EVALUACION_EN_PROCESO]),
+          sinAvanzarDesde && lt(evaluaciones.updatedAt, sinAvanzarDesde),
+        ),
+      )
+      .returning({ proyectoId: evaluaciones.proyectoId });
+    if (!marcada) return false;
+    await tx
+      .update(proyectos)
+      .set({ estado: "expediente" })
+      .where(and(eq(proyectos.id, marcada.proyectoId), eq(proyectos.estado, "en_evaluacion")));
+    return true;
   });
 }

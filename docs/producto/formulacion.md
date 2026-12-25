@@ -80,6 +80,13 @@ fuentes, pero los datos que el expediente no trae quedan como *por confirmar*.
      (`VENCE_SIN_AVANZAR_MS`) se muestra como vencida y `solicitarFormulacion` la marca fallida
      antes de lanzar la nueva. Avanzar, guardar y marcar fallida solo tocan formulaciones en
      proceso: una corrida vieja que despierte se detiene sin pisar la nueva.
+   - Mientras Hugo redacta, el panel tiene **Detener** (`detenerFormulacion`). La formulación queda
+     fallida con el error `DETENIDO_POR_EL_EQUIPO`, que el panel muestra como detenida, y la
+     siguiente parte del mismo documento del que partía. La evaluación y el armado del presupuesto
+     tienen el mismo botón. `cancelOn` cancela la corrida en Inngest, pero no interrumpe el paso que
+     ya empezó: `src/inngest/con-detencion.ts` mira la base cada cinco segundos y corta la llamada
+     al modelo. El presupuesto tiene una sola fila por proyecto, así que cada corrida se reconoce
+     por su `armandoDesde`. Una evaluación que no avanza hace una hora también se da por vencida.
    - Cada paso vuelve a leer los insumos de la base, porque las salidas de los pasos deben ser
      pequeñas. Para que todos los capítulos salgan de la misma versión, el primer paso
      (`fijar-insumos`) guarda una huella de la ficha, el expediente, la idea, la evaluación y el
