@@ -1,7 +1,7 @@
 # Hugo ejecuta código: piloto en Ideación y Estructuración con Docker local
 
-**Estado:** piloto en local. El camino de producción con Vercel Sandbox pasó `pnpm codigo:seguridad` el
-2026-12-25 y sigue apagado: falta desactivar que Vercel use el contenido del equipo (paso 1).
+**Estado:** encendido en producción con Vercel Sandbox desde el 2026-12-25, en el plan Hobby y con el uso
+de datos para entrenar modelos desactivado en el equipo de Vercel.
 
 ## Qué hace
 
@@ -60,6 +60,10 @@ no cobra, y Hugo sigue con las otras herramientas.
 Imagen `gestor-codigo@sha256:aabb55df20be601de3a160109d7216785c2af430c83f5ebfbed71870e5210db0`. Pasan los 14
 casos y los más simples tardan unos 3 segundos, con la apertura incluida. En Hobby Vercel abre unas 10 microVM por minuto: al
 pasarse, `correrEnVercel` espera y lo intenta hasta cuatro veces.
+
+Con DeepSeek, desde local contra Vercel y con el expediente de Risaralda, acertó 2 de 2 preguntas de
+`test/fixtures/chat-codigo-risaralda.json` (41 y 44 segundos). Un Excel de 306 sedes con resumen por
+municipio tardó 81 segundos, y sus 91 fórmulas dieron lo mismo al recalcularlas.
 
 ## Medición del 2026-12-23 en Estructuración
 
@@ -128,5 +132,5 @@ mal multiplicado y en otra dio mal el IVA y el total corregidos.
 ## Pendiente
 
 - Medir con otro expediente, con hojas desordenadas y un presupuesto real. Con el modelo local solo se midió un pedido de Excel.
-- Prender Vercel Sandbox: pasos 1 y 5 de arriba.
+- Vigilar el consumo de CPU en Vercel el primer mes: Hobby trae 5 horas.
 - Llevarlo a los demás chats si se mantiene la mejora.
