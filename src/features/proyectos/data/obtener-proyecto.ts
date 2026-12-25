@@ -1,6 +1,7 @@
 import "server-only";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { db } from "@/db";
+import { detenidasAlFinal } from "@/db/detenidas";
 import { expedienteVigente } from "@/db/expediente";
 import { archivosDrive, evaluaciones, proyectos } from "@/db/schema";
 import { obtenerCarpetaDrive } from "@/features/expediente/data/obtener-carpeta-drive";
@@ -17,7 +18,7 @@ export async function obtenerProyecto(id: string) {
       where: eq(proyectos.id, id),
       with: {
         evaluaciones: {
-          orderBy: [desc(evaluaciones.createdAt)],
+          orderBy: [detenidasAlFinal(evaluaciones), desc(evaluaciones.createdAt)],
           limit: 1,
           with: {
             resultados: {

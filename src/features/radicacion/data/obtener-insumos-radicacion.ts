@@ -2,6 +2,7 @@ import "server-only";
 import { expedienteMga } from "@/features/mga/data/expediente-mga";
 import { and, count, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/db";
+import { detenidasAlFinal } from "@/db/detenidas";
 import {
   documentos,
   evaluaciones,
@@ -36,12 +37,12 @@ export async function obtenerInsumosRadicacion(proyectoId: string): Promise<Insu
     }),
     db.query.formulaciones.findFirst({
       where: eq(formulaciones.proyectoId, proyectoId),
-      orderBy: [desc(formulaciones.createdAt)],
+      orderBy: [detenidasAlFinal(formulaciones), desc(formulaciones.createdAt)],
       columns: { estado: true, edicionesDocumento: true, pdfDeEdicion: true, validacion: true },
     }),
     db.query.evaluaciones.findFirst({
       where: eq(evaluaciones.proyectoId, proyectoId),
-      orderBy: [desc(evaluaciones.createdAt)],
+      orderBy: [detenidasAlFinal(evaluaciones), desc(evaluaciones.createdAt)],
       columns: { id: true, estado: true },
     }),
     db.query.presupuestos.findFirst({

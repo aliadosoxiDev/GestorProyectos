@@ -3,13 +3,16 @@ import { describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { evaluaciones, proyectos, resultadosRequisito } from "@/db/schema";
 import { crearEvaluacion, crearProyecto, crearRequisitos } from "@test/db/fixtures";
+import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
 import { consolidarCorridas } from "../domain/consolidar";
+import { DETENIDO_POR_EL_EQUIPO } from "@/lib/detencion";
 import { limiteVencimiento } from "../domain/estados";
 import { avanzarEvaluacion } from "./avanzar-evaluacion";
 import { evaluacionSigue } from "./evaluacion-sigue";
 import { guardarResultados } from "./guardar-resultados";
 import { marcarEnCurso } from "./marcar-en-curso";
 import { marcarFallida } from "./marcar-fallida";
+import { obtenerUltimaEvaluacion } from "./obtener-ultima-evaluacion";
 
 async function preparar() {
   const proyecto = await crearProyecto({ estado: "expediente" });
@@ -54,6 +57,31 @@ describe("detener una evaluación contra Postgres", () => {
     expect(await guardar(ids)).toBe(false);
     expect(await estados(ids)).toEqual({ evaluacion: "fallida", proyecto: "expediente" });
     expect(await db.select().from(resultadosRequisito).where(eq(resultadosRequisito.evaluacionId, ids.evaluacionId))).toEqual([]);
+  });
+
+  it("detener una reevaluación deja vigente la anterior, con su etapa. Si falla, no", async () => {
+    await crearRequisitos([{ codigo: "R01" }]);
+    const ids = await preparar();
+    const { evaluacionId: anterior, proyectoId } = ids;
+    await marcarEnCurso(ids);
+    await guardar(ids);
+
+    const reevaluar = async (error: string) => {
+      const { id: evaluacionId } = await crearEvaluacion(proyectoId);
+      await marcarEnCurso({ evaluacionId, proyectoId });
+      expect((await obtenerUltimaEvaluacion(proyectoId))?.id).toBe(evaluacionId);
+      await marcarFallida({ evaluacionId, error });
+      return evaluacionId;
+    };
+    await reevaluar(DETENIDO_POR_EL_EQUIPO);
+    expect((await obtenerUltimaEvaluacion(proyectoId))?.id).toBe(anterior);
+    const visible = (await obtenerProyecto(proyectoId))!;
+    expect(visible.estado).toBe("en_revision");
+    expect(visible.evaluaciones.map((e) => [e.id, e.resultados.length])).toEqual([[anterior, 1]]);
+
+    const fallida = await reevaluar("Sin red");
+    expect((await obtenerUltimaEvaluacion(proyectoId))?.id).toBe(fallida);
+    expect((await obtenerProyecto(proyectoId))!.estado).toBe("expediente");
   });
 
   it("no toca una que ya terminó", async () => {

@@ -72,10 +72,7 @@ export function PanelFormulacion({
       <div className={`${TARJETA} flex flex-wrap items-center justify-between gap-3`}>
         <p className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
           <Info size={16} className="mt-0.5 shrink-0 text-slate-500 dark:text-slate-400" />
-          <span>
-            El equipo detuvo la redacción antes de terminar.
-            {formulacion.basadaEn && " La próxima parte del documento anterior."}
-          </span>
+          El equipo detuvo la redacción antes de terminar.
         </p>
         {editable && <BotonRedactarHugo proyectoId={proyectoId} />}
       </div>

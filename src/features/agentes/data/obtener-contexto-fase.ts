@@ -1,6 +1,7 @@
 import "server-only";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { db } from "@/db";
+import { detenidasAlFinal } from "@/db/detenidas";
 import { expedienteConMetadatos } from "@/db/expediente";
 import { evaluaciones, formulaciones, ideaciones, modelosMga, presupuestos, proyectos } from "@/db/schema";
 
@@ -21,7 +22,7 @@ export async function obtenerContextoFase(proyectoId: string) {
     }),
     db.query.evaluaciones.findFirst({
       where: eq(evaluaciones.proyectoId, proyectoId),
-      orderBy: [desc(evaluaciones.createdAt)],
+      orderBy: [detenidasAlFinal(evaluaciones), desc(evaluaciones.createdAt)],
       with: {
         // Desde cuándo se exige cada requisito y de dónde sale (fase 8 del modelo MGA).
         resultados: { with: { requisito: { columns: { exigibleDesde: true, verificaCon: true, responsable: true } } } },
@@ -32,7 +33,7 @@ export async function obtenerContextoFase(proyectoId: string) {
     db.query.presupuestos.findFirst({ where: eq(presupuestos.proyectoId, proyectoId) }),
     db.query.formulaciones.findFirst({
       where: eq(formulaciones.proyectoId, proyectoId),
-      orderBy: [desc(formulaciones.createdAt)],
+      orderBy: [detenidasAlFinal(formulaciones), desc(formulaciones.createdAt)],
     }),
     db.query.modelosMga.findFirst({ where: eq(modelosMga.proyectoId, proyectoId) }),
   ]);
