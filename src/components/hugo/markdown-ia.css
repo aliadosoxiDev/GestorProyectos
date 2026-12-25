@@ -128,6 +128,15 @@
   }
 }
 
+/*
+ * Los chats parten cualquier palabra que no quepa (`wrap-anywhere`). En una
+ * tabla eso encoge las columnas hasta cortar palabras cortas: aquí cada
+ * columna mide al menos su palabra más larga, y si no cabe la tabla se desplaza.
+ */
+[data-streamdown="table"] {
+  overflow-wrap: normal;
+}
+
 /* Barras de desplazamiento discretas en tablas y bloques de código de Streamdown. */
 :is(
   [data-streamdown="table-wrapper"] > div:has(> [data-streamdown="table"]),

@@ -1,6 +1,6 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, isToolUIPart, type UIMessage } from "ai";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { MarkdownIA } from "@/components/hugo/markdown-ia";
 import { useAutoVistaPreviaHugo } from "@/components/hugo/vista-previa-hugo";
 import { ThoughtLine } from "@/components/ui/thought-line";
@@ -32,6 +32,8 @@ function textoDeError(error: Error): string {
 }
 
 const INTENTOS_DETENER = 5;
+
+const AVISO_SIN_DETENER = "No se pudo avisar a Hugo que se detuviera. Puede que termine la respuesta y quede guardada en el historial.";
 
 /**
  * Le dice al servidor que deje de responder. Si la persona detiene apenas
@@ -84,8 +86,8 @@ export function Conversacion({
   /** Hay una pregunta enviada en esta sesión: su indicador sigue visible al responder. */
   const [preguntoAqui, setPreguntoAqui] = useState(false);
 
-  /** La pregunta cuya respuesta se detuvo en esta sesión, y si el servidor alcanzó a enterarse. */
-  const [detenida, setDetenida] = useState<{ preguntaId: string; fallo: boolean } | null>(null);
+  /** Las preguntas cuya respuesta se detuvo en esta sesión, y lo que se dice al final de cada una. */
+  const [detenidas, setDetenidas] = useState<Record<string, string>>({});
 
   const { messages, sendMessage, status, stop, error, clearError } = useChat({
     id: conversacionId,
@@ -137,10 +139,18 @@ export function Conversacion({
   const detener = async () => {
     void stop();
     if (!ultimaPreguntaId) return;
-    setDetenida({ preguntaId: ultimaPreguntaId, fallo: false });
+    setDetenidas((d) => ({ ...d, [ultimaPreguntaId]: AVISO_DETENIDA }));
     if (!(await detenerEnServidor(conversacionId, ultimaPreguntaId))) {
-      setDetenida((d) => (d?.preguntaId === ultimaPreguntaId ? { ...d, fallo: true } : d));
+      setDetenidas((d) => ({ ...d, [ultimaPreguntaId]: AVISO_SIN_DETENER }));
     }
+  };
+
+  /** El aviso que cierra el turno del mensaje `i`, si es el último de una respuesta detenida. */
+  const avisoTras = (i: number) => {
+    const siguiente = messages[i + 1];
+    if (siguiente ? siguiente.role !== "user" : ocupado) return null;
+    const pregunta = messages.slice(0, i + 1).findLast((m) => m.role === "user");
+    return (pregunta && detenidas[pregunta.id]) ?? null;
   };
 
   const heroVacio = messages.length === 0;
@@ -178,6 +188,12 @@ export function Conversacion({
 
           {messages.map((m, i) => {
             const texto = textoDe(m);
+            const aviso = avisoTras(i);
+            const cierre = aviso && (
+              <p role="status" className="text-sm text-slate-500 dark:text-slate-400">
+                {aviso}
+              </p>
+            );
             if (m.role === "user") {
               return (
                 <div key={m.id} className="space-y-4">
@@ -196,14 +212,15 @@ export function Conversacion({
                       className="text-slate-500 dark:text-slate-400"
                     />
                   )}
+                  {cierre}
                 </div>
               );
             }
             // Terminó sin escribir (por ejemplo, se cortó en medio de una búsqueda):
             // se dice en vez de dejar el turno en blanco, como queda guardado.
             if (!texto) {
-              // Detenida antes de escribir: lo dice el aviso de abajo.
-              if (i === messages.length - 1 && detenida?.preguntaId === ultimaPreguntaId) return null;
+              // Detenida antes de escribir: no es una falla.
+              if (cierre) return <Fragment key={m.id}>{cierre}</Fragment>;
               // El turno en curso, o uno que falló y ya muestra su error abajo.
               if ((ocupado || error) && i === messages.length - 1) return null;
               return (
@@ -216,15 +233,10 @@ export function Conversacion({
             return (
               <div key={m.id} className="space-y-2.5 text-sm leading-relaxed text-slate-800 dark:text-slate-100">
                 <MarkdownIA isAnimating={escribiendo}>{texto}</MarkdownIA>
+                {cierre}
               </div>
             );
           })}
-
-          {!ocupado && detenida && detenida.preguntaId === ultimaPreguntaId && (
-            <p role="status" className="text-sm text-slate-500 dark:text-slate-400">
-              {detenida.fallo ? "No se pudo avisar a Hugo que se detuviera. Puede que termine la respuesta y quede guardada en el historial." : AVISO_DETENIDA}
-            </p>
-          )}
 
           {sinRespuestaAun && (
             <p className="text-sm text-slate-500 dark:text-slate-400">
