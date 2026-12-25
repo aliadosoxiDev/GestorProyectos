@@ -28,6 +28,10 @@ siguen guardadas en `mensajes_chat`, privadas y de solo lectura.
 - **Que la respuesta no se pierda si la persona cierra la pantalla**: `consumeSseStream` consume
   una copia del stream en el servidor y `after()` mantiene viva la función hasta que la respuesta
   queda guardada en `mensajes_chat`.
+- **Detener**: como el servidor sigue aunque el navegador se desconecte, el botón deja en la base un
+  mensaje en lugar de la respuesta (`data/respuesta-detenida.ts`). El turno lo busca cada 2 segundos,
+  corta el modelo y guarda ahí lo que alcanzó a escribir. No se usa `req.signal`: cerrar la pantalla
+  también cortaría la respuesta.
 - **Fallos**: si el modelo no escribe nada, se guarda un aviso en lugar de una burbuja vacía, para
   que el historial no quede con un hueco.
 

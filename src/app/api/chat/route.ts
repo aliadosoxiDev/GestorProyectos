@@ -49,6 +49,7 @@ export async function POST(req: Request) {
   const { respuesta, terminado } = await responder({
     contexto,
     conversacionId,
+    preguntaId: pregunta.id,
     usuarioId: usuario.id,
     mensajes,
     modelo,

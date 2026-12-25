@@ -15,6 +15,7 @@ import { CACHE, opcionesAnthropic } from "@/lib/ai/models";
 import { errorDeContexto } from "@/lib/ai/partes-documento";
 import { avisarRespuestaCortada, conAvisoRespuestaCortada, MENSAJE_FALLIDO, sinLlamadasEscritas } from "../pasos";
 import { guardarMensaje } from "../data/guardar-mensaje";
+import { respuestaDetenida } from "../data/respuesta-detenida";
 import { herramientasCartera, INSTRUCCIONES_CARTERA } from "./cartera";
 import { modeloChat } from "./modelo-chat";
 import { pasoFinal } from "./paso-final";
@@ -53,6 +54,22 @@ export type EntradaTurno = {
 
 const FUNCION = "chat-cartera";
 
+/** Cada cuánto el turno mira si la persona detuvo la respuesta. */
+const INTERVALO_DETENER_MS = 2000;
+
+/** Corta el turno cuando la persona detiene la respuesta. Si una consulta falla, el turno sigue. */
+function vigilarDetencion(preguntaId: string) {
+  const corte = new AbortController();
+  const reloj = setInterval(() => {
+    respuestaDetenida(preguntaId)
+      .then((detenida) => {
+        if (detenida) corte.abort();
+      })
+      .catch((err) => console.warn(`${FUNCION}: no se pudo revisar si detuvieron la respuesta:`, err));
+  }, INTERVALO_DETENER_MS);
+  return { signal: corte.signal, parar: () => clearInterval(reloj) };
+}
+
 /** Lo que se le manda al modelo en un turno, sin `generarDocumento` (sube archivos a Storage). */
 export async function turnoChat({ contexto, mensajes, modelo: modeloElegido, esfuerzo: esfuerzoElegido }: EntradaTurno) {
   const { id: idModelo, modelo, esfuerzo } = await modeloChat(modeloElegido, esfuerzoElegido);
@@ -86,21 +103,24 @@ export async function turnoChat({ contexto, mensajes, modelo: modeloElegido, esf
 
 /**
  * Responde la pregunta en vivo y guarda la respuesta al terminar, aunque la
- * persona cierre la pantalla antes. `terminado` se resuelve cuando la
+ * persona cierre la pantalla antes. Solo la corta el botón de detener, que deja
+ * su marca en la base (`detenerRespuesta`). `terminado` se resuelve cuando la
  * respuesta quedó guardada: la ruta lo espera con `after()`.
  */
 export async function responder({
   conversacionId,
+  preguntaId,
   usuarioId,
   ...entrada
-}: EntradaTurno & { conversacionId: string; usuarioId: string }) {
+}: EntradaTurno & { conversacionId: string; preguntaId: string; usuarioId: string }) {
   const { mensajes } = entrada;
   const { idModelo, herramientas, opciones } = await turnoChat(entrada);
   const documentos = documentosDelTurno({ usuarioId });
 
+  const detencion = vigilarDetencion(preguntaId);
   const result = propagateAttributes(
     { traceName: FUNCION, sessionId: conversacionId, userId: usuarioId, tags: ["chat"] },
-    () => streamText({ ...opciones, tools: { ...herramientas, ...documentos.herramientas } }),
+    () => streamText({ ...opciones, abortSignal: detencion.signal, tools: { ...herramientas, ...documentos.herramientas } }),
   );
 
   // Si el contexto no cabe en la ventana del modelo, el proveedor lo dice ya
@@ -125,12 +145,13 @@ export async function responder({
       mensajeError = errorDeContexto(error, "el chat")?.message ?? MENSAJE_FALLIDO;
       return mensajeError;
     },
-    onEnd: async ({ responseMessage }) => {
+    onEnd: async ({ responseMessage, isAborted }) => {
+      detencion.parar();
       try {
         const tieneTexto = responseMessage.parts.some((p) => p.type === "text" && sinLlamadasEscritas(p.text));
         const cortada = (await Promise.resolve(result.finishReason).catch(() => null)) === "length";
         const conTexto: UIMessage =
-          tieneTexto || documentos.hayDescargas()
+          isAborted || tieneTexto || documentos.hayDescargas()
             ? responseMessage
             : { id: responseMessage.id, role: "assistant", parts: cortada ? [] : [{ type: "text", text: mensajeError }] };
         const mensaje = cortada ? conAvisoRespuestaCortada(conTexto) : conTexto;
@@ -141,7 +162,7 @@ export async function responder({
           salida: uso?.outputTokens ?? 0,
           cacheLectura: uso?.inputTokenDetails?.cacheReadTokens ?? 0,
           cacheEscritura: uso?.inputTokenDetails?.cacheWriteTokens ?? 0,
-        });
+        }, preguntaId);
       } catch (error) {
         console.error(`${FUNCION}: no se pudo guardar la respuesta:`, error);
       } finally {

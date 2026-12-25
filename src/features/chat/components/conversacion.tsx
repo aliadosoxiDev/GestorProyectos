@@ -5,6 +5,8 @@ import { MarkdownIA } from "@/components/hugo/markdown-ia";
 import { useAutoVistaPreviaHugo } from "@/components/hugo/vista-previa-hugo";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import { cn } from "@/lib/utils";
+import { detenerRespuestaCartera } from "../actions";
+import { AVISO_DETENIDA } from "../detenida";
 import { MENSAJE_FALLIDO, pasosDe, sinLlamadasEscritas, soloConsultoBiblioteca } from "../pasos";
 import { MAX_CARACTERES_PREGUNTA } from "../schemas";
 import { PromptBar } from "@/components/ui/prompt-bar";
@@ -27,6 +29,24 @@ function respondeDespuesDeConsultar(m: UIMessage) {
 function textoDeError(error: Error): string {
   const propio = error.message && !/^(failed|network|load failed)/i.test(error.message) && error.message.length < 300;
   return propio ? error.message : "No se pudo enviar la pregunta. Revisa tu conexión e intenta de nuevo.";
+}
+
+const INTENTOS_DETENER = 5;
+
+/**
+ * Le dice al servidor que deje de responder. Si la persona detiene apenas
+ * envía, la pregunta puede no estar guardada todavía: se vuelve a intentar.
+ */
+async function detenerEnServidor(conversacionId: string, preguntaId: string): Promise<boolean> {
+  for (let intento = 0; intento < INTENTOS_DETENER; intento++) {
+    if (intento > 0) await new Promise((r) => setTimeout(r, 1000));
+    try {
+      if ((await detenerRespuestaCartera({ conversacionId, preguntaId })) !== "sin_pregunta") return true;
+    } catch (err) {
+      console.warn("chat: no se pudo detener la respuesta:", err);
+    }
+  }
+  return false;
 }
 
 /** Una conversación del chat de cartera, en vivo. */
@@ -63,6 +83,9 @@ export function Conversacion({
   const esfuerzoVigente = esfuerzos.includes(esfuerzo) ? esfuerzo : esfuerzoPorDefecto(esfuerzos);
   /** Hay una pregunta enviada en esta sesión: su indicador sigue visible al responder. */
   const [preguntoAqui, setPreguntoAqui] = useState(false);
+
+  /** La pregunta cuya respuesta se detuvo en esta sesión, y si el servidor alcanzó a enterarse. */
+  const [detenida, setDetenida] = useState<{ preguntaId: string; fallo: boolean } | null>(null);
 
   const { messages, sendMessage, status, stop, error, clearError } = useChat({
     id: conversacionId,
@@ -109,6 +132,15 @@ export function Conversacion({
     clearError();
     setPreguntoAqui(true);
     void sendMessage({ text: limpio }, { body: { modelo: idModelo, esfuerzo: esfuerzoVigente } });
+  };
+
+  const detener = async () => {
+    void stop();
+    if (!ultimaPreguntaId) return;
+    setDetenida({ preguntaId: ultimaPreguntaId, fallo: false });
+    if (!(await detenerEnServidor(conversacionId, ultimaPreguntaId))) {
+      setDetenida((d) => (d?.preguntaId === ultimaPreguntaId ? { ...d, fallo: true } : d));
+    }
   };
 
   const heroVacio = messages.length === 0;
@@ -170,6 +202,8 @@ export function Conversacion({
             // Terminó sin escribir (por ejemplo, se cortó en medio de una búsqueda):
             // se dice en vez de dejar el turno en blanco, como queda guardado.
             if (!texto) {
+              // Detenida antes de escribir: lo dice el aviso de abajo.
+              if (i === messages.length - 1 && detenida?.preguntaId === ultimaPreguntaId) return null;
               // El turno en curso, o uno que falló y ya muestra su error abajo.
               if ((ocupado || error) && i === messages.length - 1) return null;
               return (
@@ -185,6 +219,12 @@ export function Conversacion({
               </div>
             );
           })}
+
+          {!ocupado && detenida && detenida.preguntaId === ultimaPreguntaId && (
+            <p role="status" className="text-sm text-slate-500 dark:text-slate-400">
+              {detenida.fallo ? "No se pudo avisar a Hugo que se detuviera. Puede que termine la respuesta y quede guardada en el historial." : AVISO_DETENIDA}
+            </p>
+          )}
 
           {sinRespuestaAun && (
             <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -234,7 +274,7 @@ export function Conversacion({
             onEffortChange={(e) => {
               if (esEtiqueta(e)) onEsfuerzo(ESFUERZOS[e]);
             }}
-            onStop={() => void stop()}
+            onStop={() => void detener()}
             commands={textos.sugerencias}
             maxLength={MAX_CARACTERES_PREGUNTA}
             placeholder={textos.placeholder}

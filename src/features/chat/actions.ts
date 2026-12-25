@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { detenerRespuesta as detener } from "./data/respuesta-detenida";
 import { eliminarConversacion as borrarConversacion } from "./data/eliminar-conversacion";
 import { listarConversaciones as consultarConversaciones } from "./data/listar-conversaciones";
 import { obtenerConversacion } from "./data/obtener-conversacion";
@@ -38,4 +39,16 @@ export async function eliminarConversacion(conversacionId: string) {
   if (!(await borrarConversacion(z.uuid().parse(conversacionId), usuario.id))) {
     throw new Error("Conversación no encontrada");
   }
+}
+
+const detenerSchema = z.object({ conversacionId: z.uuid(), preguntaId: z.string().min(1).max(100) });
+
+/**
+ * Detiene la respuesta que Hugo está escribiendo en el chat de cartera. Cerrar
+ * la conexión no basta: el servidor termina la respuesta aunque el navegador
+ * se vaya. Devuelve `sin_pregunta` si la pregunta todavía no se guarda.
+ */
+export async function detenerRespuestaCartera(input: z.input<typeof detenerSchema>) {
+  const usuario = await requireUser();
+  return detener({ ...detenerSchema.parse(input), usuarioId: usuario.id });
 }
