@@ -10,7 +10,7 @@ Primera línea: **Obras por Impuestos para la Reconstrucción**.
 | App | Next.js 16 (App Router, Cache Components) + Tailwind 4 |
 | Datos | Supabase Postgres + **Drizzle ORM** (migraciones con `drizzle-kit`) |
 | Auth y archivos | Supabase Auth (Google y correo + contraseña, cuentas por invitación) + Supabase Storage (bucket privado) |
-| IA | AI SDK 7 + `@ai-sdk/anthropic` (Claude Sonnet 5.5 / Haiku 5.5) |
+| IA | AI SDK 7. Según `IA_PROVEEDOR`: Claude (Sonnet 5.5 / Haiku 5.5), DeepSeek en DeepInfra o un worker local (ver [los agentes](docs/arquitectura/agentes.md)) |
 | Orquestación | Inngest (pasos durables, reintentos, revisión humana) |
 | Observabilidad | Langfuse vía OpenTelemetry |
 

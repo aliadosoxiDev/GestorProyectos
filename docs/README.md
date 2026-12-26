@@ -43,6 +43,7 @@ se crea con su primer documento.
 
 ### Arquitectura
 
+- [Los agentes: Hugo conversa y los flujos trabajan](arquitectura/agentes.md)
 - [El expediente en el contexto del modelo](arquitectura/expediente-en-el-contexto.md)
 - [Biblioteca de referencia: anexos de la ART y modelos de la firma en la base](arquitectura/biblioteca-de-referencia.md)
 
@@ -82,6 +83,7 @@ se crea con su primer documento.
 - [2026-12 Evaluación por votación de tres corridas](decisiones/2026-12-evaluacion-por-votacion.md)
 - [2026-12 Comprobaciones por requisito y tipología del proyecto](decisiones/2026-12-comprobaciones-por-requisito.md)
 - [2026-12 Los documentos de formulación se escriben en LaTeX y se compilan en un servicio aparte](decisiones/2026-12-documentos-en-latex.md)
+- [2026-12 Un solo agente que conversa y flujos fijos, sin orquestador de subagentes](decisiones/2026-12-un-agente-con-flujos-durables.md)
 
 ### Planes
 
