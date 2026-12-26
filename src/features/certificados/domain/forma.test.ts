@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CertificadoRedactado, NumeralCertificado } from "@/db/schema";
-import { cifrasPorMunicipio, codigosAjenos, codigosDesconocidos, conNumeros, errorDeNota, erroresDeForma, limpiarForma, municipiosDelAnexo } from "./forma";
+import { cifrasPorMunicipio, codigosAjenos, codigosDesconocidos, conNumeros, errorDeNota, erroresDeForma, limpiarForma, municipiosDelAnexo, seccionesEnSuLugar } from "./forma";
 
 const numeral = (n: Partial<NumeralCertificado>): NumeralCertificado => ({ titulo: "", parrafos: [], tabla: null, notas: [], vinetas: [], ...n });
 
@@ -171,4 +171,22 @@ it("encuentra en la nota un código DANE del municipio que el anexo no trae", ()
   expect(con("266572000386")).toEqual([expect.stringContaining("266572000386 en la nota para la entidad")]);
   expect(con("266572000109")).toEqual([]);
   expect(con("202600000123")).toEqual([]);
+});
+
+describe("secciones de cada lado de la firma", () => {
+  const a = numeral({ titulo: "1. ELEMENTOS REQUERIDOS", parrafos: ["Equipos nuevos."] });
+  const b = numeral({ titulo: "2. CONDICIONES GENERALES", parrafos: ["Vigencia de doce meses."] });
+  const lados = (c: CertificadoRedactado) => [c.numerales, c.despuesDeFirma];
+
+  it("en una cotización van después de la firma y una sola vez", () => {
+    expect(lados(seccionesEnSuLugar(certificado({ numerales: [a, b], despuesDeFirma: [a, b] }), true))).toEqual([[], [a, b]]);
+    expect(lados(seccionesEnSuLugar(certificado({ numerales: [a, b] }), true))).toEqual([[], [a, b]]);
+    expect(lados(seccionesEnSuLugar(certificado({ numerales: [a], despuesDeFirma: [b] }), true))).toEqual([[], [a, b]]);
+    expect(lados(seccionesEnSuLugar(certificado({ numerales: [{ ...b, parrafos: ["Otra redacción."] }], despuesDeFirma: [a, b] }), true))).toEqual([[], [a, b]]);
+  });
+
+  it("en un certificado quita lo que se repite después de la firma y conserva lo demás", () => {
+    const anexos = numeral({ titulo: "Anexos", parrafos: ["El presupuesto."] });
+    expect(lados(seccionesEnSuLugar(certificado({ numerales: [a, b], despuesDeFirma: [b, anexos] }), false))).toEqual([[a, b], [anexos]]);
+  });
 });

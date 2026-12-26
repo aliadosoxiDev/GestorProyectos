@@ -15,7 +15,7 @@ const NOTA_INTERNA = /^[\s\d.)]*(nota (para la entidad|interna)|(qu[eé] )?(revi
 export function erroresDeEstructura(c: CertificadoRedactado, tipo: Pick<TipoCertificado, "firma" | "numerales">): string[] {
   const errores: string[] = [];
   const internos = c.numerales.filter((n) => NOTA_INTERNA.test(n.titulo));
-  if (internos.length) errores.push("Las notas internas van solo en notaParaLaEntidad. Quita del documento el numeral que las trae, porque la entidad lo firmaría.");
+  if (internos.length || c.despuesDeFirma?.some((n) => NOTA_INTERNA.test(n.titulo))) errores.push("Las notas internas van solo en notaParaLaEntidad. Quita del documento el numeral que las trae, porque la entidad lo firmaría.");
 
   const conTexto = c.numerales.filter((n) => conCuerpo(n) && !internos.includes(n)).length;
   const esperados = tipo.numerales ?? [];

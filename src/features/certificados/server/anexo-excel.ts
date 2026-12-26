@@ -209,7 +209,7 @@ export function herramientasTablas(leer: Lector, anexo: FuenteAnexo | null, muni
     armarTabla: tool({
       description:
         "Arma en código una tabla del documento sobre las filas del anexo del proyecto (origen null) o de un libro del expediente: filtra, agrupa, cuenta, suma y agrega el total. Devuelve un ID (p. ej. T1) para poner en tablaDeDatos del numeral y las filas que resultan, que son las cifras que debes usar en el texto. " +
-        'En los filtros, el valor "{ambito}" se cambia por el municipio o el grupo de cada documento: así una sola tabla sirve para todos los municipios. Para probarla, pasa ambitoDePrueba. Si algo no cuadra devuelve el error con las columnas reales.',
+        'En los filtros, el valor "{ambito}" se cambia por el municipio de cada documento: así una sola tabla sirve para todos los municipios. Para probarla, pasa ambitoDePrueba. Si algo no cuadra devuelve el error con las columnas reales.',
       inputSchema: z.object({
         origen: z
           .object({ documento: z.string().describe("Nombre exacto del libro."), hoja: z.string().nullable() })
@@ -290,6 +290,8 @@ export function herramientasAnexo(leer: Lector) {
           if ("error" in comp) return comp;
           fuente.complemento.documento = comp.documento.nombre;
         }
+        // Los títulos como quedaron en la tabla: los demás pasos buscan las columnas por ese nombre.
+        fuente.columnas = fuente.columnas.map((c, i) => ({ ...c, titulo: tabla.columnas[i + 1] }));
         definido = fuente;
         armar = armadorDeTablas(leer, fuente);
         return { ok: true, filas: tabla.filas.length, columnas: tabla.columnas, muestra: tabla.filas.slice(0, 3), avisos: tabla.avisos };

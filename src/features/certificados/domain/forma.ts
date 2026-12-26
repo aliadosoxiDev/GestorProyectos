@@ -138,6 +138,23 @@ function tablaLimpia(t: TablaCertificado | null, municipio: (v: string) => strin
   return t && { columnas: t.columnas.map(sinRayas), filas: t.filas.map((f) => f.map((v) => sinRayas(municipio(v)))) };
 }
 
+const contenidoDe = (n: NumeralCertificado) => [n.titulo, ...n.parrafos, ...n.notas, ...n.vinetas].map(clave).join("|");
+const mismoNumeral = (a: NumeralCertificado, b: NumeralCertificado) => contenidoDe(a) === contenidoDe(b);
+
+/**
+ * Cada sección una sola vez y de su lado de la firma. En una cotización
+ * (`firmaAntes`) la carta se firma primero y las especificaciones van después,
+ * aunque el modelo las entregue antes o en los dos lados. En un certificado,
+ * lo que ya está antes de la firma no se repite después.
+ */
+export function seccionesEnSuLugar(c: CertificadoRedactado, firmaAntes: boolean): CertificadoRedactado {
+  const despues = c.despuesDeFirma ?? [];
+  if (!firmaAntes) return despues.length ? { ...c, despuesDeFirma: despues.filter((n) => !c.numerales.some((m) => mismoNumeral(m, n))) } : c;
+  // Con el mismo título basta: el modelo a veces cambia una palabra entre las dos copias. Vale la que ya está en su lugar.
+  const conTitulo = c.numerales.filter((n) => n.titulo.trim() && !despues.some((m) => clave(m.titulo) === clave(n.titulo)));
+  return { ...c, numerales: c.numerales.filter((n) => !n.titulo.trim()), despuesDeFirma: [...conTitulo, ...despues] };
+}
+
 const sinRepetir = (lista: readonly string[]) => lista.filter((p, i) => !p.trim() || lista.findIndex((q) => clave(q) === clave(p)) === i);
 
 /**

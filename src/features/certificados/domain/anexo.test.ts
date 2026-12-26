@@ -121,4 +121,10 @@ it("evita confundir la institución con la sede en matrices con dos códigos DAN
   expect(armarAnexo({ ...fuente, columnas: [codigo] }, hojas, null)).toHaveProperty("error");
   expect(armarAnexo({ ...fuente, columnas: [{ ...codigo, origen: "DANE_ANTERIOR" }] }, hojas, null))
     .toMatchObject({ filas: [[1, "166045000287", null]] });
+  // DeepSeek titula "de la sede" y repetía la misma definición hasta agotar los pasos.
+  const dos = [{ titulo: "Código DANE de la institución", origen: "CODIGO_DANE" }, { titulo: "Código DANE de la sede", origen: "DANE_ANTERIOR" }];
+  expect(armarAnexo({ ...fuente, columnas: dos }, hojas, null))
+    .toMatchObject({ columnas: ["No.", "Código DANE de la institución", "Código DANE sede", expect.anything()], filas: [[1, "166045000023", "166045000287", null]] });
+  const cruzados = [{ titulo: "Código DANE sede", origen: "CODIGO_DANE" }, { titulo: "Código anterior", origen: "DANE_ANTERIOR" }];
+  expect(armarAnexo({ ...fuente, columnas: cruzados }, hojas, null)).toMatchObject({ columnas: ["No.", "Código DANE institución", "Código DANE sede", expect.anything()] });
 });

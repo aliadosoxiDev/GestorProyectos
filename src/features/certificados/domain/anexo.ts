@@ -76,12 +76,33 @@ function filasDeDatos(h: Hoja, fila: number, posiciones: readonly number[]) {
 
 const columnasDe = (cols: readonly ColumnaAnexo[]) => cols.map((c) => c.origen);
 
+const TITULO_SEDE = "Código DANE sede";
+const ES_CODIGO_DE_SEDE = /^(codigo )?dane( de( la)?)? sede( educativa)?$/;
+
+/**
+ * El código de la sede siempre se titula igual, porque los documentos lo
+ * buscan por ese nombre: "Código DANE de la sede" es el mismo. En una matriz
+ * con CODIGO_DANE y DANE_ANTERIOR (`dosCodigos`), el de la sede es
+ * DANE_ANTERIOR, tenga el título que tenga, y el otro es el de la institución.
+ */
+export function conTitulosDeCodigo(columnas: readonly ColumnaAnexo[], dosCodigos: boolean): ColumnaAnexo[] {
+  const haySede = columnas.some((c) => claveEncabezado(c.origen) === "dane_anterior");
+  return columnas.map((c) => {
+    const origen = claveEncabezado(c.origen);
+    if (dosCodigos && haySede && origen === "dane_anterior") return { ...c, titulo: TITULO_SEDE };
+    if (!ES_CODIGO_DE_SEDE.test(claveEncabezado(c.titulo))) return c;
+    if (dosCodigos && haySede && origen === "codigo_dane") return { ...c, titulo: "Código DANE institución" };
+    return { ...c, titulo: TITULO_SEDE };
+  });
+}
+
 /**
  * Arma el anexo: copia todas las filas de la hoja principal con las columnas
  * pedidas, les agrega las del complemento por la columna clave y deja al
  * final una columna vacía para la entidad. Lo que no cuadra va en avisos.
  */
-export function armarAnexo(fuente: FuenteAnexo, principal: readonly Hoja[], complemento: readonly Hoja[] | null): TablaAnexo | { error: string } {
+export function armarAnexo(pedida: FuenteAnexo, principal: readonly Hoja[], complemento: readonly Hoja[] | null): TablaAnexo | { error: string } {
+  let fuente: FuenteAnexo = { ...pedida, columnas: conTitulosDeCodigo(pedida.columnas, false) };
   const comp = fuente.complemento;
   if (comp && (!comp.clave.length || comp.clave.length !== comp.claveComplemento.length)) {
     return { error: "Las claves del cruce deben tener la misma cantidad de columnas y al menos una." };
@@ -92,11 +113,12 @@ export function armarAnexo(fuente: FuenteAnexo, principal: readonly Hoja[], comp
 
   const encabezados = ubicada.hoja.filas[ubicada.fila].map(claveEncabezado);
   if (encabezados.includes("dane_anterior") && encabezados.includes("codigo_dane") && encabezados.includes("sede")) {
-    const sede = fuente.columnas.find(c => claveEncabezado(c.origen) === "dane_anterior");
-    if (!sede || claveEncabezado(sede.titulo) !== "codigo dane sede" ||
-        fuente.columnas.some(c => c !== sede && claveEncabezado(c.titulo) === "codigo dane sede") ||
-        (comp && !comp.clave.map(claveEncabezado).includes("dane_anterior"))) {
-      return { error: "En esta matriz CODIGO_DANE identifica la institución. Usa DANE_ANTERIOR como Código DANE sede y como clave del cruce." };
+    fuente = { ...fuente, columnas: conTitulosDeCodigo(pedida.columnas, true) };
+    if (!fuente.columnas.some(c => claveEncabezado(c.origen) === "dane_anterior")) {
+      return { error: `En esta matriz CODIGO_DANE identifica la institución. Agrega en columnas la de origen DANE_ANTERIOR con el título ${TITULO_SEDE}.` };
+    }
+    if (comp && !comp.clave.map(claveEncabezado).includes("dane_anterior")) {
+      return { error: "En esta matriz CODIGO_DANE identifica la institución. Usa DANE_ANTERIOR en la clave del complemento." };
     }
   }
   const n = fuente.columnas.length;

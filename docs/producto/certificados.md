@@ -230,7 +230,12 @@ que hay que confirmar, salvo que el riesgo cite el acuerdo de cada municipio que
 La nota para la entidad que llega casi vacía o muy larga se escribe otra vez en
 una llamada corta, sin rehacer el documento.
 
- Después el código remata lo que se puede fijar sin preguntar.
+En una cotización la carta se firma primero: el código pasa las secciones después de la firma y quita
+las que el modelo entrega en los dos lados. Sus tablas de sedes llevan todos los municipios, porque
+el ámbito es el grupo de ítems y no un municipio. En el anexo, el código DANE de la sede queda
+siempre con el título `Código DANE sede`, aunque Hugo lo escriba de otra forma.
+
+Después el código remata lo que se puede fijar sin preguntar.
 Pone el nombre del proyecto y el ID MGA de la ficha maestra, la cifra de sedes del anexo en
 la ficha y, en el certificado del alcalde, la tabla de sedes del anexo de su municipio. En un
 documento municipal, toda tabla filtrada por municipio usa el del documento, aunque Hugo cite

@@ -22,6 +22,8 @@ describe("estructura del documento", () => {
     const errores = erroresDeEstructura(con("", [...completo, numeral("Nota para la entidad")]), alcalde).join(" ");
     expect(errores).toMatch(/notas internas/);
     expect(errores).toMatch(/Falta el verbo/);
+    const trasLaFirma = { ...con("CERTIFICO", completo), despuesDeFirma: [numeral("Nota para la entidad (no forma parte del certificado)")] };
+    expect(erroresDeEstructura(trasLaFirma, alcalde)).toEqual([expect.stringMatching(/notas internas/)]);
   });
 
   it("una solicitud de cotización no lleva verbo", () => {

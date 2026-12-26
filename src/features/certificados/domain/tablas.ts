@@ -43,6 +43,27 @@ export function alMunicipioDelDocumento(spec: TablaDeDatos): TablaDeDatos {
   return { ...spec, filtro: spec.filtro.map(f => (/^municipio\b/.test(claveEncabezado(f.columna)) ? { ...f, valores: ["{ambito}"] } : f)) };
 }
 
+/**
+ * Un documento que no es de un municipio (una cotización, una secretaría) no
+ * filtra el municipio por su ámbito: "Equipos de cómputo" no es un municipio y
+ * la tabla saldría vacía. Lleva todas las filas, con el municipio de cada una.
+ */
+export function sinMunicipioDelAmbito(spec: TablaDeDatos): TablaDeDatos {
+  const porAmbito = spec.filtro.find((f) => /^municipio\b/.test(claveEncabezado(f.columna)) && f.valores.some((v) => v.search(AMBITO) >= 0));
+  if (!porAmbito) return spec;
+  const { columna } = porAmbito;
+  const tiene = (c: string | null) => claveEncabezado(c) === claveEncabezado(columna);
+  // Una tabla sin nombres de fila (solo cuentas) ya es del total: no necesita el municipio.
+  const conMunicipio = !spec.columnas.some((c) => c.tipo === "valor") || spec.columnas.some((c) => tiene(c.columna));
+  return {
+    ...spec,
+    filtro: spec.filtro.filter((f) => f !== porAmbito),
+    agruparPor: !spec.agruparPor.length || spec.agruparPor.some(tiene) ? spec.agruparPor : [columna, ...spec.agruparPor],
+    ordenarPor: spec.ordenarPor.some(tiene) ? spec.ordenarPor : [columna, ...spec.ordenarPor],
+    columnas: conMunicipio ? spec.columnas : [{ titulo: "Municipio", tipo: "valor", columna, valores: null }, ...spec.columnas],
+  };
+}
+
 /** Una tabla de puras cifras o celdas por llenar no dice de qué es cada fila: el modelo la armó sin la columna que las nombra. */
 export const sinNombres = ({ filas }: TablaCertificado) => filas.length > 1 && filas.every((f) => f.every((v) => /^[\d.,\s[\]$]*$/.test(v)));
 

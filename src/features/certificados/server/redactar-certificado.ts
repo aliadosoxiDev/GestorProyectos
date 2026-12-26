@@ -9,10 +9,10 @@ import { armadorDeTablas, lectorDeLibros, tablaDelAnexo } from "./anexo-excel";
 import { sinTablaDePrecios, tablaDePrecios, TEXTO_SIN_PRESUPUESTO, valoresPorLlenar } from "../domain/precios";
 import { fijasSinPoner, notaDeRestricciones, ponerTablasFijas, sedesConRestriccion, tablasDeMas, tablasFijas, textoFijas } from "../domain/tablas-fijas";
 import { campoIdentidad, pendientesDelWord } from "../domain/revision";
-import { alMunicipioDelDocumento, sinNombres } from "../domain/tablas";
+import { alMunicipioDelDocumento, sinMunicipioDelAmbito, sinNombres } from "../domain/tablas";
 import { corregirDocumento, datosConfirmados, erroresDelDocumento, especificacionSedes, type SedesDeReferencia } from "../domain/autocorreccion";
 import { erroresDeEstructura, poblacionSinLlenar, sinConfirmar } from "../domain/estructura";
-import { cifrasPorMunicipio, codigosAjenos, codigosDesconocidos, conNumeros, errorDeNota, erroresDeForma, limpiarForma, municipiosDelAnexo } from "../domain/forma";
+import { cifrasPorMunicipio, codigosAjenos, codigosDesconocidos, conNumeros, errorDeNota, erroresDeForma, limpiarForma, municipiosDelAnexo, seccionesEnSuLugar } from "../domain/forma";
 import { citadaEn, citasDeNormas, erroresDeNormas, patronDeCita } from "../domain/normas";
 import { normasConFuente } from "../data/normas-con-fuente";
 import { docxCertificado } from "./docx-certificado";
@@ -69,7 +69,7 @@ async function conTablas(numerales: readonly NumeralCertificado[], armar: Return
         pendientes.push(`La tabla de "${n.titulo || "un numeral"}" no se armó: Hugo citó ${n.tablaDeDatos}, que no existe.${ids.length ? ` Las que hay son ${ids.join(", ")}.` : ""}`);
         return n;
       }
-      const tabla = await armar(municipal ? alMunicipioDelDocumento(spec) : spec, ambito);
+      const tabla = await armar(municipal ? alMunicipioDelDocumento(spec) : sinMunicipioDelAmbito(spec), ambito);
       if ("error" in tabla) {
         pendientes.push(`La tabla de "${n.titulo || "un numeral"}" no se armó: ${tabla.error}`);
         return n;
@@ -109,7 +109,8 @@ export async function componerCertificado({ insumos, tipo, id, lectura: leido, a
   const { fijas, restricciones, codigos } = await datosDeCodigo(insumos, tipo, pedido.ambito, leerLibro);
   const deCodigo = textoDeCodigo(tipo, { fijas, restricciones });
   const preciosPorLlenar = tipo.id === "precios" && !fijas.length;
-  const conTablasDe = async (certificado: CertificadoRedactado): Promise<CertificadoRedactado> => {
+  const conTablasDe = async (entregado: CertificadoRedactado): Promise<CertificadoRedactado> => {
+    const certificado = seccionesEnSuLugar(entregado, tipo.firma === "estructurador");
     const erroresTablas: string[] = [];
     const entregados = tipo.id === "precios" ? certificado.numerales.map((n) => ({ ...n, tablaDeDatos: null })) : certificado.numerales;
     const propios = tipo.numerales ? conNumeros(entregados) : entregados;

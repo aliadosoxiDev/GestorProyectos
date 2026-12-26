@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ColumnaTablaDeDatos, TablaDeDatos } from "@/db/schema";
-import { sinNombres, alMunicipioDelDocumento, armarTablaDeDatos, cifra, type Fuente } from "./tablas";
+import { sinNombres, alMunicipioDelDocumento, sinMunicipioDelAmbito, armarTablaDeDatos, cifra, type Fuente } from "./tablas";
 
 const anexo: Fuente = {
   columnas: ["No.", "Municipio", "Institución educativa", "Código DANE sede", "Sede", "Zona", "Matrícula", "Habitabilidad"],
@@ -112,4 +112,22 @@ it("no agrega un total vacío y reconoce una tabla que solo trae cifras", () => 
   expect(sinNombres(nombres)).toBe(false);
   expect(sinNombres(cifras)).toBe(true);
   expect(sinNombres({ columnas: ["Componente", "Valor"], filas: [["[ ]", "[$ ]"], ["[ ]", "[$ ]"]] })).toBe(true);
+});
+
+it("una cotización lleva las sedes de todos los municipios", () => {
+  const fuente = { columnas: ["MUNICIPIO", "SEDE", "ZONA", "EQUIPOS"], filas: [["Balboa", "B", "RURAL", 3], ["Apía", "A", "RURAL", 5], ["Apía", "C", "URBANA", 1]] };
+  const spec: TablaDeDatos = {
+    origen: null,
+    filtro: [{ columna: "MUNICIPIO", valores: ["{ambito}"] }, { columna: "ZONA", valores: ["RURAL"] }],
+    agruparPor: ["SEDE"],
+    ordenarPor: ["SEDE"],
+    columnas: [{ titulo: "Sede", tipo: "valor", columna: "SEDE", valores: null }, { titulo: "Equipos", tipo: "sumar", columna: "EQUIPOS", valores: null }],
+    total: true,
+  };
+  expect(armarTablaDeDatos(fuente, sinMunicipioDelAmbito(spec), "Equipos de cómputo")).toMatchObject({
+    columnas: ["Municipio", "Sede", "Equipos"],
+    filas: [["Apía", "A", "5"], ["Balboa", "B", "3"], ["Total", "", "8"]],
+  });
+  const sinFiltro = { ...spec, filtro: [] };
+  expect(sinMunicipioDelAmbito(sinFiltro)).toBe(sinFiltro);
 });
