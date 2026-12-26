@@ -2,6 +2,7 @@ import { listarCarpetasDriveActivas } from "@/features/expediente/data/listar-ca
 import { obtenerCarpetaDrive } from "@/features/expediente/data/obtener-carpeta-drive";
 import { actualizarArchivosDrive } from "@/features/expediente/data/actualizar-archivos-drive";
 import { terminarSincronizacionDrive } from "@/features/expediente/data/terminar-sincronizacion-drive";
+import { quitarComprobacionDrive } from "@/features/expediente/data/quitar-comprobacion-drive";
 import { ErrorDrive } from "@/features/expediente/server/google-drive";
 import { descargaFallida, tandaDeCopia } from "@/features/expediente/domain/drive";
 import { confirmarDesaparecidos, copiarArchivoDrive, planearSincronizacion } from "@/features/expediente/server/sincronizar-drive";
@@ -19,6 +20,7 @@ const DESCARGAS_SIMULTANEAS = 4;
 /** Espera antes de volver a mirar los archivos que no aparecieron, y la de cuando falta buena parte de la carpeta. */
 const PAUSA_DESAPARECIDOS = "2m";
 const PAUSA_DESAPARICION_MASIVA = "15m";
+const MINUTO_MS = 60_000;
 
 /**
  * Copia al expediente lo que cambió en la carpeta de Google Drive del
@@ -109,6 +111,11 @@ export const sincronizarCarpetaDriveFn = inngest.createFunction(
     await step.run("terminar", () => {
       const ahora = new Date();
       const omitidos: ArchivoOmitidoDrive[] = [...plan.omitidos, ...fallidos.map((f) => descargaFallida(f.archivo, f.motivo, ahora))];
+      if (pendientes === 0 && plan.desaparecidos.length > 0) {
+        // Un minuto de margen sobre la pausa. Si la comprobación falla, el aviso vence solo.
+        const hasta = new Date(ahora.getTime() + (plan.desaparicionMasiva ? 16 : 3) * MINUTO_MS).toISOString();
+        omitidos.push({ ruta: "", motivo: "", comprobando: { archivos: plan.desaparecidos.length, hasta } });
+      }
       return terminarSincronizacionDrive(proyectoId, { error: null, omitidos }, carpetaId);
     });
 
@@ -122,6 +129,7 @@ export const sincronizarCarpetaDriveFn = inngest.createFunction(
         .run("marcar-desaparecidos", async () => {
           const desaparecidos = await confirmarDesaparecidos(proyectoId, carpetaId, plan.desaparecidos.map((d) => d.archivoId));
           if (desaparecidos.length > 0) await actualizarArchivosDrive({ proyectoId, metadatos: [], desaparecidos, reaparecidos: [] });
+          await quitarComprobacionDrive(proyectoId, carpetaId);
           return { marcados: desaparecidos.length };
         })
         // Sin la segunda lectura no se marca nada: lo decide la próxima revisión.

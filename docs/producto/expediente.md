@@ -149,6 +149,8 @@ metadatos, y compara con `archivos_drive` (`planSincronizacion` en `features/exp
 - Se aplican los filtros de la subida manual: tipos admitidos, 50 MB y archivos de sistema. Los
   Documentos, Hojas y Presentaciones de Google se exportan a docx, xlsx y pdf. Drive limita la
   exportación a unos 10 MB.
+- Mientras se comprueba lo que ya no aparece (2 minutos, o 15 si falta buena parte de la carpeta), la
+  tarjeta lo dice y se actualiza sola hasta que haya algo que decidir.
 - La tarjeta cuenta los archivos que hay en Drive, los listos para Hugo (con el texto extraído), los
   que faltan por leer y los que requieren atención con su motivo: los que no se copiaron, los que no
   tienen texto legible y los que ya no están en Drive (`avanceDrive` en

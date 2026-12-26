@@ -59,6 +59,10 @@ export type DriveExpediente = {
     /** Cambia cada vez que termina una sincronización, aunque el error sea el mismo de antes. */
     actualizadaEn: string;
     omitidos: ArchivoOmitidoDrive[];
+    /** Archivos que no aparecieron en Drive y se están volviendo a buscar. */
+    comprobando: number;
+    /** Terminó hace poco: los textos de lo copiado pueden estar extrayéndose. */
+    recienRevisada: boolean;
   } | null;
 };
 

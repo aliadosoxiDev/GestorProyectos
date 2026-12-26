@@ -38,8 +38,14 @@ export function documentosExpediente(proyecto: ConExpediente): DocumentoVisor[] 
   }));
 }
 
+/** Cuánto se espera que tarde en leerse lo último que se copió. Después, la página deja de refrescarse sola. */
+const PLAZO_LECTURA_MS = 10 * 60_000;
+
 /** La carpeta de Drive del proyecto y el correo con que se comparte, para la tarjeta del expediente. */
-export function driveExpediente(proyecto: { carpetaDrive: Awaited<ReturnType<typeof obtenerCarpetaDrive>> }): DriveExpediente {
+export function driveExpediente(
+  proyecto: { carpetaDrive: Awaited<ReturnType<typeof obtenerCarpetaDrive>> },
+  ahora = new Date(),
+): DriveExpediente {
   const c = proyecto.carpetaDrive;
   return {
     correo: correoCuentaServicio(),
@@ -53,7 +59,9 @@ export function driveExpediente(proyecto: { carpetaDrive: Awaited<ReturnType<typ
           ultimaSincronizacion: c.ultimaSincronizacion?.toISOString() ?? null,
           ultimoError: c.ultimoError,
           actualizadaEn: c.updatedAt.toISOString(),
-          omitidos: c.omitidos,
+          omitidos: c.omitidos.filter((o) => !o.comprobando),
+          comprobando: c.omitidos.reduce((n, o) => n + (o.comprobando && new Date(o.comprobando.hasta) > ahora ? o.comprobando.archivos : 0), 0),
+          recienRevisada: c.ultimaSincronizacion !== null && ahora.getTime() - c.ultimaSincronizacion.getTime() < PLAZO_LECTURA_MS,
         }
       : null,
   };

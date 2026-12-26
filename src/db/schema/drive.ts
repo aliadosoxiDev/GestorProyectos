@@ -13,6 +13,8 @@ export type ArchivoOmitidoDrive = {
   sinImportancia?: true;
   /** La descarga falló: las revisiones automáticas no la repiten hasta esa fecha, salvo que el archivo cambie. */
   fallo?: { archivoId: string; version: string; reintentarDesde: string };
+  /** No es un archivo omitido: cuántos no aparecieron y se vuelven a buscar antes de darlos por borrados, y hasta cuándo. */
+  comprobando?: { archivos: number; hasta: string };
 };
 
 /**

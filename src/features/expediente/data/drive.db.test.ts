@@ -12,6 +12,7 @@ import { eliminarDocumento } from "./eliminar-documento";
 import { listarArchivosDrive } from "./listar-archivos-drive";
 import { listarCarpetasDriveActivas } from "./listar-carpetas-drive-activas";
 import { obtenerCarpetaDrive } from "./obtener-carpeta-drive";
+import { quitarComprobacionDrive } from "./quitar-comprobacion-drive";
 import { registrarArchivoDrive } from "./registrar-archivo-drive";
 import { terminarSincronizacionDrive } from "./terminar-sincronizacion-drive";
 import { vincularCarpetaDrive } from "./vincular-carpeta-drive";
@@ -181,6 +182,25 @@ describe("carpeta de Google Drive contra Postgres", () => {
     await db.update(carpetasDrive).set({ estado: "pausada" }).where(eq(carpetasDrive.proyectoId, proyecto.id));
     await terminarSincronizacionDrive(proyecto.id, { error: null, omitidos: [] });
     expect(await obtenerCarpetaDrive(proyecto.id)).toMatchObject({ estado: "pausada" });
+  });
+
+  it("quitar el aviso de comprobación conserva los omitidos, su orden y la fecha del cambio", async () => {
+    const proyecto = await proyectoConCarpeta();
+    const omitido = (ruta: string) => ({ ruta, motivo: "Tipo de archivo no admitido" });
+    const comprobando = { ruta: "", motivo: "", comprobando: { archivos: 1, hasta: new Date().toISOString() } };
+    await terminarSincronizacionDrive(proyecto.id, { error: null, omitidos: [omitido("b.mp4"), comprobando, omitido("a.mp4")] });
+    const antes = await obtenerCarpetaDrive(proyecto.id);
+
+    await quitarComprobacionDrive(proyecto.id, "otra");
+    expect((await obtenerCarpetaDrive(proyecto.id))?.omitidos).toHaveLength(3);
+    await quitarComprobacionDrive(proyecto.id, "carpeta-123");
+    const despues = await obtenerCarpetaDrive(proyecto.id);
+    expect(despues?.omitidos).toEqual([omitido("b.mp4"), omitido("a.mp4")]);
+    expect(despues?.updatedAt).toEqual(antes?.updatedAt);
+
+    await terminarSincronizacionDrive(proyecto.id, { error: null, omitidos: [comprobando] });
+    await quitarComprobacionDrive(proyecto.id, "carpeta-123");
+    expect((await obtenerCarpetaDrive(proyecto.id))?.omitidos).toEqual([]);
   });
 
   it("desvincular conserva los documentos como manuales o los quita", async () => {

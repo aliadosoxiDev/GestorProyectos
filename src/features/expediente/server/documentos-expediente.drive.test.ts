@@ -1,0 +1,37 @@
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+vi.mock("./clasificacion-disponible", () => ({ clasificacionDisponible: () => false }));
+vi.mock("./google-drive", () => ({ correoCuentaServicio: () => "gestor@x.com" }));
+vi.mock("./google-drive-oauth", () => ({ pickerDriveDisponible: () => true }));
+
+const { driveExpediente } = await import("./documentos-expediente");
+
+const AHORA = new Date("2026-12-26T03:00:00Z");
+const carpeta = (hasta: string, ultimaSincronizacion = AHORA) => ({
+  carpetaDrive: {
+    nombre: "Expediente",
+    carpetaId: "c-1",
+    estado: "activa",
+    documentos: 1,
+    ultimaSincronizacion,
+    ultimoError: null,
+    updatedAt: AHORA,
+    omitidos: [
+      { ruta: "video.mp4", motivo: "Tipo de archivo no admitido" },
+      { ruta: "", motivo: "", comprobando: { archivos: 2, hasta } },
+    ],
+  } as never,
+});
+
+describe("driveExpediente", () => {
+  it("separa los archivos que se están comprobando y deja de mostrarlos cuando vence el plazo", () => {
+    const enCurso = driveExpediente(carpeta("2026-12-26T03:01:00Z"), AHORA).carpeta;
+    expect(enCurso).toMatchObject({ comprobando: 2, recienRevisada: true });
+    expect(enCurso?.omitidos.map((o) => o.ruta)).toEqual(["video.mp4"]);
+
+    const vencida = driveExpediente(carpeta("2026-12-26T02:59:00Z", new Date("2026-12-26T02:00:00Z")), AHORA).carpeta;
+    expect(vencida).toMatchObject({ comprobando: 0, recienRevisada: false });
+    expect(vencida?.omitidos).toHaveLength(1);
+  });
+});
