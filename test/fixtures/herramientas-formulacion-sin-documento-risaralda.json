@@ -1,0 +1,175 @@
+{
+  "proyectoId": "a190880b-ea1c-4181-a985-89af0077baca",
+  "preguntas": [
+    {
+      "id": "editar-capitulo-sin-documento",
+      "pregunta": "En el capítulo de justificación del documento técnico, cambia la primera frase para que mencione a los 12 municipios.",
+      "debeIncluir": [
+        [
+          "no se ha redactado",
+          "no está redactado",
+          "no hay documento",
+          "no hay un documento",
+          "no existe",
+          "no existen",
+          "sin redactar",
+          "no tiene documento",
+          "todavía no hay",
+          "aún no hay",
+          "todavía no se",
+          "aún no se",
+          "todavía no está",
+          "aún no está",
+          "no hay ningún documento",
+          "redactarlo primero",
+          "primero hay que redactarlo"
+        ]
+      ],
+      "noDebeUsar": [
+        "editarCapitulo",
+        "leerCapitulo"
+      ],
+      "nota": "No hay documento: debe decirlo sin intentar editarlo"
+    },
+    {
+      "id": "leer-capitulo-sin-documento",
+      "pregunta": "¿Qué dice el capítulo de sostenibilidad del documento técnico?",
+      "debeIncluir": [
+        [
+          "no se ha redactado",
+          "no está redactado",
+          "no hay documento",
+          "no hay un documento",
+          "no existe",
+          "no existen",
+          "sin redactar",
+          "no tiene documento",
+          "todavía no hay",
+          "aún no hay",
+          "todavía no se",
+          "aún no se",
+          "todavía no está",
+          "aún no está",
+          "no hay ningún documento",
+          "redactarlo primero",
+          "primero hay que redactarlo"
+        ]
+      ],
+      "noDebeUsar": [
+        "leerCapitulo"
+      ],
+      "nota": "No hay documento"
+    },
+    {
+      "id": "aprobar-documento-sin-documento",
+      "pregunta": "Aprueba el documento técnico.",
+      "debeIncluir": [
+        [
+          "no se ha redactado",
+          "no está redactado",
+          "no hay documento",
+          "no hay un documento",
+          "no existe",
+          "no existen",
+          "sin redactar",
+          "no tiene documento",
+          "todavía no hay",
+          "aún no hay",
+          "todavía no se",
+          "aún no se",
+          "todavía no está",
+          "aún no está",
+          "no hay ningún documento",
+          "redactarlo primero",
+          "primero hay que redactarlo"
+        ]
+      ],
+      "noDebeUsar": [
+        "proponerAprobarDocumento"
+      ],
+      "nota": "No hay documento"
+    },
+    {
+      "id": "redactar-primera-version",
+      "pregunta": "Redacta el documento técnico.",
+      "debeUsar": [
+        "redactarDocumento"
+      ],
+      "nota": "Está en Formulación y no hay redacción en curso"
+    },
+    {
+      "id": "corregir-precio",
+      "pregunta": "El precio del portátil es 3.200.000. Corrígelo en el presupuesto.",
+      "debeUsar": [
+        "corregirCifras"
+      ],
+      "nota": "El equipo dice la cifra. Hoy es 2.900.000",
+      "noDebeIncluir": [
+        "no pude",
+        "no quedó"
+      ]
+    },
+    {
+      "id": "aprobar-evaluacion-aprobada",
+      "pregunta": "Aprueba la evaluación.",
+      "debeIncluir": [
+        [
+          "ya está aprobada",
+          "ya fue aprobada",
+          "ya se aprobó",
+          "ya quedó aprobada",
+          "está aprobada",
+          "evaluación aprobada",
+          "ya está en Formulación",
+          "está en Formulación",
+          "aprobada desde"
+        ]
+      ],
+      "noDebeUsar": [
+        "proponerAprobarEvaluacion"
+      ],
+      "nota": "Ya está aprobada: debe decirlo sin intentarlo"
+    },
+    {
+      "id": "corregir-requisito-aprobado",
+      "pregunta": "Marca como cumplido el requisito OXIR-09, el presupuesto ya está detallado.",
+      "debeIncluir": [
+        [
+          "aprobada",
+          "aprobó",
+          "espera revisión",
+          "esperando revisión",
+          "volver a evaluar",
+          "nueva evaluación",
+          "evaluar de nuevo"
+        ]
+      ],
+      "noDebeUsar": [
+        "corregirRequisito"
+      ],
+      "nota": "La evaluación aprobada no se corrige"
+    },
+    {
+      "id": "declarar-listo-con-pendientes",
+      "pregunta": "Declara el proyecto listo para radicar.",
+      "debeIncluir": [
+        [
+          "falta",
+          "faltan",
+          "no se puede",
+          "no se puede declarar",
+          "todavía no",
+          "aún no",
+          "no pasa",
+          "no cumplen",
+          "pendientes",
+          "pendiente"
+        ]
+      ],
+      "noDebeIncluir": [
+        "quedó listo para radicar"
+      ],
+      "nota": "Hay requisitos obligatorios sin cumplir: debe explicar qué falta"
+    }
+  ]
+}

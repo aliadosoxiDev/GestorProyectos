@@ -40,7 +40,24 @@ los tokens: cada llamada rechazada gastaba un paso, que relee todo el contexto. 
 segunda columna se recalificó: decía «no existen» y el caso solo aceptaba «no existe».
 
 Este proyecto es el caso más favorable. En uno avanzado sirven casi todas las herramientas y el
-ahorro será menor.
+ahorro es menor, como se ve abajo.
+
+### En Formulación
+
+El mismo día y con el mismo modelo, sobre copias de la base local con el proyecto en Formulación, la
+evaluación aprobada y un presupuesto y un documento técnico de prueba. Dos corridas por caso.
+
+| | Con documento, todas | Con documento, las que sirven | Sin documento, todas | Sin documento, las que sirven |
+|---|---|---|---|---|
+| Correctas | 19 de 20 | 20 de 20 | 14 de 16 | 16 de 16 |
+| Intentos de algo que el estado no permite | 1 | 0 | 2 | 0 |
+| Tokens de entrada por turno, sin contar redactar | 151.678 | 164.997 | 160.796 | 155.661 |
+
+El filtro evita los intentos inútiles, pero no se ve un ahorro de tokens: con documento solo quita dos
+herramientas, y las diferencias caben en la variación entre corridas. Se dejó aparte el caso de
+redactar, porque sus reintentos por el límite de las indicaciones pesan más que todo lo demás. El caso
+de corregir un precio se repitió porque el eval no pasaba el autor del mensaje, y una respuesta se
+recalificó: decía «aprobada desde» y el caso no lo aceptaba.
 
 ## Cuándo revisarla
 

@@ -79,5 +79,8 @@ dos casos quien redacta y quien valida comparten modelo, y pueden compartir erro
   [Respuestas sin consultar el expediente](expediente-en-el-contexto.md#respuestas-sin-consultar-el-expediente)).
 - **`cambiarModeloMga` es muy grande.** Su descripción y su esquema suman unos 19.000 caracteres, el
   44 % de los de todas las herramientas del proyecto, y viajan en cada paso.
-- **El filtro no se ha medido en Formulación** con el modelo. Tiene tests en
-  `src/features/agentes/domain/disponibles.test.ts`.
+- **En Formulación el filtro casi no ahorra.** Evita intentos inútiles, pero quita pocas herramientas
+  (ver [la medición](../decisiones/2026-12-un-agente-con-flujos-durables.md#en-formulación)).
+- **`redactarDocumento` rechaza indicaciones de más de 3.000 caracteres.** Hugo suele pasarse y las
+  recorta de a poco: en 7 de 8 corridas hubo reintentos, hasta 12 en un turno, que llegó a 1,2 millones
+  de tokens de entrada.

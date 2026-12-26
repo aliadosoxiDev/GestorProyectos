@@ -88,6 +88,10 @@ cambiar la ficha, rehacerla o proponer aprobarla. Se corre con `--fase ideacion`
 proyecto en Estructuración sin presupuesto ni documento técnico. Al final, el eval cuenta también las
 llamadas que una herramienta rechazó.
 
+`test/fixtures/herramientas-formulacion-risaralda.json` y
+`test/fixtures/herramientas-formulacion-sin-documento-risaralda.json` miden lo mismo en Formulación,
+con y sin documento técnico. Se corren sobre [una copia de la base](#medir-en-formulación).
+
 `test/fixtures/chat-memoria-risaralda.json` mide las cifras que Hugo ya conoce de otros chats: si abre el
 archivo cuando se las preguntan, y si la respuesta lleva el aviso cuando da una que solo está en la
 memoria.
@@ -117,6 +121,29 @@ de producción, el proveedor se fija después de cargarlo:
 npx tsx scripts/con-entorno.ts .env.local no-produccion env IA_PROVEEDOR=deepinfra \
   npx tsx --conditions=react-server scripts/evaluar-chat.ts casos.json
 ```
+
+### Medir en Formulación
+
+Mientras no haya un proyecto local en esa etapa, se prepara en una copia de la base. El contenedor es
+el de la base local, y el puerto, el de `DATABASE_URL` en `.env.local`:
+
+```bash
+C=supabase_db_gestor-proyectos-local
+BASE=postgresql://postgres:postgres@127.0.0.1:56322/eval_formulacion
+docker exec $C createdb -U postgres eval_formulacion
+docker exec $C bash -c 'psql -U postgres -d eval_formulacion -qc "create schema extensions; drop schema public"
+  pg_dump -U postgres --no-owner --no-privileges -n public -n auth postgres | psql -U postgres -d eval_formulacion -q'
+DATABASE_URL=$BASE npx tsx scripts/preparar-eval-formulacion.ts <proyectoId>   # --sin-documento para el otro caso
+
+npx tsx scripts/con-entorno.ts .env.local no-produccion env IA_PROVEEDOR=deepinfra DATABASE_URL=$BASE \
+  npx tsx --conditions=react-server scripts/evaluar-chat.ts \
+  test/fixtures/herramientas-formulacion-risaralda.json --fase formulacion --n 2
+
+docker exec $C dropdb -U postgres eval_formulacion
+```
+
+El presupuesto y el documento son de prueba: sirven para ver qué herramientas elige Hugo, no para
+medir lo que redacta.
 
 Opciones:
 

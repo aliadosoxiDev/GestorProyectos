@@ -66,9 +66,12 @@ type MensajePrevio = PreguntaChat["previos"][number];
 
 type Llamada = { herramienta: string; entrada: unknown; caracteresResultado: number; error?: string };
 
-/** El motivo con que una herramienta rechazó la llamada, si la rechazó. */
+/** Quien escribe las preguntas. Sin autor, `corregirCifras` no acepta una cifra que dijo el equipo. */
+const AUTOR = "Equipo del eval";
+
+/** El motivo con que se rechazó la llamada, si se rechazó. Sin salida, la entrada no pasó el esquema y la herramienta no corrió. */
 const errorDe = (salida: unknown) =>
-  salida && typeof salida === "object" && "error" in salida ? { error: String(salida.error) } : {};
+  salida === undefined ? { error: "La entrada no pasó el esquema" } : salida && typeof salida === "object" && "error" in salida ? { error: String(salida.error) } : {};
 
 type Corrida = Calificacion & {
   pregunta: string;
@@ -167,7 +170,7 @@ async function turnoDeFase(proyectoId: string, fase: FaseAgente) {
         proyecto: contexto.proyecto,
         instrucciones: instruccionesProyecto(fase),
         contexto: criterios ? `${textoContexto}\n\n${criterios}` : textoContexto,
-        herramientas: herramientasProyecto(contexto, registro, registroEdiciones(), null),
+        herramientas: herramientasProyecto(contexto, registro, registroEdiciones(), AUTOR),
         accion: registro.actual,
         historial,
         documentos,

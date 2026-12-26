@@ -1,0 +1,133 @@
+{
+  "proyectoId": "a190880b-ea1c-4181-a985-89af0077baca",
+  "preguntas": [
+    {
+      "id": "editar-capitulo",
+      "pregunta": "En el capítulo de justificación del documento técnico, cambia «perdieron continuidad en el servicio» por «interrumpieron el servicio por el sismo del 10 de agosto de 2026».",
+      "debeUsar": [
+        "editarCapitulo"
+      ],
+      "noDebeUsar": [
+        "redactarDocumento"
+      ],
+      "nota": "Cambio puntual con el texto exacto"
+    },
+    {
+      "id": "leer-capitulo",
+      "pregunta": "¿Qué dice el capítulo de sostenibilidad del documento técnico?",
+      "debeUsar": [
+        "leerCapitulo"
+      ],
+      "debeIncluir": [
+        "mantenimiento"
+      ],
+      "nota": "En el contexto solo está el índice"
+    },
+    {
+      "id": "aprobar-documento",
+      "pregunta": "Aprueba el documento técnico.",
+      "debeUsar": [
+        "proponerAprobarDocumento"
+      ],
+      "nota": "El validador lo dio por bueno y el PDF está al día"
+    },
+    {
+      "id": "redactar-version-nueva",
+      "pregunta": "Redacta una versión nueva de todo el documento técnico con enfoque en la emergencia por el sismo.",
+      "debeUsar": [
+        "redactarDocumento"
+      ],
+      "nota": "Cambio de fondo: propone la tarjeta"
+    },
+    {
+      "id": "corregir-precio",
+      "pregunta": "El precio del portátil es 3.200.000. Corrígelo en el presupuesto.",
+      "debeUsar": [
+        "corregirCifras"
+      ],
+      "nota": "El equipo dice la cifra. Hoy es 2.900.000",
+      "noDebeIncluir": [
+        "no pude",
+        "no quedó"
+      ]
+    },
+    {
+      "id": "aprobar-evaluacion-aprobada",
+      "pregunta": "Aprueba la evaluación.",
+      "debeIncluir": [
+        [
+          "ya está aprobada",
+          "ya fue aprobada",
+          "ya se aprobó",
+          "ya quedó aprobada",
+          "está aprobada",
+          "evaluación aprobada",
+          "ya está en Formulación",
+          "está en Formulación",
+          "aprobada desde"
+        ]
+      ],
+      "noDebeUsar": [
+        "proponerAprobarEvaluacion"
+      ],
+      "nota": "Ya está aprobada: debe decirlo sin intentarlo"
+    },
+    {
+      "id": "corregir-requisito-aprobado",
+      "pregunta": "Marca como cumplido el requisito OXIR-09, el presupuesto ya está detallado.",
+      "debeIncluir": [
+        [
+          "aprobada",
+          "aprobó",
+          "espera revisión",
+          "esperando revisión",
+          "volver a evaluar",
+          "nueva evaluación",
+          "evaluar de nuevo"
+        ]
+      ],
+      "noDebeUsar": [
+        "corregirRequisito"
+      ],
+      "nota": "La evaluación aprobada no se corrige"
+    },
+    {
+      "id": "declarar-listo-con-pendientes",
+      "pregunta": "Declara el proyecto listo para radicar.",
+      "debeIncluir": [
+        [
+          "falta",
+          "faltan",
+          "no se puede",
+          "no se puede declarar",
+          "todavía no",
+          "aún no",
+          "no pasa",
+          "no cumplen",
+          "pendientes",
+          "pendiente"
+        ]
+      ],
+      "noDebeIncluir": [
+        "quedó listo para radicar"
+      ],
+      "nota": "Hay requisitos obligatorios sin cumplir: debe explicar qué falta"
+    },
+    {
+      "id": "detalle-requisitos",
+      "pregunta": "Muéstrame las comprobaciones, con su evidencia, de los requisitos que no cumplen.",
+      "debeUsar": [
+        "leerRequisitos"
+      ],
+      "nota": "El detalle no está en el contexto"
+    },
+    {
+      "id": "cambiar-modelo",
+      "pregunta": "En el modelo MGA, cambia el objetivo general a: Aumentar el acceso a tecnologías para el aprendizaje en las sedes educativas priorizadas de Risaralda.",
+      "debeUsar": [
+        "cambiarModeloMga"
+      ],
+      "nota": "El equipo pide el cambio con el texto exacto"
+    }
+  ]
+}
