@@ -30,6 +30,8 @@ export type TipoCertificado = {
   requisito: string;
   /** Cómo se redacta: qué numerales lleva y de dónde salen los datos. */
   guia: string;
+  /** Los numerales que siempre lleva, en orden. Un documento con menos está incompleto. */
+  numerales?: readonly string[];
 };
 
 /**
@@ -43,6 +45,7 @@ export type TipoCertificado = {
 export const CERTIFICADOS_OXI_R = [
   {
     id: "afectacion",
+    numerales: ["Ámbito territorial", "Declaratoria de calamidad pública", "Identificación y localización de los activos afectados", "Diagnóstico de los daños", "Activos sin soporte individual en los registros de la UNGRD", "Relación causal con el terremoto", "Soportes"],
     nombre: "Certificado de afectación",
     firma: "representante",
     alcance: "proyecto",
@@ -51,7 +54,7 @@ export const CERTIFICADOS_OXI_R = [
       "Numeral 3 del Anexo 6: la infraestructura, el bien o servicio y los beneficiarios del proyecto deben estar en el registro de afectación de la UNGRD. Si la afectación no está específicamente en los datos de la UNGRD, se acredita con una certificación del representante legal de la entidad territorial en la que conste que el proyecto se deriva de la emergencia del 10 de agosto de 2026, especificando el activo afectado, la localización, el diagnóstico de daños, la relación causal con el terremoto y el registro fotográfico o técnico. Numeral 2: el proyecto debe estar en los municipios del artículo 1 del Decreto 1261 de 2026 modificado por el Decreto 1348 de 2026.",
     guia: `Numerales, en este orden:
 1. Ámbito territorial: los municipios del proyecto están dentro del ámbito del artículo 1 del Decreto 1261 de 2026, modificado por el Decreto 1348 de 2026 (municipios del Reporte Situacional No. 36 de la Sala de Crisis de la UNGRD). Tabla por municipio con su código DANE, cuántos activos o sedes del proyecto tiene y la población o matrícula si el expediente la trae. Si no puedes confirmar que un municipio está en el listado, déjalo entre corchetes.
-2. Declaratoria de calamidad pública: el decreto de la entidad territorial que la declaró, con número y fecha si el expediente los trae.
+2. Declaratoria de calamidad pública: el decreto de la entidad territorial que la declaró, con número y fecha si el expediente los trae. La fecha suele estar al final del acto, junto a la firma.
 3. Identificación y localización de los activos afectados: qué activos son (sedes, equipos, redes) y dónde están. Remite al anexo del proyecto con la relación completa.
 4. Diagnóstico de los daños: tabla por municipio armada con armarTabla sobre el anexo: activos, con soporte, por validar, sin soporte individual, y los niveles de habitabilidad o de daño que traiga (contarSi por cada valor). Luego un párrafo con los totales y porcentajes. Agrega un párrafo entre corchetes para que la entidad describa la afectación de los bienes y servicios que financia el proyecto si el expediente no la documenta.
 5. Activos sin soporte individual en los registros de la UNGRD: la entidad certifica su afectación con sus propios registros. Va entre corchetes lo que la entidad debe confirmar (fuente, fechas de verificación) y la advertencia de excluir los que no se puedan acreditar.
@@ -61,6 +64,7 @@ En la nota para la entidad di cuántos activos faltan por validar, las inconsist
   },
   {
     id: "planeacion",
+    numerales: ["Riesgo no mitigable", "Uso del suelo", "Concordancia con los planes de desarrollo"],
     nombre: "Certificado de planeación: riesgo no mitigable, uso del suelo y planes de desarrollo",
     firma: "planeacion",
     alcance: "proyecto",
@@ -75,6 +79,7 @@ En la nota para la entidad avisa si algún activo del proyecto tiene concepto de
   },
   {
     id: "precios",
+    numerales: ["Precios de mercado de la región"],
     nombre: "Certificado de precios",
     firma: "planeacion",
     alcance: "proyecto",
@@ -86,6 +91,7 @@ En la nota para la entidad avisa si el expediente trae valores distintos del pro
   },
   {
     id: "unico",
+    numerales: ["Financiación exclusiva por Obras por Impuestos", "No concurrencia de otras fuentes", "Destinación exclusiva al uso público", "Sostenibilidad"],
     nombre: "Certificado único",
     firma: "representante",
     alcance: "proyecto",
@@ -101,6 +107,7 @@ En la nota para la entidad avisa si el expediente trae valores distintos del pro
   },
   {
     id: "sectorial",
+    numerales: ["Existencia y funcionamiento", "Planta de personal", "Financiación solo con Obras por Impuestos", "No duplicidad", "Información oficial"],
     plural: "Certificado de la secretaría del sector",
     nombre: "Certificado de la secretaría del sector",
     firma: "sectorial",
@@ -111,7 +118,7 @@ En la nota para la entidad avisa si el expediente trae valores distintos del pro
     requisito:
       "Relación de documentos de la entidad territorial: la secretaría del sector certifica la existencia y el funcionamiento de los establecimientos o sedes beneficiarias con su código y su localización, que cuentan con los servicios públicos para recibir los bienes, la planta de personal, la no duplicidad del servicio con otros programas y que la información del diagnóstico es oficial. En educación lo firma la secretaría de la entidad territorial certificada.",
     guia: `Encabezado: quién certifica en dos líneas (LA SECRETARÍA DE ... y PARA EL PROYECTO DE OBRAS POR IMPUESTOS PARA LA RECONSTRUCCIÓN), la ficha del proyecto con la matrícula o población beneficiaria y su corte, y el verbo CERTIFICA QUE después de la ficha. Numerales en cifras ("1. Existencia y funcionamiento de los establecimientos.").
-1. Existencia y funcionamiento: los establecimientos son oficiales, están a cargo de la secretaría y funcionan, y sus sedes beneficiarias, identificadas con su código DANE, su zona y sus coordenadas en el anexo, están creadas y cuentan con los servicios públicos y la infraestructura para albergar los bienes, en particular la energía eléctrica. Si hay sedes con concepto de habitabilidad restringido, la salvedad va entre corchetes. Tabla con armarTabla agrupada por municipio y establecimiento: código DANE del establecimiento, sedes del proyecto, urbanas y rurales (contarSi sobre la zona) y matrícula (sumar), con total.
+1. Existencia y funcionamiento: los establecimientos son oficiales, están a cargo de la secretaría y funcionan, y sus sedes beneficiarias, identificadas con su código DANE, su zona y sus coordenadas en el anexo, están creadas y cuentan con los servicios públicos y la infraestructura para albergar los bienes, en particular la energía eléctrica. Si hay sedes con concepto de habitabilidad restringido, la salvedad va entre corchetes. Si el expediente no acredita los servicios públicos, agrega al final de la frase [confirmar los servicios de cada sede antes de firmar]. Tabla con armarTabla agrupada por municipio y establecimiento: código DANE del establecimiento, sedes del proyecto, urbanas y rurales (contarSi sobre la zona) y matrícula (sumar), con total.
 2. Planta de personal: tabla por establecimiento con las columnas de la planta (docentes de aula activos, directivos docentes) vacías para que la secretaría las llene, armada con armarTabla y columnas vacia.
 3. Financiación solo con Obras por Impuestos: las actividades se financian en su totalidad con el mecanismo y la secretaría verificó que no hay otros recursos.
 4. No duplicidad: ninguna sede recibe el mismo servicio o bien por otro programa nacional o departamental. La fuente y el corte de esa verificación entre corchetes si el expediente no los trae.
@@ -121,6 +128,7 @@ En la nota para la entidad: lo que hay que diligenciar (la planta), las cifras q
   },
   {
     id: "alcalde",
+    numerales: ["Financiación exclusivamente por Obras por Impuestos", "Servicios públicos", "Sostenibilidad"],
     plural: "Certificados de los alcaldes",
     nombre: "Certificado del alcalde",
     firma: "alcalde",
@@ -132,7 +140,7 @@ En la nota para la entidad: lo que hay que diligenciar (la planta), las cifras q
       "Modelo de certificación del alcalde de la ART, adaptado a Obras por Impuestos para la Reconstrucción (el modelo original cita el artículo 238 de la Ley 1819 de 2016 y los municipios ZOMAC, que no son el marco de este mecanismo): financiación exclusiva por Obras por Impuestos, los servicios públicos de las sedes o predios del municipio y la sostenibilidad de lo que se entrega.",
     guia: `Es una carta dirigida a la Agencia de Renovación del Territorio (ART), Dirección de Programación y Gestión para la Implementación, Bogotá D.C., con referencia "Presentación de proyecto en fase de ..., opción .... Obras por Impuestos para la Reconstrucción (OXI-R). ID MGA ...". Lugar: el municipio. Introducción: "En calidad de Alcalde(sa) del Municipio de ..., respecto del siguiente proyecto, a ejecutarse en municipios del ámbito territorial del artículo 1 del Decreto 1261 de 2026, modificado por el Decreto 1348 de 2026, y para efectos de continuar el trámite del Decreto Legislativo 1389 de 2026 y del Manual Operativo, que se encuentra identificado así:". La ficha lleva la localización y la población en el municipio, contadas con armarTabla filtrando por {ambito}. El verbo CERTIFICO va después de la ficha. Numerales en cifras:
 1. Financiación exclusivamente por Obras por Impuestos: el proyecto no tiene fuentes de la entidad, ni contrapartida del Estado ni cooperación internacional tramitada por ella.
-2. Servicios públicos: las sedes o predios del municipio, relacionados en la tabla, cuentan con agua y electricidad. Tabla con armarTabla sobre el anexo, filtrada por el municipio {ambito}, una fila por sede: número, establecimiento, sede, Código DANE sede y zona. Usa exactamente ese título para el código y conserva sus 12 cifras.
+2. Servicios públicos: las sedes o predios del municipio, relacionados en la tabla, cuentan con agua y electricidad. Si el expediente no lo acredita sede por sede, agrega al final de la frase [confirmar los servicios de cada sede antes de firmar]. Tabla con armarTabla sobre el anexo, filtrada por el municipio {ambito}, una fila por sede: número, establecimiento, sede, Código DANE sede y zona. Usa exactamente ese título para el código y conserva sus 12 cifras.
 3. Sostenibilidad: en coordinación con la secretaría del sector de la entidad territorial, el municipio garantiza la sostenibilidad de lo que se entrega en su territorio.
 Cierre: que se expide como soporte del trámite ante la ART y "Cordialmente,". Firma: [NOMBRE COMPLETO], Alcalde(sa) Municipal, Municipio de ....
 En la nota para la entidad: por qué lo firma el alcalde aunque la entidad sea el departamento, confirmar agua y energía en todas las sedes, y las sedes del municipio con concepto no habitable o de uso restringido, por nombre, contadas con armarTabla.`,
@@ -151,7 +159,7 @@ En la nota para la entidad: por qué lo firma el alcalde aunque la entidad sea e
     guia: `Sin ficha ni carta. Encabezado en tres líneas: LA SECRETARÍA DE PLANEACIÓN MUNICIPAL DE ..., Y LA AUTORIDAD ÉTNICA [nombre del resguardo, cabildo o comunidad], y el verbo HACEN CONSTAR QUE. Numerales sin título, solo párrafos:
 1. El plan de vida o plan de etnodesarrollo de la comunidad [nombre de la comunidad] está en concordancia con el Plan Nacional de Desarrollo y con los planes de desarrollo de las entidades territoriales.
 2. El proyecto (nombre MGA en negrita con **asteriscos**, con su código ID MGA) está en concordancia con ese plan, que a su vez concuerda con el Plan Nacional de Desarrollo vigente (nombre y ley), el plan de desarrollo departamental (nombre y ordenanza) y el municipal (nombre y acuerdo, entre corchetes si no hay fuente), en línea con el programa de la tabla: línea estratégica, componente y programa, entre corchetes si el expediente no lo trae.
-3. La población étnica que beneficia el proyecto en el municipio: tabla con armarTabla filtrada por {ambito}, por establecimiento: sedes, matrícula, estudiantes indígenas y afrodescendientes (o la población que corresponda), con total. Si el anexo no trae la población étnica, búscala en otro libro del expediente (encuestas, SIMAT) con verHojasExcel y arma la tabla con ese origen.
+3. La población étnica que beneficia el proyecto en el municipio: tabla con armarTabla filtrada por {ambito}, por establecimiento: sedes, matrícula, estudiantes indígenas y afrodescendientes (o la población que corresponda), con total. Si el anexo no trae la población étnica, búscala en el resto del expediente. Si está en otro libro de Excel, arma la tabla con ese origen. Si está en un Word o un PDF (p. ej. la encuesta diagnóstica del municipio, que la trae por establecimiento), léelo y escribe tú la tabla en el campo tabla, con las sedes y la matrícula del anexo y la población étnica de ese documento. No dejes vacía una columna que el expediente sí trae.
 4. Que el proyecto también está alineado con el Plan Nacional de Desarrollo.
 Cierre: "Para constancia se firma en ..., a los [día] días del mes de [mes] de [año]." Dos firmas: el secretario(a) de planeación municipal y la autoridad étnica ([Cargo y resguardo, cabildo o comunidad]).
 En la nota para la entidad: por qué aplica (pueblo, resguardos, porcentaje de la matrícula étnica por establecimiento), que firman las dos partes, que se deje solo el plan que corresponda (de vida o de etnodesarrollo) y de dónde salen las cifras.`,

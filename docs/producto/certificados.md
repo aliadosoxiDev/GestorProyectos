@@ -209,7 +209,11 @@ para el equipo.
 Los controles de código corren también sobre cada documento antes de generar su Word. Si
 falla alguno (identidad, códigos DANE de la tabla de sedes, cifra de sedes o activos de la
 ficha, tablas sin armar), Hugo recibe los errores y los datos confirmados y entrega el
-documento corregido una vez. Después el código remata lo que se puede fijar sin preguntar.
+documento corregido una vez. También revisa la estructura (`domain/estructura.ts`): que estén
+los `numerales` del tipo con texto, que diga que certifica y que las notas internas no queden en
+lo que se firma. Si después de corregir sigue incompleto, no se guarda: el paso se reintenta y el
+documento queda `fallido` con el motivo. Si el modelo se queda escribiendo espacios, la respuesta
+se corta y se pide otra vez. Un código DANE de un municipio ajeno al proyecto es un error. Después el código remata lo que se puede fijar sin preguntar.
 Pone el nombre del proyecto y el ID MGA de la ficha maestra, la cifra de sedes del anexo en
 la ficha y, en el certificado del alcalde, la tabla de sedes del anexo de su municipio. En un
 documento municipal, toda tabla filtrada por municipio usa el del documento, aunque Hugo cite

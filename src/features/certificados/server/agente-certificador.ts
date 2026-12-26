@@ -1,6 +1,6 @@
 import "server-only";
 import { propagateAttributes } from "@langfuse/tracing";
-import { generateText, isStepCount, Output, type ModelMessage, type ToolSet } from "ai";
+import { generateText, isStepCount, Output, streamText, type ModelMessage, type ToolSet } from "ai";
 import { catalogoDe } from "@/features/catalogos/clasificacion";
 import { leerMemoria } from "@/features/conversaciones/data/leer-memoria";
 import { perfilSinCitas } from "@/features/ideacion/domain/citas";
@@ -18,6 +18,7 @@ import type { TablaDeDatos } from "@/db/schema";
 import type { InsumosCertificados } from "../data/obtener-insumos-certificados";
 import { nombreCertificado, quienFirma, type TipoCertificado } from "../domain/catalogo";
 import { certificadoRedactadoSchema, type SalidaCertificado } from "../schemas";
+import { detectorDeBlancos } from "../domain/estructura";
 import { certificadoSinCuerpo } from "../domain/redactado";
 import { herramientasTablas, type lectorDeLibros } from "./anexo-excel";
 
@@ -39,6 +40,7 @@ Cómo trabajas:
 - El nombre del proyecto es el oficial de la MGA si el expediente o las indicaciones del equipo lo traen, con su código ID MGA. El nombre y el ID confirmados en la ficha maestra prevalecen sobre cualquier otra indicación. Incluye siempre la ficha con las etiquetas Nombre del proyecto (MGA) y Código ID MGA salvo en planes de vida y solicitudes de cotización.
 - No inventes cifras, nombres de funcionarios, números de decretos, fechas, acuerdos ni planes. Lo que no tiene fuente va entre corchetes con lo que hay que poner, p. ej. "[número del decreto]" o "[Ordenanza No. ___ de 2024]", y se anota en pendientes. Lo que solo sabe la entidad (fecha de expedición, quién firma si el expediente no lo dice) también va entre corchetes.
 - Si el expediente muestra un problema que puede tumbar el documento (soportes que no cuadran, activos con daño severo, cifras sin conciliar, una entidad evaluadora que no corresponde), dilo en la nota para la entidad con la cifra y el documento.
+- Lo que la entidad debe revisar va solo en la nota para la entidad, nunca como un numeral ni dentro del texto que se firma.
 - Escribe como un documento oficial colombiano: español formal, frases completas, cifras con punto de miles. Sin rayas ni punto y coma.
 
 Cuando termines de leer se te pedirá el documento en una estructura fija.`;
@@ -173,9 +175,15 @@ export async function leerParaCertificado({
   });
 }
 
-function pedidoDocumento(tipo: TipoCertificado, pedido: Pedido) {
+/** Las tablas que Hugo armó al leer, para que las cite por su ID y no por el nombre del anexo. */
+export const tablasArmadas = (tablas: LecturaCertificado["tablas"]) =>
+  Object.entries(tablas)
+    .map(([id, t]) => `${id} (${t.columnas.map((c) => c.titulo).join(", ")})`)
+    .join(". ");
+
+function pedidoDocumento(tipo: TipoCertificado, pedido: Pedido, tablas: LecturaCertificado["tablas"]) {
   const cual = tipo.alcance === "proyecto" ? "el documento" : `${nombreCertificado(tipo, pedido.ambito)} (ámbito: ${pedido.ambito})`;
-  return `Terminaste de leer. Entrega ${cual} completo con lo que encontraste. Usa solo lo que leíste en esta conversación, en el contexto o en las indicaciones: lo demás va entre corchetes y en pendientes. Las cifras son las que devolvieron armarTabla, calcularTablasExpediente o calcular${tipo.alcance === "proyecto" ? "" : `, para ${pedido.ambito}`}. Las tablas que armaste van por su ID en tablaDeDatos. Cada numeral lleva su texto completo: un documento sin cuerpo no sirve. En fuentes van los nombres exactos de los documentos del expediente que usaste.`;
+  return `Terminaste de leer. Entrega ${cual} completo con lo que encontraste. Usa solo lo que leíste en esta conversación, en el contexto o en las indicaciones: lo demás va entre corchetes y en pendientes. Las cifras son las que devolvieron armarTabla, calcularTablasExpediente o calcular${tipo.alcance === "proyecto" ? "" : `, para ${pedido.ambito}`}. Las tablas que armaste van por su ID en tablaDeDatos${Object.keys(tablas).length ? `, y son estas: ${tablasArmadas(tablas)}` : ""}. ${tipo.numerales ? `El documento lleva estos numerales, en este orden y con su número en el título: ${tipo.numerales.map((n, i) => `${i + 1}. ${n}`).join(", ")}. ` : ""}Cada numeral lleva su texto completo: un documento sin cuerpo no sirve. En fuentes van los nombres exactos de los documentos del expediente que usaste.`;
 }
 
 export type CertificadoDeHugo = SalidaCertificado & { modelo: string; usage: Uso };
@@ -186,6 +194,51 @@ export type Correccion = { anterior: SalidaCertificado; errores: string[]; datos
 function pedidoCorreccion({ errores, datos }: Correccion) {
   const lista = (xs: string[]) => xs.map((x) => `- ${x}`).join("\n");
   return `El control del código revisó el documento que entregaste y encontró esto:\n${lista(errores)}${datos.length ? `\n\nDatos confirmados:\n${lista(datos)}` : ""}\n\nEntrega el documento completo otra vez con estos errores corregidos y lo demás igual. Ajusta también las cifras del texto que dependen de ellos. En la ficha van el nombre del proyecto y el código ID MGA como los dan los datos confirmados. Las cifras de sedes o activos son las del anexo. La tabla de sedes va por su ID en tablaDeDatos y el código la filtra por el municipio del documento.`;
+}
+
+/** Veces que se pide un documento si el modelo se queda escribiendo espacios. */
+const MAX_ENTREGAS = 2;
+
+/**
+ * Pide la salida estructurada por partes. Un modelo puede dejar de escribir y
+ * mandar espacios hasta agotar el límite: se corta apenas pasa y se pide otra vez.
+ */
+async function entregarDocumento({ mensajes, herramientas, functionId, abortSignal }: { mensajes: ModelMessage[]; herramientas: ToolSet; functionId: string; abortSignal?: AbortSignal }) {
+  for (let entrega = 1; entrega <= MAX_ENTREGAS; entrega++) {
+    const corte = new AbortController();
+    const enBlanco = detectorDeBlancos();
+    let fallo: unknown = null;
+    const salida = streamText({
+      model: await modelo("formulador"),
+      instructions: INSTRUCCIONES_HUGO,
+      messages: mensajes,
+      tools: herramientas,
+      toolChoice: "none",
+      output: Output.object({ schema: certificadoRedactadoSchema }),
+      maxOutputTokens: 24_000,
+      abortSignal: abortSignal ? AbortSignal.any([abortSignal, corte.signal]) : corte.signal,
+      providerOptions: opcionesAnthropic({ effort: "low" }),
+      telemetry: { functionId },
+      onError: ({ error }) => {
+        fallo = error;
+      },
+    });
+    for await (const parte of salida.textStream) {
+      if (!enBlanco(parte)) continue;
+      corte.abort();
+      break;
+    }
+    abortSignal?.throwIfAborted();
+    if (corte.signal.aborted) {
+      console.warn(`${functionId}: el modelo se quedó escribiendo espacios (entrega ${entrega} de ${MAX_ENTREGAS})`);
+      continue;
+    }
+    if (fallo) throw fallo;
+    const finishReason = await salida.finishReason;
+    if (finishReason !== "stop") throw new Error(`El documento terminó con finishReason=${finishReason}`);
+    return { output: await salida.output, uso: await salida.totalUsage };
+  }
+  throw new Error("Hugo no terminó de escribir el documento. Vuelve a redactarlo.");
 }
 
 /**
@@ -213,12 +266,10 @@ export async function escribirCertificado({
   const { herramientas } = herramientasDe(insumos, leerLibro);
   const mensajes = lectura.mensajes.map((m, i) => (i === lectura.mensajes.length - 1 ? ({ ...m, providerOptions: CACHE } as ModelMessage) : m));
   return propagateAttributes({ traceName: "escribir-certificado", sessionId: insumos.proyecto.id, tags: ["certificados", tipo.id] }, async () => {
-    const salida = await generateText({
-      model: await modelo("formulador"),
-      instructions: INSTRUCCIONES_HUGO,
-      messages: [
+    const salida = await entregarDocumento({
+      mensajes: [
         ...mensajes,
-        { role: "user", content: pedidoDocumento(tipo, pedido) },
+        { role: "user", content: pedidoDocumento(tipo, pedido, lectura.tablas) },
         ...(correccion
           ? [
               { role: "assistant" as const, content: JSON.stringify(correccion.anterior) },
@@ -226,15 +277,10 @@ export async function escribirCertificado({
             ]
           : []),
       ],
-      tools: herramientas,
-      toolChoice: "none",
-      output: Output.object({ schema: certificadoRedactadoSchema }),
-      maxOutputTokens: 24_000,
+      herramientas,
+      functionId: correccion ? "corregir-certificado" : "redactar-certificado",
       abortSignal,
-      providerOptions: opcionesAnthropic({ effort: "low" }),
-      telemetry: { functionId: correccion ? "corregir-certificado" : "redactar-certificado" },
     });
-    if (salida.finishReason !== "stop") throw new Error(`El documento terminó con finishReason=${salida.finishReason}`);
     if (certificadoSinCuerpo(salida.output.certificado)) throw new Error("Hugo entregó el documento sin contenido.");
 
     const nombres = new Set(insumos.documentos.map((d) => d.nombre));
@@ -242,7 +288,7 @@ export async function escribirCertificado({
       ...salida.output,
       fuentes: [...new Set(salida.output.fuentes.filter((f) => nombres.has(f)))],
       modelo: await nombreModelo("formulador"),
-      usage: { entrada: salida.totalUsage.inputTokens ?? 0, salida: salida.totalUsage.outputTokens ?? 0 },
+      usage: { entrada: salida.uso.inputTokens ?? 0, salida: salida.uso.outputTokens ?? 0 },
     };
   });
 }

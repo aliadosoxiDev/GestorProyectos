@@ -6,6 +6,9 @@ import { columnaDane } from "./consolidar";
 /** Largo máximo del membrete: una línea con la entidad, no el documento. */
 const MAX_MEMBRETE = 200;
 
+/** Largo máximo de quién certifica: el cargo o la dependencia en una a tres líneas. */
+const MAX_QUIEN = 250;
+
 /** Largo máximo de la nota para la entidad: un recuadro que se lee antes de firmar, no un informe. */
 const MAX_NOTA = 1_800;
 
@@ -48,7 +51,8 @@ export function textosDelDocumento(c: CertificadoRedactado): { donde: string; te
   return out;
 }
 
-const conCuerpo = (n: NumeralCertificado) =>
+/** Si el numeral trae algo que leer: texto, viñetas o tabla. */
+export const conCuerpo = (n: NumeralCertificado) =>
   [...n.parrafos, ...n.notas, ...n.vinetas].some((t) => t.trim()) || (n.tabla?.filas.length ?? 0) > 0 || Boolean(n.tablaDeDatos);
 
 const clave = (t: string) => claveEncabezado(t).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -69,6 +73,9 @@ export function erroresDeForma(c: CertificadoRedactado): string[] {
 
   if (c.membrete.length > MAX_MEMBRETE || c.membrete.includes("\n")) {
     errores.push(`El membrete tiene ${c.membrete.length} caracteres. Lleva solo la entidad, p. ej. [Membrete de la Gobernación de Risaralda]. El texto del documento va en sus campos.`);
+  }
+  if (c.quienCertifica.length > MAX_QUIEN) {
+    errores.push(`Quién certifica tiene ${c.quienCertifica.length} caracteres. Lleva solo el cargo en mayúsculas, o vacío en una carta. En calidad de qué se certifica va en la introducción.`);
   }
   if (c.notaParaLaEntidad.length > MAX_NOTA) {
     errores.push(`La nota para la entidad tiene ${c.notaParaLaEntidad.length} caracteres. Déjala en menos de ${MAX_NOTA}: lo que hay que revisar antes de firmar, con cifras, sin repetir el documento.`);
@@ -154,7 +161,8 @@ export function limpiarForma(c: CertificadoRedactado, municipios: readonly strin
     quienCertifica: sinRayas(c.quienCertifica),
     introduccion: sinRepetir(c.introduccion).map(sinRayas),
     ficha,
-    numerales: c.numerales.map(numeral),
+    // Un numeral sin título ni texto es relleno del modelo.
+    numerales: c.numerales.filter((n) => n.titulo.trim() || conCuerpo(n)).map(numeral),
     cierre: sinRepetir(c.cierre).map(sinRayas),
     firmas: c.firmas.map((f) => ({ nombre: sinRayas(f.nombre), cargo: sinRayas(f.cargo), entidad: sinRayas(f.entidad) })),
     despuesDeFirma: c.despuesDeFirma?.map(numeral),
@@ -186,6 +194,24 @@ export function municipiosDelAnexo(sedes: TablaCertificado): Municipios {
     out.set(k, actual);
   }
   return out;
+}
+
+/**
+ * Los códigos DANE de las tablas que son de un municipio ajeno al proyecto.
+ * Las cifras 2 a 6 del código son el municipio: uno que no está en el anexo
+ * no se copió de ninguna parte, lo inventó el modelo.
+ */
+export function codigosAjenos(c: CertificadoRedactado, municipios: Municipios): string[] {
+  const conocidos = new Set([...municipios.values()].flatMap((m) => [...m.dane]));
+  if (!conocidos.size) return [];
+  return [...c.numerales, ...(c.despuesDeFirma ?? [])].flatMap((n) => {
+    const deCodigos = (n.tabla?.columnas ?? []).flatMap((col, i) => (/\bdane\b/.test(claveEncabezado(col)) ? [i] : []));
+    const ajenos = (n.tabla?.filas ?? [])
+      .flatMap((f) => deCodigos.map((i) => String(f[i] ?? "").replace(/\D/g, "")))
+      .filter((d) => d.length === 12 && !conocidos.has(d.slice(1, 6)));
+    if (!ajenos.length) return [];
+    return [`La tabla de "${n.titulo.trim() || "un numeral"}" trae ${ajenos.length} códigos DANE que no son de los municipios del proyecto, p. ej. ${ajenos[0]}. No escribas códigos de memoria: cita en tablaDeDatos la tabla armada con el anexo.`];
+  });
 }
 
 const entero = (t: string) => (/^\d{1,3}(\.\d{3})*$|^\d+$/.test(t.trim()) ? Number(t.trim().replace(/\./g, "")) : null);

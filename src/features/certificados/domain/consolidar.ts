@@ -17,7 +17,7 @@ export function columnasSedes(tabla: { columnas: readonly string[] }) {
   };
 }
 
-const ETNICA = /\b(indigenas?|etnoeducativ[oa]s?|resguardos?|cabildos?|em?bera|afrodescendientes?|afrocolombian[oa]s?|palenquer[oa]s?|consejo comunitario)\b/;
+const ETNICA = /\b(indigenas?|interculturales|intercultural|etnoeducativ[oa]s?|resguardos?|cabildos?|em?bera|afrodescendientes?|afrocolombian[oa]s?|palenquer[oa]s?|consejo comunitario)\b/;
 
 /**
  * Las sedes de instituciones que por su nombre son indígenas o

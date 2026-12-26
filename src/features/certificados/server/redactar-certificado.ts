@@ -9,7 +9,8 @@ import { armadorDeTablas, lectorDeLibros } from "./anexo-excel";
 import { campoIdentidad, pendientesDelWord } from "../domain/revision";
 import { alMunicipioDelDocumento } from "../domain/tablas";
 import { corregirDocumento, datosConfirmados, erroresDelDocumento, especificacionSedes, type SedesDeReferencia } from "../domain/autocorreccion";
-import { cifrasPorMunicipio, erroresDeForma, limpiarForma, municipiosDelAnexo } from "../domain/forma";
+import { erroresDeEstructura, poblacionSinLlenar } from "../domain/estructura";
+import { cifrasPorMunicipio, codigosAjenos, erroresDeForma, limpiarForma, municipiosDelAnexo } from "../domain/forma";
 import { citadaEn, citasDeNormas, erroresDeNormas, patronDeCita } from "../domain/normas";
 import { normasConFuente } from "../data/normas-con-fuente";
 import { docxCertificado } from "./docx-certificado";
@@ -35,12 +36,13 @@ export async function leerTipoCertificado({ insumos, tipo, abortSignal }: { insu
  * para el ámbito del documento. Lo que no se pudo armar va a lo que falta.
  */
 async function conTablas(numerales: readonly NumeralCertificado[], armar: ReturnType<typeof armadorDeTablas>, lectura: LecturaCertificado, ambito: string, municipal: boolean, pendientes: string[]) {
+  const ids = Object.keys(lectura.tablas);
   return Promise.all(
     numerales.map(async (n) => {
       if (!n.tablaDeDatos) return n;
       const spec = lectura.tablas[n.tablaDeDatos];
       if (!spec) {
-        pendientes.push(`La tabla de "${n.titulo || "un numeral"}" no se armó: Hugo citó ${n.tablaDeDatos}, que no existe.`);
+        pendientes.push(`La tabla de "${n.titulo || "un numeral"}" no se armó: Hugo citó ${n.tablaDeDatos}, que no existe.${ids.length ? ` Las que hay son ${ids.join(", ")}.` : ""}`);
         return n;
       }
       const tabla = await armar(municipal ? alMunicipioDelDocumento(spec) : spec, ambito);
@@ -55,10 +57,10 @@ async function conTablas(numerales: readonly NumeralCertificado[], armar: Return
 }
 
 /** Las sedes del anexo que le tocan al documento, armadas por el código. Null si no se pueden armar. */
-async function sedesDeReferencia(armar: ReturnType<typeof armadorDeTablas>, anexo: FuenteAnexo | null, tipo: TipoCertificado, ambito: string): Promise<SedesDeReferencia | null> {
+async function sedesDeReferencia(armar: ReturnType<typeof armadorDeTablas>, anexo: FuenteAnexo | null, alcance: TipoCertificado["alcance"], ambito: string): Promise<SedesDeReferencia | null> {
   if (!anexo) return null;
   const titulos = [...anexo.columnas, ...(anexo.complemento?.columnas ?? [])].map((c) => c.titulo);
-  const spec = especificacionSedes(titulos, tipo.alcance);
+  const spec = especificacionSedes(titulos, alcance);
   if (!spec) return null;
   const tabla = await armar(spec, ambito);
   return "error" in tabla ? null : { columnas: tabla.columnas, filas: tabla.filas };
@@ -90,7 +92,9 @@ export async function componerCertificado({ insumos, tipo, id, lectura, abortSig
 
   // El control corre aquí, antes del Word: Hugo corrige una vez lo que falló y el código remata lo confirmado.
   const ficha = insumos.plan?.fichaMaestra ?? null;
-  const sedes = await sedesDeReferencia(armar, insumos.plan?.anexo ?? null, tipo, pedido.ambito);
+  const sedes = await sedesDeReferencia(armar, insumos.plan?.anexo ?? null, tipo.alcance, pedido.ambito);
+  const delProyecto = await sedesDeReferencia(armar, insumos.plan?.anexo ?? null, "proyecto", "");
+  const territorio = delProyecto ? municipiosDelAnexo(delProyecto) : new Map();
   const municipios = sedes ? municipiosDelAnexo(sedes) : new Map();
   const documento = ficha ? { ficha, tipo, ambito: pedido.ambito, sedes } : null;
   // La forma, las cifras por municipio y las normas citadas se revisan con cualquier modelo y aunque el paquete no tenga ficha maestra.
@@ -107,20 +111,29 @@ export async function componerCertificado({ insumos, tipo, id, lectura, abortSig
       return [];
     }
   };
-  const deForma = async (c: CertificadoRedactado) => [...erroresDeForma(c), ...cifrasPorMunicipio(c, municipios), ...(await normasSinFuente(c))];
-  const errores = [...(await deForma(contenido)), ...(documento ? erroresDelDocumento({ ...documento, nombre: nombreCertificado(tipo, pedido.ambito), contenido }) : [])];
+  const deForma = async (c: CertificadoRedactado) => [...erroresDeForma(c), ...(tipo.id === "etnico" ? poblacionSinLlenar(c) : []), ...cifrasPorMunicipio(c, municipios), ...codigosAjenos(c, territorio), ...(await normasSinFuente(c))];
+  const estructura = erroresDeEstructura(contenido, tipo);
+  const errores = [...estructura, ...(await deForma(contenido)), ...(documento ? erroresDelDocumento({ ...documento, nombre: nombreCertificado(tipo, pedido.ambito), contenido }) : [])];
   if (errores.length) {
     try {
       const anterior = { certificado: hugo.certificado, pendientes: hugo.pendientes, fuentes: hugo.fuentes };
       const datos = documento ? datosConfirmados(documento) : [];
       const corregido = await escribirCertificado({ abortSignal, insumos, tipo, pedido, lectura, leerLibro, correccion: { anterior, errores, datos } });
-      hugo = { ...corregido, usage: { entrada: hugo.usage.entrada + corregido.usage.entrada, salida: hugo.usage.salida + corregido.usage.salida } };
-      contenido = await conTablasDe(corregido.certificado);
+      const nuevo = await conTablasDe(corregido.certificado);
+      const usage = { entrada: hugo.usage.entrada + corregido.usage.entrada, salida: hugo.usage.salida + corregido.usage.salida };
+      // Una corrección que pierde numerales no reemplaza a una entrega completa.
+      if (estructura.length || !erroresDeEstructura(nuevo, tipo).length) {
+        hugo = { ...corregido, usage };
+        contenido = nuevo;
+      } else hugo = { ...hugo, usage };
     } catch (err) {
       abortSignal?.throwIfAborted();
       console.error("certificados: Hugo no pudo corregir el documento, se guarda la primera entrega:", err);
     }
   }
+  // Un documento incompleto no se guarda como listo: el paso se reintenta y, si sigue igual, queda fallido con el motivo.
+  const incompleto = erroresDeEstructura(contenido, tipo);
+  if (incompleto.length) throw new Error(`Hugo entregó el documento incompleto. ${incompleto.join(" ")}`);
   if (documento) contenido = corregirDocumento({ ...documento, contenido });
   // Lo que siguió mal después de corregir queda a la vista del equipo.
   const sinCorregir = await deForma(contenido);

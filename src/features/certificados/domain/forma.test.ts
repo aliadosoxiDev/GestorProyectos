@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CertificadoRedactado, NumeralCertificado } from "@/db/schema";
-import { cifrasPorMunicipio, erroresDeForma, limpiarForma, municipiosDelAnexo } from "./forma";
+import { cifrasPorMunicipio, codigosAjenos, erroresDeForma, limpiarForma, municipiosDelAnexo } from "./forma";
 
 const numeral = (n: Partial<NumeralCertificado>): NumeralCertificado => ({ titulo: "", parrafos: [], tabla: null, notas: [], vinetas: [], ...n });
 
@@ -137,5 +137,19 @@ describe("cifras por municipio contra el anexo", () => {
   it("no revisa las tablas que armó el código", () => {
     const c = certificado({ numerales: [numeral({ titulo: "1.", tablaDeDatos: "T1", tabla: { columnas: ["Municipio", "Sedes"], filas: [["Apía", "9"]] } })] });
     expect(cifrasPorMunicipio(c, municipiosDelAnexo(sedes))).toEqual([]);
+  });
+});
+
+describe("códigos DANE inventados", () => {
+  const municipios = municipiosDelAnexo({ columnas: ["Municipio", "Código DANE sede"], filas: [["APIA", "166045000023"]] });
+  const conCodigos = (...codigos: string[]) =>
+    certificado({ numerales: [numeral({ titulo: "1. Existencia.", tabla: { columnas: ["Código DANE del establecimiento", "Sedes"], filas: codigos.map((d) => [d, "1"]) } })] });
+
+  it("encuentra los de un municipio que no está en el proyecto", () => {
+    expect(codigosAjenos(conCodigos("213001000000", "166045000686"), municipios)).toEqual([expect.stringContaining("1 códigos DANE que no son de los municipios del proyecto, p. ej. 213001000000")]);
+  });
+
+  it("acepta otro código del mismo municipio", () => {
+    expect(codigosAjenos(conCodigos("166045000686"), municipios)).toEqual([]);
   });
 });
