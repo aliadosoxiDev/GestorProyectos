@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { archivosDrive, documentos, versionesDocumento } from "@/db/schema";
+import { archivosDrive, carpetasDrive, documentos, versionesDocumento } from "@/db/schema";
 import { agregarVersion } from "./crear-version-documento";
 
 /**
@@ -10,11 +10,15 @@ import { agregarVersion } from "./crear-version-documento";
  * había copiado le agrega una versión, salvo que el contenido sea el mismo.
  * Actualiza el nombre, la ruta y la versión de Drive. Es idempotente: si el
  * paso de Inngest se reintenta, el archivo ya registrado entra como versión
- * igual. Devuelve `descartado` si el equipo quitó el documento del expediente.
+ * igual. Con `reemplazaA`, el archivo toma el documento de otro que ya no está
+ * en la carpeta. Devuelve `descartado` si el equipo quitó el documento del
+ * expediente o desvinculó la carpeta mientras se descargaba.
  */
 export async function registrarArchivoDrive({
   proyectoId,
+  carpetaId,
   archivoId,
+  reemplazaA,
   ruta,
   nombre,
   versionDrive,
@@ -22,7 +26,11 @@ export async function registrarArchivoDrive({
   ...archivo
 }: {
   proyectoId: string;
+  /** Carpeta de la que se descargó: si ya no es la del proyecto, no se registra. */
+  carpetaId: string;
   archivoId: string;
+  /** Id en Drive del archivo ausente cuyo documento toma este. */
+  reemplazaA?: string;
   ruta: string;
   nombre: string;
   versionDrive: string;
@@ -33,13 +41,30 @@ export async function registrarArchivoDrive({
   sha256: string;
 }): Promise<{ versionId: string; igual: boolean } | { descartado: true }> {
   return db.transaction(async (tx) => {
-    const [copiado] = await tx
-      .select({ id: archivosDrive.id, documentoId: archivosDrive.documentoId, eliminadoEn: documentos.eliminadoEn })
-      .from(archivosDrive)
-      .leftJoin(documentos, eq(documentos.id, archivosDrive.documentoId))
-      .where(and(eq(archivosDrive.proyectoId, proyectoId), eq(archivosDrive.archivoId, archivoId)))
-      .for("update", { of: archivosDrive });
-    const estado = { ruta, versionDrive, md5, estado: "activo" as const };
+    // Bloquea la carpeta: desvincularla espera a que este archivo termine de entrar, y así también lo alcanza.
+    const [carpeta] = await tx
+      .select({ id: carpetasDrive.id })
+      .from(carpetasDrive)
+      .where(and(eq(carpetasDrive.proyectoId, proyectoId), eq(carpetasDrive.carpetaId, carpetaId)))
+      .for("share");
+    if (!carpeta) return { descartado: true };
+
+    const buscar = async (id: string) => {
+      const [fila] = await tx
+        .select({ id: archivosDrive.id, documentoId: archivosDrive.documentoId, eliminadoEn: documentos.eliminadoEn })
+        .from(archivosDrive)
+        .leftJoin(documentos, eq(documentos.id, archivosDrive.documentoId))
+        .where(and(eq(archivosDrive.proyectoId, proyectoId), eq(archivosDrive.archivoId, id)))
+        .for("update", { of: archivosDrive });
+      return fila;
+    };
+    let copiado = await buscar(archivoId);
+    if (!copiado && reemplazaA) {
+      const anterior = await buscar(reemplazaA);
+      // Si el equipo ya decidió sobre el anterior, este entra como documento nuevo.
+      if (anterior?.documentoId && !anterior.eliminadoEn) copiado = anterior;
+    }
+    const estado = { archivoId, ruta, versionDrive, md5, estado: "activo" as const };
 
     if (!copiado) {
       const [doc] = await tx
@@ -51,7 +76,7 @@ export async function registrarArchivoDrive({
         .values({ documentoId: doc.id, numero: 1, ...archivo, creadaPor: null })
         .returning({ id: versionesDocumento.id });
       await tx.update(documentos).set({ versionActualId: version.id }).where(eq(documentos.id, doc.id));
-      await tx.insert(archivosDrive).values({ proyectoId, archivoId, documentoId: doc.id, ...estado });
+      await tx.insert(archivosDrive).values({ proyectoId, documentoId: doc.id, ...estado });
       return { versionId: version.id, igual: false };
     }
 

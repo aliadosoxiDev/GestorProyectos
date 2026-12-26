@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { conversionDrive, idCarpetaDeEnlace, planSincronizacion, type ArchivoCopiado, type ArchivoEnDrive } from "./drive";
+import { conversionDrive, idCarpetaDeEnlace, planSincronizacion, tandaDeCopia, esDesaparicionMasiva, type ArchivoCopiado, type ArchivoEnDrive } from "./drive";
 
 const ID = "1AbCdEfGhIjKlMnOpQrStUvWxYz";
 
@@ -98,6 +98,7 @@ describe("planSincronizacion", () => {
   it("omite un archivo nuevo idéntico a uno del expediente o a otro nuevo de la carpeta", () => {
     const plan = planSincronizacion(
       [
+        archivo("a", { ruta: "A/matriz.xlsb" }),
         archivo("copia", { ruta: "B/matriz.xlsb", md5: "md5-a" }),
         archivo("n1", { ruta: "C/anexo.pdf", md5: "igual" }),
         archivo("n2", { ruta: "D/anexo.pdf", md5: "igual" }),
@@ -112,6 +113,48 @@ describe("planSincronizacion", () => {
       { ruta: "B/matriz.xlsb", motivo: "Idéntico a A/matriz.xlsb" },
       { ruta: "D/anexo.pdf", motivo: "Idéntico a C/anexo.pdf" },
     ]);
+  });
+
+  it("un archivo borrado y vuelto a subir reemplaza al anterior, aunque ya estuviera marcado", () => {
+    for (const estado of ["activo", "eliminado_en_origen"] as const) {
+      const plan = planSincronizacion([archivo("nuevo", { ruta: "a.pdf" })], [copiado("a", { estado })]);
+      expect(plan.cambiados).toMatchObject([{ id: "nuevo", documentoId: "doc-a", reemplazaA: "a" }]);
+      expect(plan).toMatchObject({ nuevos: [], desaparecidos: [], omitidos: [] });
+    }
+  });
+
+  it("el mismo contenido en otra ruta reemplaza al que ya no está, sin quitárselo al de su ruta", () => {
+    const movido = planSincronizacion([archivo("n", { ruta: "Final/a.pdf", md5: "md5-a" })], [copiado("a")]);
+    expect(movido.cambiados).toMatchObject([{ id: "n", reemplazaA: "a" }]);
+
+    const plan = planSincronizacion([archivo("copia", { ruta: "B/a.pdf", md5: "md5-a" }), archivo("n", { ruta: "a.pdf", md5: "otro" })], [copiado("a")]);
+    expect(plan.cambiados.map((c) => [c.id, c.reemplazaA])).toEqual([["n", "a"]]);
+  });
+
+  it("no reemplaza un archivo que sigue en la carpeta ni uno que el equipo quitó", () => {
+    const enCarpeta = planSincronizacion([archivo("a"), archivo("n", { ruta: "a.pdf" })], [copiado("a")]);
+    expect(enCarpeta.nuevos.map((a) => a.id)).toEqual(["n"]);
+    const quitado = planSincronizacion([archivo("n", { ruta: "a.pdf" })], [copiado("a", { documentoId: null, vigente: false })]);
+    expect(quitado.nuevos.map((a) => a.id)).toEqual(["n"]);
+  });
+
+  it("las corridas encadenadas avanzan aunque fallen todas las descargas", () => {
+    const plan = planSincronizacion(["a", "b", "c", "d", "e"].map((id) => archivo(id)), []);
+    const saltar: string[] = [];
+    let corridas = 0;
+    for (let pendientes = 1; pendientes > 0 && corridas < 10; corridas++) {
+      const t = tandaDeCopia(plan, saltar, 2);
+      saltar.push(...t.tanda.map((a) => a.id));
+      pendientes = t.pendientes;
+    }
+    expect(corridas).toBe(3);
+    expect(tandaDeCopia(plan, saltar, 2)).toMatchObject({ tanda: [], pendientes: 0, saltados: { length: 5 } });
+  });
+
+  it("distingue una desaparición masiva de borrar unos cuantos archivos", () => {
+    expect(esDesaparicionMasiva(3, 3)).toBe(false);
+    expect(esDesaparicionMasiva(10, 200)).toBe(false);
+    expect(esDesaparicionMasiva(40, 60)).toBe(true);
   });
 
   it("anota los archivos que no se copian", () => {

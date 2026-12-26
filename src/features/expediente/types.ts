@@ -56,6 +56,8 @@ export type DriveExpediente = {
     documentos: number;
     ultimaSincronizacion: string | null;
     ultimoError: string | null;
+    /** Cambia cada vez que termina una sincronización, aunque el error sea el mismo de antes. */
+    actualizadaEn: string;
     omitidos: ArchivoOmitidoDrive[];
   } | null;
 };

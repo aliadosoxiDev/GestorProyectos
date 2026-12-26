@@ -12,27 +12,29 @@ import { eliminarDocumento } from "./eliminar-documento";
  * quitar de Storage, o null si el proyecto no tenía carpeta.
  */
 export async function desvincularCarpetaDrive(proyectoId: string, { conservar }: { conservar: boolean }) {
-  const deDrive = await db
-    .select({ id: documentos.id })
-    .from(documentos)
-    .where(and(eq(documentos.proyectoId, proyectoId), eq(documentos.origen, "drive"), isNull(documentos.eliminadoEn)));
+  return db.transaction(async (tx) => {
+    // La carpeta va primero: espera a los archivos que se están registrando y hace que los siguientes se descarten.
+    const borrada = await tx.delete(carpetasDrive).where(eq(carpetasDrive.proyectoId, proyectoId)).returning({ id: carpetasDrive.id });
+    if (borrada.length === 0) return null;
 
-  const archivos: string[] = [];
-  if (conservar) {
-    if (deDrive.length > 0) {
-      await db.update(documentos).set({ origen: "manual" }).where(inArray(documentos.id, deDrive.map((d) => d.id)));
-    }
-  } else {
-    // Uno por uno, con la misma regla que al quitar un documento a mano.
-    for (const { id } of deDrive) {
-      const quitado = await eliminarDocumento(proyectoId, id);
-      if (quitado) archivos.push(...quitado.archivos);
-    }
-  }
+    const deDrive = await tx
+      .select({ id: documentos.id })
+      .from(documentos)
+      .where(and(eq(documentos.proyectoId, proyectoId), eq(documentos.origen, "drive"), isNull(documentos.eliminadoEn)));
 
-  const borrada = await db.transaction(async (tx) => {
+    const archivos: string[] = [];
+    if (conservar) {
+      if (deDrive.length > 0) {
+        await tx.update(documentos).set({ origen: "manual" }).where(inArray(documentos.id, deDrive.map((d) => d.id)));
+      }
+    } else {
+      // Uno por uno, con la misma regla que al quitar un documento a mano.
+      for (const { id } of deDrive) {
+        const quitado = await eliminarDocumento(proyectoId, id, tx);
+        if (quitado) archivos.push(...quitado.archivos);
+      }
+    }
     await tx.delete(archivosDrive).where(eq(archivosDrive.proyectoId, proyectoId));
-    return tx.delete(carpetasDrive).where(eq(carpetasDrive.proyectoId, proyectoId)).returning({ id: carpetasDrive.id });
+    return archivos;
   });
-  return borrada.length > 0 ? archivos : null;
 }

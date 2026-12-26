@@ -10,6 +10,7 @@ import { decidirEliminadoEnOrigen } from "./decidir-eliminado-en-origen";
 import { desvincularCarpetaDrive } from "./desvincular-carpeta-drive";
 import { eliminarDocumento } from "./eliminar-documento";
 import { listarArchivosDrive } from "./listar-archivos-drive";
+import { listarCarpetasDriveActivas } from "./listar-carpetas-drive-activas";
 import { obtenerCarpetaDrive } from "./obtener-carpeta-drive";
 import { registrarArchivoDrive } from "./registrar-archivo-drive";
 import { terminarSincronizacionDrive } from "./terminar-sincronizacion-drive";
@@ -23,6 +24,7 @@ async function proyectoConCarpeta() {
 
 const descarga = (proyectoId: string, archivoId: string, cambios: Partial<Parameters<typeof registrarArchivoDrive>[0]> = {}) => ({
   proyectoId,
+  carpetaId: "carpeta-123",
   archivoId,
   ruta: `Estudios/${archivoId}.pdf`,
   nombre: `Estudios/${archivoId}.pdf`,
@@ -76,6 +78,60 @@ describe("carpeta de Google Drive contra Postgres", () => {
     const enDrive = ["borrado", "citado"].map((id) => ({ id, ruta: `${id}.pdf`, mimeType: "application/pdf", version: "9", md5: "x", tamano: 1 }));
     expect(planSincronizacion(enDrive, copiados)).toMatchObject({ nuevos: [], cambiados: [], desaparecidos: [] });
     expect(await registrarArchivoDrive(descarga(proyecto.id, "borrado", { sha256: "s9" }))).toEqual({ descartado: true });
+  });
+
+  it("un archivo borrado y vuelto a subir entra como versión del mismo documento", async () => {
+    const proyecto = await proyectoConCarpeta();
+    await registrarArchivoDrive(descarga(proyecto.id, "viejo", { ruta: "p.pdf", nombre: "p.pdf" }));
+    const [antes] = await expedienteVigente(proyecto.id);
+    await actualizarArchivosDrive({ proyectoId: proyecto.id, metadatos: [], desaparecidos: ["viejo"], reaparecidos: [] });
+
+    const subido = descarga(proyecto.id, "nuevo", { ruta: "p.pdf", nombre: "p.pdf", sha256: "s2", md5: "m2", reemplazaA: "viejo" });
+    expect(await registrarArchivoDrive(subido)).toMatchObject({ igual: false });
+    expect(await registrarArchivoDrive(subido)).toMatchObject({ igual: true });
+
+    expect(await expedienteVigente(proyecto.id)).toMatchObject([{ id: antes.id, numero: 2 }]);
+    expect(await listarArchivosDrive(proyecto.id)).toMatchObject([{ archivoId: "nuevo", estado: "activo", documentoId: antes.id }]);
+  });
+
+  it("si el equipo ya quitó el documento anterior, el vuelto a subir entra como nuevo", async () => {
+    const proyecto = await proyectoConCarpeta();
+    await registrarArchivoDrive(descarga(proyecto.id, "viejo"));
+    const [antes] = await expedienteVigente(proyecto.id);
+    await eliminarDocumento(proyecto.id, antes.id);
+    expect(await registrarArchivoDrive(descarga(proyecto.id, "nuevo", { reemplazaA: "viejo" }))).toMatchObject({ igual: false });
+    expect(await expedienteVigente(proyecto.id)).toMatchObject([{ numero: 1 }]);
+  });
+
+  it("descarta lo que termina de bajar después de desvincular o cambiar la carpeta", async () => {
+    const proyecto = await proyectoConCarpeta();
+    await desvincularCarpetaDrive(proyecto.id, { conservar: false });
+    expect(await registrarArchivoDrive(descarga(proyecto.id, "tarde"))).toEqual({ descartado: true });
+
+    await vincularCarpetaDrive({ proyectoId: proyecto.id, carpetaId: "otra", nombre: "Otra", vinculadaPor: await crearUsuario() });
+    expect(await registrarArchivoDrive(descarga(proyecto.id, "tarde"))).toEqual({ descartado: true });
+    await terminarSincronizacionDrive(proyecto.id, { error: null, omitidos: [] }, "carpeta-123");
+    expect(await obtenerCarpetaDrive(proyecto.id)).toMatchObject({ carpetaId: "otra", ultimaSincronizacion: null });
+    expect(await expedienteVigente(proyecto.id)).toEqual([]);
+  });
+
+  it("desvincular mientras entran archivos no deja documentos sueltos", async () => {
+    const proyecto = await proyectoConCarpeta();
+    await Promise.all([
+      ...["a", "b", "c", "d"].map((id) => registrarArchivoDrive(descarga(proyecto.id, id))),
+      desvincularCarpetaDrive(proyecto.id, { conservar: false }),
+    ]);
+    expect(await expedienteVigente(proyecto.id)).toEqual([]);
+    expect(await listarArchivosDrive(proyecto.id)).toEqual([]);
+  });
+
+  it("la revisión programada incluye las carpetas sin acceso, pero no las pausadas", async () => {
+    const [sinAcceso, pausada] = [await proyectoConCarpeta(), await proyectoConCarpeta()];
+    await terminarSincronizacionDrive(sinAcceso.id, { error: "Sin acceso", sinAcceso: true });
+    await db.update(carpetasDrive).set({ estado: "pausada" }).where(eq(carpetasDrive.proyectoId, pausada.id));
+    const ids = (await listarCarpetasDriveActivas()).map((c) => c.proyectoId);
+    expect(ids).toContain(sinAcceso.id);
+    expect(ids).not.toContain(pausada.id);
   });
 
   it("marca, reactiva y resuelve los archivos que desaparecen de la carpeta", async () => {

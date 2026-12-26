@@ -1,16 +1,18 @@
 import "server-only";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { carpetasDrive, type ArchivoOmitidoDrive } from "@/db/schema";
 
 /**
  * Deja constancia de cómo terminó una sincronización. Sin error, la fecha
  * cuenta como última sincronización. `sin_acceso` cuando Drive dijo que la
- * cuenta ya no ve la carpeta: lo copiado se conserva.
+ * cuenta ya no ve la carpeta: lo copiado se conserva. Con `carpetaId` no toca
+ * la carpeta que se haya vinculado después de empezar.
  */
 export async function terminarSincronizacionDrive(
   proyectoId: string,
   resultado: { error: null; omitidos: ArchivoOmitidoDrive[] } | { error: string; sinAcceso: boolean },
+  carpetaId?: string,
 ) {
   await db
     .update(carpetasDrive)
@@ -25,5 +27,5 @@ export async function terminarSincronizacionDrive(
           }
         : { ultimoError: resultado.error, ...(resultado.sinAcceso ? { estado: "sin_acceso" as const } : {}) },
     )
-    .where(eq(carpetasDrive.proyectoId, proyectoId));
+    .where(and(eq(carpetasDrive.proyectoId, proyectoId), carpetaId ? eq(carpetasDrive.carpetaId, carpetaId) : undefined));
 }

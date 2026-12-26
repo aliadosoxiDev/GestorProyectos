@@ -1,9 +1,13 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { ne } from "drizzle-orm";
 import { db } from "@/db";
 import { carpetasDrive } from "@/db/schema";
 
-/** Proyectos con carpeta activa: los que revisa la sincronización programada. */
+/**
+ * Proyectos cuya carpeta revisa la sincronización programada: todas menos las
+ * pausadas. Las que perdieron el acceso también, para que se recuperen solas
+ * cuando las vuelvan a compartir.
+ */
 export async function listarCarpetasDriveActivas() {
-  return db.select({ proyectoId: carpetasDrive.proyectoId }).from(carpetasDrive).where(eq(carpetasDrive.estado, "activa"));
+  return db.select({ proyectoId: carpetasDrive.proyectoId }).from(carpetasDrive).where(ne(carpetasDrive.estado, "pausada"));
 }

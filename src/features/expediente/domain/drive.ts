@@ -113,7 +113,11 @@ export type PlanSincronizacion = {
   /** Archivos nuevos en la carpeta: se descargan y crean un documento. */
   nuevos: (ArchivoEnDrive & ConversionDrive)[];
   /** Archivos con otra `version`: se descargan y, si el contenido cambió, crean una versión. */
-  cambiados: (ArchivoEnDrive & ConversionDrive & { documentoId: string })[];
+  cambiados: (ArchivoEnDrive & ConversionDrive & {
+    documentoId: string;
+    /** Id en Drive del archivo que ya no está y al que este reemplaza: borraron el archivo y lo volvieron a subir. */
+    reemplazaA?: string;
+  })[];
   /**
    * El contenido es el mismo pero cambió la ruta o la `version` (permisos,
    * descripción): se actualizan el nombre y la ruta sin crear versión.
@@ -132,6 +136,11 @@ export type PlanSincronizacion = {
  * MD5 que uno del expediente, o que otro nuevo de la carpeta, se omite: el
  * mismo archivo en dos subcarpetas hacía que los agentes leyeran dos veces lo
  * mismo. Sigue en la carpeta, así que se copia si su contenido cambia.
+ *
+ * Drive da otro id a un archivo que se borra y se vuelve a subir. Si uno nuevo
+ * tiene la ruta o el contenido de uno que ya no está, es el mismo documento:
+ * entra como versión suya. Como documento aparte, los agentes leerían también
+ * el anterior.
  */
 export function planSincronizacion(enDrive: readonly ArchivoEnDrive[], copiados: readonly ArchivoCopiado[]): PlanSincronizacion {
   const plan: PlanSincronizacion = { nuevos: [], cambiados: [], metadatos: [], desaparecidos: [], reaparecidos: [], omitidos: [] };
@@ -140,6 +149,26 @@ export function planSincronizacion(enDrive: readonly ArchivoEnDrive[], copiados:
   /** Ruta de cada contenido que ya está o va a estar en el expediente. */
   const porMd5 = new Map(copiados.flatMap((c) => (c.md5 && c.documentoId && c.vigente ? [[c.md5, c.ruta] as const] : [])));
 
+  /** Los que ya no están en la carpeta y nadie ha reemplazado todavía. */
+  const ausentes = copiados.filter((c) => !presentes.has(c.archivoId) && c.documentoId && c.vigente);
+  const tomarAusente = (coincide: (c: ArchivoCopiado) => boolean) => {
+    const i = ausentes.findIndex(coincide);
+    return i === -1 ? undefined : ausentes.splice(i, 1)[0];
+  };
+  // Primero todas las rutas: un archivo con el mismo contenido en otra ruta no debe quitarle el documento a su reemplazo.
+  const reemplazos = new Map<string, ArchivoCopiado>();
+  const sinCopiar = enDrive.filter((a) => !porId.has(a.id) && !("omitir" in conversionDrive(a)));
+  for (const coincide of [
+    (a: ArchivoEnDrive) => (c: ArchivoCopiado) => c.ruta === a.ruta,
+    (a: ArchivoEnDrive) => (c: ArchivoCopiado) => a.md5 !== null && c.md5 === a.md5,
+  ]) {
+    for (const archivo of sinCopiar) {
+      if (reemplazos.has(archivo.id)) continue;
+      const ausente = tomarAusente(coincide(archivo));
+      if (ausente) reemplazos.set(archivo.id, ausente);
+    }
+  }
+
   for (const archivo of enDrive) {
     const copiado = porId.get(archivo.id);
     if (copiado && (!copiado.documentoId || !copiado.vigente)) continue;
@@ -147,6 +176,11 @@ export function planSincronizacion(enDrive: readonly ArchivoEnDrive[], copiados:
     const conversion = conversionDrive(archivo);
     if ("omitir" in conversion) {
       plan.omitidos.push({ ruta: archivo.ruta, motivo: conversion.omitir });
+      continue;
+    }
+    const reemplazado = reemplazos.get(archivo.id);
+    if (reemplazado) {
+      plan.cambiados.push({ ...archivo, ...conversion, documentoId: reemplazado.documentoId!, reemplazaA: reemplazado.archivoId });
       continue;
     }
     if (!copiado) {
@@ -169,10 +203,34 @@ export function planSincronizacion(enDrive: readonly ArchivoEnDrive[], copiados:
     }
   }
 
-  for (const copiado of copiados) {
-    if (!presentes.has(copiado.archivoId) && copiado.estado === "activo" && copiado.documentoId && copiado.vigente) {
-      plan.desaparecidos.push({ archivoId: copiado.archivoId });
-    }
+  for (const { archivoId, estado } of ausentes) {
+    if (estado === "activo") plan.desaparecidos.push({ archivoId });
   }
   return plan;
+}
+
+const MIN_DESAPARICION_MASIVA = 10;
+
+/**
+ * Desapareció de golpe buena parte de la carpeta. Suele ser una subcarpeta que
+ * dejó de estar compartida o que alguien está moviendo, no archivos borrados
+ * uno a uno: conviene esperar más antes de darlos por eliminados.
+ */
+export const esDesaparicionMasiva = (desaparecidos: number, activos: number) =>
+  desaparecidos >= MIN_DESAPARICION_MASIVA && desaparecidos * 3 >= activos;
+
+/**
+ * Los archivos que se descargan en esta corrida. `saltar` son los que ya
+ * fallaron en las corridas encadenadas anteriores: sin apartarlos, una tanda
+ * que falla entera se repetiría sin fin y no dejaría pasar a los demás.
+ */
+export function tandaDeCopia(plan: Pick<PlanSincronizacion, "nuevos" | "cambiados">, saltar: readonly string[], maximo: number) {
+  const apartados = new Set(saltar);
+  const todos: (PlanSincronizacion["nuevos"][number] & { reemplazaA?: string })[] = [...plan.nuevos, ...plan.cambiados];
+  const porCopiar = todos.filter((a) => !apartados.has(a.id));
+  return {
+    tanda: porCopiar.slice(0, maximo),
+    pendientes: Math.max(0, porCopiar.length - maximo),
+    saltados: todos.filter((a) => apartados.has(a.id)),
+  };
 }

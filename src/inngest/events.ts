@@ -53,6 +53,8 @@ export const clasificacionSolicitada = eventType("documento/clasificacion-solici
 export const carpetaDriveSincronizacion = eventType("drive/sincronizacion-solicitada", {
   schema: z.object({
     proyectoId: z.uuid(),
+    /** Archivos que ya fallaron en las corridas encadenadas anteriores: esta no los vuelve a intentar. */
+    saltar: z.array(z.string()).optional(),
   }),
 });
 

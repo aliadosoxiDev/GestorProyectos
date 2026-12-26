@@ -161,18 +161,24 @@ export function CarpetaVinculada({
   const { pendiente, error, ejecutar } = useAccionDrive();
   const [desvinculando, setDesvinculando] = useState(false);
   /** Último estado visto al pedir sincronizar a mano: cuando cambia, la corrida terminó. */
-  const [esperandoDesde, setEsperandoDesde] = useState<{ ultimaSincronizacion: string | null; ultimoError: string | null } | null>(null);
+  const [esperandoDesde, setEsperandoDesde] = useState<{
+    ultimaSincronizacion: string | null;
+    ultimoError: string | null;
+    /** Null al reanudar: ese cambio también mueve la fecha y no quiere decir que la corrida terminó. */
+    actualizadaEn: string | null;
+  } | null>(null);
   const pausada = carpeta.estado === "pausada";
   const copiandoPrimeraVez = carpeta.estado === "activa" && !carpeta.ultimaSincronizacion && !carpeta.ultimoError;
   const sincronizandoManual =
     esperandoDesde !== null &&
     !pausada &&
     carpeta.ultimaSincronizacion === esperandoDesde.ultimaSincronizacion &&
-    carpeta.ultimoError === esperandoDesde.ultimoError;
+    carpeta.ultimoError === esperandoDesde.ultimoError &&
+    (esperandoDesde.actualizadaEn === null || carpeta.actualizadaEn === esperandoDesde.actualizadaEn);
   const sincronizando = copiandoPrimeraVez || sincronizandoManual;
 
   const marcarEsperando = () =>
-    setEsperandoDesde({ ultimaSincronizacion: carpeta.ultimaSincronizacion, ultimoError: carpeta.ultimoError });
+    setEsperandoDesde({ ultimaSincronizacion: carpeta.ultimaSincronizacion, ultimoError: carpeta.ultimoError, actualizadaEn: pausada ? null : carpeta.actualizadaEn });
 
   return (
     <section className={cn(marco, "py-1.5 pr-2 pl-3")} aria-label="Carpeta de Google Drive">

@@ -52,6 +52,7 @@ export function driveExpediente(proyecto: { carpetaDrive: Awaited<ReturnType<typ
           documentos: c.documentos,
           ultimaSincronizacion: c.ultimaSincronizacion?.toISOString() ?? null,
           ultimoError: c.ultimoError,
+          actualizadaEn: c.updatedAt.toISOString(),
           omitidos: c.omitidos,
         }
       : null,

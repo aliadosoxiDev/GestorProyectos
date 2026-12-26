@@ -119,24 +119,29 @@ revisiones, la carpeta o el acceso.
 ### Sincronización
 
 La función de Inngest `sincronizar-carpeta-drive` (`src/inngest/functions/sincronizar-carpeta-drive.ts`)
-corre al vincular la carpeta, con «Sincronizar ahora» y cada hora para las carpetas activas
-(`programar-sincronizacion-drive`). Recorre la carpeta y sus subcarpetas con `files.list`, solo
+corre al vincular la carpeta, con «Sincronizar ahora» y cada hora para las carpetas que no están
+pausadas (`programar-sincronizacion-drive`). Recorre la carpeta y sus subcarpetas con `files.list`, solo
 metadatos, y compara con `archivos_drive` (`planSincronizacion` en `features/expediente/domain/drive.ts`):
 
 | Cambio en Drive | Qué hace el gestor |
 |---|---|
 | Archivo nuevo | Lo descarga y crea el documento con `origen = drive` y su versión 1 |
 | Archivo nuevo con el MD5 de uno ya copiado o de otro nuevo | No lo descarga y lo anota en los omitidos como idéntico al otro. Si cambia, se copia |
+| Archivo nuevo con la ruta o el MD5 de uno que ya no está (lo borraron y lo volvieron a subir) | Sigue siendo el mismo documento: si el contenido cambió, entra como versión nueva |
 | `version` distinta y otro MD5 (o un archivo de Google) | Lo descarga. Si el SHA-256 cambió crea una versión, si no solo guarda la versión de Drive |
 | Solo cambió la ruta o la `version` con el mismo MD5 | Actualiza nombre y ruta sin descargar ni crear versión |
-| Ya no aparece | Lo marca como eliminado en Drive y el expediente pide conservarlo o quitarlo |
-| La cuenta ya no ve la carpeta | Marca la carpeta `sin_acceso`, conserva lo copiado y lo avisa en la tarjeta |
+| Ya no aparece | Lo comprueba con una segunda lectura, lo marca como eliminado en Drive y el expediente pide conservarlo o quitarlo |
+| La cuenta ya no ve la carpeta | Marca la carpeta `sin_acceso`, conserva lo copiado y lo avisa en la tarjeta. La sigue revisando cada hora y la reactiva cuando la vuelven a compartir |
 
 - El nombre del documento es la ruta dentro de la carpeta (`Estudios/Suelos.pdf`): en carpetas
   grandes se repiten nombres y los agentes citan los soportes por nombre.
 - Cada descarga es un paso de Inngest, de a cuatro a la vez y hasta 200 por corrida. Si quedan
-  más, la función se vuelve a lanzar. Un archivo que falla queda anotado y se reintenta en la
-  siguiente.
+  más, la función se vuelve a lanzar. Un archivo que falla queda anotado, las corridas
+  encadenadas lo saltan y se reintenta en la próxima revisión.
+- La segunda lectura de lo que ya no aparece espera 2 minutos, o 15 si falta de golpe buena parte
+  de la carpeta (`esDesaparicionMasiva`): suele ser una subcarpeta que alguien está moviendo o que
+  dejó de estar compartida. Si los archivos vuelven, se reactivan solos.
+- Lo que termina de descargarse después de desvincular la carpeta o cambiarla por otra se descarta.
 - Se aplican los filtros de la subida manual: tipos admitidos, 50 MB y archivos de sistema. Los
   Documentos, Hojas y Presentaciones de Google se exportan a docx, xlsx y pdf. Drive limita la
   exportación a unos 10 MB.
