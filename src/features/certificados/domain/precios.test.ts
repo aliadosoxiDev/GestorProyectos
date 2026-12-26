@@ -33,6 +33,11 @@ describe("tabla de precios", () => {
     expect(valoresPorLlenar([n])[0].tabla?.filas).toEqual([["Conectividad", "Acuerdo Marco IV", "[$ ]"], ["Total", "", "[$ ]"]]);
   });
 
+  it("quita los valores aunque la columna se llame de otra forma, sin tocar las referencias", () => {
+    const n: NumeralCertificado = { titulo: "1. Precios", parrafos: [], notas: [], vinetas: [], tabla: { columnas: ["Componente", "Referencia de precio", "Costo", "Oferta"], filas: [["Pupitres", "Acuerdo Marco 2024", "999", "$ 1.500.000"]] } };
+    expect(valoresPorLlenar([n])[0].tabla?.filas[0]).toEqual(["Pupitres", "Acuerdo Marco 2024", "[$ ]", "[$ ]"]);
+  });
+
   it("encuentra el certificado que trae sedes en vez de precios", () => {
     const con = (columna: string, celda = "Conectividad") => ({ numerales: [{ titulo: "1. Precios", parrafos: [], notas: [], vinetas: [], tabla: { columnas: [columna], filas: [[celda]] } }] });
     expect(sinTablaDePrecios(con("Municipio"))).toHaveLength(1);

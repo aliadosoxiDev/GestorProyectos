@@ -53,3 +53,12 @@ it("pide confirmar el riesgo no mitigable si se afirma sin corchetes", () => {
   expect(planeacion("Las sedes no están en zona de alto riesgo no mitigable [confirmar con los estudios de cada municipio antes de firmar].")).toEqual([]);
   expect(sinConfirmar(con("CERTIFICA", [numeral("1. Riesgo")]), "unico")).toEqual([]);
 });
+
+it("no pide confirmar el riesgo si cita el acuerdo de cada municipio", () => {
+  const planeacion = (parrafo: string, municipios: number) => sinConfirmar(con("CERTIFICA", [numeral("1. Riesgo no mitigable", parrafo)]), "planeacion", municipios);
+  const uno = "Según los estudios de amenaza adoptados por el Acuerdo 12 de 2020, las sedes no están en riesgo no mitigable.";
+  expect(planeacion(uno, 1)).toEqual([]);
+  expect(planeacion(uno, 2)).toHaveLength(1);
+  expect(planeacion(uno.replace("Acuerdo 12 de 2020", "Decreto 1807 de 2014"), 1)).toHaveLength(1);
+  expect(planeacion(uno.replace("Acuerdo 12 de 2020", "[Acuerdo 12 de 2020]"), 1)).toHaveLength(1);
+});

@@ -219,12 +219,15 @@ Las tablas que siempre van las arma el código con el anexo (`domain/tablas-fija
 las defina: ámbito territorial y diagnóstico por municipio en afectación, los instrumentos de ordenamiento
 por llenar en planeación, y establecimientos y planta de personal en la secretaría del sector. Hugo recibe sus cifras para el texto. La lista de sedes no
 habitables o de uso restringido se agrega así al final de la nota en planeación y alcaldes.
-Si el anexo no trae las columnas, las arma Hugo.
+Si el anexo no trae las columnas, las arma Hugo. Cada tabla se ubica por el título de su numeral. Si Hugo
+lo cambió, va por el orden de los numerales y recupera el título, y si tampoco así tiene lugar, el
+documento está incompleto.
 
 En precios la tabla por componente sale del presupuesto armado (`domain/precios.ts`). Si no hay, Hugo
 pone los componentes y las referencias y el código deja los valores por llenar. Sin esa tabla el
 documento está incompleto. El riesgo no mitigable y los servicios públicos llevan entre corchetes lo
-que hay que confirmar. La nota para la entidad que llega casi vacía o muy larga se escribe otra vez en
+que hay que confirmar, salvo que el riesgo cite el acuerdo de cada municipio que adoptó los estudios.
+La nota para la entidad que llega casi vacía o muy larga se escribe otra vez en
 una llamada corta, sin rehacer el documento.
 
  Después el código remata lo que se puede fijar sin preguntar.

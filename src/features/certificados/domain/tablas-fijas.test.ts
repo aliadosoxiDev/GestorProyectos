@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { NumeralCertificado } from "@/db/schema";
 import type { TablaAnexo } from "./anexo";
-import { notaDeRestricciones, ponerTablasFijas, sedesConRestriccion, tablasDeMas, tablasFijas, textoFijas } from "./tablas-fijas";
+import { fijasSinPoner, notaDeRestricciones, ponerTablasFijas, sedesConRestriccion, tablasDeMas, tablasFijas, textoFijas } from "./tablas-fijas";
 
 const anexo: TablaAnexo = {
   titulo: "Anexo A",
@@ -64,6 +64,26 @@ it("pone la tabla en su numeral en lugar de la del modelo y señala las que sobr
   expect(numerales[0]).toMatchObject({ tabla: fijas[0].tabla, tablaDeDatos: null });
   expect(numerales[1].tabla).toBe(fijas[1].tabla);
   expect(tablasDeMas(numerales, fijas)).toEqual([expect.stringContaining("4.1 Habitabilidad")]);
+});
+
+describe("tabla fija con el título cambiado", () => {
+  const fijas = tablasFijas("planeacion", anexo);
+  const esperados = ["Riesgo no mitigable", "Uso del suelo", "Concordancia con los planes de desarrollo"];
+  const titulos = (...t: string[]) => t.map((x) => numeral(x));
+
+  it("va por el orden de los numerales y recupera su título", () => {
+    const lista = ponerTablasFijas(titulos("1. Riesgo no mitigable", "2. Ordenamiento territorial", "3. Concordancia"), fijas, esperados);
+    expect(lista[1]).toMatchObject({ titulo: "2. Uso del suelo", tabla: fijas[0].tabla });
+    expect(fijasSinPoner(lista, fijas)).toEqual([]);
+  });
+
+  it("no adivina si faltan numerales o el lugar es de otro, y lo dice", () => {
+    for (const t of [titulos("1. Riesgo no mitigable", "2. Ordenamiento"), titulos("1. Suelo", "2. Riesgo no mitigable", "3. Concordancia")]) {
+      const lista = ponerTablasFijas(t, fijas, esperados);
+      expect(lista).toEqual(t);
+      expect(fijasSinPoner(lista, fijas)).toEqual([expect.stringContaining("Uso del suelo")]);
+    }
+  });
 });
 
 it("lista las sedes con restricción del municipio", () => {

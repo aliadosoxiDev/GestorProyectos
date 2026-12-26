@@ -1,6 +1,7 @@
 import type { NumeralCertificado, TablaCertificado, TablaDeDatos } from "@/db/schema";
 import { claveEncabezado, type TablaAnexo } from "./anexo";
 import { columnasSedes, consolidar } from "./consolidar";
+import { conCuerpo } from "./forma";
 import { armarTablaDeDatos } from "./tablas";
 
 /** Una tabla que siempre lleva el certificado y que el código arma con el anexo, con el numeral donde va. */
@@ -124,15 +125,37 @@ export function tablasFijas(tipo: string, anexo: TablaAnexo): TablaFija[] {
   return [];
 }
 
-/** Pone cada tabla fija en su numeral, en lugar de la que haya traído el modelo. */
-export function ponerTablasFijas(numerales: readonly NumeralCertificado[], fijas: readonly TablaFija[]): NumeralCertificado[] {
+const PREFIJO_NUMERAL = /^\s*(\d+(\.\d+)*[.)]?\s+|(primer|segund|tercer|cuart|quint|sext|s[eé]ptim|octav|noven|d[eé]cim)[oa][.:]?\s+)/i;
+
+/**
+ * Pone cada tabla fija en su numeral, en lugar de la que haya traído el
+ * modelo. Si Hugo le cambió el título, va por el orden de los numerales del
+ * tipo (`esperados`) y recupera su título. Solo si están todos y ese lugar no
+ * es de otro numeral conocido: si no, la tabla queda sin poner.
+ */
+export function ponerTablasFijas(numerales: readonly NumeralCertificado[], fijas: readonly TablaFija[], esperados: readonly string[] = []): NumeralCertificado[] {
   const lista = [...numerales];
-  for (const { patron, tabla } of fijas) {
+  const propios = lista.flatMap((n, i) => (!n.seccion && (n.titulo.trim() || conCuerpo(n)) ? [i] : []));
+  const esConocido = (titulo: string) => fijas.some((f) => f.patron.test(claveEncabezado(titulo))) || esperados.some((e) => claveEncabezado(titulo).includes(claveEncabezado(e)));
+  for (const { numeral, patron, tabla } of fijas) {
     const i = lista.findIndex((n) => patron.test(claveEncabezado(n.titulo)));
-    if (i >= 0) lista[i] = { ...lista[i], tabla, tablaDeDatos: null };
+    if (i >= 0) {
+      lista[i] = { ...lista[i], tabla, tablaDeDatos: null };
+      continue;
+    }
+    const lugar = propios.length === esperados.length ? propios[esperados.indexOf(numeral)] : undefined;
+    if (lugar === undefined || esConocido(lista[lugar].titulo)) continue;
+    const prefijo = lista[lugar].titulo.match(PREFIJO_NUMERAL)?.[0].trim();
+    lista[lugar] = { ...lista[lugar], titulo: prefijo ? `${prefijo} ${numeral}` : numeral, tabla, tablaDeDatos: null };
   }
   return lista;
 }
+
+/** Las tablas fijas que no encontraron su numeral: sin ellas el documento saldría con las cifras del modelo o sin tabla. */
+export const fijasSinPoner = (numerales: readonly NumeralCertificado[], fijas: readonly TablaFija[]): string[] =>
+  fijas
+    .filter((f) => !numerales.some((n) => f.patron.test(claveEncabezado(n.titulo))))
+    .map((f) => `Falta el numeral "${f.numeral}", donde el código pone su tabla. Escríbelo con ese título y deja tabla y tablaDeDatos en null.`);
 
 /** Las demás tablas por municipio de un documento con tablas fijas: repiten sus cifras, y a veces las contradicen. En el de precios no va ninguna. */
 export function tablasDeMas(numerales: readonly NumeralCertificado[], fijas: readonly TablaFija[], tipo = ""): string[] {

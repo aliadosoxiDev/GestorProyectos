@@ -1,6 +1,7 @@
 import type { CertificadoRedactado } from "@/db/schema";
 import type { TipoCertificado } from "./catalogo";
 import { conCuerpo } from "./forma";
+import { acuerdosCitados } from "./normas";
 
 const VERBO = /\b(certific[ao]|hacen? constar)\b/i;
 const NOTA_INTERNA = /^[\s\d.)]*(nota (para la entidad|interna)|(qu[eé] )?(revisar )?antes de firmar)/i;
@@ -32,11 +33,22 @@ const POR_CONFIRMAR: Record<string, { patron: RegExp; que: string; confirmar: st
   sectorial: { patron: /existencia/i, que: "los servicios sede por sede", confirmar: "[confirmar los servicios de cada sede antes de firmar]" },
 };
 
-/** Las afirmaciones que salen como un hecho, sin nada entre corchetes para confirmar. */
-export function sinConfirmar(c: CertificadoRedactado, tipo: string): string[] {
+/**
+ * Si el riesgo se apoya en los estudios de cada municipio, con el acuerdo que
+ * los adoptó. Un decreto nacional no cuenta, y con menos acuerdos que
+ * municipios queda alguno sin soporte. Que el acuerdo exista lo revisa el
+ * control de normas.
+ */
+const riesgoConSoporte = (textos: readonly string[], municipios: number) =>
+  new Set(textos.filter((t) => /estudio|amenaza/i.test(t)).flatMap(acuerdosCitados)).size >= Math.max(municipios, 1);
+
+/** Las afirmaciones que salen como un hecho, sin soporte citado ni nada entre corchetes para confirmar. */
+export function sinConfirmar(c: CertificadoRedactado, tipo: string, municipios = 1): string[] {
   const regla = POR_CONFIRMAR[tipo];
   const numeral = regla && c.numerales.find((n) => regla.patron.test(n.titulo));
-  if (!numeral || [...numeral.parrafos, ...numeral.notas, ...numeral.vinetas].some((t) => /\[[^\]]*confirm/i.test(t))) return [];
+  if (!numeral) return [];
+  const textos = [...numeral.parrafos, ...numeral.notas, ...numeral.vinetas];
+  if (textos.some((t) => /\[[^\]]*confirm/i.test(t)) || (tipo === "planeacion" && riesgoConSoporte(textos, municipios))) return [];
   return [`El numeral "${numeral.titulo.trim()}" afirma algo que hay que confirmar. Si el expediente no trae ${regla.que}, agrega ${regla.confirmar} al final de la frase y no digas que ya se verificó.`];
 }
 

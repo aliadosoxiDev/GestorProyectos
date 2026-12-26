@@ -7,7 +7,7 @@ import { certificadosDelProyecto, nombreCertificado, type TipoCertificado } from
 import { escribirCertificado, leerParaCertificado, reescribirNota, type LecturaCertificado, type Pedido } from "./agente-certificador";
 import { armadorDeTablas, lectorDeLibros, tablaDelAnexo } from "./anexo-excel";
 import { sinTablaDePrecios, tablaDePrecios, TEXTO_SIN_PRESUPUESTO, valoresPorLlenar } from "../domain/precios";
-import { notaDeRestricciones, ponerTablasFijas, sedesConRestriccion, tablasDeMas, tablasFijas, textoFijas } from "../domain/tablas-fijas";
+import { fijasSinPoner, notaDeRestricciones, ponerTablasFijas, sedesConRestriccion, tablasDeMas, tablasFijas, textoFijas } from "../domain/tablas-fijas";
 import { campoIdentidad, pendientesDelWord } from "../domain/revision";
 import { alMunicipioDelDocumento, sinNombres } from "../domain/tablas";
 import { corregirDocumento, datosConfirmados, erroresDelDocumento, especificacionSedes, type SedesDeReferencia } from "../domain/autocorreccion";
@@ -113,7 +113,7 @@ export async function componerCertificado({ insumos, tipo, id, lectura: leido, a
     const erroresTablas: string[] = [];
     const entregados = tipo.id === "precios" ? certificado.numerales.map((n) => ({ ...n, tablaDeDatos: null })) : certificado.numerales;
     const propios = tipo.numerales ? conNumeros(entregados) : entregados;
-    const numerales = await conTablas(ponerTablasFijas(propios, fijas), armar, lectura, pedido.ambito, municipal, erroresTablas);
+    const numerales = await conTablas(ponerTablasFijas(propios, fijas, tipo.numerales), armar, lectura, pedido.ambito, municipal, erroresTablas);
     return limpiarForma({
       ...certificado,
       numerales: preciosPorLlenar ? valoresPorLlenar(numerales) : numerales,
@@ -147,8 +147,8 @@ export async function componerCertificado({ insumos, tipo, id, lectura: leido, a
       return [];
     }
   };
-  const deForma = async (c: CertificadoRedactado) => [...erroresDeForma(c), ...tablasDeMas(c.numerales, fijas, tipo.id), ...sinConfirmar(c, tipo.id), ...(tipo.id === "etnico" ? poblacionSinLlenar(c) : []), ...cifrasPorMunicipio(c, municipios), ...codigosAjenos(c, territorio), ...codigosDesconocidos(c, codigos), ...(await normasSinFuente(c))];
-  const deEstructura = (c: CertificadoRedactado) => [...erroresDeEstructura(c, tipo), ...(tipo.id === "precios" ? sinTablaDePrecios(c) : [])];
+  const deForma = async (c: CertificadoRedactado) => [...erroresDeForma(c), ...tablasDeMas(c.numerales, fijas, tipo.id), ...sinConfirmar(c, tipo.id, proyecto.municipios.length), ...(tipo.id === "etnico" ? poblacionSinLlenar(c) : []), ...cifrasPorMunicipio(c, municipios), ...codigosAjenos(c, territorio), ...codigosDesconocidos(c, codigos), ...(await normasSinFuente(c))];
+  const deEstructura = (c: CertificadoRedactado) => [...erroresDeEstructura(c, tipo), ...fijasSinPoner(c.numerales, fijas), ...(preciosPorLlenar ? sinTablaDePrecios(c) : [])];
   const estructura = deEstructura(contenido);
   const errores = [...estructura, ...(await deForma(contenido)), ...(documento ? erroresDelDocumento({ ...documento, nombre: nombreCertificado(tipo, pedido.ambito), contenido }) : [])];
   if (errores.length) {

@@ -13,6 +13,10 @@ function entreCorchetes(texto: string, i: number) {
   return antes.lastIndexOf("[") > antes.lastIndexOf("]");
 }
 
+/** Los acuerdos municipales con número y año que cita un texto, sin los que van entre corchetes. */
+export const acuerdosCitados = (texto: string): string[] =>
+  [...texto.matchAll(CITA)].filter((m) => /^acuerdo$/i.test(m[1]) && m[3] && !entreCorchetes(texto, m.index)).map((m) => `${m[2].replace(/\./g, "")} de ${m[3]}`);
+
 /** Las normas que cita el documento, una vez cada una, sin las que van entre corchetes. */
 export function citasDeNormas(c: CertificadoRedactado): CitaNorma[] {
   const vistas = new Map<string, CitaNorma>();

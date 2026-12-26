@@ -43,6 +43,11 @@ export function tablaDePrecios(presupuesto: Presupuesto): TablaFija {
   };
 }
 
+const DE_VALOR = /^(valor|precio|total|subtotal|costo|monto|importe)/;
+
+/** Una celda que solo trae una cifra de dinero, sin importar cómo se llame su columna. */
+const CIFRA_DE_DINERO = /^\s*(\$\s*\d[\d.,]*|\d{1,3}([.,]\d{3})+([.,]\d+)?)\s*(cop|pesos)?\s*$/i;
+
 /** Una tabla por componente que sí nombra los componentes. */
 const esDePrecios = (t: TablaCertificado | null) => Boolean(t && t.filas.some((f) => /\p{L}{3}/u.test(f[0] ?? "") && !/^total\b/i.test(f[0])) && t.columnas.some((c) => /^componente/.test(claveEncabezado(c))));
 
@@ -54,8 +59,8 @@ const esDePrecios = (t: TablaCertificado | null) => Boolean(t && t.filas.some((f
 export function valoresPorLlenar(numerales: readonly NumeralCertificado[]): NumeralCertificado[] {
   return numerales.map((n) => {
     if (!n.tabla || !esDePrecios(n.tabla)) return n;
-    const deValor = n.tabla.columnas.map((c) => /^(valor|precio|total|subtotal)/.test(claveEncabezado(c)));
-    const filas = n.tabla.filas.map((f) => f.map((v, i) => (deValor[i] ? POR_LLENAR : v)));
+    const deValor = n.tabla.columnas.map((c) => DE_VALOR.test(claveEncabezado(c)));
+    const filas = n.tabla.filas.map((f) => f.map((v, i) => (deValor[i] || CIFRA_DE_DINERO.test(v) ? POR_LLENAR : v)));
     if (!filas.some((f) => /^total\b/.test(claveEncabezado(f[0])))) filas.push(n.tabla.columnas.map((_, i) => (i === 0 ? "Total" : deValor[i] ? POR_LLENAR : "")));
     return { ...n, tabla: { ...n.tabla, filas } };
   });
