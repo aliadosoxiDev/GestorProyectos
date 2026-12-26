@@ -43,7 +43,7 @@ export type DocumentoExpediente = {
  * Formatos y no la subió nadie. Cuando alguien la reemplaza por la firmada,
  * la versión nueva tiene autor y pasa a ser un soporte más.
  */
-function escritaPorHugo(documentoId: AnyColumn, creadaPor: AnyColumn) {
+export function escritaPorHugo(documentoId: AnyColumn, creadaPor: AnyColumn) {
   return sql<boolean>`(${creadaPor} is null and (
     exists (select 1 from ${certificados} c where c.documento_id = ${documentoId})
     or exists (select 1 from ${formatosLlenados} f where f.documento_id = ${documentoId})

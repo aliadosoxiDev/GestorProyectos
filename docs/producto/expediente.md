@@ -130,6 +130,7 @@ metadatos, y compara con `archivos_drive` (`planSincronizacion` en `features/exp
 |---|---|
 | Archivo nuevo | Lo descarga y crea el documento con `origen = drive` y su versión 1 |
 | Archivo nuevo con el MD5 de uno ya copiado o de otro nuevo | No lo descarga y lo anota en los omitidos como idéntico al otro. Si cambia, se copia |
+| Archivo nuevo idéntico (mismo SHA-256) a un documento subido a mano | Enlaza ese documento con su archivo de Drive en vez de crear otro: toma el nombre de la ruta y desde ahí lo actualiza la carpeta. Pasa al vincular la carpeta en un proyecto con documentos, o al volver a vincularla después de conservarlos. Lo que escribió Hugo no se enlaza |
 | Archivo nuevo con la ruta o el MD5 de uno que ya no está (lo borraron y lo volvieron a subir) | Sigue siendo el mismo documento: si el contenido cambió, entra como versión nueva |
 | `version` distinta y otro MD5 (o un archivo de Google) | Lo descarga. Si el SHA-256 cambió crea una versión, si no solo guarda la versión de Drive |
 | Solo cambió la ruta o la `version` con el mismo MD5 | Actualiza nombre y ruta sin descargar ni crear versión |

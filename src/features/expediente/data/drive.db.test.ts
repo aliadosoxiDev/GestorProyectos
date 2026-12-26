@@ -2,8 +2,8 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { expedienteVigente } from "@/db/expediente";
-import { archivosDrive, carpetasDrive, documentos } from "@/db/schema";
-import { citarVersion, crearEvaluacion, crearProyecto, crearUsuario } from "@test/db/fixtures";
+import { archivosDrive, carpetasDrive, documentos, formatosLlenados } from "@/db/schema";
+import { citarVersion, crearDocumentoConVersion, crearEvaluacion, crearProyecto, crearUsuario } from "@test/db/fixtures";
 import { planSincronizacion } from "../domain/drive";
 import { actualizarArchivosDrive } from "./actualizar-archivos-drive";
 import { decidirEliminadoEnOrigen } from "./decidir-eliminado-en-origen";
@@ -93,6 +93,45 @@ describe("carpeta de Google Drive contra Postgres", () => {
 
     expect(await expedienteVigente(proyecto.id)).toMatchObject([{ id: antes.id, numero: 2 }]);
     expect(await listarArchivosDrive(proyecto.id)).toMatchObject([{ archivoId: "nuevo", estado: "activo", documentoId: antes.id }]);
+  });
+
+  it("enlaza el archivo que el equipo ya había subido a mano en vez de duplicarlo", async () => {
+    const proyecto = await proyectoConCarpeta();
+    const { id } = await crearDocumentoConVersion(proyecto.id, "a.pdf", "s1");
+    await crearDocumentoConVersion(proyecto.id, "otro.pdf", "s-otro");
+
+    expect(await registrarArchivoDrive(descarga(proyecto.id, "a"))).toMatchObject({ igual: true });
+    expect(await expedienteVigente(proyecto.id)).toHaveLength(2);
+    expect(await registrarArchivoDrive(descarga(proyecto.id, "a", { versionDrive: "2", sha256: "s2" }))).toMatchObject({ igual: false });
+
+    const vigentes = await expedienteVigente(proyecto.id);
+    expect(vigentes.find((d) => d.id === id)).toMatchObject({ nombre: "Estudios/a.pdf", origen: "drive", numero: 2 });
+    expect(vigentes.find((d) => d.id !== id)).toMatchObject({ nombre: "otro.pdf", origen: "manual" });
+  });
+
+  it("volver a vincular la carpeta después de conservar los documentos no los duplica", async () => {
+    const proyecto = await proyectoConCarpeta();
+    await registrarArchivoDrive(descarga(proyecto.id, "a"));
+    const [antes] = await expedienteVigente(proyecto.id);
+    await desvincularCarpetaDrive(proyecto.id, { conservar: true });
+    await vincularCarpetaDrive({ proyectoId: proyecto.id, carpetaId: "carpeta-123", nombre: "Expediente", vinculadaPor: await crearUsuario() });
+
+    expect(await registrarArchivoDrive(descarga(proyecto.id, "a"))).toMatchObject({ igual: true });
+    expect(await expedienteVigente(proyecto.id)).toMatchObject([{ id: antes.id, origen: "drive", numero: 1 }]);
+  });
+
+  it("no toma el documento que escribió Hugo ni uno que el equipo quitó", async () => {
+    const proyecto = await proyectoConCarpeta();
+    const deHugo = await crearDocumentoConVersion(proyecto.id, "formato.pdf", "s1");
+    await db.insert(formatosLlenados).values({ proyectoId: proyecto.id, formato: "carta", documentoId: deHugo.id });
+    expect(await registrarArchivoDrive(descarga(proyecto.id, "a"))).toMatchObject({ igual: false });
+    expect((await expedienteVigente(proyecto.id)).find((d) => d.id === deHugo.id)).toMatchObject({ origen: "manual", nombre: "formato.pdf" });
+
+    const otro = await proyectoConCarpeta();
+    const quitado = await crearDocumentoConVersion(otro.id, "a.pdf", "s1");
+    await citarVersion((await crearEvaluacion(otro.id)).id, quitado.versionId);
+    await eliminarDocumento(otro.id, quitado.id);
+    expect(await registrarArchivoDrive(descarga(otro.id, "a"))).toMatchObject({ igual: false });
   });
 
   it("si el equipo ya quitó el documento anterior, el vuelto a subir entra como nuevo", async () => {
