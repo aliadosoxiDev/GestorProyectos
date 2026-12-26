@@ -12,6 +12,7 @@ const HECHA: Record<AccionMensajeFase["tipo"], string> = {
   aprobar_idea: "La idea quedó aprobada.",
   evaluar: "Se lanzó la evaluación del expediente. El resultado aparece en la carpeta Evaluación al terminar.",
   armar_presupuesto: "Se lanzó el armado del presupuesto y el cronograma. Se ven en su carpeta al terminar.",
+  preparar_certificados: "Se lanzó la propuesta de certificados. Al terminar, confirma la lista en la carpeta Certificados para que se redacten.",
   redactar: "Se lanzó la redacción del documento técnico. El PDF aparece en la carpeta Documento técnico al terminar.",
   aprobar_evaluacion: "La evaluación quedó aprobada y el proyecto pasó a Formulación.",
   aprobar_documento: "El documento técnico quedó aprobado.",

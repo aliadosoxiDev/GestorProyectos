@@ -7,6 +7,7 @@ const completa: Situacion = {
   presupuesto: { armando: false, armado: true },
   formulacion: { estado: "esperando_revision", conDocumento: true, redactando: false },
   conModelo: true,
+  sinCertificados: null,
 };
 const fuera = (cambios: Partial<Situacion>) => new Set(noDisponibles({ ...completa, ...cambios }).flatMap((n) => n.herramientas));
 
@@ -36,6 +37,11 @@ describe("herramientas no disponibles", () => {
     const sin = fuera({ formulacion: { estado: "aprobada", conDocumento: true, redactando: false } });
     expect(sin).toContain("editarCapitulo");
     expect(sin).not.toContain("leerCapitulo");
+  });
+
+  it("sin paquete de certificados explica el motivo y no lo propone", () => {
+    expect(fuera({})).not.toContain("prepararCertificados");
+    expect(fuera({ sinCertificados: "En la modalidad ordinaria no hay paquete." })).toContain("prepararCertificados");
   });
 
   it("con el proyecto cerrado quedan las de leer", () => {

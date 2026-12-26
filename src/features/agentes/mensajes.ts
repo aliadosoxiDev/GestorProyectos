@@ -98,6 +98,7 @@ const ACCIONES: Record<AccionFase, { propuesta: string; hecha: string }> = {
   aprobar_idea: { propuesta: "aprobar la idea", hecha: "la idea quedó aprobada" },
   evaluar: { propuesta: "evaluar el expediente", hecha: "se lanzó la evaluación del expediente" },
   armar_presupuesto: { propuesta: "armar el presupuesto y el cronograma", hecha: "se lanzó el armado del presupuesto y el cronograma" },
+  preparar_certificados: { propuesta: "preparar los certificados", hecha: "se lanzó la propuesta del paquete, que el equipo confirma en la carpeta Certificados" },
   redactar: { propuesta: "redactar el documento técnico", hecha: "se lanzó la redacción del documento técnico" },
   aprobar_evaluacion: { propuesta: "aprobar la evaluación", hecha: "la evaluación quedó aprobada y el proyecto pasó a Formulación" },
   aprobar_documento: { propuesta: "aprobar el documento técnico", hecha: "el documento técnico quedó aprobado" },

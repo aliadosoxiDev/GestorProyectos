@@ -60,6 +60,23 @@ Por ahora solo hay paquete para Reconstrucción. En la modalidad ordinaria la p�
 esa sección no llena ningún certificado: `certificadosEnSeccionPropia` (en
 `features/formatos/domain/catalogo.ts`) le pregunta a `certificadosDelProyecto`.
 
+## Desde el chat
+
+En cualquier etapa, Hugo ve qué documentos lleva el paquete y en qué va, y
+con `prepararCertificados` propone prepararlo con una tarjeta. Confirmarla hace lo mismo que
+*Preparar propuesta* en la carpeta (`server/lanzar-certificados.ts`): el anexo y la lista de
+documentos. La lista se confirma en la carpeta y ahí se redactan los Word.
+
+- Si la modalidad tiene paquete, Hugo no hace certificados sueltos con `generarDocumento`. Si no lo
+  tiene, entrega un borrador y dice que es una copia de trabajo.
+- A la propuesta solo pasa lo que el equipo escribió en el chat (`dichoPorElEquipo`), porque esas
+  indicaciones mandan sobre el expediente. Lo que Hugo concluye o recuerda no va ahí.
+- Una propuesta vigente no se reemplaza salvo que el equipo lo pida (`domain/preparar.ts`).
+- En Ideación lo propone solo si el equipo lo pide (`certificadosEnIdeacion` en
+  `features/agentes/server/agente-certificados.ts`), con la modalidad de la idea en revisión si el
+  proyecto no la tiene guardada, igual que la carpeta. Aprobar la idea o pasar de etapa deja la
+  propuesta desactualizada, y Hugo lo avisa.
+
 ## Flujo
 
 1. *Redactar certificados* (`redactarCertificados` en `features/certificados/actions.ts`) deja en

@@ -2,6 +2,8 @@ import "server-only";
 import { tool } from "ai";
 import { z } from "zod";
 import type { EdicionFase, MensajeFase } from "@/db/schema";
+import { listarCertificados } from "@/features/certificados/data/listar-certificados";
+import { obtenerProyectoCertificados } from "@/features/certificados/data/obtener-proyecto-certificados";
 import type { EleccionModelo } from "@/features/conversaciones/schemas";
 import { obtenerContextoConversacionIdea } from "@/features/ideacion/data/obtener-contexto-conversacion-idea";
 import { obtenerContextoSinIdea } from "@/features/ideacion/data/obtener-contexto-sin-idea";
@@ -9,6 +11,7 @@ import type { CambioPedido } from "@/features/ideacion/domain/edicion";
 import { anexarHallazgos } from "@/features/ideacion/domain/hallazgos-hilo";
 import { contextoSinIdea, herramientasLecturaExpediente, instruccionesSinIdea } from "@/features/ideacion/server/consultar-sin-idea";
 import type { IdeaDelTurno } from "../data/guardar-idea-del-turno";
+import { certificadosEnIdeacion } from "./agente-certificados";
 import { registroAccion, responderEnFase, type SalidaFase } from "./conversar-fase";
 import { responderSobreIdea } from "./conversar-idea";
 
@@ -57,19 +60,27 @@ function herramientaIdear(registro: ReturnType<typeof registroAccion>) {
   };
 }
 
+/** El paquete como lo ve la carpeta: en Ideación la modalidad puede salir de la idea en revisión. */
+async function paqueteDe(proyectoId: string) {
+  const [datos, certificados] = await Promise.all([obtenerProyectoCertificados(proyectoId), listarCertificados(proyectoId)]);
+  return { modalidad: datos?.modalidad ?? null, certificados };
+}
+
 /**
  * Contesta un mensaje escrito en Ideación en el chat común. Sin idea, Hugo
  * consulta y propone idear. Con una idea, cambia la ficha, la valida o propone
- * rehacerla o aprobarla. Devuelve null si el proyecto o la idea ya no existen.
+ * rehacerla o aprobarla. En los dos casos puede proponer el paquete de
+ * certificados. Devuelve null si el proyecto o la idea ya no existen.
  */
 export async function contestarEnIdeacion({ proyectoId, ideacionId, ...turno }: Turno): Promise<SalidaIdeacion | null> {
   const registro = registroAccion();
   const { criterios, ...comunes } = turno;
 
   if (!ideacionId) {
-    const contexto = await obtenerContextoSinIdea(proyectoId, turno.hiloId);
+    const [contexto, { modalidad, certificados: paquete }] = await Promise.all([obtenerContextoSinIdea(proyectoId, turno.hiloId), paqueteDe(proyectoId)]);
     if (!contexto) return null;
     const { proyecto, documentos } = contexto;
+    const certificados = certificadosEnIdeacion({ proyecto: { estado: proyecto.estado, modalidad }, documentos, certificados: paquete }, registro);
     const salida = await responderEnFase({
       hiloId: comunes.hiloId,
       historial: comunes.historial,
@@ -80,9 +91,9 @@ export async function contestarEnIdeacion({ proyectoId, ideacionId, ...turno }: 
       abortSignal: comunes.abortSignal,
       fase: "ideacion",
       proyecto,
-      instrucciones: instruccionesSinIdea(true),
-      contexto: await contextoSinIdea(proyecto, documentos, criterios),
-      herramientas: { ...herramientasLecturaExpediente(documentos), ...herramientaIdear(registro) },
+      instrucciones: `${instruccionesSinIdea(true)}\n\n${certificados.instrucciones}`,
+      contexto: `${await contextoSinIdea(proyecto, documentos, criterios)}\n\n${certificados.seccion}`,
+      herramientas: { ...herramientasLecturaExpediente(documentos), ...herramientaIdear(registro), ...certificados.herramientas },
       accion: registro.actual,
       documentos: documentos.map((d) => d.nombre),
       expediente: documentos,
@@ -90,7 +101,7 @@ export async function contestarEnIdeacion({ proyectoId, ideacionId, ...turno }: 
     return { ...salida, edicion: [], extra: {} };
   }
 
-  const contexto = await obtenerContextoConversacionIdea(ideacionId, turno.hiloId);
+  const [contexto, { modalidad, certificados }] = await Promise.all([obtenerContextoConversacionIdea(ideacionId, turno.hiloId), paqueteDe(proyectoId)]);
   if (!contexto) return null;
   const { ideacion, proyecto, anteriores, documentos, expediente } = contexto;
   const salida = await responderSobreIdea({
@@ -107,7 +118,11 @@ export async function contestarEnIdeacion({ proyectoId, ideacionId, ...turno }: 
     documentos,
     expediente,
     anteriores,
-    propuestas: { ideacionId, registro },
+    propuestas: {
+      ideacionId,
+      registro,
+      certificados: certificadosEnIdeacion({ proyecto: { estado: proyecto.estado, modalidad }, documentos: expediente, certificados }, registro),
+    },
   });
 
   const { ficha, validacion, perfilValidado, hallazgos } = salida;

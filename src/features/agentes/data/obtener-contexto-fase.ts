@@ -3,16 +3,18 @@ import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { db } from "@/db";
 import { detenidasAlFinal } from "@/db/detenidas";
 import { expedienteConMetadatos } from "@/db/expediente";
+import { listarCertificados } from "@/features/certificados/data/listar-certificados";
 import { evaluaciones, formulaciones, ideaciones, modelosMga, presupuestos, proyectos } from "@/db/schema";
 
 /**
  * Lo que Hugo necesita para contestar en un hilo de Estructuración o
  * Formulación: el proyecto, el expediente con el texto que tenga guardado, la
  * idea aprobada, la última evaluación con sus resultados, el presupuesto y el
- * cronograma, la última formulación y el modelo MGA. Null si el proyecto no existe.
+ * cronograma, la última formulación, el modelo MGA y el
+ * paquete de certificados. Null si el proyecto no existe.
  */
 export async function obtenerContextoFase(proyectoId: string) {
-  const [proyecto, docs, idea, evaluacion, presupuesto, formulacion, modelo] = await Promise.all([
+  const [proyecto, docs, idea, evaluacion, presupuesto, formulacion, modelo, certificados] = await Promise.all([
     db.query.proyectos.findFirst({ where: eq(proyectos.id, proyectoId) }),
     expedienteConMetadatos(proyectoId),
     db.query.ideaciones.findFirst({
@@ -36,6 +38,7 @@ export async function obtenerContextoFase(proyectoId: string) {
       orderBy: [detenidasAlFinal(formulaciones), desc(formulaciones.createdAt)],
     }),
     db.query.modelosMga.findFirst({ where: eq(modelosMga.proyectoId, proyectoId) }),
+    listarCertificados(proyectoId),
   ]);
   if (!proyecto) return null;
   return {
@@ -46,6 +49,7 @@ export async function obtenerContextoFase(proyectoId: string) {
     presupuesto: presupuesto ?? null,
     formulacion: formulacion ?? null,
     modelo: modelo ?? null,
+    certificados,
   };
 }
 

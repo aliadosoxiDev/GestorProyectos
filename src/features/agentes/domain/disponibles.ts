@@ -10,6 +10,8 @@ export type Situacion = {
   /** `redactando`: hay una redacción en curso que no se ha dado por vencida. */
   formulacion: { estado: EstadoFormulacion; conDocumento: boolean; redactando: boolean } | null;
   conModelo: boolean;
+  /** Por qué no se puede preparar el paquete de certificados, o null si se puede. */
+  sinCertificados: string | null;
 };
 
 export type NoDisponible = { herramientas: string[]; motivo: string };
@@ -27,6 +29,7 @@ const CAMBIAN = [
   "corregirCifras",
   "evaluarExpediente",
   "armarPresupuesto",
+  "prepararCertificados",
   "proponerAprobarEvaluacion",
   "cambiarModeloMga",
   "fijarDatoModelo",
@@ -39,7 +42,7 @@ const CAMBIAN = [
  * para que lo explique. Cada herramienta conserva su propia revisión, porque el
  * proyecto puede cambiar durante el turno.
  */
-export function noDisponibles({ estado, evaluacion, presupuesto, formulacion, conModelo }: Situacion): NoDisponible[] {
+export function noDisponibles({ estado, evaluacion, presupuesto, formulacion, conModelo, sinCertificados }: Situacion): NoDisponible[] {
   const lista: NoDisponible[] = [];
   const agregar = (motivo: string, ...herramientas: string[]) => lista.push({ herramientas, motivo });
 
@@ -79,6 +82,8 @@ export function noDisponibles({ estado, evaluacion, presupuesto, formulacion, co
   if (formulacion?.estado !== "esperando_revision" || !formulacion.conDocumento) {
     agregar("Los capítulos solo se cambian en un documento técnico que espera revisión.", "editarCapitulo");
   }
+
+  if (sinCertificados) agregar(sinCertificados, "prepararCertificados");
 
   if (!conModelo) {
     agregar("El proyecto no tiene modelo MGA: el equipo lo arma con Armar el modelo en la sección Modelo MGA.", "cambiarModeloMga", "fijarDatoModelo");

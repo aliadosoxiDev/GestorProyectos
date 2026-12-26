@@ -147,7 +147,8 @@ aprobar el documento) exigen además que el proyecto esté en ella (`enEtapa`). 
 decide el orden del contexto (lo suyo primero) y qué sugiere Hugo como siguiente paso. Los cambios
 vigentes de Hugo se cuentan en los hilos de las dos etapas (`data/listar-mensajes-proyecto.ts`).
 
-Las dos llevan además la ficha, la etapa del proyecto y la del hilo, el inventario del expediente y
+Las dos llevan además el paquete de certificados con lo que lleva y en qué va
+(`server/agente-certificados.ts`, herramienta `prepararCertificados`), la ficha, la etapa del proyecto y la del hilo, el inventario del expediente y
 el índice de la biblioteca.
 
 | Etapa | Contexto | Herramientas |
@@ -171,9 +172,9 @@ las mismas funciones de `server/` que los botones de la página.
 
 ### Tarjetas de propuesta
 
-El trabajo largo y caro (armar el presupuesto, redactar el documento) y los compromisos (aprobar la
+El trabajo largo y caro (armar el presupuesto, preparar los certificados, redactar el documento) y los compromisos (aprobar la
 evaluación, aprobar el documento, declarar el proyecto listo) no los lanza Hugo. Los propone
-(`armarPresupuesto`, `redactarDocumento`, `proponerAprobarEvaluacion`, `proponerAprobarDocumento`,
+(`armarPresupuesto`, `prepararCertificados`, `redactarDocumento`, `proponerAprobarEvaluacion`, `proponerAprobarDocumento`,
 `proponerDeclararListo`) y su respuesta trae una tarjeta (`components/tarjeta-propuesta.tsx`) con qué
 va a hacer, con qué datos (las indicaciones de la redacción o la nota de la revisión) y qué cambia,
 y los botones **Confirmar** y **Ajustar**. Qué acción va con tarjeta lo dice

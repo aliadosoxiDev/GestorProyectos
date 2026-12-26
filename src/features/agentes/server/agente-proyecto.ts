@@ -12,6 +12,7 @@ import { noDisponibles, textoNoDisponibles, type Situacion } from "../domain/dis
 import type { RegistroEdiciones } from "../domain/edicion";
 import { enEtapa, FASES_AGENTE, motivoProyectoCerrado, NOMBRE_ETAPA, type FaseAgente } from "../domain/fases";
 import { herramientasEstructuracion, seccionesEstructuracion, TAREAS_ESTRUCTURACION } from "./agente-estructuracion";
+import { herramientasCertificados, motivoSinCertificados, seccionCertificados, TAREAS_CERTIFICADOS } from "./agente-certificados";
 import { herramientasFormulacion, seccionFormulacion, TAREAS_FORMULACION } from "./agente-formulacion";
 import { herramientasModelo, seccionModelo, TAREAS_MODELO } from "./agente-modelo";
 import type { Lectura } from "../domain/soportes";
@@ -32,11 +33,12 @@ Tienes el proyecto entero en cualquier chat, con las herramientas que sirven en 
 
 En cada mensaje decides qué hacer.
 
-${[...tareas, TAREAS_MODELO].join("\n\n")}`;
+${[...tareas, TAREAS_CERTIFICADOS, TAREAS_MODELO].join("\n\n")}`;
 }
 
 /** Lo que decide qué herramientas sirven ahora, del contexto ya leído. */
-function situacionDe({ proyecto, evaluacion, presupuesto, formulacion, modelo }: ContextoFase): Situacion {
+function situacionDe(contexto: ContextoFase): Situacion {
+  const { proyecto, evaluacion, presupuesto, formulacion, modelo } = contexto;
   const fila = conEstadoVigente(presupuesto, new Date());
   return {
     estado: proyecto.estado,
@@ -48,6 +50,7 @@ function situacionDe({ proyecto, evaluacion, presupuesto, formulacion, modelo }:
       redactando: formulacionEnProceso(formulacion.estado) && !formulacionVencida(formulacion),
     },
     conModelo: Boolean(modelo?.modelo),
+    sinCertificados: motivoSinCertificados(contexto),
   };
 }
 
@@ -90,6 +93,7 @@ export async function contextoProyecto({
   const indice = await obtenerIndice();
   const estructuracion = seccionesEstructuracion(contexto, corregidos);
   const formulacion = seccionFormulacion(contexto, cambiados);
+  const certificados = seccionCertificados(contexto);
   const modelo = await seccionModelo(contexto);
   const texto = [
     textoFicha(proyecto),
@@ -97,17 +101,18 @@ export async function contextoProyecto({
     textoNoDisponibles(noDisponibles(situacionDe(contexto))),
     textoInventario(contexto.documentos),
     ...(fase === "estructuracion" ? [...estructuracion, formulacion] : [formulacion, ...estructuracion]),
+    certificados,
     modelo,
     indiceParaPrompt(indice, { uso: "chat", modalidad: proyecto.modalidad, catalogo: catalogoDe(proyecto), linea: proyecto.lineaInversion }),
   ]
     .filter(Boolean)
     .join("\n\n");
-  return { texto, respaldo: [...estructuracion, formulacion, modelo].join("\n").split("\n") };
+  return { texto, respaldo: [...estructuracion, formulacion, certificados, modelo].join("\n").split("\n") };
 }
 
 /**
  * Las herramientas de Hugo sobre el proyecto, en cualquier hilo: las de
- * Estructuración, las de Formulación y las del modelo MGA, sin las que en el
+ * Estructuración, las de Formulación, los certificados y las del modelo MGA, sin las que en el
  * estado actual solo devolverían un error. `autor` es quien
  * escribió el mensaje que Hugo contesta.
  */
@@ -121,6 +126,7 @@ export function herramientasProyecto(
   const todas: ToolSet = {
     ...herramientasFormulacion(contexto, registro, ediciones),
     ...herramientasEstructuracion(contexto, registro, ediciones, lecturas, autor),
+    ...herramientasCertificados(contexto, registro),
     ...herramientasModelo({ contexto, ediciones, lecturas, autor }),
   };
   const fuera = new Set(noDisponibles(situacionDe(contexto)).flatMap((n) => n.herramientas));

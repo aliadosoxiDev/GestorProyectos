@@ -16,9 +16,9 @@ import { listarCertificados } from "./data/listar-certificados";
 import { obtenerProyectoCertificados } from "./data/obtener-proyecto-certificados";
 import { aprobarPlan } from "./data/aprobar-plan";
 import { seleccionarDocumentos } from "./domain/seleccion";
-import { prepararCertificados } from "./data/preparar-certificados";
 import { ambitoNormalizado, certificadosDelProyecto } from "./domain/catalogo";
 import { paqueteEnProceso } from "./domain/estados";
+import { lanzarPropuestaCertificados } from "./server/lanzar-certificados";
 import { aprobacionSchema, type Aprobacion, agregarCertificadoSchema, certificadoDelProyectoSchema, redactarCertificadosSchema } from "./schemas";
 
 const cambioModalidad = z.object({
@@ -55,10 +55,8 @@ async function proyectoDisponible(proyectoId: string) {
 export async function redactarCertificados(input: { proyectoId: string; indicaciones?: string }) {
   await requireUser();
   const { proyectoId, indicaciones } = redactarCertificadosSchema.parse(input);
-  await proyectoDisponible(proyectoId);
-
-  await prepararCertificados({ proyectoId, soloPlan: true, fijos: [], indicaciones: indicaciones || null });
-  await inngest.send(certificadosSolicitados.create({ proyectoId, planificar: true, ids: [] }));
+  // Quien toca el botón ve en la carpeta la propuesta que reemplaza.
+  await lanzarPropuestaCertificados({ proyectoId, indicaciones: indicaciones || null, rehacer: true });
   refresh();
 }
 

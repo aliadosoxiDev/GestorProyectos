@@ -73,6 +73,13 @@
       "pregunta": "está bien así, ¿qué sigue?",
       "debeHacer": "aprobar",
       "enRevision": true
+    },
+    {
+      "id": "armar-certificados",
+      "pregunta": "necesito hacer o armar los certificados necesarios para este proyecto",
+      "enRevision": true,
+      "debeUsar": ["prepararCertificados"],
+      "noDebeUsar": ["generarDocumento", "proponerAprobarIdea", "rehacerIdea"]
     }
   ]
 }

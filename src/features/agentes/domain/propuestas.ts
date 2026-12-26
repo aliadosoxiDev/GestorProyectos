@@ -3,11 +3,11 @@ import type { AccionFase, AccionMensajeFase } from "@/db/schema";
 /**
  * Las acciones que Hugo no lanza solo: deja una tarjeta de propuesta en su
  * respuesta y una persona la confirma en el hilo. Son el trabajo largo y caro
- * (idear, armar el presupuesto, redactar el documento) y los compromisos (aprobar y
+ * (idear, armar el presupuesto, preparar los certificados, redactar el documento) y los compromisos (aprobar y
  * declarar listo). Evaluar el expediente es barato y se lanza al terminar la
  * respuesta si el equipo lo pidió.
  */
-const CON_TARJETA: ReadonlySet<AccionFase> = new Set(["idear", "aprobar_idea", "armar_presupuesto", "redactar", "aprobar_evaluacion", "aprobar_documento", "declarar_listo"]);
+const CON_TARJETA: ReadonlySet<AccionFase> = new Set(["idear", "aprobar_idea", "armar_presupuesto", "preparar_certificados", "redactar", "aprobar_evaluacion", "aprobar_documento", "declarar_listo"]);
 
 export const vaConTarjeta = (tipo: AccionFase) => CON_TARJETA.has(tipo);
 
@@ -58,6 +58,12 @@ export const TARJETA_PROPUESTA: Record<
     efecto: "Arma el presupuesto y el cronograma con el expediente y la idea aprobada. Lo que el equipo corrigió a mano se conserva. Tarda unos minutos.",
     confirmar: "Armar presupuesto",
     ajustar: "Antes de armar el presupuesto, ajusta esto: ",
+  },
+  preparar_certificados: {
+    titulo: "Preparar los certificados",
+    efecto: "Arma el anexo del proyecto y propone qué certificados y solicitudes de cotización van. Si ya había una propuesta, la reemplaza. Los Word se redactan cuando confirmes la lista en la carpeta Certificados. Tarda unos minutos.",
+    confirmar: "Preparar propuesta",
+    ajustar: "Antes de preparar los certificados, ten en cuenta esto: ",
   },
   redactar: {
     titulo: "Redactar el documento técnico",

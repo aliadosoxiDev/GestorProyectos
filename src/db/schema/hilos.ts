@@ -40,10 +40,10 @@ export type Hilo = typeof hilos.$inferSelect;
 
 /**
  * Lo que Hugo puede lanzar o proponer desde un hilo de Estructuración o
- * Formulación: trabajo largo (evaluar, armar, redactar) o un compromiso
+ * Formulación: trabajo largo (evaluar, armar, preparar los certificados, redactar) o un compromiso
  * (aprobar, declarar listo). Lo lanza el código, nunca la herramienta.
  */
-export type AccionFase = "idear" | "aprobar_idea" | "evaluar" | "armar_presupuesto" | "redactar" | "aprobar_evaluacion" | "aprobar_documento" | "declarar_listo";
+export type AccionFase = "idear" | "aprobar_idea" | "evaluar" | "armar_presupuesto" | "preparar_certificados" | "redactar" | "aprobar_evaluacion" | "aprobar_documento" | "declarar_listo";
 
 /** Lo que Hugo dejó lanzado, o propuesto para que una persona lo confirme, con un mensaje del hilo. */
 export type AccionMensajeFase = {

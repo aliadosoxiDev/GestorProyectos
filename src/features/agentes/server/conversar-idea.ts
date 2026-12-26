@@ -20,6 +20,7 @@ import { herramientasFicha } from "@/features/ideacion/server/herramientas-ficha
 import { documentosConsultables, indiceParaPrompt } from "@/features/referencia/server/consulta-referencia";
 import { obtenerIndice } from "@/features/referencia/server/indice";
 import { soloComunes } from "../trabajo";
+import type { certificadosEnIdeacion } from "./agente-certificados";
 import { responderEnFase, type registroAccion, type SalidaFase } from "./conversar-fase";
 
 /** Lo propio de la idea. Lo común (fuentes, cruces, cuentas, precios, largo) lo pone el motor con `REGLAS_COMUNES`. */
@@ -202,8 +203,8 @@ export async function responderSobreIdea({
   criterios?: string;
   /** Lo que la persona tenía abierto en el escritorio, ya como texto (ver `textoPantalla`). */
   pantalla?: string;
-  /** El chat común: rehacer y aprobar la idea se proponen con una tarjeta. Sin él, el chat de Ideación de antes. */
-  propuestas?: { ideacionId: string; registro: ReturnType<typeof registroAccion> };
+  /** El chat común: rehacer y aprobar la idea, y preparar los certificados, se proponen con una tarjeta. Sin él, el chat de Ideación de antes. */
+  propuestas?: { ideacionId: string; registro: ReturnType<typeof registroAccion>; certificados: ReturnType<typeof certificadosEnIdeacion> };
   /** Recibe el texto de la respuesta a medida que Hugo lo escribe (acumulado). */
   alEscribir?: (texto: string) => Promise<void>;
   /** Recibe las reescrituras de la ficha a medida que Hugo las hace (acumuladas). */
@@ -252,7 +253,7 @@ export async function responderSobreIdea({
     alEditar,
   });
   const decisiones = decisionesDelTurno(
-    propuestas && { ...propuestas, editable, pasa: () => (ficha.resultado().validacion?.dictamen ?? validacion)?.pasa ?? false },
+    propuestas && { registro: propuestas.registro, ideacionId: propuestas.ideacionId, editable, pasa: () => (ficha.resultado().validacion?.dictamen ?? validacion)?.pasa ?? false },
   );
 
   const contexto = [
@@ -263,6 +264,7 @@ export async function responderSobreIdea({
     investigacion ? `=== INVESTIGACIÓN EN INTERNET ===\n${investigacion}` : "",
     documentos.length > 0 ? `${textoInventario(expediente)}\n\nPuedes citar cada documento del expediente como fuente por su nombre exacto.` : "",
     textoHistoria(anteriores),
+    propuestas?.certificados.seccion ?? "",
     criterios,
     indiceParaPrompt(indice, {
       uso: "chat",
@@ -283,11 +285,11 @@ export async function responderSobreIdea({
     fase: "ideacion",
     hiloId,
     proyecto,
-    instrucciones: `${instrucciones(Boolean(propuestas))}\n\n${estado}`,
+    instrucciones: [instrucciones(Boolean(propuestas)), propuestas?.certificados.instrucciones, estado].filter(Boolean).join("\n\n"),
     contexto,
     herramientas: (turno): ToolSet => {
       paginas = turno.paginas;
-      return { ...herramientasLecturaExpediente(expediente), ...ficha.herramientas, ...decisiones.herramientas };
+      return { ...herramientasLecturaExpediente(expediente), ...ficha.herramientas, ...decisiones.herramientas, ...propuestas?.certificados.herramientas };
     },
     accion: () => propuestas?.registro.actual() ?? null,
     historial,

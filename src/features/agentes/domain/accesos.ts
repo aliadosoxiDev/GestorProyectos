@@ -7,6 +7,7 @@ const DE_ACCION: Record<AccionFase, UbicacionEscritorio> = {
   aprobar_idea: { carpeta: "idea", pieza: "formatos" },
   evaluar: { carpeta: "evaluacion", pieza: "requisitos" },
   armar_presupuesto: { carpeta: "presupuesto" },
+  preparar_certificados: { carpeta: "certificados" },
   redactar: { carpeta: "documento" },
   aprobar_evaluacion: { carpeta: "evaluacion", pieza: "revision" },
   aprobar_documento: { carpeta: "documento" },

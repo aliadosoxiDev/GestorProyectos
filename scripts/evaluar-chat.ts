@@ -26,6 +26,9 @@ import { obtenerContextoFase } from "../src/features/agentes/data/obtener-contex
 import { registroEdiciones } from "../src/features/agentes/domain/edicion";
 import { FASES_AGENTE, type FaseAgente } from "../src/features/agentes/domain/fases";
 import { contextoProyecto, herramientasProyecto, instruccionesProyecto } from "../src/features/agentes/server/agente-proyecto";
+import { certificadosEnIdeacion } from "../src/features/agentes/server/agente-certificados";
+import { listarCertificados } from "../src/features/certificados/data/listar-certificados";
+import { obtenerProyectoCertificados } from "../src/features/certificados/data/obtener-proyecto-certificados";
 import { registroAccion, responderEnFase } from "../src/features/agentes/server/conversar-fase";
 import { criteriosParaProyecto } from "../src/features/criterios/server/contexto";
 import { listarIdeaciones } from "../src/features/ideacion/data/listar-ideaciones";
@@ -193,11 +196,13 @@ async function turnoDeIdeacion(proyectoId: string) {
   const base = await obtenerContextoConversacionIdea(idea.id, crypto.randomUUID());
   if (!base) throw new Error(`La ideación ${idea.id} no tiene perfil`);
   const { ideacion, proyecto, anteriores, documentos, expediente } = base;
-  const criterios = await criteriosParaProyecto(proyectoId);
+  const [criterios, datos, certificados] = await Promise.all([criteriosParaProyecto(proyectoId), obtenerProyectoCertificados(proyectoId), listarCertificados(proyectoId)]);
+  const paquete = { proyecto: { estado: proyecto.estado, modalidad: datos?.modalidad ?? null }, documentos: expediente, certificados };
   console.log(`${proyecto.nombre}\n${documentos.length} documentos en el expediente. Hilo de ideación sobre la idea ${ideacion.id} (${ideacion.estado}).`);
   return {
     documentos,
     turno: async (historial: MensajePrevio[], pregunta: PreguntaChat) => {
+      const registro = registroAccion();
       const salida = await responderSobreIdea({
         hiloId: crypto.randomUUID(),
         proyecto,
@@ -213,11 +218,11 @@ async function turnoDeIdeacion(proyectoId: string) {
         historial,
         anteriores,
         criterios,
-        propuestas: { ideacionId: ideacion.id, registro: registroAccion() },
+        propuestas: { ideacionId: ideacion.id, registro, certificados: certificadosEnIdeacion(paquete, registro) },
         eleccion: { modelo: values.modelo, esfuerzo },
       });
       const hecho =
-        salida.accion?.tipo === "aprobar_idea" ? ("aprobar" as const) : salida.accion ? ("ajuste" as const) : salida.ficha?.cambios.length ? ("edicion" as const) : ("respuesta" as const);
+        salida.accion?.tipo === "aprobar_idea" ? ("aprobar" as const) : salida.accion?.tipo === "idear" ? ("ajuste" as const) : salida.ficha?.cambios.length ? ("edicion" as const) : ("respuesta" as const);
       return { ...salida, hecho };
     },
   };

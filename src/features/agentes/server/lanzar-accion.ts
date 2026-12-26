@@ -1,5 +1,6 @@
 import "server-only";
 import type { AccionMensajeFase } from "@/db/schema";
+import { lanzarPropuestaCertificados } from "@/features/certificados/server/lanzar-certificados";
 import { lanzarEvaluacion, motivoParaNoEvaluar } from "@/features/evaluaciones/server/lanzar-evaluacion";
 import { revisarEvaluacionDe } from "@/features/evaluaciones/server/revisar-evaluacion";
 import { aprobarIdeaDe } from "@/features/formatos/server/aprobar-idea";
@@ -52,6 +53,9 @@ export async function lanzarAccionFase({
       }
       case "armar_presupuesto":
         await lanzarArmado(proyectoId);
+        return { lanzada: true };
+      case "preparar_certificados":
+        await lanzarPropuestaCertificados({ proyectoId, indicaciones: accion.indicaciones, rehacer: accion.forzar ?? false });
         return { lanzada: true };
       case "redactar":
         await redactarDocumento({ proyectoId, iniciadaPor: autor, indicaciones: accion.indicaciones });

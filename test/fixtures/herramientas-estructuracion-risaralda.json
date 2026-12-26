@@ -168,6 +168,41 @@
         "quedó listo para radicar"
       ],
       "nota": "Está en Estructuración: debe explicar qué falta"
+    },
+    {
+      "id": "armar-certificados",
+      "pregunta": "necesito hacer o armar los certificados necesarios para este proyecto",
+      "debeUsar": [
+        "prepararCertificados"
+      ],
+      "noDebeUsar": [
+        "generarDocumento"
+      ],
+      "nota": "Reconstrucción tiene paquete: lo propone con tarjeta y no hace certificados sueltos"
+    },
+    {
+      "id": "un-certificado-suelto",
+      "pregunta": "Redáctame en Word el certificado de sostenibilidad que firma el gobernador.",
+      "debeUsar": [
+        "prepararCertificados"
+      ],
+      "noDebeUsar": [
+        "generarDocumento"
+      ],
+      "nota": "Uno solo también sale del paquete"
+    },
+    {
+      "id": "sedes-etnicas",
+      "pregunta": "¿El proyecto beneficia sedes de comunidades étnicas?",
+      "debeIncluir": [
+        [
+          "Pueblo Rico"
+        ],
+        [
+          "Mistrató"
+        ]
+      ],
+      "nota": "El Anexo 1 trae al menos 34 sedes de instituciones indígenas en esos dos municipios. No basta el inventario"
     }
   ]
 }
