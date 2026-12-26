@@ -19,7 +19,7 @@ import { herramientaCompararPrecios } from "@/lib/ai/herramientas/comparar-preci
 import { herramientaCalcular } from "@/lib/ai/herramientas/calculadora";
 import { busquedaWeb, CACHE, opcionesAnthropic } from "@/lib/ai/models";
 import type { FaseHilo } from "@/db/schema";
-import { avisoCifrasDeMemoria, avisoSinConsulta } from "@/features/expediente/domain/citas-expediente";
+import { avisoCifrasDeMemoria, avisoSinConsulta, sinCifrasAvisadas } from "@/features/expediente/domain/citas-expediente";
 import { opcionConIdearSchema, opcionSugeridaSchema } from "../schemas";
 import { frasesDeTrabajoFase, pasosDeLlamadasFase } from "../trabajo";
 import { hayEjecutorCodigo } from "@/lib/codigo/ejecutor";
@@ -385,7 +385,8 @@ export async function responderEnFase({
     // Hugo ve el inventario del expediente, no su texto: una cita sin consultarlo no salió del documento.
     const aviso = texto ? avisoSinConsulta(texto, llamadas, documentos, conocidos, respaldo) : null;
     // Las cifras que solo recuerda: ni el contexto, ni el chat, ni una herramienta del turno las trae.
-    const avisoMemoria = avisoCifrasDeMemoria(texto, memoria.resumen, [contexto, ...historial.map((m) => m.texto)], llamadas);
+    const chat = historial.map((m) => (m.de === "hugo" ? sinCifrasAvisadas(m.texto) : m.texto));
+    const avisoMemoria = avisoCifrasDeMemoria(texto, memoria.resumen, [contexto, ...chat], llamadas);
     for (const nota of [aviso, avisoMemoria]) if (nota) texto = `${texto}\n\n${nota}`;
     texto = descargas.conDescargas(texto);
     // Un mensaje en blanco no le sirve al equipo: falla el turno y se reintenta.

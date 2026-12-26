@@ -63,7 +63,9 @@ ni en lo que devolvió una herramienta del turno, lleva su propio aviso. Es poco
 el equipo aprobó suele estar también en la ficha o en el modelo MGA, y entonces no avisa. Cuando la
 cifra es la respuesta, Hugo abre el archivo (10 de 10 en la medición de diciembre de 2026).
 
-La calculadora no cuenta como fuente: devuelve las cifras que recibe.
+La calculadora no cuenta como fuente: devuelve las cifras que recibe. Tampoco cuenta un mensaje
+anterior de Hugo que dio la cifra con este aviso (`sinCifrasAvisadas`): si la repite, vuelve a avisar
+hasta que la lea o el equipo la escriba.
 
 No detecta cifras abreviadas ("5.723,7 millones") ni las que Hugo calcula con una recordada.
 `pnpm eval:chat` cuenta las corridas que llevan cada aviso (`separarAvisoSinConsulta`).

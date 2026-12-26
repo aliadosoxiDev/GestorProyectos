@@ -283,6 +283,20 @@ const REPITEN_LO_RECIBIDO: ReadonlySet<string> = new Set(["calcular", "comparar_
 /** Cómo empieza el aviso de cifras recordadas. */
 const INICIO_AVISO_MEMORIA = "De la memoria del proyecto, sin verificar en este turno:";
 
+/** La parte entera de una cifra escrita, para compararla sin los centavos. */
+const entero = (cifra: string) => numerosDe(cifra)[0].split(".")[0];
+
+/**
+ * Un mensaje anterior de Hugo sin las cifras que su propio aviso marcó como
+ * recordadas. Haberlas dicho no las verificó: sin quitarlas, al repetirlas en
+ * el turno siguiente parecerían leídas y perderían el aviso.
+ */
+export function sinCifrasAvisadas(mensaje: string): string {
+  const avisos = mensaje.split("\n\n").filter((p) => p.startsWith(INICIO_AVISO_MEMORIA));
+  const avisadas = new Set(avisos.flatMap((a) => [...a.matchAll(CIFRA)].map(([n]) => entero(n))));
+  return avisadas.size ? mensaje.replace(CIFRA, (n) => (avisadas.has(entero(n)) ? " " : n)) : mensaje;
+}
+
 /**
  * El aviso que lleva una respuesta con cifras que Hugo solo recuerda: están en
  * la memoria del proyecto y en nada de lo que leyó para contestar (`leido`, que
@@ -290,16 +304,15 @@ const INICIO_AVISO_MEMORIA = "De la memoria del proyecto, sin verificar en este 
  * Se compara la parte entera, porque la memoria suele quitar los centavos.
  */
 export function avisoCifrasDeMemoria(texto: string, memoria: string, leido: readonly string[], llamadas: readonly Llamada[] = []): string | null {
-  const entero = (n: string) => n.split(".")[0];
-  const recordadas = new Set(numerosDe(memoria).map(entero).filter((n) => n.length >= MIN_DIGITOS));
+  const recordadas = new Set([...memoria.matchAll(CIFRA)].map(([n]) => entero(n)).filter((n) => n.length >= MIN_DIGITOS));
   const enTexto = new Map<string, string>();
   for (const [cifra] of texto.matchAll(CIFRA)) {
-    const n = entero(numerosDe(cifra)[0]);
+    const n = entero(cifra);
     if (recordadas.has(n) && !enTexto.has(n)) enTexto.set(n, cifra);
   }
   if (!enTexto.size) return null;
   const devuelto = llamadas.filter((l) => !REPITEN_LO_RECIBIDO.has(l.toolName)).map((l) => JSON.stringify(l.output ?? ""));
-  for (const t of [...leido, ...devuelto]) for (const n of numerosDe(t)) enTexto.delete(entero(n));
+  for (const t of [...leido, ...devuelto]) for (const [n] of t.matchAll(CIFRA)) enTexto.delete(entero(n));
   if (!enTexto.size) return null;
   return `${INICIO_AVISO_MEMORIA} ${[...enTexto.values()].join(" y ")}. Si vas a usar ${enTexto.size === 1 ? "esa cifra" : "esas cifras"}, pídeme que la${enTexto.size === 1 ? "" : "s"} busque en el expediente.`;
 }

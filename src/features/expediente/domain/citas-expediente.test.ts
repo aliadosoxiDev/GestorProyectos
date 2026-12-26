@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AVISO_SIN_CONSULTA, avisoCifrasDeMemoria, avisoSinConsulta, documentosCitados, documentosConsultados, fuentesCitadas, separarAvisoSinConsulta } from "./citas-expediente";
+import { AVISO_SIN_CONSULTA, avisoCifrasDeMemoria, avisoSinConsulta, documentosCitados, documentosConsultados, fuentesCitadas, separarAvisoSinConsulta, sinCifrasAvisadas } from "./citas-expediente";
 
 const documentos = ["Matricula_y_Dotacion_4Perfiles-v3.xlsx", "ENCUESTA DIAGNÓSTICA_F - QUINCHÍA.docx", "CDP.pdf", "Certificado CDP 2026.pdf"];
 const inventada = "El proyecto cubre 306 sedes [Matricula_y_Dotacion_4Perfiles-v3.xlsx], pestaña Totales.";
@@ -172,6 +172,17 @@ describe("avisoCifrasDeMemoria", () => {
   it("no avisa de cifras que no están en la memoria ni sin memoria", () => {
     expect(avisoCifrasDeMemoria("Son $7.473.699.200 de diferencia.", memoria, [])).toBeNull();
     expect(avisoCifrasDeMemoria(respuesta, "", [])).toBeNull();
+  });
+
+  it("vuelve a avisar si Hugo repite una cifra que ya había dado con aviso", () => {
+    const anterior = `${respuesta} La población es 30.216.\n\n${avisoCifrasDeMemoria(respuesta, memoria, [])}\n\n(Hugo cambió la ficha.)`;
+    expect(avisoCifrasDeMemoria(respuesta, memoria, [sinCifrasAvisadas(anterior)])).toContain("13.197.415.200");
+    expect(sinCifrasAvisadas(anterior)).toContain("30.216");
+  });
+
+  it("no avisa si en un turno posterior la dio sin aviso, porque la verificó", () => {
+    const anterior = `${respuesta}\n\n${avisoCifrasDeMemoria(respuesta, memoria, [])}`;
+    expect(avisoCifrasDeMemoria(respuesta, memoria, [anterior, respuesta].map(sinCifrasAvisadas))).toBeNull();
   });
 
   it("los dos avisos se separan de la respuesta", () => {
