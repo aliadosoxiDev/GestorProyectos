@@ -144,6 +144,8 @@ metadatos, y compara con `archivos_drive` (`planSincronizacion` en `features/exp
 
 - El nombre del documento es la ruta dentro de la carpeta (`Estudios/Suelos.pdf`): en carpetas
   grandes se repiten nombres y los agentes citan los soportes por nombre.
+- Un acceso directo a un archivo copia el original, con sus cambios, si la cuenta de servicio lo puede
+  ver. Los que apuntan a una carpeta o a un archivo sin acceso salen entre los que requieren atención.
 - Cada descarga es un paso de Inngest, de a cuatro a la vez y hasta 200 por corrida. Si quedan
   más, la función se vuelve a lanzar, la tarjeta dice cuántos faltan y la carpeta no cuenta como
   sincronizada hasta la última tanda. Un archivo que falla queda anotado y las revisiones

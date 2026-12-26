@@ -17,7 +17,6 @@ function driveSimulado() {
       { id: "f1", name: "mga.pdf", mimeType: "application/pdf", version: "3", md5Checksum: "abc", size: "120" },
       { id: "h1", name: "Presupuesto", mimeType: "application/vnd.google-apps.spreadsheet", version: "8" },
       { id: "sub", name: "Estudios", mimeType: "application/vnd.google-apps.folder" },
-      { id: "atajo", name: "Atajo", mimeType: "application/vnd.google-apps.shortcut" },
     ],
     sub: [{ id: "f2", name: "suelos/2026.pdf", mimeType: "application/pdf", version: "1", md5Checksum: "def", size: "50" }],
   };
@@ -48,7 +47,7 @@ describe("cliente de Google Drive", () => {
     expect(correoCuentaServicio()).toBe(CUENTA.client_email);
   });
 
-  it("lista la carpeta y sus subcarpetas con la ruta de cada archivo, sin seguir accesos directos", async () => {
+  it("lista la carpeta y sus subcarpetas con la ruta de cada archivo", async () => {
     vi.stubGlobal("fetch", driveSimulado());
 
     expect(await listarArchivosCarpeta("raiz")).toEqual([
@@ -56,6 +55,27 @@ describe("cliente de Google Drive", () => {
       { id: "h1", ruta: "Presupuesto", mimeType: "application/vnd.google-apps.spreadsheet", version: "8", md5: null, tamano: null },
       { id: "f2", ruta: "Estudios/suelos-2026.pdf", mimeType: "application/pdf", version: "1", md5: "def", tamano: 50 },
     ]);
+  });
+
+  it("sigue los accesos directos a archivos y dice cuáles no se pueden copiar", async () => {
+    const drive = driveSimulado();
+    const atajo = (id: string, targetId: string, targetMimeType = "application/pdf") => ({
+      id, name: `Atajo ${id}`, mimeType: "application/vnd.google-apps.shortcut", shortcutDetails: { targetId, targetMimeType },
+    });
+    vi.stubGlobal("fetch", vi.fn(async (entrada: string | URL, init?: RequestInit) => {
+      const url = new URL(entrada);
+      if (url.searchParams.get("q")?.includes("'sub'")) {
+        return json({ files: [atajo("1", "fuera"), atajo("2", "fuera"), atajo("3", "f1"), atajo("4", "ajeno"), atajo("5", "otra", "application/vnd.google-apps.folder")] });
+      }
+      if (url.pathname === "/drive/v3/files/fuera") return json({ id: "fuera", name: "Acta.pdf", mimeType: "application/pdf", version: "4", md5Checksum: "xyz", size: "9" });
+      return drive(entrada, init);
+    }));
+
+    const lista = await listarArchivosCarpeta("raiz");
+    expect(lista.map((a) => a.ruta)).toEqual(["mga.pdf", "Presupuesto", "Estudios/Acta.pdf", "Estudios/Atajo 4", "Estudios/Atajo 5"]);
+    expect(lista[2]).toEqual({ id: "fuera", ruta: "Estudios/Acta.pdf", mimeType: "application/pdf", version: "4", md5: "xyz", tamano: 9 });
+    expect(lista[3].omitir).toContain("no puede ver");
+    expect(lista[4].omitir).toContain("una carpeta");
   });
 
   it("no confunde una carpeta que dejaron de compartir o mandaron a la papelera con una vacía", async () => {

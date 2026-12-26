@@ -208,5 +208,9 @@ describe("planSincronizacion", () => {
     expect(planSincronizacion([archivo("v", { ruta: "video.mp4", mimeType: "video/mp4" })], []).omitidos).toEqual([
       { ruta: "video.mp4", motivo: "Tipo de archivo no admitido" },
     ]);
+    expect(planSincronizacion([archivo("atajo", { omitir: "Es un acceso directo a una carpeta" })], [])).toMatchObject({
+      nuevos: [],
+      omitidos: [{ ruta: "atajo.pdf", motivo: "Es un acceso directo a una carpeta" }],
+    });
   });
 });

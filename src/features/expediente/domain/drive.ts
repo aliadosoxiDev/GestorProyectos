@@ -10,6 +10,8 @@ import { MAX_TAMANO_DOCUMENTO, TIPOS_PERMITIDOS, tipoDeArchivo } from "./archivo
 
 /** Tipo de las carpetas en Drive. */
 export const TIPO_CARPETA = "application/vnd.google-apps.folder";
+/** Tipo de los accesos directos: apuntan a un archivo o a una carpeta que está en otro lugar. */
+export const TIPO_ACCESO_DIRECTO = "application/vnd.google-apps.shortcut";
 
 /**
  * Documentos, Hojas y Presentaciones de Google no tienen archivo: se exportan.
@@ -68,6 +70,8 @@ export type ArchivoEnDrive = {
   md5: string | null;
   /** Bytes del archivo. Null en los de Google, que se exportan. */
   tamano: number | null;
+  /** Por qué no se puede copiar, si se supo al listar: un acceso directo cuyo destino no se ve. */
+  omitir?: string;
 };
 
 /** Cómo entra un archivo de Drive al expediente: nombre del documento, tipo y si se exporta. */
@@ -79,7 +83,8 @@ export type ConversionDrive = { nombre: string; mimeType: string; exportarComo: 
  * carpeta: los agentes citan los soportes por nombre y en una carpeta grande
  * se repiten (varios `Anexo 1.pdf` en subcarpetas distintas).
  */
-export function conversionDrive(archivo: Pick<ArchivoEnDrive, "ruta" | "mimeType" | "tamano">): ConversionDrive | { omitir: string; sinImportancia?: true } {
+export function conversionDrive(archivo: Pick<ArchivoEnDrive, "ruta" | "mimeType" | "tamano" | "omitir">): ConversionDrive | { omitir: string; sinImportancia?: true } {
+  if (archivo.omitir) return { omitir: archivo.omitir };
   const nombreArchivo = archivo.ruta.split("/").at(-1) ?? archivo.ruta;
   if (esDeSistema(nombreArchivo)) return { omitir: "Archivo de sistema o instructivo", sinImportancia: true };
 
