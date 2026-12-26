@@ -108,7 +108,7 @@ export function LectorExpediente({
   const [errorDrive, setErrorDrive] = useState<string | null>(null);
   /** El enlace que el gestor no pudo ver: para ese se ofrece darle acceso. */
   const [sinAccesoDrive, setSinAccesoDrive] = useState<string | null>(null);
-  const { elegirCarpeta, darAcceso, dandoAcceso, abriendoPicker, errorPicker, limpiarErrorPicker } = useGoogleDrivePicker(Boolean(pickerDriveDisponible && correoDrive && onCarpetaDrive));
+  const { elegirCarpeta, elegirArchivos, darAcceso, dandoAcceso, abriendoPicker, errorPicker, limpiarErrorPicker } = useGoogleDrivePicker(Boolean(pickerDriveDisponible));
   const lecturaRef = useRef<AbortController | null>(null);
   /**
    * Carpeta de borrador de este formulario. Se crea con la primera subida y
@@ -237,6 +237,13 @@ export function LectorExpediente({
     }
   }
 
+  /** Copia archivos sueltos de Drive al borrador. No quedan sincronizados. */
+  async function copiarDeDrive() {
+    if (ocupado || bloqueado) return;
+    const elegidos = await elegirArchivos();
+    if (elegidos.length > 0) await subirYLeer(elegidos);
+  }
+
   async function darAccesoYVincular() {
     if (ocupado || bloqueado) return;
     setErrorDrive(null);
@@ -354,6 +361,7 @@ export function LectorExpediente({
       puedeDarAcceso={puedeDarAcceso}
       dandoAcceso={dandoAcceso}
       onDarAcceso={() => void darAccesoYVincular()}
+      onCopiarDeDrive={() => void copiarDeDrive()}
       errorPicker={errorPicker}
       errorDrive={errorDrive}
       abiertoDrive={abiertoDrive}
@@ -562,7 +570,21 @@ export function LectorExpediente({
                       }}
                     >
                       {abriendoPicker ? <Loader2 className="size-3.5 animate-spin" /> : <IconoDrive className="size-3.5" />}
-                      Drive
+                      Carpeta de Drive
+                    </Button>
+                  )}
+                  {pickerDriveDisponible && !abiertoDrive && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={deshabilitado}
+                      title="Se copian una sola vez, sin sincronizar"
+                      className="bg-white/85 backdrop-blur-xs dark:bg-[#1e2027]/85"
+                      onClick={() => void copiarDeDrive()}
+                    >
+                      <IconoDrive className="size-3.5" />
+                      Archivos de Drive
                     </Button>
                   )}
                 </>
@@ -837,6 +859,17 @@ export function LectorExpediente({
               </>
             )}
           </>
+        )}
+        {pickerDriveDisponible && !abiertoDrive && (
+          <button
+            type="button"
+            disabled={ocupado}
+            title="Se copian una sola vez, sin sincronizar"
+            onClick={() => void copiarDeDrive()}
+            className="cursor-pointer text-xs text-slate-500 underline-offset-2 hover:underline disabled:opacity-50 dark:text-slate-500"
+          >
+            Copiar archivos de Drive
+          </button>
         )}
       </div>
 

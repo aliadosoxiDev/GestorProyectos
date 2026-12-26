@@ -3,13 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { CANAL_AUTH_DRIVE } from "../canal-drive";
 import { TIPO_CARPETA } from "../domain/drive";
+import { traerArchivosDrive, type ArchivoElegido } from "./traer-archivos-drive";
 
 type CarpetaElegida = { id: string; nombre: string };
 
-interface GooglePickerDoc {
-  id: string;
-  name: string;
-}
+type GooglePickerDoc = ArchivoElegido;
 
 interface GooglePickerCallbackData {
   action: string;
@@ -42,8 +40,8 @@ interface GooglePickerBuilder {
 interface GoogleGlobal {
   picker: {
     DocsView: new (viewId: unknown) => GooglePickerDocsView;
-    ViewId: { FOLDERS: unknown };
-    Feature: { SUPPORT_DRIVES: unknown };
+    ViewId: { FOLDERS: unknown; DOCS: unknown };
+    Feature: { SUPPORT_DRIVES: unknown; MULTISELECT_ENABLED: unknown };
     Action: { PICKED: string; CANCEL: string };
     PickerBuilder: new () => GooglePickerBuilder;
   };
@@ -198,63 +196,58 @@ async function conectarDrive(popup: Window, { compartir, cambiarCuenta }: { comp
   });
 }
 
-async function abrirSelectorCarpeta(): Promise<CarpetaElegida | null> {
+type SesionSelector = { accessToken: string; appId: string; pickerApiKey: string };
+
+async function pedirSesionSelector(): Promise<SesionSelector> {
   const res = await fetch("/api/google-drive/token");
   if (res.status === 401) {
     sesionVenceEn = null;
     throw new Error("La conexión con Google Drive venció. Intenta de nuevo.");
   }
   if (!res.ok) throw new Error("No se pudo obtener acceso al selector de Google Drive.");
-  const { accessToken, appId, pickerApiKey } = (await res.json()) as {
-    accessToken: string;
-    appId: string;
-    pickerApiKey: string;
-  };
-  if (!pickerApiKey) throw new Error("Falta configurar la llave del selector de Google Drive.");
+  const sesion = (await res.json()) as SesionSelector;
+  if (!sesion.pickerApiKey) throw new Error("Falta configurar la llave del selector de Google Drive.");
+  return sesion;
+}
 
+/** Muestra el selector y devuelve lo elegido. Vacío si se canceló. */
+function abrirSelector({ accessToken, appId, pickerApiKey }: SesionSelector, modo: "carpeta" | "archivos"): Promise<GooglePickerDoc[]> {
   const google = window.google;
   if (!google?.picker) throw new Error("El selector de Google Drive no está disponible.");
+  const { picker } = google;
 
-  const vistaCarpetas = new google.picker.DocsView(google.picker.ViewId.FOLDERS)
-    .setIncludeFolders(true)
-    .setSelectFolderEnabled(true)
-    .setMimeTypes(TIPO_CARPETA);
-
-  const vistaUnidades = new google.picker.DocsView(google.picker.ViewId.FOLDERS)
-    .setIncludeFolders(true)
-    .setSelectFolderEnabled(true)
-    .setEnableDrives(true)
-    .setMimeTypes(TIPO_CARPETA);
+  const crearVista = () => {
+    const vista = new picker.DocsView(modo === "carpeta" ? picker.ViewId.FOLDERS : picker.ViewId.DOCS)
+      .setIncludeFolders(true)
+      .setSelectFolderEnabled(modo === "carpeta");
+    return modo === "carpeta" ? vista.setMimeTypes(TIPO_CARPETA) : vista;
+  };
 
   return new Promise((resolve) => {
-    const picker = new google.picker.PickerBuilder()
-      .addView(vistaCarpetas)
-      .addView(vistaUnidades)
-      .enableFeature(google.picker.Feature.SUPPORT_DRIVES)
+    const constructor = new picker.PickerBuilder()
+      .addView(crearVista())
+      .addView(crearVista().setEnableDrives(true))
+      .enableFeature(picker.Feature.SUPPORT_DRIVES)
       .setOAuthToken(accessToken)
       .setDeveloperKey(pickerApiKey)
       .setAppId(appId)
       .setLocale("es")
-      .setTitle("Elige la carpeta del expediente")
+      .setTitle(modo === "carpeta" ? "Elige la carpeta del expediente" : "Elige los archivos que quieres copiar")
       .setCallback((datos) => {
-        if (datos.action === google.picker.Action.PICKED) {
-          const doc = datos.docs?.[0];
-          resolve(doc ? { id: doc.id, nombre: doc.name } : null);
-        } else if (datos.action === google.picker.Action.CANCEL) {
-          resolve(null);
-        }
-      })
-      .build();
-    picker.setVisible(true);
+        if (datos.action === picker.Action.PICKED) resolve(datos.docs ?? []);
+        else if (datos.action === picker.Action.CANCEL) resolve([]);
+      });
+    if (modo === "archivos") constructor.enableFeature(picker.Feature.MULTISELECT_ENABLED);
+    constructor.build().setVisible(true);
   });
 }
 
 /**
- * Abre el Google Picker para elegir una carpeta de Google Drive (incluidas
- * unidades compartidas). Si el usuario aún no autorizó el selector, abre el
+ * Abre el Google Picker para elegir una carpeta o archivos sueltos de Google
+ * Drive (incluidas unidades compartidas). Si el usuario aún no autorizó el selector, abre el
  * popup de Google OAuth con alcance `drive.file`.
  *
- * `elegirCarpeta` debe llamarse directo desde el clic, sin awaits antes.
+ * `elegirCarpeta` y `elegirArchivos` deben llamarse directo desde el clic, sin awaits antes.
  */
 export function useGoogleDrivePicker(habilitado: boolean) {
   const [abriendoPicker, setAbriendoPicker] = useState(false);
@@ -287,26 +280,53 @@ export function useGoogleDrivePicker(habilitado: boolean) {
     return () => canal?.close();
   }, [habilitado]);
 
-  const elegirCarpeta = useCallback(async (opciones?: { cambiarCuenta?: boolean }): Promise<CarpetaElegida | null> => {
-    setErrorPicker(null);
-    setAbriendoPicker(true);
-    let popup: Window | null = null;
-    try {
-      if (opciones?.cambiarCuenta || !sesionVigente()) {
-        popup = abrirPopupAcceso();
-        await conectarDrive(popup, { cambiarCuenta: opciones?.cambiarCuenta });
-        await consultarSesionDrive();
+  /** Conecta Drive si hace falta, abre el selector y pasa lo elegido a `usar`. Null si se canceló o falló. */
+  const conSelector = useCallback(
+    async <T,>(
+      modo: "carpeta" | "archivos",
+      cambiarCuenta: boolean,
+      usar: (elegidos: GooglePickerDoc[], accessToken: string) => T | Promise<T>,
+    ): Promise<T | null> => {
+      setErrorPicker(null);
+      setAbriendoPicker(true);
+      let popup: Window | null = null;
+      try {
+        if (cambiarCuenta || !sesionVigente()) {
+          popup = abrirPopupAcceso();
+          await conectarDrive(popup, { cambiarCuenta });
+          await consultarSesionDrive();
+        }
+        await cargarApiPicker();
+        const sesion = await pedirSesionSelector();
+        const elegidos = await abrirSelector(sesion, modo);
+        return elegidos.length === 0 ? null : await usar(elegidos, sesion.accessToken);
+      } catch (err) {
+        if (popup && !popup.closed) popup.close();
+        setErrorPicker(err instanceof Error ? err.message : "No se pudo abrir el selector de Google Drive.");
+        return null;
+      } finally {
+        setAbriendoPicker(false);
       }
-      await cargarApiPicker();
-      return await abrirSelectorCarpeta();
-    } catch (err) {
-      if (popup && !popup.closed) popup.close();
-      setErrorPicker(err instanceof Error ? err.message : "No se pudo abrir el selector de Google Drive.");
-      return null;
-    } finally {
-      setAbriendoPicker(false);
-    }
-  }, []);
+    },
+    [],
+  );
+
+  const elegirCarpeta = useCallback(
+    (opciones?: { cambiarCuenta?: boolean }): Promise<CarpetaElegida | null> =>
+      conSelector("carpeta", Boolean(opciones?.cambiarCuenta), ([doc]) => ({ id: doc.id, nombre: doc.name })),
+    [conSelector],
+  );
+
+  /** Trae una copia de los archivos elegidos, para subirlos como cualquier otro. No quedan sincronizados. */
+  const elegirArchivos = useCallback(
+    async (): Promise<File[]> =>
+      (await conSelector("archivos", false, async (elegidos, accessToken) => {
+        const { archivos, fallos } = await traerArchivosDrive(elegidos, accessToken);
+        if (fallos.length > 0) setErrorPicker(`No se copiaron de Drive: ${fallos.join(". ")}.`);
+        return archivos;
+      })) ?? [],
+    [conSelector],
+  );
 
   /** Pide a Google el permiso completo y comparte la carpeta con el gestor. También va directo desde el clic. */
   const darAcceso = useCallback(async (enlace: string): Promise<boolean> => {
@@ -328,5 +348,5 @@ export function useGoogleDrivePicker(habilitado: boolean) {
 
   const limpiarErrorPicker = useCallback(() => setErrorPicker(null), []);
 
-  return { elegirCarpeta, darAcceso, dandoAcceso, abriendoPicker, errorPicker, limpiarErrorPicker };
+  return { elegirCarpeta, elegirArchivos, darAcceso, dandoAcceso, abriendoPicker, errorPicker, limpiarErrorPicker };
 }

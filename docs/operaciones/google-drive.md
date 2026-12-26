@@ -55,6 +55,11 @@ carpetas de cuentas distintas en proyectos distintos sin afectarse. Cada proyect
 | Privada y con archivos | Google no deja compartirla con el permiso del selector. Se usa **Dar acceso a Hugo** o se comparte a mano |
 | La persona solo es lectora y la carpeta es privada | El dueño o un editor debe compartirla |
 
+**Archivos sueltos.** «Copiar archivos de Drive» usa el mismo selector y no necesita compartir nada:
+`drive.file` cubre cada archivo elegido. El navegador los descarga y los sube como si vinieran del
+computador, así que se copian una sola vez y no se sincronizan. Se puede usar aunque el proyecto ya
+tenga carpeta (`src/features/expediente/hooks/traer-archivos-drive.ts`).
+
 **Carpetas abiertas por enlace.** En diciembre de 2026 a una persona del equipo le funcionaba el
 selector y a otra no, con la misma versión. La diferencia era la carpeta: la primera estaba en
 «Cualquier persona con el enlace», así que la cuenta de servicio la leía con solo tener su id. La

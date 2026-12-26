@@ -33,7 +33,8 @@ contenido se copia al expediente. Lo que leyó cada evaluación queda registrado
 - El visor muestra la versión de cada documento y, si tiene más de una, el historial para abrir
   las anteriores. Las rutas de descarga, vista y texto aceptan `?version=`.
 
-El botón «Agregar» reúne subir archivos, subir una carpeta y vincular Google Drive. También se
+El botón «Agregar» reúne subir archivos, subir una carpeta, copiar archivos sueltos de Google Drive
+(una sola vez, sin sincronizar) y vincular una carpeta de Drive. También se
 pueden soltar archivos en cualquier parte de la sección del expediente.
 
 ## Buscar y filtrar

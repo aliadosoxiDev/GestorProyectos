@@ -26,6 +26,11 @@ export function BotonAgregar({ subida, vinculo }: { subida: Subida; vinculo: Vin
     e.target.value = "";
   };
 
+  async function copiarDeDrive() {
+    const archivos = await vinculo.elegirArchivos();
+    if (archivos.length > 0) await subida.subir(archivos);
+  }
+
   return (
     <>
       <input ref={archivosRef} type="file" multiple hidden accept={ACEPTA_DOCUMENTOS} onChange={elegidos} />
@@ -54,9 +59,18 @@ export function BotonAgregar({ subida, vinculo }: { subida: Subida; vinculo: Vin
             <FolderUp />
             Subir una carpeta
           </DropdownMenuItem>
+          {(vinculo.archivosDisponibles || vinculo.correo) && <DropdownMenuSeparator />}
+          {vinculo.archivosDisponibles && (
+            <DropdownMenuItem onClick={() => void copiarDeDrive()}>
+              <IconoDrive className="size-4" />
+              <span>
+                Copiar archivos de Drive
+                <span className="block text-xs text-muted-foreground">Una sola vez, sin sincronizar</span>
+              </span>
+            </DropdownMenuItem>
+          )}
           {vinculo.correo && (
             <>
-              <DropdownMenuSeparator />
               {vinculo.pickerDisponible && (
                 <>
                   <DropdownMenuItem onClick={() => void vinculo.elegirConPicker()}>

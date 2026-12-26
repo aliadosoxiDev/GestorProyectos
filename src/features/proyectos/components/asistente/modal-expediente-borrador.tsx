@@ -37,6 +37,7 @@ export function ModalExpedienteBorrador({
   puedeDarAcceso,
   dandoAcceso,
   onDarAcceso,
+  onCopiarDeDrive,
   errorPicker,
   errorDrive,
   abiertoDrive,
@@ -70,6 +71,7 @@ export function ModalExpedienteBorrador({
   puedeDarAcceso: boolean;
   dandoAcceso: boolean;
   onDarAcceso: () => void;
+  onCopiarDeDrive: () => void;
   errorPicker: string | null;
   errorDrive: string | null;
   abiertoDrive: boolean;
@@ -204,7 +206,7 @@ export function ModalExpedienteBorrador({
                   }}
                 >
                   {abriendoPicker ? <Loader2 className="size-3.5 animate-spin" /> : <IconoDrive className="size-3.5" />}
-                  {abriendoPicker ? "Abriendo Drive…" : "Google Drive"}
+                  {abriendoPicker ? "Abriendo Drive…" : "Carpeta de Drive"}
                 </Button>
                 {pickerDriveDisponible && (
                   <>
@@ -227,6 +229,19 @@ export function ModalExpedienteBorrador({
                   </>
                 )}
               </>
+            )}
+            {pickerDriveDisponible && !abiertoDrive && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={deshabilitado}
+                title="Se copian una sola vez, sin sincronizar"
+                onClick={onCopiarDeDrive}
+              >
+                <IconoDrive className="size-3.5" />
+                Archivos de Drive
+              </Button>
             )}
           </div>
 

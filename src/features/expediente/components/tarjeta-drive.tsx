@@ -49,7 +49,7 @@ export function useVincularDrive(proyectoId: string, drive: DriveExpediente | un
   const { pendiente, error, ejecutar } = useAccionDrive();
   /** El enlace que el gestor no pudo ver: para ese se ofrece darle acceso. */
   const [sinAcceso, setSinAcceso] = useState<string | null>(null);
-  const { elegirCarpeta, darAcceso, dandoAcceso, abriendoPicker, errorPicker, limpiarErrorPicker } = useGoogleDrivePicker(pickerDisponible);
+  const { elegirCarpeta, elegirArchivos, darAcceso, dandoAcceso, abriendoPicker, errorPicker, limpiarErrorPicker } = useGoogleDrivePicker(Boolean(drive?.pickerDisponible));
   const ocupado = pendiente || abriendoPicker || dandoAcceso;
 
   function vincular(objetivo: string) {
@@ -87,6 +87,9 @@ export function useVincularDrive(proyectoId: string, drive: DriveExpediente | un
     /** Con quién se comparte la carpeta. Null: no se puede vincular o ya hay una. */
     correo,
     pickerDisponible,
+    /** Copiar archivos sueltos se puede aunque ya haya una carpeta vinculada. */
+    archivosDisponibles: Boolean(drive?.pickerDisponible),
+    elegirArchivos,
     abierto: abierto && correo !== null,
     mostrarEnlace,
     enlace,
