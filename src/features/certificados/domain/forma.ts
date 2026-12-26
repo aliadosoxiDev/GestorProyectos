@@ -22,7 +22,7 @@ const OTRO_ALFABETO = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{S
 const RESTOS = [
   { patron: /\[\s*T\d{1,3}\s*\]|\btablas?\s+T\d{1,3}\b/i, que: "una referencia a una tabla por su ID" },
   { patron: /\b(armarTabla|calcularTablasExpediente|cruzarTablasExpediente|leerTablasExpediente|tablaDeDatos|buscarEnExpediente|leerDocumentoExpediente)\b/, que: "el nombre de una herramienta" },
-  { patron: /\baqu[ií] va\b|\bel modelo (pidi[oó]|debe)\b|\bque devuelva la herramienta\b/i, que: "una instrucción en vez del texto" },
+  { patron: /\baqu[ií] va\b|\bel modelo (pidi[oó]|debe)\b|\bque devuelva la herramienta\b|\bel c[oó]digo (agrega|pone)\b/i, que: "una instrucción en vez del texto" },
 ];
 
 /** Todo el texto del documento con el lugar donde está, para decir dónde corregir. */
@@ -118,8 +118,8 @@ export function erroresDeForma(c: CertificadoRedactado): string[] {
   return errores.map((e) => `${e[0].toUpperCase()}${e.slice(1)}`);
 }
 
-/** Raya o semirraya por puntuación natural, e interpunto por coma. */
-const sinRayas = (t: string) => quitarRayas(t).replace(/\s*·\s*/g, ", ");
+/** Raya o semirraya por puntuación natural, interpunto por coma y sin las citas de markdown ("> "). */
+const sinRayas = (t: string) => quitarRayas(t.replace(/^[ \t]*>[ \t]?/gm, "")).replace(/\s*·\s*/g, ", ");
 
 /** El municipio como está en la ficha del proyecto: "APIA" es Apía. */
 export function municipioDeLaFicha(municipios: readonly string[]) {
@@ -194,6 +194,14 @@ export function municipiosDelAnexo(sedes: TablaCertificado): Municipios {
     out.set(k, actual);
   }
   return out;
+}
+
+/** Numera los títulos si el modelo los entregó todos sin número. */
+export function conNumeros(numerales: readonly NumeralCertificado[]): NumeralCertificado[] {
+  const titulados = numerales.filter((n) => n.titulo.trim() && !n.seccion);
+  const numerado = (t: string) => /^\s*(\d|(primer|segund|tercer|cuart|quint|sext|s[eé]ptim|octav|noven|d[eé]cim)[oa]\b)/i.test(t);
+  if (titulados.length < 2 || titulados.some((n) => numerado(n.titulo))) return [...numerales];
+  return numerales.map((n) => (titulados.includes(n) ? { ...n, titulo: `${titulados.indexOf(n) + 1}. ${n.titulo.trim()}` } : n));
 }
 
 /**

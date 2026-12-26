@@ -43,6 +43,9 @@ export function alMunicipioDelDocumento(spec: TablaDeDatos): TablaDeDatos {
   return { ...spec, filtro: spec.filtro.map(f => (/^municipio\b/.test(claveEncabezado(f.columna)) ? { ...f, valores: ["{ambito}"] } : f)) };
 }
 
+/** Una tabla de puras cifras no dice de qué es cada fila: el modelo contó sin poner la columna que las nombra. */
+export const sinNombres = ({ filas }: TablaCertificado) => filas.length > 1 && filas.every((f) => f.every((v) => /^[\d.,\s]*$/.test(v)));
+
 export type TablaArmada = TablaCertificado & { filasDeDatos: number };
 
 /**
@@ -123,8 +126,11 @@ export function armarTablaDeDatos(fuente: Fuente, spec: TablaDeDatos, ambito: st
   const cuerpo = grupos.map((g, k) => columnas.map((c) => calcular(c, g, k + 1)));
   if (spec.total && cuerpo.length > 0) {
     const total = columnas.map((c) => (c.tipo === "valor" || c.tipo === "numero" ? "" : calcular(c, filas, 0)));
-    total[0] = "Total";
-    cuerpo.push(total);
+    // Sin nada que sumar o contar, la fila de total saldría vacía.
+    if (total.some((v) => v !== "")) {
+      total[0] = "Total";
+      cuerpo.push(total);
+    }
   }
   return { columnas: columnas.map((c) => c.titulo), filas: cuerpo, filasDeDatos: filas.length };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CertificadoRedactado, NumeralCertificado } from "@/db/schema";
-import { cifrasPorMunicipio, codigosAjenos, erroresDeForma, limpiarForma, municipiosDelAnexo } from "./forma";
+import { cifrasPorMunicipio, codigosAjenos, conNumeros, erroresDeForma, limpiarForma, municipiosDelAnexo } from "./forma";
 
 const numeral = (n: Partial<NumeralCertificado>): NumeralCertificado => ({ titulo: "", parrafos: [], tabla: null, notas: [], vinetas: [], ...n });
 
@@ -152,4 +152,11 @@ describe("códigos DANE inventados", () => {
   it("acepta otro código del mismo municipio", () => {
     expect(codigosAjenos(conCodigos("166045000686"), municipios)).toEqual([]);
   });
+});
+
+it("numera los títulos solo si ninguno trae número, y quita las citas de markdown", () => {
+  const titulos = (...t: string[]) => conNumeros(t.map((titulo) => numeral({ titulo }))).map((n) => n.titulo);
+  expect(titulos("Servicios públicos", "Sostenibilidad")).toEqual(["1. Servicios públicos", "2. Sostenibilidad"]);
+  expect(titulos("PRIMERO. Ámbito", "Soportes")).toEqual(["PRIMERO. Ámbito", "Soportes"]);
+  expect(limpiarForma(certificado({ cierre: ["> Se expide en Pereira."] }), []).cierre).toEqual(["Se expide en Pereira."]);
 });

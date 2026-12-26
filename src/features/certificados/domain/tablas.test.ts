@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ColumnaTablaDeDatos, TablaDeDatos } from "@/db/schema";
-import { alMunicipioDelDocumento, armarTablaDeDatos, cifra, type Fuente } from "./tablas";
+import { sinNombres, alMunicipioDelDocumento, armarTablaDeDatos, cifra, type Fuente } from "./tablas";
 
 const anexo: Fuente = {
   columnas: ["No.", "Municipio", "Institución educativa", "Código DANE sede", "Sede", "Zona", "Matrícula", "Habitabilidad"],
@@ -100,4 +100,15 @@ describe("cifra", () => {
 it("liga el filtro por municipio al del documento aunque la tabla citada sea de otro", () => {
   const spec = { origen: null, filtro: [{ columna: "Municipio", valores: ["PUEBLO RICO"] }, { columna: "Zona", valores: ["URBANA"] }], agruparPor: [], ordenarPor: [], columnas: [], total: false } as unknown as TablaDeDatos;
   expect(alMunicipioDelDocumento(spec).filtro).toEqual([{ columna: "Municipio", valores: ["{ambito}"] }, { columna: "Zona", valores: ["URBANA"] }]);
+});
+
+it("no agrega un total vacío y reconoce una tabla que solo trae cifras", () => {
+  const fuente = { columnas: ["Sede"], filas: [["A"], ["B"]] };
+  const spec = (tipo: "valor" | "contar") => ({ origen: null, filtro: [], agruparPor: [], ordenarPor: [], columnas: [{ tipo, titulo: "X", columna: "Sede", valores: null }], total: true });
+  const nombres = armarTablaDeDatos(fuente, spec("valor"), "");
+  const cifras = armarTablaDeDatos(fuente, { ...spec("contar"), total: false }, "");
+  if ("error" in nombres || "error" in cifras) throw new Error("no se armó");
+  expect(nombres.filas).toEqual([["A"], ["B"]]);
+  expect(sinNombres(nombres)).toBe(false);
+  expect(sinNombres(cifras)).toBe(true);
 });

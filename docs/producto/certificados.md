@@ -213,7 +213,15 @@ documento corregido una vez. También revisa la estructura (`domain/estructura.t
 los `numerales` del tipo con texto, que diga que certifica y que las notas internas no queden en
 lo que se firma. Si después de corregir sigue incompleto, no se guarda: el paso se reintenta y el
 documento queda `fallido` con el motivo. Si el modelo se queda escribiendo espacios, la respuesta
-se corta y se pide otra vez. Un código DANE de un municipio ajeno al proyecto es un error. Después el código remata lo que se puede fijar sin preguntar.
+se corta y se pide otra vez. Un código DANE de un municipio ajeno al proyecto es un error.
+
+Las tablas que siempre van las arma el código con el anexo (`domain/tablas-fijas.ts`), sin que Hugo
+las defina: ámbito territorial y diagnóstico por municipio en afectación, los instrumentos de ordenamiento
+por llenar en planeación, y establecimientos y planta de personal en la secretaría del sector. Hugo recibe sus cifras para el texto. La lista de sedes no
+habitables o de uso restringido se agrega así al final de la nota en planeación y alcaldes.
+Si el anexo no trae las columnas, las arma Hugo.
+
+ Después el código remata lo que se puede fijar sin preguntar.
 Pone el nombre del proyecto y el ID MGA de la ficha maestra, la cifra de sedes del anexo en
 la ficha y, en el certificado del alcalde, la tabla de sedes del anexo de su municipio. En un
 documento municipal, toda tabla filtrada por municipio usa el del documento, aunque Hugo cite

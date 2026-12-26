@@ -101,7 +101,7 @@ function conMunicipiosDeLaFicha(tabla: TablaAnexo, municipios: readonly string[]
 }
 
 /** Arma la tabla del anexo con los libros del expediente, o dice qué no cuadró. */
-async function tablaDelAnexo(fuente: FuenteAnexo, leer: Lector, municipios: readonly string[] = []): Promise<TablaAnexo | { error: string }> {
+export async function tablaDelAnexo(fuente: FuenteAnexo, leer: Lector, municipios: readonly string[] = []): Promise<TablaAnexo | { error: string }> {
   const principal = await leer(fuente.documento);
   if ("error" in principal) return principal;
   const comp = fuente.complemento ? await leer(fuente.complemento.documento) : null;

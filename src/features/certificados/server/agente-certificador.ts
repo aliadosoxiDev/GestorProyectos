@@ -137,6 +137,7 @@ export async function leerParaCertificado({
   pedidos,
   otros,
   leerLibro,
+  fijas = "",
   abortSignal,
 }: {
   insumos: InsumosCertificados;
@@ -144,6 +145,8 @@ export async function leerParaCertificado({
   pedidos: readonly Pedido[];
   otros: readonly TipoCertificado[];
   leerLibro: Lector;
+  /** Lo que el código ya armó para el documento, para que Hugo no lo repita. */
+  fijas?: string;
   abortSignal?: AbortSignal;
 }): Promise<LecturaCertificado> {
   const { herramientas, tablas } = herramientasDe(insumos, leerLibro);
@@ -152,7 +155,7 @@ export async function leerParaCertificado({
     const mensajes: ModelMessage[] = [
       {
         role: "user",
-        content: `${await contextoProyecto(insumos)}\n\n${textoTipo(insumos, tipo, pedidos, otros)}\n\nLee en el expediente lo que necesitas y arma las tablas del documento.`,
+        content: `${await contextoProyecto(insumos)}\n\n${textoTipo(insumos, tipo, pedidos, otros)}${fijas ? `\n\n${fijas}` : ""}\n\nLee en el expediente lo que necesitas y arma las tablas del documento.`,
       },
     ];
     for (let intento = 0; intento <= MAX_REANUDACIONES; intento++) {
@@ -181,9 +184,9 @@ export const tablasArmadas = (tablas: LecturaCertificado["tablas"]) =>
     .map(([id, t]) => `${id} (${t.columnas.map((c) => c.titulo).join(", ")})`)
     .join(". ");
 
-function pedidoDocumento(tipo: TipoCertificado, pedido: Pedido, tablas: LecturaCertificado["tablas"]) {
+function pedidoDocumento(tipo: TipoCertificado, pedido: Pedido, tablas: LecturaCertificado["tablas"], fijas: string) {
   const cual = tipo.alcance === "proyecto" ? "el documento" : `${nombreCertificado(tipo, pedido.ambito)} (ámbito: ${pedido.ambito})`;
-  return `Terminaste de leer. Entrega ${cual} completo con lo que encontraste. Usa solo lo que leíste en esta conversación, en el contexto o en las indicaciones: lo demás va entre corchetes y en pendientes. Las cifras son las que devolvieron armarTabla, calcularTablasExpediente o calcular${tipo.alcance === "proyecto" ? "" : `, para ${pedido.ambito}`}. Las tablas que armaste van por su ID en tablaDeDatos${Object.keys(tablas).length ? `, y son estas: ${tablasArmadas(tablas)}` : ""}. ${tipo.numerales ? `El documento lleva estos numerales, en este orden y con su número en el título: ${tipo.numerales.map((n, i) => `${i + 1}. ${n}`).join(", ")}. ` : ""}Cada numeral lleva su texto completo: un documento sin cuerpo no sirve. En fuentes van los nombres exactos de los documentos del expediente que usaste.`;
+  return `Terminaste de leer. Entrega ${cual} completo con lo que encontraste. Usa solo lo que leíste en esta conversación, en el contexto o en las indicaciones: lo demás va entre corchetes y en pendientes. Las cifras son las que devolvieron armarTabla, calcularTablasExpediente o calcular${tipo.alcance === "proyecto" ? "" : `, para ${pedido.ambito}`}. Las tablas que armaste van por su ID en tablaDeDatos${Object.keys(tablas).length ? `, y son estas: ${tablasArmadas(tablas)}` : ""}. ${tipo.numerales ? `El documento lleva estos numerales, en este orden y con su número en el título: ${tipo.numerales.map((n, i) => `${i + 1}. ${n}`).join(", ")}. ` : ""}Cada numeral lleva su texto completo: un documento sin cuerpo no sirve. En fuentes van los nombres exactos de los documentos del expediente que usaste.${fijas ? `\n\n${fijas}` : ""}`;
 }
 
 export type CertificadoDeHugo = SalidaCertificado & { modelo: string; usage: Uso };
@@ -252,6 +255,7 @@ export async function escribirCertificado({
   pedido,
   lectura,
   leerLibro,
+  fijas = "",
   correccion,
   abortSignal,
 }: {
@@ -260,6 +264,7 @@ export async function escribirCertificado({
   pedido: Pedido;
   lectura: LecturaCertificado;
   leerLibro: Lector;
+  fijas?: string;
   correccion?: Correccion;
   abortSignal?: AbortSignal;
 }): Promise<CertificadoDeHugo> {
@@ -269,7 +274,7 @@ export async function escribirCertificado({
     const salida = await entregarDocumento({
       mensajes: [
         ...mensajes,
-        { role: "user", content: pedidoDocumento(tipo, pedido, lectura.tablas) },
+        { role: "user", content: pedidoDocumento(tipo, pedido, lectura.tablas, fijas) },
         ...(correccion
           ? [
               { role: "assistant" as const, content: JSON.stringify(correccion.anterior) },
