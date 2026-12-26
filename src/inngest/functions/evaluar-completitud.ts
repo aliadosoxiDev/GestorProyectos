@@ -1,4 +1,7 @@
 import { NonRetriableError } from "inngest";
+import { obtenerCarpetaDrive } from "@/features/expediente/data/obtener-carpeta-drive";
+import { textosEnCamino } from "@/features/expediente/data/textos-en-camino";
+import { esperaDeCopia } from "@/features/expediente/domain/drive";
 import { consolidarCorridas, CORRIDAS_POR_EVALUACION } from "@/features/evaluaciones/domain/consolidar";
 import { avanzarEvaluacion } from "@/features/evaluaciones/data/avanzar-evaluacion";
 import { evaluacionSigue } from "@/features/evaluaciones/data/evaluacion-sigue";
@@ -14,10 +17,14 @@ import { huellaEvaluacion } from "@/features/evaluaciones/server/huella";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
 import { conDetencion } from "../con-detencion";
-import { evaluacionCancelada, evaluacionRevisada, evaluacionSolicitada, formatosSolicitados } from "../events";
+import { carpetaDriveSincronizacion, evaluacionCancelada, evaluacionRevisada, evaluacionSolicitada, formatosSolicitados } from "../events";
 
 /** Lotes que se leen a la vez: los independientes no esperan uno tras otro, sin saturar al proveedor. */
 const LOTES_EN_PARALELO = 5;
+
+/** Espera a la carpeta de Drive: revisiones cada 15 segundos al comienzo y después cada 30, unos 25 minutos en total. */
+const MAX_REVISIONES_DRIVE = 55;
+const pausaDrive = (revision: number) => (revision < 8 ? "15s" : "30s");
 
 /** Errores que un reintento no arregla: fallan la evaluación de una vez, con su mensaje. */
 const sinReintento = (err: unknown) =>
@@ -29,6 +36,7 @@ const suma = <T>(items: readonly T[], valor: (item: T) => number) => items.reduc
  * Hito 1 del pipeline agéntico:
  *   expediente → agente evaluador (3 corridas, gana la mayoría) → resultados
  *   por requisito → revisión humana.
+ * Si el proyecto tiene carpeta de Drive, primero la pone al día.
  *
  * Cada `step.run` es durable: si algo falla, Inngest reintenta solo ese paso
  * y no vuelve a pagar las llamadas al modelo de los pasos ya completados.
@@ -61,6 +69,34 @@ export const evaluarCompletitudFn = inngest.createFunction(
     await step.run("marcar-en-curso", async () => {
       if (!(await marcarEnCurso({ evaluacionId, proyectoId }))) throw yaNoCorre();
     });
+
+    // Evaluar a mitad de una copia, o con cambios sin traer, daría un dictamen sobre un expediente que ya no es.
+    const pedidaEn = await step.run("revisar-carpeta-drive", async () => {
+      // Una evaluación que ya espera la revisión del equipo repite esta función con el código nuevo: no vuelve a sincronizar.
+      if (!(await evaluacionSigue(evaluacionId))) return null;
+      const carpeta = await obtenerCarpetaDrive(proyectoId);
+      return carpeta && carpeta.estado !== "pausada" ? new Date().toISOString() : null;
+    });
+    if (pedidaEn) {
+      await step.sendEvent("sincronizar-drive", carpetaDriveSincronizacion.create({ proyectoId, automatica: true }));
+      for (let i = 0; ; i++) {
+        await step.sleep(`esperar-drive-${i}`, pausaDrive(i));
+        const espera = await step.run(`comprobar-drive-${i}`, async () => {
+          await avanzarEvaluacion(evaluacionId);
+          const copia = esperaDeCopia(await obtenerCarpetaDrive(proyectoId), new Date(pedidaEn));
+          return copia === "lista" && (await textosEnCamino(proyectoId)) > 0 ? "leyendo" : copia;
+        });
+        if (espera === "lista") break;
+        if (espera === "fallida") {
+          throw new NonRetriableError("No se pudo copiar la carpeta de Drive. Revisa su aviso en el expediente, o pausa la sincronización para evaluar con lo que ya hay.");
+        }
+        if (i + 1 >= MAX_REVISIONES_DRIVE) {
+          // Con todo copiado, los textos que falten se leen al evaluar.
+          if (espera === "leyendo") break;
+          throw new NonRetriableError("La carpeta de Drive todavía se está copiando al expediente. Vuelve a evaluar cuando termine, o pausa la sincronización para evaluar con lo que ya hay.");
+        }
+      }
+    }
 
     // Cada lote se lee una sola vez. Las tres corridas votan sobre las mismas evidencias.
     const plan = await step.run("preparar-lotes", () => vigilada(() => planearLotes(proyectoId)));

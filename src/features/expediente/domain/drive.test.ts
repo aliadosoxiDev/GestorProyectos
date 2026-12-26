@@ -5,6 +5,7 @@ import {
   conversionDrive,
   descargaFallida,
   esDesaparicionMasiva,
+  esperaDeCopia,
   idCarpetaDeEnlace,
   planSincronizacion,
   tandaDeCopia,
@@ -179,6 +180,22 @@ describe("planSincronizacion", () => {
     expect(convieneRevisar({ ...carpeta, updatedAt: new Date("2026-12-25T14:59:00Z") }, AHORA)).toBe(false);
     expect(convieneRevisar({ ...carpeta, estado: "pausada" }, AHORA)).toBe(false);
     expect(convieneRevisar({ ...carpeta, ultimaSincronizacion: null }, AHORA)).toBe(false);
+  });
+
+  it("espera la sincronización que se pidió, no una anterior", () => {
+    const antes = new Date("2026-12-25T14:50:00Z");
+    const despues = new Date("2026-12-25T15:01:00Z");
+    const carpeta = { estado: "activa", ultimaSincronizacion: antes, ultimoError: null, updatedAt: antes };
+    expect(esperaDeCopia(null, AHORA)).toBe("lista");
+    expect(esperaDeCopia({ ...carpeta, estado: "pausada" }, AHORA)).toBe("lista");
+    expect(esperaDeCopia(carpeta, AHORA)).toBe("copiando");
+    expect(esperaDeCopia({ ...carpeta, ultimaSincronizacion: despues, updatedAt: despues }, AHORA)).toBe("lista");
+    // Una tanda intermedia mueve `updatedAt`, pero no termina la copia.
+    expect(esperaDeCopia({ ...carpeta, ultimaSincronizacion: null, updatedAt: despues }, AHORA)).toBe("copiando");
+    // El error de una corrida anterior no dice nada de esta.
+    expect(esperaDeCopia({ ...carpeta, ultimoError: "x" }, AHORA)).toBe("copiando");
+    expect(esperaDeCopia({ ...carpeta, ultimoError: "x", updatedAt: despues }, AHORA)).toBe("lista");
+    expect(esperaDeCopia({ ...carpeta, ultimaSincronizacion: null, ultimoError: "x", updatedAt: despues }, AHORA)).toBe("fallida");
   });
 
   it("distingue una desaparición masiva de borrar unos cuantos archivos", () => {

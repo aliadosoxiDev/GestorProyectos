@@ -255,6 +255,21 @@ export function tandaDeCopia(
   return { tanda: porCopiar.slice(0, maximo), pendientes: Math.max(0, porCopiar.length - maximo), apartados };
 }
 
+/**
+ * Cómo va la sincronización que se pidió en `desde`. `lista` si terminó, si no
+ * hay nada que esperar (sin carpeta o en pausa) o si falló pero ya hay una
+ * copia completa de antes. `fallida` si la carpeta nunca se ha copiado entera.
+ */
+export function esperaDeCopia(
+  c: { estado: string; ultimaSincronizacion: Date | null; ultimoError: string | null; updatedAt: Date } | null | undefined,
+  desde: Date,
+): "lista" | "copiando" | "fallida" {
+  if (!c || c.estado === "pausada") return "lista";
+  if (c.ultimaSincronizacion && c.ultimaSincronizacion >= desde) return "lista";
+  if (c.ultimoError && c.updatedAt >= desde) return c.ultimaSincronizacion ? "lista" : "fallida";
+  return "copiando";
+}
+
 /** No se pide otra revisión al abrir el proyecto si la carpeta se revisó hace menos de esto. */
 export const VIGENCIA_REVISION_MS = 2 * 60_000;
 

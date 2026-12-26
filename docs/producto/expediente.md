@@ -80,6 +80,11 @@ Si cambia el texto extraído se invalida la ficha anterior.
 
 ## Lo que leyó una evaluación
 
+Si el proyecto tiene una carpeta de Drive sin pausar, la evaluación empieza por sincronizarla y espera
+a que termine y a que se extraiga el texto de lo recién copiado, hasta unos 25 minutos. Si la carpeta
+nunca se ha podido copiar completa, o la copia no termina en ese tiempo, la evaluación falla y lo
+explica. Si solo falló esta revisión, evalúa con la última copia completa.
+
 En Estructuración con DeepInfra, cuando no cabe todo el texto, Hugo hace una lectura
 previa por lotes de los documentos extensos. En «Revisados por lotes» se pueden consultar
 los archivos cuyo texto extraído se envió por partes y de los que el dictamen recibió una
