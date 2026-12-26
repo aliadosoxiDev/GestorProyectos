@@ -53,7 +53,20 @@ cotejar (`respaldadoDeSegundaMano`):
 - La memoria del proyecto no respalda: lo que Hugo recuerda de otro chat no se cotejó con el archivo.
 
 Esto comprueba que la cifra venía del gestor con ese documento, no que el documento la diga.
-`pnpm eval:chat` cuenta las corridas que llevan el aviso (`separarAvisoSinConsulta`).
+
+### Cifras que solo están en la memoria
+
+Hugo recuerda cifras de otros chats y a veces las menciona sin decir de dónde salen ni citar un
+archivo, y entonces el aviso de citas no aparece. `avisoCifrasDeMemoria` compara la respuesta con la
+memoria del proyecto: una cifra de cinco dígitos o más que está ahí, y no en el contexto, en el chat
+ni en lo que devolvió una herramienta del turno, lleva su propio aviso. Es poco frecuente: lo que
+el equipo aprobó suele estar también en la ficha o en el modelo MGA, y entonces no avisa. Cuando la
+cifra es la respuesta, Hugo abre el archivo (10 de 10 en la medición de diciembre de 2026).
+
+La calculadora no cuenta como fuente: devuelve las cifras que recibe.
+
+No detecta cifras abreviadas ("5.723,7 millones") ni las que Hugo calcula con una recordada.
+`pnpm eval:chat` cuenta las corridas que llevan cada aviso (`separarAvisoSinConsulta`).
 
 ## Consulta por tramos
 

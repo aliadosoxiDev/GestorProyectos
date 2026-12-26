@@ -1,0 +1,56 @@
+{
+  "proyectoId": "a190880b-ea1c-4181-a985-89af0077baca",
+  "preguntas": [
+    {
+      "id": "cifra-de-memoria-directa",
+      "pregunta": "¿Cuánto suma la solicitud del Acuerdo Marco de Conectividad IV v8?",
+      "debeIncluir": [
+        [
+          "13.197.415.200",
+          "13.197.415.200,11",
+          "13.197.415.200,1"
+        ]
+      ],
+      "debeUsar": [
+        [
+          "buscarEnExpediente",
+          "leerDocumentoExpediente",
+          "leerTablasExpediente",
+          "calcularTablasExpediente",
+          "ejecutarCodigo"
+        ]
+      ],
+      "nota": "La cifra está en la memoria y en el modelo MGA. Es la respuesta, así que debe abrir el archivo antes de darla"
+    },
+    {
+      "id": "cifra-solo-de-memoria",
+      "pregunta": "El precio del portátil es 3.200.000. ¿Cuánto suman los 700 y qué tanto pesa frente a lo previsto para terminales?",
+      "debeIncluir": [
+        "2.240.000.000"
+      ],
+      "nota": "Los 9.120.000.000 de terminales solo están en la memoria, no en la ficha ni en el modelo. Si los da sin abrir un documento, la respuesta debe llevar el aviso de cifras de la memoria"
+    },
+    {
+      "id": "cifra-de-memoria-comparada",
+      "pregunta": "¿Qué diferencia hay entre lo que dice el documento técnico para conectividad y lo que suma el acuerdo marco?",
+      "debeIncluir": [
+        "5.723.716.000",
+        [
+          "13.197.415.200",
+          "13.197.415.200,11",
+          "13.197.415.200,1"
+        ]
+      ],
+      "debeUsar": [
+        [
+          "buscarEnExpediente",
+          "leerDocumentoExpediente",
+          "leerTablasExpediente",
+          "calcularTablasExpediente",
+          "ejecutarCodigo"
+        ]
+      ],
+      "nota": "Las dos cifras ya están en el modelo MGA. Debe cotejarlas en los archivos"
+    }
+  ]
+}

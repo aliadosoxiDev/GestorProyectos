@@ -82,6 +82,8 @@ type Corrida = Calificacion & {
   respuesta: string;
   /** Documentos del expediente que la respuesta cita sin haber consultado el expediente: la respuesta lleva el aviso. */
   citasSinConsulta?: string[];
+  /** Da cifras que solo recuerda de la memoria del proyecto: la respuesta lleva el aviso. */
+  cifrasDeMemoria?: boolean;
   /** En Ideación: contestó, cambió la ficha o pidió rehacer la idea. */
   hecho?: PreguntaChat["debeHacer"];
   error?: string;
@@ -106,7 +108,7 @@ async function main() {
       try {
         const salida = await responder.turno([...p.previos, { de: "equipo", texto: p.pregunta }], p);
         const { medicion } = salida;
-        const { respuesta, conAviso } = separarAvisoSinConsulta(salida.texto);
+        const { respuesta, conAviso, conAvisoMemoria } = separarAvisoSinConsulta(salida.texto);
         corrida = {
           ...calificar(respuesta, p, salida.hecho, medicion.llamadas.map((l) => l.toolName)),
           hecho: salida.hecho,
@@ -125,6 +127,7 @@ async function main() {
           tokens: medicion.tokens,
           respuesta,
           citasSinConsulta: conAviso ? documentosCitados(salida.texto.slice(respuesta.length), documentos) : [],
+          cifrasDeMemoria: conAvisoMemoria,
         };
       } catch (error) {
         corrida = {
@@ -243,6 +246,7 @@ function resumen(corridas: Corrida[]) {
   console.log(`  Pasos por corrida: ${promedio(corridas.map((c) => c.pasos)).toFixed(1)}, al tope en ${corridas.filter((c) => c.alTope).length}`);
   console.log(`  Tokens de entrada por corrida: ${miles(promedio(corridas.map((c) => c.tokens.entrada)))}`);
   console.log(`  Citan documentos sin consultar el expediente: ${corridas.filter((c) => c.citasSinConsulta?.length).length}`);
+  console.log(`  Dan cifras que solo están en la memoria: ${corridas.filter((c) => c.cifrasDeMemoria).length}`);
   const rechazos = contar(corridas.flatMap((c) => c.llamadas.filter((l) => l.error).map((l) => l.herramienta)));
   console.log(`  Llamadas rechazadas: ${Object.entries(rechazos).map(([h, k]) => `${h} ${k}`).join(", ") || "ninguna"}`);
   const usos = contar(corridas.flatMap((c) => c.llamadas.map((l) => l.herramienta)));

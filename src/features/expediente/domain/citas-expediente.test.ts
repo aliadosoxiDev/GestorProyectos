@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AVISO_SIN_CONSULTA, avisoSinConsulta, documentosCitados, documentosConsultados, fuentesCitadas, separarAvisoSinConsulta } from "./citas-expediente";
+import { AVISO_SIN_CONSULTA, avisoCifrasDeMemoria, avisoSinConsulta, documentosCitados, documentosConsultados, fuentesCitadas, separarAvisoSinConsulta } from "./citas-expediente";
 
 const documentos = ["Matricula_y_Dotacion_4Perfiles-v3.xlsx", "ENCUESTA DIAGNÓSTICA_F - QUINCHÍA.docx", "CDP.pdf", "Certificado CDP 2026.pdf"];
 const inventada = "El proyecto cubre 306 sedes [Matricula_y_Dotacion_4Perfiles-v3.xlsx], pestaña Totales.";
@@ -78,9 +78,9 @@ describe("avisoSinConsulta", () => {
   it("separa cualquiera de los dos avisos de la respuesta", () => {
     const parcial = avisoSinConsulta(inventada, [llamada("buscarEnExpediente", { resultados: [] })], documentos)!;
     for (const aviso of [AVISO_SIN_CONSULTA, parcial]) {
-      expect(separarAvisoSinConsulta(`${inventada}\n\n${aviso}`)).toEqual({ respuesta: inventada, conAviso: true });
+      expect(separarAvisoSinConsulta(`${inventada}\n\n${aviso}`)).toEqual({ respuesta: inventada, conAviso: true, conAvisoMemoria: false });
     }
-    expect(separarAvisoSinConsulta(inventada)).toEqual({ respuesta: inventada, conAviso: false });
+    expect(separarAvisoSinConsulta(inventada)).toEqual({ respuesta: inventada, conAviso: false, conAvisoMemoria: false });
   });
 
   it("no avisa de un archivo que solo nombra, y sí del que dice algo", () => {
@@ -144,5 +144,39 @@ describe("avisoSinConsulta", () => {
     expect(documentosCitados("Suma 13.197 [Oferta v8 (2).xlsb].", copias)).toEqual([copias[1]]);
     expect(documentosCitados("Validadas [Informe de validación_Dic4.pdf, pág. 2].", copias)).toEqual([copias[3]]);
     expect(documentosCitados("[Informe de validación.docx y Informe de validación_Dic4.pdf]", copias)).toEqual([copias[2], copias[3]]);
+  });
+});
+
+describe("avisoCifrasDeMemoria", () => {
+  const memoria = "AMP v8 $13.197.415.200,11, vence 31-dic-2026. 306 sedes.";
+  const respuesta = "La conectividad suma $13.197.415.200 en 306 sedes, con corte a 2026.";
+
+  it("avisa de la cifra que solo está en la memoria, con o sin centavos", () => {
+    const aviso = avisoCifrasDeMemoria(respuesta, memoria, ["Población: 30.216"])!;
+    expect(aviso).toContain("13.197.415.200");
+    expect(aviso).not.toContain("306");
+  });
+
+  it("no avisa si la leyó en el turno, con cualquier separador", () => {
+    for (const leido of ["Total: | $ 13,197,415,200.11", '{"total":13197415200.11}', "ya dijiste 13.197.415.200"]) {
+      expect(avisoCifrasDeMemoria(respuesta, memoria, [leido])).toBeNull();
+    }
+  });
+
+  it("leerla en el expediente la respalda, y pasarla por la calculadora no", () => {
+    const output = { resultado: 13197415200, expresion: "13197415200 / 306" };
+    expect(avisoCifrasDeMemoria(respuesta, memoria, [], [{ toolName: "buscarEnExpediente", output }])).toBeNull();
+    expect(avisoCifrasDeMemoria(respuesta, memoria, [], [{ toolName: "calcular", output }])).toContain("13.197.415.200");
+  });
+
+  it("no avisa de cifras que no están en la memoria ni sin memoria", () => {
+    expect(avisoCifrasDeMemoria("Son $7.473.699.200 de diferencia.", memoria, [])).toBeNull();
+    expect(avisoCifrasDeMemoria(respuesta, "", [])).toBeNull();
+  });
+
+  it("los dos avisos se separan de la respuesta", () => {
+    const aviso = avisoCifrasDeMemoria(respuesta, memoria, []);
+    const citas = avisoSinConsulta(inventada, [], documentos);
+    expect(separarAvisoSinConsulta(`${respuesta}\n\n${citas}\n\n${aviso}`)).toEqual({ respuesta, conAviso: true, conAvisoMemoria: true });
   });
 });

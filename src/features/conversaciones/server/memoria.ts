@@ -13,6 +13,8 @@ Al retomar una respuesta anterior, conserva las advertencias que llevaba. Si hab
 export async function contextoMemoria(proyectoId: string, hiloId: string) {
   const { instrucciones, resumen } = await leerMemoria(proyectoId);
   return {
+    /** Lo que el proyecto recuerda de sus chats, para reconocer las cifras que solo salen de ahí. */
+    resumen: resumen ?? "",
     /**
      * Va en un mensaje propio después del último punto de caché: el resumen cambia casi en cada
      * turno y, puesto en el contexto, obligaría a releer sin caché toda la conversación.

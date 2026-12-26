@@ -198,9 +198,12 @@ function atribuyeAlgo(texto: string, documento: string, documentos: readonly str
 const FECHAS_Y_CODIGOS =
   /\b\d{1,2} de (?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)\p{L}*\.?(?: (?:de|del) \d{4})?|\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b|\b\p{Lu}{1,6}-\d+\p{Lu}?\b/giu;
 
+/** Un número como se escribe, con sus separadores. */
+const CIFRA = /\d+(?:[.,]\d+)*/g;
+
 /** Los números de un texto, sin separadores de miles ni ceros a la izquierda, para compararlos. */
 const numerosDe = (texto: string) =>
-  [...texto.matchAll(/\d+(?:[.,]\d+)*/g)].map(([n]) => n.replace(/[.,](?=\d{3}(?!\d))/g, "").replace(",", ".").replace(/^0+(?=\d)/, ""));
+  [...texto.matchAll(CIFRA)].map(([n]) => n.replace(/[.,](?=\d{3}(?!\d))/g, "").replace(",", ".").replace(/^0+(?=\d)/, ""));
 
 /**
  * Lo que Hugo leyó de segunda mano: textos del gestor que nombran documentos
@@ -271,8 +274,40 @@ export function avisoSinConsulta(
 /** Cómo empieza el aviso. */
 const INICIO_AVISO_PARCIAL = "Cité sin abrirlos en este turno:";
 
-/** La respuesta sin el aviso de `avisoSinConsulta` y si lo llevaba, para medirla. */
-export function separarAvisoSinConsulta(texto: string): { respuesta: string; conAviso: boolean } {
-  const corte = Math.max(texto.lastIndexOf(`\n\n${AVISO_SIN_CONSULTA}`), texto.lastIndexOf(`\n\n${INICIO_AVISO_PARCIAL}`));
-  return corte < 0 ? { respuesta: texto, conAviso: false } : { respuesta: texto.slice(0, corte), conAviso: true };
+/** Desde cuántos dígitos enteros se revisa una cifra: deja fuera años, páginas y conteos cortos. */
+const MIN_DIGITOS = 5;
+
+/** Herramientas que devuelven las cifras que Hugo les dio: usarlas no es haberlas leído. */
+const REPITEN_LO_RECIBIDO: ReadonlySet<string> = new Set(["calcular", "comparar_precios"]);
+
+/** Cómo empieza el aviso de cifras recordadas. */
+const INICIO_AVISO_MEMORIA = "De la memoria del proyecto, sin verificar en este turno:";
+
+/**
+ * El aviso que lleva una respuesta con cifras que Hugo solo recuerda: están en
+ * la memoria del proyecto y en nada de lo que leyó para contestar (`leido`, que
+ * es el contexto y el chat, ni lo que devolvieron las herramientas). Null si no hay.
+ * Se compara la parte entera, porque la memoria suele quitar los centavos.
+ */
+export function avisoCifrasDeMemoria(texto: string, memoria: string, leido: readonly string[], llamadas: readonly Llamada[] = []): string | null {
+  const entero = (n: string) => n.split(".")[0];
+  const recordadas = new Set(numerosDe(memoria).map(entero).filter((n) => n.length >= MIN_DIGITOS));
+  const enTexto = new Map<string, string>();
+  for (const [cifra] of texto.matchAll(CIFRA)) {
+    const n = entero(numerosDe(cifra)[0]);
+    if (recordadas.has(n) && !enTexto.has(n)) enTexto.set(n, cifra);
+  }
+  if (!enTexto.size) return null;
+  const devuelto = llamadas.filter((l) => !REPITEN_LO_RECIBIDO.has(l.toolName)).map((l) => JSON.stringify(l.output ?? ""));
+  for (const t of [...leido, ...devuelto]) for (const n of numerosDe(t)) enTexto.delete(entero(n));
+  if (!enTexto.size) return null;
+  return `${INICIO_AVISO_MEMORIA} ${[...enTexto.values()].join(" y ")}. Si vas a usar ${enTexto.size === 1 ? "esa cifra" : "esas cifras"}, pídeme que la${enTexto.size === 1 ? "" : "s"} busque en el expediente.`;
+}
+
+/** La respuesta sin los avisos que le agrega el código y cuáles llevaba, para medirla. */
+export function separarAvisoSinConsulta(texto: string): { respuesta: string; conAviso: boolean; conAvisoMemoria: boolean } {
+  const citas = Math.max(texto.lastIndexOf(`\n\n${AVISO_SIN_CONSULTA}`), texto.lastIndexOf(`\n\n${INICIO_AVISO_PARCIAL}`));
+  const memoria = texto.lastIndexOf(`\n\n${INICIO_AVISO_MEMORIA}`);
+  const cortes = [citas, memoria].filter((i) => i >= 0);
+  return { respuesta: cortes.length ? texto.slice(0, Math.min(...cortes)) : texto, conAviso: citas >= 0, conAvisoMemoria: memoria >= 0 };
 }

@@ -64,7 +64,7 @@ describe("casosChat", () => {
     expect(casos.preguntas[0]).toMatchObject({ debeIncluir: [], noDebeIncluir: [] });
   });
 
-  it.each(["chat-expediente-risaralda.json", "ideacion-risaralda.json", "herramientas-estructuracion-risaralda.json"])("acepta los casos guardados de %s, con ids únicos", (nombre) => {
+  it.each(["chat-expediente-risaralda.json", "ideacion-risaralda.json", "herramientas-estructuracion-risaralda.json", "chat-memoria-risaralda.json"])("acepta los casos guardados de %s, con ids únicos", (nombre) => {
     const archivo = path.resolve(import.meta.dirname, "../test/fixtures", nombre);
     const { preguntas } = casosChat.parse(JSON.parse(readFileSync(archivo, "utf8")));
     expect(new Set(preguntas.map((p) => p.id)).size).toBe(preguntas.length);

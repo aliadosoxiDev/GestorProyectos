@@ -88,6 +88,10 @@ cambiar la ficha, rehacerla o proponer aprobarla. Se corre con `--fase ideacion`
 proyecto en Estructuración sin presupuesto ni documento técnico. Al final, el eval cuenta también las
 llamadas que una herramienta rechazó.
 
+`test/fixtures/chat-memoria-risaralda.json` mide las cifras que Hugo ya conoce de otros chats: si abre el
+archivo cuando se las preguntan, y si la respuesta lleva el aviso cuando da una que solo está en la
+memoria.
+
 ### Pendiente: casos apartados
 
 Todos los casos son del expediente de Risaralda, el mismo con el que se ajustaron las

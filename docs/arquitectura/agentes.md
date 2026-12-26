@@ -74,8 +74,8 @@ dos casos quien redacta y quien valida comparten modelo, y pueden compartir erro
 
 ## Límites conocidos
 
-- **Citas sin abrir el documento.** Hugo cita a veces cifras que recuerda de otro chat sin volver al
-  archivo. La respuesta lleva un aviso, pero la cita no se corrige (ver
+- **Citas sin abrir el documento.** Hugo cita a veces cifras del modelo MGA o de la memoria
+  sin volver al archivo. La respuesta lleva un aviso, pero la cifra no se coteja sola (ver
   [Respuestas sin consultar el expediente](expediente-en-el-contexto.md#respuestas-sin-consultar-el-expediente)).
 - **`cambiarModeloMga` es muy grande.** Su descripción y su esquema suman unos 19.000 caracteres, el
   44 % de los de todas las herramientas del proyecto, y viajan en cada paso.
