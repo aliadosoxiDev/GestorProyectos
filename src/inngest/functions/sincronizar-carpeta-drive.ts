@@ -22,6 +22,15 @@ const PAUSA_DESAPARECIDOS = "2m";
 const PAUSA_DESAPARICION_MASIVA = "15m";
 const MINUTO_MS = 60_000;
 
+/** Marca la carpeta `sin_acceso` si Drive dijo que la cuenta ya no la ve. False si el error es otro. */
+async function anotarSinAcceso(err: unknown, proyectoId: string, carpetaId: string): Promise<boolean> {
+  if (!(err instanceof ErrorDrive) || !err.sinAcceso) return false;
+  const error = "La carpeta ya no está compartida con el gestor o está en la papelera de Drive. Lo copiado se conserva. Vuelve a compartirla o desvincúlala.";
+  await terminarSincronizacionDrive(proyectoId, { error, sinAcceso: true }, carpetaId);
+  await quitarComprobacionDrive(proyectoId, carpetaId);
+  return true;
+}
+
 /**
  * Copia al expediente lo que cambió en la carpeta de Google Drive del
  * proyecto, en un solo sentido. Recorre la carpeta (solo metadatos), compara
@@ -62,11 +71,7 @@ export const sincronizarCarpetaDriveFn = inngest.createFunction(
         }
         return { ...plan, ...copia, omitidos: sinCopiar, carpetaId: carpeta.carpetaId };
       } catch (err) {
-        if (err instanceof ErrorDrive && err.sinAcceso) {
-          const error = "La cuenta del gestor ya no tiene acceso a la carpeta. Vuelve a compartirla o desvincúlala.";
-          await terminarSincronizacionDrive(proyectoId, { error, sinAcceso: true }, carpeta.carpetaId);
-          return null;
-        }
+        if (await anotarSinAcceso(err, proyectoId, carpeta.carpetaId)) return null;
         throw err;
       }
     });
@@ -127,7 +132,14 @@ export const sincronizarCarpetaDriveFn = inngest.createFunction(
       await step.sleep("esperar-desaparecidos", plan.desaparicionMasiva ? PAUSA_DESAPARICION_MASIVA : PAUSA_DESAPARECIDOS);
       await step
         .run("marcar-desaparecidos", async () => {
-          const desaparecidos = await confirmarDesaparecidos(proyectoId, carpetaId, plan.desaparecidos.map((d) => d.archivoId));
+          let desaparecidos: string[];
+          try {
+            desaparecidos = await confirmarDesaparecidos(proyectoId, carpetaId, plan.desaparecidos.map((d) => d.archivoId));
+          } catch (err) {
+            // No los borraron: el gestor perdió el acceso a la carpeta.
+            if (await anotarSinAcceso(err, proyectoId, carpetaId)) return { marcados: 0 };
+            throw err;
+          }
           if (desaparecidos.length > 0) await actualizarArchivosDrive({ proyectoId, metadatos: [], desaparecidos, reaparecidos: [] });
           await quitarComprobacionDrive(proyectoId, carpetaId);
           return { marcados: desaparecidos.length };

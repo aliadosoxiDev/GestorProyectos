@@ -58,6 +58,20 @@ describe("cliente de Google Drive", () => {
     ]);
   });
 
+  it("no confunde una carpeta que dejaron de compartir o mandaron a la papelera con una vacía", async () => {
+    const drive = driveSimulado();
+    vi.stubGlobal("fetch", drive);
+    // Drive lista una carpeta ajena con 200 y sin archivos.
+    await expect(listarArchivosCarpeta("ajena")).rejects.toMatchObject({ sinAcceso: true });
+
+    vi.stubGlobal("fetch", vi.fn(async (entrada: string | URL, init?: RequestInit) =>
+      new URL(entrada).pathname === "/drive/v3/files/raiz"
+        ? json({ id: "raiz", name: "Expediente", mimeType: "application/vnd.google-apps.folder", trashed: true })
+        : drive(entrada, init),
+    ));
+    await expect(listarArchivosCarpeta("raiz")).rejects.toMatchObject({ sinAcceso: true });
+  });
+
   it("reintenta si Drive falla de forma pasajera y no confunde la cuota con falta de acceso", async () => {
     vi.useFakeTimers();
     try {

@@ -111,11 +111,12 @@ async function pedir(ruta: string, parametros: Record<string, string> = {}, { co
   }
 }
 
-const metadatosSchema = z.object({ id: z.string(), name: z.string(), mimeType: z.string() });
+const metadatosSchema = z.object({ id: z.string(), name: z.string(), mimeType: z.string(), trashed: z.boolean().optional() });
 
 /** Nombre de la carpeta, o error si no existe, no es una carpeta o la cuenta no la ve. */
 export async function obtenerCarpeta(carpetaId: string): Promise<{ id: string; nombre: string }> {
-  const datos = metadatosSchema.parse(await (await pedir(`/files/${carpetaId}`, { fields: "id,name,mimeType" })).json());
+  const datos = metadatosSchema.parse(await (await pedir(`/files/${carpetaId}`, { fields: "id,name,mimeType,trashed" })).json());
+  if (datos.trashed) throw new ErrorDrive("La carpeta está en la papelera de Drive", 404);
   if (datos.mimeType !== TIPO_CARPETA) throw new ErrorDrive("El enlace no es de una carpeta", 400);
   return { id: datos.id, nombre: datos.name };
 }
@@ -163,6 +164,10 @@ async function contenidoDe(carpetaId: string): Promise<EnLista[]> {
  * con varias carpetas a la vez: una real tenía más de 400 y de una en una
  * tardaba más de un minuto. No juntar carpetas en una consulta con `or`: en esa
  * carpeta Drive devolvió 5 archivos de 476, sin error.
+ *
+ * Al final comprueba que la carpeta se siga viendo. Si la cuenta perdió el
+ * acceso, Drive no falla al listar: responde 200 con la lista vacía, igual que
+ * si hubieran borrado todo. Lanza `sinAcceso` en ese caso.
  */
 export async function listarArchivosCarpeta(carpetaId: string): Promise<ArchivoEnDrive[]> {
   const archivos: ArchivoEnDrive[] = [];
@@ -190,6 +195,8 @@ export async function listarArchivosCarpeta(carpetaId: string): Promise<ArchivoE
     }
     nivel = siguiente;
   }
+  // Después de listar, para notar también un acceso que se quitó a mitad del recorrido.
+  await obtenerCarpeta(carpetaId);
   return archivos;
 }
 

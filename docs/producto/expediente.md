@@ -134,7 +134,7 @@ metadatos, y compara con `archivos_drive` (`planSincronizacion` en `features/exp
 | `version` distinta y otro MD5 (o un archivo de Google) | Lo descarga. Si el SHA-256 cambió crea una versión, si no solo guarda la versión de Drive |
 | Solo cambió la ruta o la `version` con el mismo MD5 | Actualiza nombre y ruta sin descargar ni crear versión |
 | Ya no aparece | Lo comprueba con una segunda lectura, lo marca como eliminado en Drive y el expediente pide conservarlo o quitarlo |
-| La cuenta ya no ve la carpeta | Marca la carpeta `sin_acceso`, conserva lo copiado y lo avisa en la tarjeta. La sigue revisando y la reactiva cuando la vuelven a compartir |
+| La cuenta ya no ve la carpeta, o está en la papelera | Lo comprueba después de listar, porque Drive responde una lista vacía y no un error. Marca la carpeta `sin_acceso`, conserva lo copiado y lo avisa en la tarjeta. La sigue revisando y la reactiva cuando la vuelven a compartir |
 
 - El nombre del documento es la ruta dentro de la carpeta (`Estudios/Suelos.pdf`): en carpetas
   grandes se repiten nombres y los agentes citan los soportes por nombre.
