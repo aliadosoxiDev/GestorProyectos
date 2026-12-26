@@ -136,7 +136,11 @@ ya no recibe mensajes y se borra en un deploy posterior (ver
   otro mensaje en ese hilo (`agregarMensajeFase` bloquea la fila del hilo). Si Hugo contesta después
   de que el equipo escribió otra cosa, la respuesta se descarta.
 
-Hugo tiene las herramientas de las dos etapas en cualquier hilo (`server/agente-proyecto.ts`). Cada
+Hugo tiene las herramientas de las dos etapas en cualquier hilo (`server/agente-proyecto.ts`), sin
+las que el estado del proyecto haría fallar: sin presupuesto no recibe las de cifras y sin documento
+no recibe las de capítulos. Una llamada rechazada gasta un paso, y cada paso relee el contexto. Qué
+sobra y por qué lo dice `domain/disponibles.ts`, y el motivo va en el contexto para que Hugo lo
+explique. Una herramienta nueva que dependa del estado se declara ahí. Además, cada
 herramienta revisa si su artefacto se puede cambiar (una evaluación o un documento en revisión, un
 presupuesto armado) y, si no, le dice a Hugo por qué. Las que cambian la etapa (aprobar la evaluación,
 aprobar el documento) exigen además que el proyecto esté en ella (`enEtapa`). La etapa del hilo

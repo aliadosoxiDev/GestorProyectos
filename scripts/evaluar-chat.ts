@@ -64,7 +64,11 @@ if (
 
 type MensajePrevio = PreguntaChat["previos"][number];
 
-type Llamada = { herramienta: string; entrada: unknown; caracteresResultado: number };
+type Llamada = { herramienta: string; entrada: unknown; caracteresResultado: number; error?: string };
+
+/** El motivo con que una herramienta rechazó la llamada, si la rechazó. */
+const errorDe = (salida: unknown) =>
+  salida && typeof salida === "object" && "error" in salida ? { error: String(salida.error) } : {};
 
 type Corrida = Calificacion & {
   pregunta: string;
@@ -104,7 +108,7 @@ async function main() {
         const { medicion } = salida;
         const { respuesta, conAviso } = separarAvisoSinConsulta(salida.texto);
         corrida = {
-          ...calificar(respuesta, p, salida.hecho),
+          ...calificar(respuesta, p, salida.hecho, medicion.llamadas.map((l) => l.toolName)),
           hecho: salida.hecho,
           pregunta: p.id,
           corrida: i,
@@ -116,6 +120,7 @@ async function main() {
             herramienta: l.toolName,
             entrada: l.input,
             caracteresResultado: JSON.stringify(l.output ?? "").length,
+            ...errorDe(l.output),
           })),
           tokens: medicion.tokens,
           respuesta,
@@ -237,6 +242,8 @@ function resumen(corridas: Corrida[]) {
   console.log(`  Pasos por corrida: ${promedio(corridas.map((c) => c.pasos)).toFixed(1)}, al tope en ${corridas.filter((c) => c.alTope).length}`);
   console.log(`  Tokens de entrada por corrida: ${miles(promedio(corridas.map((c) => c.tokens.entrada)))}`);
   console.log(`  Citan documentos sin consultar el expediente: ${corridas.filter((c) => c.citasSinConsulta?.length).length}`);
+  const rechazos = contar(corridas.flatMap((c) => c.llamadas.filter((l) => l.error).map((l) => l.herramienta)));
+  console.log(`  Llamadas rechazadas: ${Object.entries(rechazos).map(([h, k]) => `${h} ${k}`).join(", ") || "ninguna"}`);
   const usos = contar(corridas.flatMap((c) => c.llamadas.map((l) => l.herramienta)));
   console.log(`  Herramientas: ${Object.entries(usos).sort((a, b) => b[1] - a[1]).map(([h, k]) => `${h} ${k}`).join(", ") || "ninguna"}`);
 }

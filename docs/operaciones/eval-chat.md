@@ -47,6 +47,8 @@ Un JSON con el proyecto y las preguntas. El formato lo valida `casosChat` en
   quedar escondido en el detalle.
 - `previos`: lo que ya se había hablado en ese chat (`de` y `texto`). La pregunta lo continúa.
 - `debeHacer`: en Ideación, `respuesta`, `edicion` (cambia la ficha) o `ajuste` (rehace la idea).
+- `debeUsar` y `noDebeUsar`: las herramientas que el turno debe llamar y las que no debe ni intentar.
+  En `debeUsar`, una lista dentro de la lista son alternativas.
 - `enRevision`: en Ideación, mide como si la idea siguiera en revisión aunque ya esté aprobada.
 - `nota`: de dónde sale la respuesta correcta, para quien revise el caso.
 
@@ -81,6 +83,10 @@ empezaron en Ideación y continúan en Estructuración. Se corren después de ca
 
 `test/fixtures/ideacion-decisiones-risaralda.json` mide qué decide Hugo sobre una idea: contestar,
 cambiar la ficha, rehacerla o proponer aprobarla. Se corre con `--fase ideacion` antes y después de tocar sus instrucciones.
+
+`test/fixtures/herramientas-estructuracion-risaralda.json` mide qué herramientas elige Hugo en un
+proyecto en Estructuración sin presupuesto ni documento técnico. Al final, el eval cuenta también las
+llamadas que una herramienta rechazó.
 
 ### Pendiente: casos apartados
 

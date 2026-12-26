@@ -36,6 +36,16 @@ describe("calificar", () => {
     expect(calificar("Listo.", caso, "ajuste").faltantes).toEqual(["hacer edicion (hizo ajuste)"]);
   });
 
+  it("califica las herramientas que usó", () => {
+    const caso = { debeIncluir: [], noDebeIncluir: [], debeUsar: [["queFalta", "leerRequisitos"]], noDebeUsar: ["editarCapitulo"] };
+    expect(calificar("Listo.", caso, undefined, ["leerRequisitos"]).correcta).toBe(true);
+    expect(calificar("Listo.", caso, undefined, ["editarCapitulo"])).toEqual({
+      correcta: false,
+      faltantes: ["usar queFalta o leerRequisitos"],
+      sobrantes: ["usar editarCapitulo"],
+    });
+  });
+
   it("nombra lo que falta y lo que sobra", () => {
     expect(calificar("Son 22 sedes y las tablas están en blanco.", pregunta)).toEqual({
       correcta: false,
@@ -54,7 +64,7 @@ describe("casosChat", () => {
     expect(casos.preguntas[0]).toMatchObject({ debeIncluir: [], noDebeIncluir: [] });
   });
 
-  it.each(["chat-expediente-risaralda.json", "ideacion-risaralda.json"])("acepta los casos guardados de %s, con ids únicos", (nombre) => {
+  it.each(["chat-expediente-risaralda.json", "ideacion-risaralda.json", "herramientas-estructuracion-risaralda.json"])("acepta los casos guardados de %s, con ids únicos", (nombre) => {
     const archivo = path.resolve(import.meta.dirname, "../test/fixtures", nombre);
     const { preguntas } = casosChat.parse(JSON.parse(readFileSync(archivo, "utf8")));
     expect(new Set(preguntas.map((p) => p.id)).size).toBe(preguntas.length);

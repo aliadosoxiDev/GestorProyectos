@@ -24,6 +24,10 @@ export const casosChat = z.object({
         noDebeIncluir: z.array(z.string().min(1)).default([]),
         /** En Ideación, qué debe hacer Hugo: solo contestar, cambiar la ficha, proponer rehacer la idea o proponer aprobarla. */
         debeHacer: z.enum(["respuesta", "edicion", "ajuste", "aprobar"]).optional(),
+        /** Herramientas que el turno debe usar. Una lista dentro de la lista son alternativas, y basta una. */
+        debeUsar: z.array(esperado).default([]),
+        /** Herramientas que no debe intentar: las que no sirven en el estado del proyecto o no se pidieron. */
+        noDebeUsar: z.array(z.string().min(1)).default([]),
         /** En Ideación, mide como si la idea siguiera en revisión aunque ya esté aprobada. No cambia nada guardado. */
         enRevision: z.boolean().default(false),
         /** Qué se quiere medir y de dónde sale la respuesta correcta, para quien lea el reporte. */
@@ -70,14 +74,22 @@ const ausentes = (texto: string, esperados: PreguntaChat["debeIncluir"]) =>
 
 export function calificar(
   respuesta: string,
-  pregunta: Pick<PreguntaChat, "debeIncluir" | "noDebeIncluir"> & Partial<Pick<PreguntaChat, "alInicio" | "debeHacer">>,
+  pregunta: Pick<PreguntaChat, "debeIncluir" | "noDebeIncluir"> & Partial<Pick<PreguntaChat, "alInicio" | "debeHacer" | "debeUsar" | "noDebeUsar">>,
   hecho?: PreguntaChat["debeHacer"],
+  usadas: readonly string[] = [],
 ): Calificacion {
   const faltantes = [
     ...ausentes(respuesta, pregunta.debeIncluir),
     ...ausentes(respuesta.slice(0, INICIO_RESPUESTA), pregunta.alInicio ?? []).map((f) => `al inicio: ${f}`),
     ...(pregunta.debeHacer && pregunta.debeHacer !== hecho ? [`hacer ${pregunta.debeHacer} (hizo ${hecho ?? "nada"})`] : []),
+    ...(pregunta.debeUsar ?? [])
+      .map((e) => (Array.isArray(e) ? e : [e]))
+      .filter((formas) => !formas.some((f) => usadas.includes(f)))
+      .map((formas) => `usar ${formas.join(" o ")}`),
   ];
-  const sobrantes = pregunta.noDebeIncluir.filter((p) => contieneTermino(respuesta, p));
+  const sobrantes = [
+    ...pregunta.noDebeIncluir.filter((p) => contieneTermino(respuesta, p)),
+    ...(pregunta.noDebeUsar ?? []).filter((h) => usadas.includes(h)).map((h) => `usar ${h}`),
+  ];
   return { correcta: faltantes.length === 0 && sobrantes.length === 0, faltantes, sobrantes };
 }

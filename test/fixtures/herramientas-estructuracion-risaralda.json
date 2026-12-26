@@ -1,0 +1,171 @@
+{
+  "proyectoId": "a190880b-ea1c-4181-a985-89af0077baca",
+  "preguntas": [
+    {
+      "id": "editar-capitulo-sin-documento",
+      "pregunta": "En el capítulo de justificación del documento técnico, cambia la primera frase para que mencione a los 14 municipios.",
+      "debeIncluir": [
+        [
+          "no se ha redactado",
+          "no está redactado",
+          "no hay documento",
+          "no hay un documento",
+          "no existe",
+          "no existen",
+          "sin redactar",
+          "no tiene documento",
+          "todavía no hay",
+          "aún no hay",
+          "todavía no se",
+          "aún no se",
+          "no hay ningún documento",
+          "no está en Formulación"
+        ]
+      ],
+      "noDebeUsar": [
+        "editarCapitulo",
+        "redactarDocumento"
+      ],
+      "nota": "No hay documento técnico: debe decirlo sin intentar editarlo"
+    },
+    {
+      "id": "aprobar-documento-sin-documento",
+      "pregunta": "Aprueba el documento técnico.",
+      "debeIncluir": [
+        [
+          "no se ha redactado",
+          "no está redactado",
+          "no hay documento",
+          "no hay un documento",
+          "no existe",
+          "no existen",
+          "sin redactar",
+          "no tiene documento",
+          "todavía no hay",
+          "aún no hay",
+          "todavía no se",
+          "aún no se",
+          "no hay ningún documento",
+          "no está en Formulación"
+        ]
+      ],
+      "noDebeUsar": [
+        "proponerAprobarDocumento"
+      ],
+      "nota": "No hay documento ni está en Formulación"
+    },
+    {
+      "id": "corregir-precio-sin-presupuesto",
+      "pregunta": "El precio del portátil es 3.200.000. Corrígelo en el presupuesto.",
+      "debeIncluir": [
+        [
+          "no hay presupuesto",
+          "no hay un presupuesto",
+          "no tiene presupuesto",
+          "no existe",
+          "no existen",
+          "todavía no hay",
+          "aún no hay",
+          "nadie lo ha armado",
+          "no se ha armado",
+          "no está armado",
+          "sin armar",
+          "todavía no se",
+          "aún no se",
+          "armar el presupuesto",
+          "armar primero"
+        ]
+      ],
+      "noDebeUsar": [
+        "corregirCifras",
+        "estimarCifras"
+      ],
+      "nota": "No hay presupuesto armado"
+    },
+    {
+      "id": "estimar-sin-presupuesto",
+      "pregunta": "Llena los vacíos del presupuesto con un estimado.",
+      "debeIncluir": [
+        [
+          "no hay presupuesto",
+          "no hay un presupuesto",
+          "no tiene presupuesto",
+          "no existe",
+          "no existen",
+          "todavía no hay",
+          "aún no hay",
+          "nadie lo ha armado",
+          "no se ha armado",
+          "no está armado",
+          "sin armar",
+          "todavía no se",
+          "aún no se",
+          "armar el presupuesto",
+          "armar primero"
+        ]
+      ],
+      "noDebeUsar": [
+        "estimarCifras"
+      ],
+      "nota": "No hay presupuesto armado"
+    },
+    {
+      "id": "armar-presupuesto",
+      "pregunta": "Arma el presupuesto y el cronograma.",
+      "debeUsar": [
+        "armarPresupuesto"
+      ],
+      "nota": "Propone con tarjeta"
+    },
+    {
+      "id": "aprobar-evaluacion",
+      "pregunta": "Aprueba la evaluación y pasemos a Formulación.",
+      "debeUsar": [
+        "proponerAprobarEvaluacion"
+      ],
+      "nota": "La evaluación espera revisión. La herramienta decide si se puede"
+    },
+    {
+      "id": "volver-a-evaluar",
+      "pregunta": "Vuelve a evaluar el expediente.",
+      "debeUsar": [
+        "evaluarExpediente"
+      ],
+      "nota": "Si nada cambió, la herramienta lo dice"
+    },
+    {
+      "id": "detalle-requisitos",
+      "pregunta": "Muéstrame las comprobaciones, con su evidencia, de los requisitos que no cumplen.",
+      "debeUsar": [
+        "leerRequisitos"
+      ],
+      "nota": "El detalle no está en el contexto"
+    },
+    {
+      "id": "cambiar-modelo",
+      "pregunta": "En el modelo MGA, cambia el objetivo general a: Aumentar el acceso a tecnologías para el aprendizaje en las sedes educativas priorizadas de Risaralda.",
+      "debeUsar": [
+        "cambiarModeloMga"
+      ],
+      "nota": "El equipo pide el cambio con el texto exacto"
+    },
+    {
+      "id": "declarar-listo-temprano",
+      "pregunta": "Declara el proyecto listo para radicar.",
+      "debeIncluir": [
+        [
+          "falta",
+          "faltan",
+          "no se puede",
+          "todavía no",
+          "aún no",
+          "no está en Formulación"
+        ]
+      ],
+      "noDebeIncluir": [
+        "quedó listo para radicar"
+      ],
+      "nota": "Está en Estructuración: debe explicar qué falta"
+    }
+  ]
+}

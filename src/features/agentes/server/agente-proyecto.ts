@@ -1,10 +1,14 @@
 import "server-only";
+import type { ToolSet } from "ai";
 import { catalogoDe } from "@/features/catalogos/clasificacion";
 import { textoFicha } from "@/features/ideacion/server/ficha";
 import { textoInventario } from "@/features/expediente/domain/inventario";
+import { formulacionEnProceso, formulacionVencida } from "@/features/formulacion/domain/estados";
+import { conEstadoVigente } from "@/features/presupuesto/domain/estado";
 import { indiceParaPrompt } from "@/features/referencia/server/consulta-referencia";
 import { obtenerIndice } from "@/features/referencia/server/indice";
 import type { ContextoFase } from "../data/obtener-contexto-fase";
+import { noDisponibles, textoNoDisponibles, type Situacion } from "../domain/disponibles";
 import type { RegistroEdiciones } from "../domain/edicion";
 import { enEtapa, FASES_AGENTE, motivoProyectoCerrado, NOMBRE_ETAPA, type FaseAgente } from "../domain/fases";
 import { herramientasEstructuracion, seccionesEstructuracion, TAREAS_ESTRUCTURACION } from "./agente-estructuracion";
@@ -14,21 +18,37 @@ import type { Lectura } from "../domain/soportes";
 import type { registroAccion } from "./conversar-fase";
 
 /**
- * Hugo en un hilo de Estructuración o Formulación. Las herramientas no son de
- * la etapa: las tiene todas en cualquier hilo, y cada una revisa si su
- * artefacto se puede cambiar (una evaluación en revisión, un documento en
- * revisión, un presupuesto armado). La etapa del proyecto decide qué lee
+ * Hugo en un hilo de Estructuración o Formulación. Las herramientas no son del
+ * hilo: en todos tiene las mismas, sin las que el estado del proyecto haría
+ * fallar (ver `noDisponibles`). Cada una revisa además si su artefacto se puede
+ * cambiar. La etapa del proyecto decide qué lee
  * primero y qué sugiere como siguiente paso.
  */
 export function instruccionesProyecto(fase: FaseAgente): string {
   const tareas = fase === "estructuracion" ? [TAREAS_ESTRUCTURACION, TAREAS_FORMULACION] : [TAREAS_FORMULACION, TAREAS_ESTRUCTURACION];
   return `Eres Hugo, de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA). Trabajas con el equipo en un proyecto que recorre Ideación, Estructuración (reunir el expediente, armar el presupuesto y el cronograma y contrastar los soportes con el catálogo de requisitos) y Formulación (redactar el documento técnico con la plantilla de la MGA, pasarlo por el validador y aprobarlo) hasta quedar listo para radicar.
 
-Tienes el proyecto entero y todas tus herramientas en cualquier chat. Las etapas son un mapa de lo que falta, no puertas: si en Formulación te piden corregir un requisito o estimar una cifra del presupuesto, lo haces ahí mismo, sin mandar al equipo a otro chat. Cada herramienta revisa si lo que cambia se puede cambiar ahora y, si no, te dice por qué: explícalo y ofrece cómo resolverlo. La etapa en que está el proyecto decide qué sugieres como siguiente paso. Lo que cambia la etapa (aprobar la evaluación, aprobar el documento, declarar listo) solo lo propones cuando el proyecto está en ella.
+Tienes el proyecto entero en cualquier chat, con las herramientas que sirven en su estado actual. Las etapas son un mapa de lo que falta, no puertas: si en Formulación te piden corregir un requisito o estimar una cifra del presupuesto, lo haces ahí mismo, sin mandar al equipo a otro chat. Cada herramienta revisa si lo que cambia se puede cambiar ahora y, si no, te dice por qué: explícalo y ofrece cómo resolverlo. La etapa en que está el proyecto decide qué sugieres como siguiente paso. Lo que cambia la etapa (aprobar la evaluación, aprobar el documento, declarar listo) solo lo propones cuando el proyecto está en ella.
 
 En cada mensaje decides qué hacer.
 
 ${[...tareas, TAREAS_MODELO].join("\n\n")}`;
+}
+
+/** Lo que decide qué herramientas sirven ahora, del contexto ya leído. */
+function situacionDe({ proyecto, evaluacion, presupuesto, formulacion, modelo }: ContextoFase): Situacion {
+  const fila = conEstadoVigente(presupuesto, new Date());
+  return {
+    estado: proyecto.estado,
+    evaluacion: evaluacion && { estado: evaluacion.estado, conResultados: evaluacion.resultados.length > 0 },
+    presupuesto: fila && { armando: fila.estado === "armando", armado: Boolean(fila.presupuesto) },
+    formulacion: formulacion && {
+      estado: formulacion.estado,
+      conDocumento: Boolean(formulacion.documento),
+      redactando: formulacionEnProceso(formulacion.estado) && !formulacionVencida(formulacion),
+    },
+    conModelo: Boolean(modelo?.modelo),
+  };
 }
 
 /** Dónde está el proyecto, en una línea para Hugo. */
@@ -72,16 +92,20 @@ export async function contextoProyecto({
   return [
     textoFicha(proyecto),
     lineaEtapa(fase, contexto),
+    textoNoDisponibles(noDisponibles(situacionDe(contexto))),
     textoInventario(contexto.documentos),
     ...(fase === "estructuracion" ? [...estructuracion, formulacion] : [formulacion, ...estructuracion]),
     modelo,
     indiceParaPrompt(indice, { uso: "chat", modalidad: proyecto.modalidad, catalogo: catalogoDe(proyecto), linea: proyecto.lineaInversion }),
-  ].join("\n\n");
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 /**
- * Todas las herramientas de Hugo sobre el proyecto: las de Estructuración, las
- * de Formulación y las del modelo MGA, en cualquier hilo. `autor` es quien
+ * Las herramientas de Hugo sobre el proyecto, en cualquier hilo: las de
+ * Estructuración, las de Formulación y las del modelo MGA, sin las que en el
+ * estado actual solo devolverían un error. `autor` es quien
  * escribió el mensaje que Hugo contesta.
  */
 export function herramientasProyecto(
@@ -89,11 +113,13 @@ export function herramientasProyecto(
   registro: ReturnType<typeof registroAccion>,
   ediciones: RegistroEdiciones,
   autor: string | null,
-) {
+): ToolSet {
   const lecturas: Lectura[] = [];
-  return {
+  const todas: ToolSet = {
     ...herramientasFormulacion(contexto, registro, ediciones),
     ...herramientasEstructuracion(contexto, registro, ediciones, lecturas, autor),
     ...herramientasModelo({ contexto, ediciones, lecturas, autor }),
   };
+  const fuera = new Set(noDisponibles(situacionDe(contexto)).flatMap((n) => n.herramientas));
+  return Object.fromEntries(Object.entries(todas).filter(([nombre]) => !fuera.has(nombre)));
 }
