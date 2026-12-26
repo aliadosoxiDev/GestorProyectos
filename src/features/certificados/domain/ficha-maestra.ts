@@ -6,6 +6,13 @@ export const camposMaestros = ["Nombre del proyecto", "ID MGA", "Entidad", "Muni
 /** Campos que son una lista: varios decretos o soportes no son un desacuerdo. */
 const CAMPOS_LISTA: ReadonlySet<string> = new Set(["Decretos", "Soportes"]);
 
+/** El ID MGA es un número: sin él, el formulario no lo acepta. "1897046 (código BPIN 1897046)" queda en 1897046. */
+function valorDelCampo(campo: string, valor: string) {
+  if (campo !== "ID MGA") return valor;
+  const numeros = new Set(valor.match(/\d{5,20}/g));
+  return numeros.size === 1 ? [...numeros][0] : valor;
+}
+
 type Documento = { nombre: string; versionId: string };
 
 /** Un texto todo entre corchetes ("[ID MGA, por confirmar]") dice que falta el dato: no es un valor. */
@@ -43,13 +50,16 @@ export function construirFicha(
       continue;
     }
     for (const dato of candidatos) {
-      const fuente = dato.fuente.trim();
+      // "Ficha del proyecto; Documento.docx" junta dos fuentes: vale la primera que se pueda comprobar.
+      const existe = (f: string) => internas.includes(f) || documentos.filter(d => d.nombre === f).length === 1;
+      const citada = dato.fuente.trim();
+      const fuente = existe(citada) ? citada : (citada.split(/\s*\u003b\s*/).find(existe) ?? citada);
       const archivos = documentos.filter(d => d.nombre === fuente);
       if (!internas.includes(fuente) && archivos.length !== 1) {
         avisos.push(`Revisa la fuente de ${campo}. No se pudo identificar “${fuente}” en el expediente.`);
         continue;
       }
-      fichaMaestra.datos.push({ ...dato, fuente, versionId: archivos[0]?.versionId ?? null });
+      fichaMaestra.datos.push({ ...dato, valor: valorDelCampo(campo, dato.valor), fuente, versionId: archivos[0]?.versionId ?? null });
     }
   }
   // Los libros de donde se copió el anexo también sostienen el paquete.

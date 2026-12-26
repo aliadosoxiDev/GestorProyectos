@@ -10,13 +10,17 @@ import type { FuenteAnexo } from "@/db/schema";
 import type { InsumosCertificados } from "../data/obtener-insumos-certificados";
 import { CERTIFICADOS_OXI_R, esDepartamental } from "../domain/catalogo";
 import { camposFaltantes, completarFicha, construirFicha } from "../domain/ficha-maestra";
-import { fichaMaestraSchema, planCertificadosSchema, type SalidaPlan } from "../schemas";
+import { propuestosValidos, sinLista } from "../domain/propuestas";
+import { fichaMaestraSchema, listaPlanSchema, planCertificadosSchema, type SalidaPlan } from "../schemas";
 import { contextoProyecto, INSTRUCCIONES_HUGO } from "./agente-certificador";
 import { herramientasAnexo, type lectorDeLibros } from "./anexo-excel";
 
 const MAX_PASOS = 24;
 
 const MAX_REANUDACIONES = 2;
+
+/** La lista de una veintena de documentos con su motivo y la ficha con fuentes no caben en 6.000. */
+const MAX_SALIDA_PLAN = 16_000;
 
 /** Lo que va en el anexo del proyecto: una sola relación que usan todos los documentos del paquete. */
 const GUIA_ANEXO = `El anexo del proyecto es una sola relación en Excel de los activos o sedes beneficiarias que usan todos los documentos del paquete: el certificado de afectación, el de la secretaría del sector, los de los alcaldes y los de plan de vida. Defínelo con definirAnexo sobre el libro del expediente que tenga una fila por activo o sede (el seguimiento de la UNGRD, la base de sedes, la matriz del diagnóstico), con estas columnas si están: municipio, establecimiento o institución, su código DANE, el código DANE de la sede, sede, zona (urbana o rural), matrícula o población, coordenadas, estado del soporte de afectación, habitabilidad, nivel de daño, fecha de visita, entidad que evaluó, documento de soporte y lo pendiente. Usa los títulos exactos Municipio, Código DANE sede, Estado documental, Habitabilidad y Matrícula cuando existan esos datos. Distingue el código de la institución del de la sede. Si aparecen CODIGO_DANE y DANE_ANTERIOR comprueba cuál identifica de forma única cada sede. Conserva ambos y usa el de sede para el cruce. Prioriza un complemento con matrícula y georreferenciación juntas. Llama Soporte principal a la columna de evidencia principal. No copies una numeración previa, el sistema la añade. No incluyas el ID MGA en el título, el equipo lo confirma después. Si otro libro completa cada fila (coordenadas, matrícula, población étnica), agrégalo como complemento con una columna clave que identifique la fila en los dos (un código, no un nombre). Deja al final una columna vacía para que la entidad valide cada fila. Título: "Anexo A. Relación de ... y estado de afectación".`;
@@ -116,13 +120,43 @@ export async function planificarConHugo({
       tools: herramientas,
       toolChoice: "none",
       output: Output.object({ schema: planCertificadosSchema }),
-      maxOutputTokens: 6_000,
+      maxOutputTokens: MAX_SALIDA_PLAN,
       abortSignal,
       providerOptions: opcionesAnthropic({ effort: "low" }),
       telemetry: { functionId: "planificar-certificados" },
     });
     sumar(salida.totalUsage);
     if (salida.finishReason !== "stop") throw new Error(`El plan terminó con finishReason=${salida.finishReason}`);
+
+    // Un modelo puede entregar la lista en blanco aunque haya leído todo: se le pide otra vez, y sin lista no hay propuesta.
+    let { propuestos, resumen } = salida.output;
+    if (sinLista(propuestosValidos(propuestos, proyecto))) {
+      const otra = await generateText({
+        model: await modelo("formulador"),
+        instructions: INSTRUCCIONES_HUGO,
+        messages: [
+          ...mensajes,
+          {
+            role: "user",
+            content:
+              "La lista de documentos llegó vacía o sin ámbito. Entrega solo el resumen y los documentos propuestos: la secretaría del sector si los bienes van a sus sedes, los certificados étnicos que correspondan y una cotización por cada grupo de proveedores (bienes con ficha técnica, servicios de una firma, gerencia e interventoría). Cada uno con su ámbito y su motivo.",
+          },
+        ],
+        tools: herramientas,
+        toolChoice: "none",
+        output: Output.object({ schema: listaPlanSchema }),
+        maxOutputTokens: MAX_SALIDA_PLAN,
+        abortSignal,
+        providerOptions: opcionesAnthropic({ effort: "low" }),
+        telemetry: { functionId: "planificar-certificados-lista" },
+      });
+      sumar(otra.totalUsage);
+      if (otra.finishReason !== "stop" || sinLista(propuestosValidos(otra.output.propuestos, proyecto))) {
+        throw new Error("Hugo no entregó la lista de documentos del paquete. Prepara la propuesta otra vez.");
+      }
+      propuestos = otra.output.propuestos;
+      resumen = otra.output.resumen.trim() || resumen;
+    }
 
     // Un modelo puede dejar la ficha vacía y contar los datos solo en el resumen: se le piden una vez más, con lo que falló.
     let { ficha } = salida.output;
@@ -151,6 +185,6 @@ export async function planificarConHugo({
       }
     }
 
-    return { ...salida.output, ficha, anexo: anexo.definido(), modelo: await nombreModelo("formulador"), usage };
+    return { ficha, propuestos, resumen, anexo: anexo.definido(), modelo: await nombreModelo("formulador"), usage };
   });
 }

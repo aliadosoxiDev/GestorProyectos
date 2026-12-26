@@ -69,9 +69,8 @@ const fichaMaestra = z.array(z.object({
 /** Los datos comunes que faltaron en el plan, cuando se le piden aparte a Hugo. */
 export const fichaMaestraSchema = z.object({ ficha: fichaMaestra });
 
-/** Lo que Hugo propone para el paquete después de leer el expediente y definir el anexo. */
-export const planCertificadosSchema = z.object({
-  ficha: fichaMaestra.describe("Los datos comunes a todos los documentos, uno por campo. No la dejes vacía: lo que sepas del proyecto va aquí, no solo en el resumen."),
+/** El resumen y los documentos propuestos. Se piden aparte si la primera entrega los trajo en blanco. */
+export const listaPlanSchema = z.object({
   resumen: texto(
     "Para el equipo, en dos a cuatro frases con cifras: qué es el anexo (cuántas filas, de qué libro), qué documentos propones y por qué, y lo que falta en el expediente para el paquete.",
   ),
@@ -84,6 +83,11 @@ export const planCertificadosSchema = z.object({
       }),
     )
     .describe("Los documentos que dependen del expediente y deben ir en el paquete. Los fijos (afectación, planeación, precios, único) no se listan."),
+});
+
+/** Lo que Hugo propone para el paquete después de leer el expediente y definir el anexo. */
+export const planCertificadosSchema = listaPlanSchema.extend({
+  ficha: fichaMaestra.describe("Los datos comunes a todos los documentos, uno por campo. No la dejes vacía: lo que sepas del proyecto va aquí, no solo en el resumen."),
 });
 
 export type SalidaPlan = z.infer<typeof planCertificadosSchema>;

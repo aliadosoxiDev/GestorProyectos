@@ -64,26 +64,10 @@ async function sedesDeReferencia(armar: ReturnType<typeof armadorDeTablas>, anex
   return "error" in tabla ? null : { columnas: tabla.columnas, filas: tabla.filas };
 }
 
-/**
- * Hugo escribe un documento del tipo con lo que leyó, el código arma sus
- * tablas y el Word, y lo deja en el expediente. Devuelve la versión creada
- * para extraer su texto.
- */
-export async function escribirYGuardarCertificado({
-  insumos,
-  tipo,
-  id,
-  lectura,
-  corrida,
-  abortSignal,
-}: {
-  insumos: InsumosCertificados;
-  tipo: TipoCertificado;
-  id: string;
-  lectura: LecturaCertificado;
-  corrida: Date;
-  abortSignal?: AbortSignal;
-}) {
+type PorEscribir = { insumos: InsumosCertificados; tipo: TipoCertificado; id: string; lectura: LecturaCertificado; abortSignal?: AbortSignal };
+
+/** Hugo escribe un documento del tipo con lo que leyó y el código arma sus tablas y el Word. No guarda nada. */
+export async function componerCertificado({ insumos, tipo, id, lectura, abortSignal }: PorEscribir) {
   const { proyecto, documentos } = insumos;
   const pedido = insumos.pedidos.find((p) => p.id === id);
   if (!pedido) throw new Error(`El documento ${id} no es del proyecto`);
@@ -147,7 +131,14 @@ export async function escribirYGuardarCertificado({
   // Una cotización la firma quien estructura el proyecto: lleva sus logos, no el membrete de la entidad.
   const logos = estructurador ? await logosDelEstructurador(documentos, pendientes) : [];
   const bytes = await docxCertificado(contenido, pieDePagina(contenido.ficha, proyecto.nombre), { revision: !estructurador, logos });
-  const nombre = `${nombreCertificado(tipo, pedido.ambito)}.docx`;
+  return { nombre: `${nombreCertificado(tipo, pedido.ambito)}.docx`, bytes, contenido, pendientes, hugo };
+}
+
+/** Compone el documento y lo deja en el expediente. Devuelve la versión creada para extraer su texto. */
+export async function escribirYGuardarCertificado({ corrida, ...porEscribir }: PorEscribir & { corrida: Date }) {
+  const { insumos, id, lectura } = porEscribir;
+  const { proyecto } = insumos;
+  const { nombre, bytes, contenido, pendientes, hugo } = await componerCertificado(porEscribir);
   const storagePath = rutaDocumento(proyecto.id, nombre);
   await subirArchivo(storagePath, bytes, DOCX_MIME);
 

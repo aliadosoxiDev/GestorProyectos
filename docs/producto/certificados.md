@@ -95,7 +95,9 @@ documentos. La lista se confirma en la carpeta y ahí se redactan los Word.
    los que no aplican (alcaldes en un proyecto municipal), normaliza el municipio a como está en la
    ficha y los suma al paquete. Si el anexo trae instituciones indígenas o
    etnoeducativas (`sedesEtnicas`), el certificado étnico de ese municipio se propone aunque Hugo no lo
-   haya visto. Planeación no se acepta como secretaría del sector, porque sus
+   haya visto. También se proponen las cotizaciones de gerencia e
+   interventoría, salvo en mobiliario escolar (`domain/propuestas.ts`). Si la lista llega en blanco se le
+   pide a Hugo otra vez, y si vuelve igual el plan falla. Planeación no se acepta como secretaría del sector, porque sus
    certificados van siempre. Si la **ficha maestra** llega sin algún dato común o con una fuente que no
    existe, se le pide a Hugo una vez más. Lo que siga faltando se avisa junto a la confirmación. En proyectos departamentales completa los alcaldes que faltan según el anexo. Los que el equipo quitó no vuelven. Si el plan falla, los fijos se
    redactan igual, sin anexo.

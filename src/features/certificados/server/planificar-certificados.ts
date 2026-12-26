@@ -3,38 +3,14 @@ import { rutaDocumento, subirArchivo } from "@/lib/storage";
 import { codigosEnPdf } from "../data/codigos-en-pdf";
 import { guardarPlanCertificados } from "../data/guardar-plan-certificados";
 import type { InsumosCertificados } from "../data/obtener-insumos-certificados";
-import { ambitoNormalizado, esDepartamental, esPlaneacion, tipoCertificado } from "../domain/catalogo";
+import { ambitoNormalizado, esDepartamental } from "../domain/catalogo";
 import type { sedesEtnicas } from "../domain/consolidar";
 import { construirFicha } from "../domain/ficha-maestra";
-import type { SalidaPlan } from "../schemas";
+import { completarPropuestas, propuestosValidos } from "../domain/propuestas";
 import { planificarConHugo } from "./agente-planificador";
 import { anexoDelExpediente, lectorDeLibros } from "./anexo-excel";
 
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-
-/**
- * Los documentos que Hugo propuso y sí aplican: tipos que se proponen, sin
- * alcaldes si el proyecto es de un municipio ni planeación como secretaría del
- * sector (sus certificados ya van siempre), con el municipio como está en
- * la ficha y sin repetidos.
- */
-export function propuestosValidos(propuestos: SalidaPlan["propuestos"], proyecto: { entidad: string | null; municipios: readonly string[] }) {
-  const departamental = esDepartamental(proyecto);
-  const vistos = new Set<string>();
-  return propuestos.flatMap((p) => {
-    const tipo = tipoCertificado(p.tipo);
-    if (!tipo?.propuesto || (tipo.id === "alcalde" && !departamental)) return [];
-    if (tipo.id === "sectorial" && esPlaneacion(p.ambito)) return [];
-    // Una secretaría firma un solo certificado con todo: el tema entre paréntesis no abre otro. Un consejo o comité no es una secretaría.
-    if (tipo.id === "sectorial" && /^\s*(consejo|comit[eé])\b/i.test(p.ambito)) return [];
-    const nombre = tipo.id === "sectorial" ? p.ambito.replace(/\s*\([^)]*\)\s*$/, "") : p.ambito;
-    const ambito = tipo.alcance === "municipio" ? ambitoNormalizado(nombre, proyecto.municipios) : nombre.trim().replace(/\s+/g, " ");
-    const clave = `${tipo.id}|${ambito.toLowerCase()}`;
-    if (!ambito || vistos.has(clave)) return [];
-    vistos.add(clave);
-    return [{ tipo: tipo.id, ambito, motivo: p.motivo.trim() }];
-  });
-}
 
 /** El nombre del archivo del anexo, sin caracteres que estorben en la ruta. */
 const nombreAnexo = (titulo: string) => `${titulo.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120) || "Anexo A"}.xlsx`;
@@ -96,22 +72,12 @@ export async function planificarCertificados(insumos: InsumosCertificados, { cor
       }
     }
   }
-  // Que Hugo no vea la población étnica no la descarta: si el anexo trae instituciones indígenas o etnoeducativas, el certificado se propone.
-  for (const e of etnicas) {
-    const ambito = ambitoNormalizado(e.municipio, proyecto.municipios);
-    if (!ambito || propuestas.some((p) => p.tipo === "etnico" && p.ambito === ambito)) continue;
-    const matricula = e.matricula > 0 ? ` con ${e.matricula.toLocaleString("es-CO")} estudiantes` : "";
-    propuestas.push({
-      tipo: "etnico",
-      ambito,
-      motivo: `El anexo trae ${e.sedes} ${e.sedes === 1 ? "sede" : "sedes"}${matricula} de instituciones indígenas o etnoeducativas: ${e.instituciones.join(", ")}. Confirma el territorio y la autoridad étnica que firma.`,
-    });
-    avisos.push(`Hugo no propuso el certificado de plan de vida o etnodesarrollo de ${ambito}. Se agregó porque el anexo trae instituciones indígenas o etnoeducativas.`);
-  }
+  const completas = completarPropuestas({ propuestas, etnicas, municipios: proyecto.municipios, tipologia: proyecto.tipologia });
+  avisos.push(...completas.avisos);
   ficha.fichaMaestra.fuentes = [...new Set([...(ficha.fichaMaestra.fuentes ?? []), ...fuentesPdf])].sort();
   ficha.fichaMaestra.control = { municipios, errores, departamental };
   ficha.fichaMaestra.huellaInterna = insumos.huellaInterna;
-  ficha.fichaMaestra.seleccion = { propuestas };
+  ficha.fichaMaestra.seleccion = { propuestas: completas.propuestas };
   return guardarPlanCertificados({
     corrida,
     fichaMaestra: ficha.fichaMaestra,

@@ -56,6 +56,13 @@ describe("ficha maestra y revisión cruzada", () => {
     expect(varios("Presupuesto")).toEqual([]);
   });
 
+  it("deja el ID MGA en cifras y acepta la primera fuente válida de varias", () => {
+    const con = (cambios: object) => construirFicha([{ ...dato, ...cambios }], [soporte], [], null).fichaMaestra.datos[0];
+    expect(con({ valor: "1897046 (código BPIN 1897046)" }).valor).toBe("1897046");
+    expect(con({ valor: "1897046 o 2024123" }).valor).toBe("1897046 o 2024123");
+    expect(con({ fuente: "Otra.pdf; MGA.pdf" })).toMatchObject({ fuente: "MGA.pdf", versionId: "v1" });
+  });
+
   it("compara el ID con la ficha o entre documentos cuando falta la fuente", () => {
     const { fichaMaestra } = construirFicha([dato], [soporte], [], null);
     expect(revisarIdentidad(fichaMaestra, [documento("123"), documento("[código]")])).toEqual([]);
