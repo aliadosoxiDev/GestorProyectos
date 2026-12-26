@@ -25,6 +25,21 @@ export function erroresDeEstructura(c: CertificadoRedactado, tipo: Pick<TipoCert
   return errores;
 }
 
+/** Lo que la entidad afirma sin que el expediente suela traer el soporte, con lo que hay que confirmar. */
+const POR_CONFIRMAR: Record<string, { patron: RegExp; que: string; confirmar: string }> = {
+  planeacion: { patron: /riesgo/i, que: "los estudios de amenaza y riesgo", confirmar: "[confirmar con los estudios de cada municipio antes de firmar]" },
+  alcalde: { patron: /servicios/i, que: "los servicios sede por sede", confirmar: "[confirmar los servicios de cada sede antes de firmar]" },
+  sectorial: { patron: /existencia/i, que: "los servicios sede por sede", confirmar: "[confirmar los servicios de cada sede antes de firmar]" },
+};
+
+/** Las afirmaciones que salen como un hecho, sin nada entre corchetes para confirmar. */
+export function sinConfirmar(c: CertificadoRedactado, tipo: string): string[] {
+  const regla = POR_CONFIRMAR[tipo];
+  const numeral = regla && c.numerales.find((n) => regla.patron.test(n.titulo));
+  if (!numeral || [...numeral.parrafos, ...numeral.notas, ...numeral.vinetas].some((t) => /\[[^\]]*confirm/i.test(t))) return [];
+  return [`El numeral "${numeral.titulo.trim()}" afirma algo que hay que confirmar. Si el expediente no trae ${regla.que}, agrega ${regla.confirmar} al final de la frase y no digas que ya se verificó.`];
+}
+
 const POBLACION = /ind[ií]gena|afro|negr[ao]|raizal|palenquer|rrom|[eé]tnic/i;
 
 /** Las columnas de población étnica que quedaron en blanco en todas sus filas. */

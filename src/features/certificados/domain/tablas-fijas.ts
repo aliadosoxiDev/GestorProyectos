@@ -134,12 +134,12 @@ export function ponerTablasFijas(numerales: readonly NumeralCertificado[], fijas
   return lista;
 }
 
-/** Las demás tablas por municipio de un documento con tablas fijas: repiten sus cifras, y a veces las contradicen. */
-export function tablasDeMas(numerales: readonly NumeralCertificado[], fijas: readonly TablaFija[]): string[] {
-  if (!fijas.length) return [];
+/** Las demás tablas por municipio de un documento con tablas fijas: repiten sus cifras, y a veces las contradicen. En el de precios no va ninguna. */
+export function tablasDeMas(numerales: readonly NumeralCertificado[], fijas: readonly TablaFija[], tipo = ""): string[] {
+  if (!fijas.length && tipo !== "precios") return [];
   return numerales.flatMap((n) => {
     if (!n.tabla?.columnas.some((c) => /^municipio\b/.test(claveEncabezado(c))) || fijas.some((f) => f.tabla === n.tabla || f.patron.test(claveEncabezado(n.titulo)))) return [];
-    return [`"${n.titulo.trim() || "Un numeral sin título"}" trae otra tabla por municipio. El código ya pone las del documento: quítala y deja sus cifras en el texto.`];
+    return [`"${n.titulo.trim() || "Un numeral sin título"}" trae otra tabla por municipio. No va en este documento: quítala y deja en el texto las cifras que hagan falta.`];
   });
 }
 
@@ -177,5 +177,5 @@ export function textoFijas(fijas: readonly TablaFija[], restricciones: SedesConR
   const partes = fijas.map(({ numeral, tabla }) => `Numeral "${numeral}":\n${[tabla.columnas, ...tabla.filas].map((f) => f.join(" | ")).join("\n")}`);
   if (restricciones) partes.push(`${notaDeRestricciones(restricciones)} Esta lista ya sale al final de la nota para la entidad: no la anuncies ni nombres tú esas sedes.`);
   if (!partes.length) return "";
-  return `=== LO QUE PONE EL CÓDIGO ===\nEstas tablas ya están armadas con el anexo y el código las pone en su numeral. Esto prevalece sobre la guía: no las armes ni las escribas, deja tabla y tablaDeDatos en null en esos numerales, no agregues otras tablas por municipio y usa sus cifras en el texto.\n\n${partes.join("\n\n")}`;
+  return `=== LO QUE PONE EL CÓDIGO ===\nEstas tablas ya están armadas con los datos del proyecto y el código las pone en su numeral. Esto prevalece sobre la guía: no las armes ni las escribas, deja tabla y tablaDeDatos en null en esos numerales, no agregues otras tablas por municipio y usa sus cifras en el texto.\n\n${partes.join("\n\n")}`;
 }

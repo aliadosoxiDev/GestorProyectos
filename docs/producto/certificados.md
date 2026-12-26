@@ -221,6 +221,12 @@ por llenar en planeación, y establecimientos y planta de personal en la secreta
 habitables o de uso restringido se agrega así al final de la nota en planeación y alcaldes.
 Si el anexo no trae las columnas, las arma Hugo.
 
+En precios la tabla por componente sale del presupuesto armado (`domain/precios.ts`). Si no hay, Hugo
+pone los componentes y las referencias y el código deja los valores por llenar. Sin esa tabla el
+documento está incompleto. El riesgo no mitigable y los servicios públicos llevan entre corchetes lo
+que hay que confirmar. La nota para la entidad que llega casi vacía o muy larga se escribe otra vez en
+una llamada corta, sin rehacer el documento.
+
  Después el código remata lo que se puede fijar sin preguntar.
 Pone el nombre del proyecto y el ID MGA de la ficha maestra, la cifra de sedes del anexo en
 la ficha y, en el certificado del alcalde, la tabla de sedes del anexo de su municipio. En un

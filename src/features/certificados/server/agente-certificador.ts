@@ -19,6 +19,7 @@ import type { InsumosCertificados } from "../data/obtener-insumos-certificados";
 import { nombreCertificado, quienFirma, type TipoCertificado } from "../domain/catalogo";
 import { certificadoRedactadoSchema, type SalidaCertificado } from "../schemas";
 import { detectorDeBlancos } from "../domain/estructura";
+import { errorDeNota } from "../domain/forma";
 import { certificadoSinCuerpo } from "../domain/redactado";
 import { herramientasTablas, type lectorDeLibros } from "./anexo-excel";
 
@@ -186,17 +187,41 @@ export const tablasArmadas = (tablas: LecturaCertificado["tablas"]) =>
 
 function pedidoDocumento(tipo: TipoCertificado, pedido: Pedido, tablas: LecturaCertificado["tablas"], fijas: string) {
   const cual = tipo.alcance === "proyecto" ? "el documento" : `${nombreCertificado(tipo, pedido.ambito)} (ámbito: ${pedido.ambito})`;
-  return `Terminaste de leer. Entrega ${cual} completo con lo que encontraste. Usa solo lo que leíste en esta conversación, en el contexto o en las indicaciones: lo demás va entre corchetes y en pendientes. Las cifras son las que devolvieron armarTabla, calcularTablasExpediente o calcular${tipo.alcance === "proyecto" ? "" : `, para ${pedido.ambito}`}. Las tablas que armaste van por su ID en tablaDeDatos${Object.keys(tablas).length ? `, y son estas: ${tablasArmadas(tablas)}` : ""}. ${tipo.numerales ? `El documento lleva estos numerales, en este orden y con su número en el título: ${tipo.numerales.map((n, i) => `${i + 1}. ${n}`).join(", ")}. ` : ""}Cada numeral lleva su texto completo: un documento sin cuerpo no sirve. En fuentes van los nombres exactos de los documentos del expediente que usaste.${fijas ? `\n\n${fijas}` : ""}`;
+  return `Terminaste de leer. Entrega ${cual} completo con lo que encontraste. Usa solo lo que leíste en esta conversación, en el contexto o en las indicaciones: lo demás va entre corchetes y en pendientes. Las cifras son las que devolvieron armarTabla, calcularTablasExpediente o calcular${tipo.alcance === "proyecto" ? "" : `, para ${pedido.ambito}`}. ${tipo.id === "precios" ? "" : `Las tablas que armaste van por su ID en tablaDeDatos${Object.keys(tablas).length ? `, y son estas: ${tablasArmadas(tablas)}` : ""}. `}${tipo.numerales ? `El documento lleva estos numerales, en este orden y con su número en el título: ${tipo.numerales.map((n, i) => `${i + 1}. ${n}`).join(", ")}. ` : ""}Cada numeral lleva su texto completo: un documento sin cuerpo no sirve. En fuentes van los nombres exactos de los documentos del expediente que usaste.${fijas ? `\n\n${fijas}` : ""}`;
 }
 
 export type CertificadoDeHugo = SalidaCertificado & { modelo: string; usage: Uso };
 
+/**
+ * Vuelve a escribir solo la nota para la entidad, cuando llegó casi vacía o es
+ * un informe. Una llamada corta con lo que ya se sabe del documento, sin
+ * rehacerlo. Null si no quedó mejor.
+ */
+export async function reescribirNota({ insumos, nota, pendientes, abortSignal }: { insumos: InsumosCertificados; nota: string; pendientes: readonly string[]; abortSignal?: AbortSignal }) {
+  return propagateAttributes({ traceName: "nota-certificado", sessionId: insumos.proyecto.id, tags: ["certificados"] }, async () => {
+    const salida = await generateText({
+      model: await modelo("formulador"),
+      instructions:
+        "Escribes la nota que acompaña un certificado para la entidad que lo firma: lo que debe revisar o conseguir antes de firmar. Un solo párrafo de entre 500 y 1.200 caracteres, con lo más importante primero y sus cifras. Usa solo lo que se te da, sin agregar datos ni cambiar cifras. No repitas el documento, no enumeres sedes, no hables de otros certificados ni de quién redactó. Español formal, sin markdown, sin rayas ni punto y coma. Responde solo con la nota.",
+      prompt: `=== NOTA ACTUAL ===\n${nota.trim() || "(vacía)"}\n\n=== PENDIENTES DEL DOCUMENTO ===\n${pendientes.map((p) => `- ${p}`).join("\n") || "(ninguno)"}`,
+      maxOutputTokens: 1_500,
+      abortSignal,
+      providerOptions: opcionesAnthropic({ effort: "low" }),
+      telemetry: { functionId: "nota-certificado" },
+    });
+    return {
+      nota: salida.finishReason === "stop" && !errorDeNota(salida.text) ? salida.text.trim() : null,
+      usage: { entrada: salida.totalUsage.inputTokens ?? 0, salida: salida.totalUsage.outputTokens ?? 0 },
+    };
+  });
+}
+
 /** Lo que el control del código encontró en una entrega de Hugo, para que la corrija. */
 export type Correccion = { anterior: SalidaCertificado; errores: string[]; datos: string[] };
 
-function pedidoCorreccion({ errores, datos }: Correccion) {
+function pedidoCorreccion({ errores, datos }: Correccion, tipo: TipoCertificado) {
   const lista = (xs: string[]) => xs.map((x) => `- ${x}`).join("\n");
-  return `El control del código revisó el documento que entregaste y encontró esto:\n${lista(errores)}${datos.length ? `\n\nDatos confirmados:\n${lista(datos)}` : ""}\n\nEntrega el documento completo otra vez con estos errores corregidos y lo demás igual. Ajusta también las cifras del texto que dependen de ellos. En la ficha van el nombre del proyecto y el código ID MGA como los dan los datos confirmados. Las cifras de sedes o activos son las del anexo. La tabla de sedes va por su ID en tablaDeDatos y el código la filtra por el municipio del documento.`;
+  return `El control del código revisó el documento que entregaste y encontró esto:\n${lista(errores)}${datos.length ? `\n\nDatos confirmados:\n${lista(datos)}` : ""}\n\nEntrega el documento completo otra vez con estos errores corregidos y lo demás igual. Ajusta también las cifras del texto que dependen de ellos. En la ficha van el nombre del proyecto y el código ID MGA como los dan los datos confirmados. Las cifras de sedes o activos son las del anexo.${tipo.id === "precios" ? "" : " La tabla de sedes va por su ID en tablaDeDatos y el código la filtra por el municipio del documento."}`;
 }
 
 /** Veces que se pide un documento si el modelo se queda escribiendo espacios. */
@@ -278,7 +303,7 @@ export async function escribirCertificado({
         ...(correccion
           ? [
               { role: "assistant" as const, content: JSON.stringify(correccion.anterior) },
-              { role: "user" as const, content: pedidoCorreccion(correccion) },
+              { role: "user" as const, content: pedidoCorreccion(correccion, tipo) },
             ]
           : []),
       ],

@@ -43,8 +43,8 @@ export function alMunicipioDelDocumento(spec: TablaDeDatos): TablaDeDatos {
   return { ...spec, filtro: spec.filtro.map(f => (/^municipio\b/.test(claveEncabezado(f.columna)) ? { ...f, valores: ["{ambito}"] } : f)) };
 }
 
-/** Una tabla de puras cifras no dice de qué es cada fila: el modelo contó sin poner la columna que las nombra. */
-export const sinNombres = ({ filas }: TablaCertificado) => filas.length > 1 && filas.every((f) => f.every((v) => /^[\d.,\s]*$/.test(v)));
+/** Una tabla de puras cifras o celdas por llenar no dice de qué es cada fila: el modelo la armó sin la columna que las nombra. */
+export const sinNombres = ({ filas }: TablaCertificado) => filas.length > 1 && filas.every((f) => f.every((v) => /^[\d.,\s[\]$]*$/.test(v)));
 
 export type TablaArmada = TablaCertificado & { filasDeDatos: number };
 

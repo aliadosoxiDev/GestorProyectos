@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CertificadoRedactado, NumeralCertificado } from "@/db/schema";
-import { cifrasPorMunicipio, codigosAjenos, conNumeros, erroresDeForma, limpiarForma, municipiosDelAnexo } from "./forma";
+import { cifrasPorMunicipio, codigosAjenos, codigosDesconocidos, conNumeros, errorDeNota, erroresDeForma, limpiarForma, municipiosDelAnexo } from "./forma";
 
 const numeral = (n: Partial<NumeralCertificado>): NumeralCertificado => ({ titulo: "", parrafos: [], tabla: null, notas: [], vinetas: [], ...n });
 
@@ -37,11 +37,10 @@ describe("errores de forma del documento", () => {
     expect(erroresDeForma(c)).toEqual(['El numeral "1. Financiación exclusiva por Obras por Impuestos" no tiene texto. Escribe su contenido completo.']);
   });
 
-  it("encuentra el documento metido en el membrete y una nota que es un informe", () => {
-    const c = certificado({ membrete: `GOBERNACIÓN DE RISARALDA ${"texto ".repeat(60)}`, notaParaLaEntidad: "x".repeat(2_000) });
+  it("encuentra el documento metido en el membrete ", () => {
+    const c = certificado({ membrete: `GOBERNACIÓN DE RISARALDA ${"texto ".repeat(60)}` });
     const errores = erroresDeForma(c).join("\n");
     expect(errores).toMatch(/El membrete tiene \d+ caracteres/);
-    expect(errores).toMatch(/La nota para la entidad tiene 2000 caracteres/);
   });
 
   it("encuentra párrafos repetidos entre partes y filas repetidas en la ficha", () => {
@@ -159,4 +158,17 @@ it("numera los títulos solo si ninguno trae número, y quita las citas de markd
   expect(titulos("Servicios públicos", "Sostenibilidad")).toEqual(["1. Servicios públicos", "2. Sostenibilidad"]);
   expect(titulos("PRIMERO. Ámbito", "Soportes")).toEqual(["PRIMERO. Ámbito", "Soportes"]);
   expect(limpiarForma(certificado({ cierre: ["> Se expide en Pereira."] }), []).cierre).toEqual(["Se expide en Pereira."]);
+});
+
+it("encuentra una nota casi vacía o que es un informe", () => {
+  expect(errorDeNota("[Título separado del cuerpo]")).toMatch(/tiene 28 caracteres/);
+  expect(errorDeNota("x".repeat(2_000))).toMatch(/tiene 2000 caracteres/);
+  expect(errorDeNota("x".repeat(900))).toBeNull();
+});
+
+it("encuentra en la nota un código DANE del municipio que el anexo no trae", () => {
+  const con = (codigo: string) => codigosDesconocidos(certificado({ notaParaLaEntidad: `Cotejar SE VILLA CLARET ${codigo}.` }), new Set(["266572000109"]));
+  expect(con("266572000386")).toEqual([expect.stringContaining("266572000386 en la nota para la entidad")]);
+  expect(con("266572000109")).toEqual([]);
+  expect(con("202600000123")).toEqual([]);
 });

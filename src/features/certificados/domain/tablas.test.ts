@@ -111,4 +111,5 @@ it("no agrega un total vacío y reconoce una tabla que solo trae cifras", () => 
   expect(nombres.filas).toEqual([["A"], ["B"]]);
   expect(sinNombres(nombres)).toBe(false);
   expect(sinNombres(cifras)).toBe(true);
+  expect(sinNombres({ columnas: ["Componente", "Valor"], filas: [["[ ]", "[$ ]"], ["[ ]", "[$ ]"]] })).toBe(true);
 });

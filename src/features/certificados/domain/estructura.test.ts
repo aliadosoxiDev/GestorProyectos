@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CertificadoRedactado, NumeralCertificado } from "@/db/schema";
 import { tipoCertificado } from "./catalogo";
-import { detectorDeBlancos, erroresDeEstructura, poblacionSinLlenar } from "./estructura";
+import { detectorDeBlancos, erroresDeEstructura, poblacionSinLlenar, sinConfirmar } from "./estructura";
 
 const numeral = (titulo: string, parrafo = "Que el proyecto no tiene otras fuentes."): NumeralCertificado => ({ titulo, parrafos: parrafo ? [parrafo] : [], tabla: null, notas: [], vinetas: [] });
 const con = (verbo: string, numerales: NumeralCertificado[]) => ({ verbo, numerales }) as CertificadoRedactado;
@@ -45,4 +45,11 @@ describe("respuesta en blanco", () => {
     expect(enBlanco("\n   ")).toBe(false);
     expect(enBlanco("    ")).toBe(true);
   });
+});
+
+it("pide confirmar el riesgo no mitigable si se afirma sin corchetes", () => {
+  const planeacion = (parrafo: string) => sinConfirmar(con("CERTIFICA", [numeral("1. Riesgo no mitigable", parrafo)]), "planeacion");
+  expect(planeacion("Las sedes no están en zona de alto riesgo no mitigable.")).toEqual([expect.stringContaining("los estudios de amenaza y riesgo")]);
+  expect(planeacion("Las sedes no están en zona de alto riesgo no mitigable [confirmar con los estudios de cada municipio antes de firmar].")).toEqual([]);
+  expect(sinConfirmar(con("CERTIFICA", [numeral("1. Riesgo")]), "unico")).toEqual([]);
 });

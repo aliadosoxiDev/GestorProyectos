@@ -12,6 +12,9 @@ const MAX_QUIEN = 250;
 /** Largo máximo de la nota para la entidad: un recuadro que se lee antes de firmar, no un informe. */
 const MAX_NOTA = 1_800;
 
+/** Con menos no dice qué revisar: es un resto del modelo. */
+const MIN_NOTA = 200;
+
 /** Tabla en markdown: el Word la imprime con sus barras. */
 const MARKDOWN_TABLA = /\|\s*:?-{3,}|^\s*\|.*\|\s*$/m;
 
@@ -77,9 +80,6 @@ export function erroresDeForma(c: CertificadoRedactado): string[] {
   if (c.quienCertifica.length > MAX_QUIEN) {
     errores.push(`Quién certifica tiene ${c.quienCertifica.length} caracteres. Lleva solo el cargo en mayúsculas, o vacío en una carta. En calidad de qué se certifica va en la introducción.`);
   }
-  if (c.notaParaLaEntidad.length > MAX_NOTA) {
-    errores.push(`La nota para la entidad tiene ${c.notaParaLaEntidad.length} caracteres. Déjala en menos de ${MAX_NOTA}: lo que hay que revisar antes de firmar, con cifras, sin repetir el documento.`);
-  }
 
   const vistos = new Map<string, string>();
   const repetidos = new Set<string>();
@@ -116,6 +116,13 @@ export function erroresDeForma(c: CertificadoRedactado): string[] {
     for (const r of RESTOS) if (r.patron.test(texto)) avisar(`${donde} tiene ${r.que} ("${texto.match(r.patron)![0]}"). El documento va sin restos del trabajo de lectura.`);
   }
   return errores.map((e) => `${e[0].toUpperCase()}${e.slice(1)}`);
+}
+
+/** Si la nota para la entidad quedó casi vacía o es un informe. Se arregla aparte, sin rehacer el documento. */
+export function errorDeNota(nota: string): string | null {
+  const largo = nota.trim().length;
+  if (largo >= MIN_NOTA && largo <= MAX_NOTA) return null;
+  return `La nota para la entidad tiene ${largo} caracteres y debe tener entre ${MIN_NOTA} y ${MAX_NOTA}: lo que hay que revisar antes de firmar, con cifras, sin repetir el documento.`;
 }
 
 /** Raya o semirraya por puntuación natural, interpunto por coma y sin las citas de markdown ("> "). */
@@ -166,7 +173,8 @@ export function limpiarForma(c: CertificadoRedactado, municipios: readonly strin
     cierre: sinRepetir(c.cierre).map(sinRayas),
     firmas: c.firmas.map((f) => ({ nombre: sinRayas(f.nombre), cargo: sinRayas(f.cargo), entidad: sinRayas(f.entidad) })),
     despuesDeFirma: c.despuesDeFirma?.map(numeral),
-    notaParaLaEntidad: sinRayas(c.notaParaLaEntidad),
+    // El recuadro de la nota no lleva negritas.
+    notaParaLaEntidad: sinRayas(c.notaParaLaEntidad).replaceAll("**", ""),
   };
 }
 
@@ -194,6 +202,22 @@ export function municipiosDelAnexo(sedes: TablaCertificado): Municipios {
     out.set(k, actual);
   }
   return out;
+}
+
+/**
+ * Los códigos DANE de los municipios del proyecto que el documento escribe y
+ * el anexo no trae, en el texto, la nota o las tablas: el modelo los completó
+ * de memoria.
+ */
+export function codigosDesconocidos(c: CertificadoRedactado, delAnexo: ReadonlySet<string>): string[] {
+  const municipios = new Set([...delAnexo].map((d) => d.slice(1, 6)));
+  const inventados = new Map<string, string>();
+  for (const { donde, texto } of textosDelDocumento(c)) {
+    for (const [codigo] of texto.matchAll(/\b[1-4]\d{11}\b/g)) if (municipios.has(codigo.slice(1, 6)) && !delAnexo.has(codigo)) inventados.set(codigo, donde);
+  }
+  if (!inventados.size) return [];
+  const [codigo, donde] = [...inventados][0];
+  return [`El documento trae ${inventados.size} códigos DANE que no están en el anexo, p. ej. ${codigo} en ${donde}. Quítalos con la frase que los menciona: los códigos correctos son los del anexo.`];
 }
 
 /** Numera los títulos si el modelo los entregó todos sin número. */
