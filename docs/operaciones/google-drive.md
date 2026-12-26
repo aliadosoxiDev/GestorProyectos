@@ -37,8 +37,8 @@ compartir. El cliente está en `src/features/expediente/server/google-drive.ts`.
    igual para carpetas de Aliados Oxi y de terceros, también en unidades compartidas.
 2. En el expediente del proyecto, *Agregar*, *Pegar enlace de Drive* y pega su enlace.
 
-La primera copia corre de inmediato en Inngest. Después se revisa cada hora, o con
-«Sincronizar ahora». Si la carpeta deja de estar compartida, la tarjeta lo avisa y lo ya copiado se
+La primera copia corre de inmediato en Inngest. Después se revisa al abrir el
+proyecto, cada 15 minutos en horario de trabajo (cada hora el resto del tiempo) o con «Sincronizar ahora». Si la carpeta deja de estar compartida, la tarjeta lo avisa y lo ya copiado se
 conserva.
 
 ## Selector de carpetas con Google Picker (opcional)
@@ -46,7 +46,7 @@ conserva.
 Para evitar que el equipo tenga que compartir manualmente y pegar el enlace, se puede activar el
 **Google Picker API** con alcance `drive.file`. Al elegir una carpeta en el selector, el gestor usa
 un token temporal del usuario (solo en cookie, sin refresh token) para compartir esa carpeta como
-lector con la cuenta de servicio y vincularla automáticamente. La sincronización cada hora sigue
+lector con la cuenta de servicio y vincularla automáticamente. La sincronización programada sigue
 corriendo con la cuenta de servicio.
 
 1. En Google Cloud, habilita también la **Google Picker API** (*APIs y servicios → Biblioteca*).

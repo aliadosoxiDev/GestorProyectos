@@ -3,7 +3,7 @@ import { obtenerCarpetaDrive } from "@/features/expediente/data/obtener-carpeta-
 import { actualizarArchivosDrive } from "@/features/expediente/data/actualizar-archivos-drive";
 import { terminarSincronizacionDrive } from "@/features/expediente/data/terminar-sincronizacion-drive";
 import { ErrorDrive } from "@/features/expediente/server/google-drive";
-import { tandaDeCopia } from "@/features/expediente/domain/drive";
+import { descargaFallida, tandaDeCopia } from "@/features/expediente/domain/drive";
 import { confirmarDesaparecidos, copiarArchivoDrive, planearSincronizacion } from "@/features/expediente/server/sincronizar-drive";
 import type { ArchivoOmitidoDrive } from "@/db/schema";
 import { inngest } from "../client";
@@ -27,7 +27,7 @@ const PAUSA_DESAPARICION_MASIVA = "15m";
  * Lo que solo cambió de nombre se aplica sin descargar, y lo que ya no está en
  * Drive se marca después de comprobarlo con una segunda lectura.
  * Si Drive dice que la cuenta ya no ve la carpeta, la marca `sin_acceso` y
- * conserva lo copiado. La revisión de cada hora la recupera si la vuelven a compartir.
+ * conserva lo copiado. La revisión programada la recupera si la vuelven a compartir.
  */
 export const sincronizarCarpetaDriveFn = inngest.createFunction(
   {
@@ -42,13 +42,23 @@ export const sincronizarCarpetaDriveFn = inngest.createFunction(
     },
   },
   async ({ event, step }) => {
-    const { proyectoId, saltar = [] } = event.data;
+    const { proyectoId, automatica = false } = event.data;
 
     const plan = await step.run("planear", async () => {
       const carpeta = await obtenerCarpetaDrive(proyectoId);
       if (!carpeta || carpeta.estado === "pausada") return null;
       try {
-        return { ...(await planearSincronizacion(proyectoId, carpeta.carpetaId)), carpetaId: carpeta.carpetaId };
+        const { nuevos, cambiados, omitidos, ...plan } = await planearSincronizacion(proyectoId, carpeta.carpetaId);
+        // Si lo pidió una persona, se intenta todo otra vez.
+        const { apartados, ...copia } = tandaDeCopia({ nuevos, cambiados }, automatica ? carpeta.omitidos : [], MAX_DESCARGAS_POR_CORRIDA, new Date());
+        const porHacer = copia.tanda.length + plan.metadatos.length + plan.reaparecidos.length + plan.desaparecidos.length;
+        const sinCopiar = [...omitidos, ...apartados];
+        // Casi todas las revisiones terminan aquí: un solo paso, porque Inngest cobra por paso.
+        if (porHacer === 0) {
+          await terminarSincronizacionDrive(proyectoId, { error: null, omitidos: sinCopiar }, carpeta.carpetaId);
+          return null;
+        }
+        return { ...plan, ...copia, omitidos: sinCopiar, carpetaId: carpeta.carpetaId };
       } catch (err) {
         if (err instanceof ErrorDrive && err.sinAcceso) {
           const error = "La cuenta del gestor ya no tiene acceso a la carpeta. Vuelve a compartirla o desvincúlala.";
@@ -58,24 +68,23 @@ export const sincronizarCarpetaDriveFn = inngest.createFunction(
         throw err;
       }
     });
-    if (!plan) return { proyectoId, omitida: "Sin carpeta activa o sin acceso a ella" };
+    if (!plan) return { proyectoId, omitida: "Sin cambios, sin carpeta activa o sin acceso a ella" };
 
-    const { carpetaId } = plan;
-    const { tanda, pendientes, saltados } = tandaDeCopia(plan, saltar, MAX_DESCARGAS_POR_CORRIDA);
+    const { carpetaId, tanda, pendientes } = plan;
     const versiones: string[] = [];
-    const fallidos: (ArchivoOmitidoDrive & { id: string })[] = [];
+    const fallidos: { archivo: (typeof tanda)[number]; motivo: string }[] = [];
     for (let i = 0; i < tanda.length; i += DESCARGAS_SIMULTANEAS) {
       const grupo = tanda.slice(i, i + DESCARGAS_SIMULTANEAS);
       const resultados = await Promise.all(
         grupo.map((archivo) =>
           step
             .run(`copiar-${archivo.id}`, () => copiarArchivoDrive(proyectoId, carpetaId, archivo))
-            // Un archivo que falla no detiene la carpeta: queda anotado y se reintenta en la próxima corrida.
+            // Un archivo que falla no detiene la carpeta: queda anotado y se reintenta más tarde.
             .catch((err: unknown) => ({ error: err instanceof Error ? err.message : String(err) })),
         ),
       );
       resultados.forEach((r, j) => {
-        if ("error" in r) fallidos.push({ id: grupo[j].id, ruta: grupo[j].ruta, motivo: r.error });
+        if ("error" in r) fallidos.push({ archivo: grupo[j], motivo: r.error });
         else if (r.versionId) versiones.push(r.versionId);
       });
     }
@@ -97,15 +106,15 @@ export const sincronizarCarpetaDriveFn = inngest.createFunction(
       );
     }
 
-    const omitidos: ArchivoOmitidoDrive[] = [
-      ...plan.omitidos,
-      ...saltados.map(({ ruta }) => ({ ruta, motivo: "No se pudo copiar. Se vuelve a intentar en la próxima revisión" })),
-      ...fallidos.map(({ ruta, motivo }) => ({ ruta, motivo })),
-    ];
-    await step.run("terminar", () => terminarSincronizacionDrive(proyectoId, { error: null, omitidos }, carpetaId));
+    await step.run("terminar", () => {
+      const ahora = new Date();
+      const omitidos: ArchivoOmitidoDrive[] = [...plan.omitidos, ...fallidos.map((f) => descargaFallida(f.archivo, f.motivo, ahora))];
+      return terminarSincronizacionDrive(proyectoId, { error: null, omitidos }, carpetaId);
+    });
 
     if (pendientes > 0) {
-      await step.sendEvent("continuar", carpetaDriveSincronizacion.create({ proyectoId, saltar: [...saltar, ...fallidos.map((f) => f.id)] }));
+      // Automática: salta lo que acaba de fallar, que ya quedó anotado.
+      await step.sendEvent("continuar", carpetaDriveSincronizacion.create({ proyectoId, automatica: true }));
     } else if (plan.desaparecidos.length > 0) {
       // Va al final: lo copiado ya se puede leer mientras se comprueba.
       await step.sleep("esperar-desaparecidos", plan.desaparicionMasiva ? PAUSA_DESAPARICION_MASIVA : PAUSA_DESAPARECIDOS);
@@ -123,15 +132,25 @@ export const sincronizarCarpetaDriveFn = inngest.createFunction(
   },
 );
 
-/** Cada hora revisa las carpetas que no están pausadas: los expedientes cambian unas pocas veces por semana. */
+/**
+ * Revisa las carpetas que no están pausadas: cada 15 minutos de lunes a sábado
+ * de 7 a. m. a 7 p. m., y cada hora el resto del tiempo.
+ */
 export const programarSincronizacionDriveFn = inngest.createFunction(
-  { id: "programar-sincronizacion-drive", triggers: [{ cron: "TZ=America/Bogota 0 * * * *" }] },
+  {
+    id: "programar-sincronizacion-drive",
+    triggers: [
+      { cron: "TZ=America/Bogota */15 7-18 * * 1-6" },
+      { cron: "TZ=America/Bogota 0 0-6,19-23 * * 1-6" },
+      { cron: "TZ=America/Bogota 0 * * * 0" },
+    ],
+  },
   async ({ step }) => {
     const carpetas = await step.run("listar-carpetas", () => listarCarpetasDriveActivas());
     if (carpetas.length > 0) {
       await step.sendEvent(
         "sincronizar",
-        carpetas.map(({ proyectoId }) => carpetaDriveSincronizacion.create({ proyectoId })),
+        carpetas.map(({ proyectoId }) => carpetaDriveSincronizacion.create({ proyectoId, automatica: true })),
       );
     }
     return { carpetas: carpetas.length };

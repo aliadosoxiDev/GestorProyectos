@@ -60,7 +60,7 @@ export function ExpedienteProyecto({
         accion={<BotonAgregar subida={subida} vinculo={vinculo} />}
       >
         <VincularCarpeta vinculo={vinculo} />
-        {drive?.carpeta && <CarpetaVinculada proyectoId={proyectoId} carpeta={drive.carpeta} correo={drive.correo} />}
+        {drive?.carpeta && <CarpetaVinculada proyectoId={proyectoId} carpeta={drive.carpeta} correo={drive.correo} documentos={documentos} />}
         {total > 0 && subida.pendiente && (
           <p role="status" className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
             <Loader2 size={14} className="shrink-0 motion-safe:animate-spin" aria-hidden />

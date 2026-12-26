@@ -22,7 +22,7 @@ export async function terminarSincronizacionDrive(
             ultimaSincronizacion: new Date(),
             ultimoError: null,
             omitidos: resultado.omitidos,
-            // Si había perdido el acceso y ya lo recuperó, vuelve a sincronizarse cada hora. Una pausada sigue pausada.
+            // Si había perdido el acceso y ya lo recuperó, vuelve a estar activa. Una pausada sigue pausada.
             estado: sql`case when ${carpetasDrive.estado} = 'sin_acceso' then 'activa'::estado_carpeta_drive else ${carpetasDrive.estado} end`,
           }
         : { ultimoError: resultado.error, ...(resultado.sinAcceso ? { estado: "sin_acceso" as const } : {}) },

@@ -16,7 +16,7 @@ import { decidirEliminadoEnOrigen } from "./data/decidir-eliminado-en-origen";
 import { desvincularCarpetaDrive as quitarCarpetaDrive } from "./data/desvincular-carpeta-drive";
 import { obtenerCarpetaDrive } from "./data/obtener-carpeta-drive";
 import { vincularCarpetaDrive as guardarCarpetaDrive } from "./data/vincular-carpeta-drive";
-import { conversionDrive, idCarpetaDeEnlace } from "./domain/drive";
+import { conversionDrive, convieneRevisar, idCarpetaDeEnlace, VIGENCIA_REVISION_MS } from "./domain/drive";
 import { buscarEnTextos } from "./server/buscar-en-textos";
 import { correoCuentaServicio, ErrorDrive, listarArchivosCarpeta } from "./server/google-drive";
 import { asegurarAccesoCarpetaDrive } from "./server/google-drive-oauth";
@@ -183,7 +183,24 @@ async function pedirSincronizacion(proyectoId: string) {
   await inngest.send(carpetaDriveSincronizacion.create({ proyectoId }));
 }
 
-/** Copia ya lo que cambió en la carpeta, sin esperar la revisión de cada hora. */
+/**
+ * Pide revisar la carpeta al abrir el proyecto, si la última revisión no es
+ * reciente. Devuelve la fecha de la carpeta al pedirla, para saber cuándo
+ * terminó, o null si no hacía falta.
+ */
+export async function revisarDriveAlAbrir(proyectoId: string): Promise<string | null> {
+  await requireUser();
+  const id = z.uuid().parse(proyectoId);
+  const carpeta = await obtenerCarpetaDrive(id);
+  const ahora = new Date();
+  if (!carpeta || !convieneRevisar(carpeta, ahora)) return null;
+  // Con el mismo id, Inngest ignora la que pida otra pestaña u otra persona a la vez.
+  const turno = Math.floor(ahora.getTime() / VIGENCIA_REVISION_MS);
+  await inngest.send(carpetaDriveSincronizacion.create({ proyectoId: id, automatica: true }, { id: `drive-al-abrir-${id}-${turno}` }));
+  return carpeta.updatedAt.toISOString();
+}
+
+/** Copia ya lo que cambió en la carpeta, sin esperar la revisión programada. */
 export async function sincronizarCarpetaDrive(proyectoId: string): Promise<ResultadoDrive> {
   await requireUser();
   const id = z.uuid().parse(proyectoId);

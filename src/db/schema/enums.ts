@@ -234,7 +234,7 @@ export const origenDocumento = pgEnum("origen_documento", ["manual", "drive"]);
 
 /**
  * Estado de la carpeta de Google Drive vinculada a un proyecto:
- * - `activa`: se sincroniza con el botón y cada hora.
+ * - `activa`: se sincroniza con el botón, al abrir el proyecto y con la revisión programada.
  * - `sin_acceso`: Drive respondió que no existe o que la cuenta de servicio ya no la ve.
  * - `pausada`: el equipo detuvo la sincronización. Lo copiado se conserva.
  */

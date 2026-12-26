@@ -119,8 +119,10 @@ revisiones, la carpeta o el acceso.
 ### Sincronización
 
 La función de Inngest `sincronizar-carpeta-drive` (`src/inngest/functions/sincronizar-carpeta-drive.ts`)
-corre al vincular la carpeta, con «Sincronizar ahora» y cada hora para las carpetas que no están
-pausadas (`programar-sincronizacion-drive`). Recorre la carpeta y sus subcarpetas con `files.list`, solo
+corre al vincular la carpeta, con «Sincronizar ahora», al abrir el proyecto si la última revisión
+tiene más de 2 minutos, y de forma programada para las carpetas que no están pausadas
+(`programar-sincronizacion-drive`): cada 15 minutos de lunes a sábado de 7 a. m. a 7 p. m. y cada hora
+el resto del tiempo. Una revisión sin cambios gasta un solo paso de Inngest. Recorre la carpeta y sus subcarpetas con `files.list`, solo
 metadatos, y compara con `archivos_drive` (`planSincronizacion` en `features/expediente/domain/drive.ts`):
 
 | Cambio en Drive | Qué hace el gestor |
@@ -131,13 +133,14 @@ metadatos, y compara con `archivos_drive` (`planSincronizacion` en `features/exp
 | `version` distinta y otro MD5 (o un archivo de Google) | Lo descarga. Si el SHA-256 cambió crea una versión, si no solo guarda la versión de Drive |
 | Solo cambió la ruta o la `version` con el mismo MD5 | Actualiza nombre y ruta sin descargar ni crear versión |
 | Ya no aparece | Lo comprueba con una segunda lectura, lo marca como eliminado en Drive y el expediente pide conservarlo o quitarlo |
-| La cuenta ya no ve la carpeta | Marca la carpeta `sin_acceso`, conserva lo copiado y lo avisa en la tarjeta. La sigue revisando cada hora y la reactiva cuando la vuelven a compartir |
+| La cuenta ya no ve la carpeta | Marca la carpeta `sin_acceso`, conserva lo copiado y lo avisa en la tarjeta. La sigue revisando y la reactiva cuando la vuelven a compartir |
 
 - El nombre del documento es la ruta dentro de la carpeta (`Estudios/Suelos.pdf`): en carpetas
   grandes se repiten nombres y los agentes citan los soportes por nombre.
 - Cada descarga es un paso de Inngest, de a cuatro a la vez y hasta 200 por corrida. Si quedan
-  más, la función se vuelve a lanzar. Un archivo que falla queda anotado, las corridas
-  encadenadas lo saltan y se reintenta en la próxima revisión.
+  más, la función se vuelve a lanzar. Un archivo que falla queda anotado y las revisiones
+  automáticas no lo repiten hasta 6 horas después, salvo que cambie en Drive. «Sincronizar ahora» lo
+  intenta de inmediato.
 - La segunda lectura de lo que ya no aparece espera 2 minutos, o 15 si falta de golpe buena parte
   de la carpeta (`esDesaparicionMasiva`): suele ser una subcarpeta que alguien está moviendo o que
   dejó de estar compartida. Si los archivos vuelven, se reactivan solos.
@@ -145,7 +148,10 @@ metadatos, y compara con `archivos_drive` (`planSincronizacion` en `features/exp
 - Se aplican los filtros de la subida manual: tipos admitidos, 50 MB y archivos de sistema. Los
   Documentos, Hojas y Presentaciones de Google se exportan a docx, xlsx y pdf. Drive limita la
   exportación a unos 10 MB.
-- Lo que no se copió aparece en la tarjeta con su motivo.
+- La tarjeta cuenta los archivos que hay en Drive, los listos para Hugo (con el texto extraído), los
+  que faltan por leer y los que requieren atención con su motivo: los que no se copiaron, los que no
+  tienen texto legible y los que ya no están en Drive (`avanceDrive` en
+  `features/expediente/domain/avance-drive.ts`). Los repetidos y los de sistema van aparte.
 
 ### Lo que decide el equipo
 

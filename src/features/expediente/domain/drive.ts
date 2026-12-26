@@ -79,9 +79,9 @@ export type ConversionDrive = { nombre: string; mimeType: string; exportarComo: 
  * carpeta: los agentes citan los soportes por nombre y en una carpeta grande
  * se repiten (varios `Anexo 1.pdf` en subcarpetas distintas).
  */
-export function conversionDrive(archivo: Pick<ArchivoEnDrive, "ruta" | "mimeType" | "tamano">): ConversionDrive | { omitir: string } {
+export function conversionDrive(archivo: Pick<ArchivoEnDrive, "ruta" | "mimeType" | "tamano">): ConversionDrive | { omitir: string; sinImportancia?: true } {
   const nombreArchivo = archivo.ruta.split("/").at(-1) ?? archivo.ruta;
-  if (esDeSistema(nombreArchivo)) return { omitir: "Archivo de sistema o instructivo" };
+  if (esDeSistema(nombreArchivo)) return { omitir: "Archivo de sistema o instructivo", sinImportancia: true };
 
   const exportacion = EXPORTACIONES[archivo.mimeType];
   if (exportacion) {
@@ -175,7 +175,7 @@ export function planSincronizacion(enDrive: readonly ArchivoEnDrive[], copiados:
 
     const conversion = conversionDrive(archivo);
     if ("omitir" in conversion) {
-      plan.omitidos.push({ ruta: archivo.ruta, motivo: conversion.omitir });
+      plan.omitidos.push({ ruta: archivo.ruta, motivo: conversion.omitir, ...(conversion.sinImportancia ? { sinImportancia: true } : {}) });
       continue;
     }
     const reemplazado = reemplazos.get(archivo.id);
@@ -186,7 +186,7 @@ export function planSincronizacion(enDrive: readonly ArchivoEnDrive[], copiados:
     if (!copiado) {
       const igual = archivo.md5 ? porMd5.get(archivo.md5) : undefined;
       if (igual) {
-        plan.omitidos.push({ ruta: archivo.ruta, motivo: `Idéntico a ${igual}` });
+        plan.omitidos.push({ ruta: archivo.ruta, motivo: `Idéntico a ${igual}`, sinImportancia: true });
         continue;
       }
       if (archivo.md5) porMd5.set(archivo.md5, archivo.ruta);
@@ -219,18 +219,47 @@ const MIN_DESAPARICION_MASIVA = 10;
 export const esDesaparicionMasiva = (desaparecidos: number, activos: number) =>
   desaparecidos >= MIN_DESAPARICION_MASIVA && desaparecidos * 3 >= activos;
 
+/** Lo que espera una revisión automática para repetir una descarga que falló. */
+const REINTENTO_MS = 6 * 60 * 60_000;
+
+/** Una descarga que falló, como queda anotada en la carpeta. */
+export const descargaFallida = (archivo: Pick<ArchivoEnDrive, "id" | "ruta" | "version">, motivo: string, ahora: Date): ArchivoOmitidoDrive => ({
+  ruta: archivo.ruta,
+  motivo,
+  fallo: { archivoId: archivo.id, version: archivo.version, reintentarDesde: new Date(ahora.getTime() + REINTENTO_MS).toISOString() },
+});
+
 /**
- * Los archivos que se descargan en esta corrida. `saltar` son los que ya
- * fallaron en las corridas encadenadas anteriores: sin apartarlos, una tanda
- * que falla entera se repetiría sin fin y no dejaría pasar a los demás.
+ * Los archivos que se descargan en esta corrida. `anteriores` es lo que anotó
+ * la última: una descarga que falló hace poco se aparta si el archivo no ha
+ * cambiado. Sin apartarla, una tanda que falla entera se repetiría sin fin en
+ * las corridas encadenadas, y un archivo que nunca se puede bajar se
+ * intentaría en cada revisión.
  */
-export function tandaDeCopia(plan: Pick<PlanSincronizacion, "nuevos" | "cambiados">, saltar: readonly string[], maximo: number) {
-  const apartados = new Set(saltar);
-  const todos: (PlanSincronizacion["nuevos"][number] & { reemplazaA?: string })[] = [...plan.nuevos, ...plan.cambiados];
-  const porCopiar = todos.filter((a) => !apartados.has(a.id));
-  return {
-    tanda: porCopiar.slice(0, maximo),
-    pendientes: Math.max(0, porCopiar.length - maximo),
-    saltados: todos.filter((a) => apartados.has(a.id)),
-  };
+export function tandaDeCopia(
+  plan: Pick<PlanSincronizacion, "nuevos" | "cambiados">,
+  anteriores: readonly ArchivoOmitidoDrive[],
+  maximo: number,
+  ahora: Date,
+) {
+  const enEspera = new Map(
+    anteriores.flatMap((o) => (o.fallo && new Date(o.fallo.reintentarDesde) > ahora ? [[`${o.fallo.archivoId}:${o.fallo.version}`, o] as const] : [])),
+  );
+  const porCopiar: (PlanSincronizacion["nuevos"][number] & { reemplazaA?: string })[] = [];
+  const apartados: ArchivoOmitidoDrive[] = [];
+  for (const archivo of [...plan.nuevos, ...plan.cambiados]) {
+    const fallo = enEspera.get(`${archivo.id}:${archivo.version}`);
+    if (fallo) apartados.push({ ...fallo, ruta: archivo.ruta });
+    else porCopiar.push(archivo);
+  }
+  return { tanda: porCopiar.slice(0, maximo), pendientes: Math.max(0, porCopiar.length - maximo), apartados };
 }
+
+/** No se pide otra revisión al abrir el proyecto si la carpeta se revisó hace menos de esto. */
+export const VIGENCIA_REVISION_MS = 2 * 60_000;
+
+/** Si conviene revisar la carpeta al abrir el proyecto. La primera copia ya se pidió al vincularla. */
+export const convieneRevisar = (
+  c: { estado: string; ultimaSincronizacion: Date | null; ultimoError: string | null; updatedAt: Date },
+  ahora: Date,
+) => c.estado !== "pausada" && !copiandoPorPrimeraVez(c) && ahora.getTime() - c.updatedAt.getTime() >= VIGENCIA_REVISION_MS;

@@ -9,9 +9,10 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { desvincularCarpetaDrive, pausarCarpetaDrive, sincronizarCarpetaDrive, vincularCarpetaDrive, type ResultadoDrive } from "../actions";
+import { avanceDrive, type PorAtender } from "../domain/avance-drive";
 import { enlaceCarpeta } from "../domain/drive";
 import { useGoogleDrivePicker } from "../hooks/use-google-drive-picker";
-import type { DriveExpediente } from "../types";
+import type { DocumentoVisor, DriveExpediente } from "../types";
 
 const fecha = new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Bogota" });
 
@@ -106,7 +107,7 @@ export function VincularCarpeta({ vinculo }: { vinculo: VinculoDrive }) {
           <p className="font-medium text-slate-900 dark:text-slate-100">Vincular una carpeta de Google Drive</p>
           <p className="text-xs text-slate-600 dark:text-slate-400">
             Comparte la carpeta con <span className="font-medium text-slate-800 select-all dark:text-slate-200">{correo}</span> como lector y
-            pega aquí su enlace. Lo que tenga se copia al expediente y los cambios se traen cada hora.
+            pega aquí su enlace. Lo que tenga se copia al expediente y los cambios se traen solos.
           </p>
         </div>
       </div>
@@ -147,16 +148,18 @@ export function VincularCarpeta({ vinculo }: { vinculo: VinculoDrive }) {
 /**
  * La carpeta de Google Drive vinculada, en una línea: cuándo se copió por
  * última vez y sus acciones en un menú. Lo que cambia en Drive se copia al
- * expediente cada hora, en un solo sentido.
+ * expediente solo, en un solo sentido, y se ve cuánto de eso ya puede leer Hugo.
  */
 export function CarpetaVinculada({
   proyectoId,
   carpeta,
   correo,
+  documentos,
 }: {
   proyectoId: string;
   carpeta: NonNullable<DriveExpediente["carpeta"]>;
   correo: string | null;
+  documentos: readonly DocumentoVisor[];
 }) {
   const { pendiente, error, ejecutar } = useAccionDrive();
   const [desvinculando, setDesvinculando] = useState(false);
@@ -167,6 +170,7 @@ export function CarpetaVinculada({
     /** Null al reanudar: ese cambio también mueve la fecha y no quiere decir que la corrida terminó. */
     actualizadaEn: string | null;
   } | null>(null);
+  const avance = avanceDrive(documentos, carpeta.omitidos);
   const pausada = carpeta.estado === "pausada";
   const copiandoPrimeraVez = carpeta.estado === "activa" && !carpeta.ultimaSincronizacion && !carpeta.ultimoError;
   const sincronizandoManual =
@@ -191,7 +195,6 @@ export function CarpetaVinculada({
               {carpeta.nombre}
             </p>
             <p className="flex flex-wrap items-center gap-x-3 text-xs text-slate-500 dark:text-slate-400">
-              <span>{carpeta.documentos === 1 ? "1 documento de Drive" : `${carpeta.documentos} documentos de Drive`}</span>
               {sincronizando ? (
                 <span className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
                   <Loader2 size={12} className="animate-spin" />
@@ -200,7 +203,7 @@ export function CarpetaVinculada({
               ) : (
                 <span>
                   {carpeta.ultimaSincronizacion
-                    ? `Copiada el ${fecha.format(new Date(carpeta.ultimaSincronizacion))}`
+                    ? `Revisada el ${fecha.format(new Date(carpeta.ultimaSincronizacion))}`
                     : "Copiando por primera vez"}
                 </span>
               )}
@@ -248,24 +251,28 @@ export function CarpetaVinculada({
         </p>
       )}
 
-      {carpeta.omitidos.length > 0 && (
-        <details className="group pb-1 text-xs text-slate-500 dark:text-slate-400">
-          <summary className="flex w-fit cursor-pointer list-none items-center gap-x-2 pl-6 [&::-webkit-details-marker]:hidden">
-            {carpeta.omitidos.length === 1 ? "1 archivo no se copió" : `${carpeta.omitidos.length} archivos no se copiaron`}
-            <span className="font-medium text-blue-700 hover:underline dark:text-blue-300">
-              <span className="group-open:hidden">Ver</span>
-              <span className="hidden group-open:inline">Ocultar</span>
+      {carpeta.ultimaSincronizacion && avance.enDrive > 0 && (
+        <p className="flex flex-wrap gap-x-3 gap-y-0.5 pl-6 text-xs text-slate-600 dark:text-slate-400">
+          <span>{avance.enDrive} en Drive</span>
+          <span>{avance.listos === 1 ? "1 listo para Hugo" : `${avance.listos} listos para Hugo`}</span>
+          {avance.leyendo > 0 && (
+            <span className="inline-flex items-center gap-1.5">
+              <Loader2 size={12} className="motion-safe:animate-spin" aria-hidden />
+              {avance.leyendo} por leer
             </span>
-          </summary>
-          <ul className="mt-2 max-h-64 space-y-1.5 overflow-y-auto pr-2 pl-6 wrap-anywhere">
-            {carpeta.omitidos.map((o) => (
-              <li key={o.ruta}>
-                <span className="text-slate-800 dark:text-slate-200">{o.ruta}</span>. {o.motivo}
-              </li>
-            ))}
-          </ul>
-        </details>
+          )}
+          {avance.imagenes > 0 && <span>{avance.imagenes === 1 ? "1 imagen sin texto" : `${avance.imagenes} imágenes sin texto`}</span>}
+        </p>
       )}
+      <ArchivosPlegados
+        titulo={avance.porAtender.length === 1 ? "1 archivo requiere atención" : `${avance.porAtender.length} archivos requieren atención`}
+        archivos={avance.porAtender}
+        destacado
+      />
+      <ArchivosPlegados
+        titulo={avance.sinImportancia.length === 1 ? "1 repetido o de sistema, no se copia" : `${avance.sinImportancia.length} repetidos o de sistema, no se copian`}
+        archivos={avance.sinImportancia}
+      />
 
       {desvinculando && (
         <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-white/10 dark:bg-white/5">
@@ -287,5 +294,29 @@ export function CarpetaVinculada({
 
       {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
     </section>
+  );
+}
+
+/** Una lista de archivos con su motivo, plegada. Nada si está vacía. */
+function ArchivosPlegados({ titulo, archivos, destacado = false }: { titulo: string; archivos: readonly PorAtender[]; destacado?: boolean }) {
+  if (archivos.length === 0) return null;
+  return (
+    <details className="group pb-1 text-xs text-slate-500 dark:text-slate-400">
+      <summary className="flex w-fit cursor-pointer list-none items-center gap-x-2 pl-6 [&::-webkit-details-marker]:hidden">
+        <span className={cn(destacado && "text-amber-800 dark:text-amber-300")}>{titulo}</span>
+        <span className="font-medium text-blue-700 hover:underline dark:text-blue-300">
+          <span className="group-open:hidden">Ver</span>
+          <span className="hidden group-open:inline">Ocultar</span>
+        </span>
+      </summary>
+      <ul className="mt-2 max-h-64 space-y-1.5 overflow-y-auto pr-2 pl-6 wrap-anywhere">
+        {archivos.map((a, i) => (
+          // En Drive dos archivos pueden tener la misma ruta.
+          <li key={`${a.nombre}-${i}`}>
+            <span className="text-slate-800 dark:text-slate-200">{a.nombre}</span>. {a.motivo}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

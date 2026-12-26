@@ -11,7 +11,7 @@ import { correoCuentaServicio, ErrorDrive, listarArchivosCarpeta } from "./googl
 
 /** Cómo usa Hugo `revisarDrive`: va en las instrucciones de cada chat de proyecto. */
 export const REGLA_DRIVE =
-  "Si el equipo habla de un archivo que subió al Drive, o de uno que no encuentras en el expediente, usa revisarDrive antes de decir que no está o de pedir que lo suban: la carpeta vinculada se copia sola cada hora y el archivo puede estar en camino. " +
+  "Si el equipo habla de un archivo que subió al Drive, o de uno que no encuentras en el expediente, usa revisarDrive antes de decir que no está o de pedir que lo suban: la carpeta vinculada se copia sola cada 15 minutos en horario de trabajo, y cada hora el resto del tiempo, y el archivo puede estar en camino. " +
   "Si revisarDrive dice que se está copiando, dilo así, explica que en unos minutos lo podrás leer y no pidas subirlo a mano, porque quedaría repetido. Pide adjuntarlo con el + solo si no hay carpeta vinculada o si el archivo tampoco está en Drive.";
 
 /** Leer una carpeta con cientos de subcarpetas tarda. Pasado esto, Hugo contesta con lo guardado. */
@@ -34,7 +34,7 @@ async function conLimite<T>(promesa: Promise<T>): Promise<T> {
 /**
  * La carpeta de Drive del proyecto comparada en el momento con el expediente.
  * Si hay archivos por copiar y la carpeta está activa, pide la misma
- * sincronización del botón de la tarjeta, sin esperar la de cada hora.
+ * sincronización del botón de la tarjeta, sin esperar la programada.
  */
 export async function revisarCarpetaDrive(proyectoId: string, archivo: string | null) {
   const carpeta = await obtenerCarpetaDrive(proyectoId);
@@ -74,7 +74,7 @@ export async function revisarCarpetaDrive(proyectoId: string, archivo: string | 
       copia = "Se están copiando ahora. Cada archivo se puede leer unos minutos después, cuando se extrae su texto. En este turno todavía no los puedes leer.";
     } catch (err) {
       console.warn("revisarDrive: no se pudo pedir la sincronización:", err);
-      copia = "No se pudo adelantar la copia: entran en la revisión de cada hora.";
+      copia = "No se pudo adelantar la copia: entran en la próxima revisión programada.";
     }
   }
 

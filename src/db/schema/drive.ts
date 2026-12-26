@@ -6,7 +6,14 @@ import { estadoArchivoDrive, estadoCarpetaDrive } from "./enums";
 import { proyectos } from "./proyectos";
 
 /** Un archivo de la carpeta que no se copió al expediente, con el motivo. */
-export type ArchivoOmitidoDrive = { ruta: string; motivo: string };
+export type ArchivoOmitidoDrive = {
+  ruta: string;
+  motivo: string;
+  /** Es una copia de otro o un archivo de sistema: el equipo no tiene que hacer nada. */
+  sinImportancia?: true;
+  /** La descarga falló: las revisiones automáticas no la repiten hasta esa fecha, salvo que el archivo cambie. */
+  fallo?: { archivoId: string; version: string; reintentarDesde: string };
+};
 
 /**
  * Carpeta de Google Drive vinculada a un proyecto. Su contenido se copia al

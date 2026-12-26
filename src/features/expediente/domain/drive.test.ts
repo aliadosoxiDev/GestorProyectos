@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { conversionDrive, idCarpetaDeEnlace, planSincronizacion, tandaDeCopia, esDesaparicionMasiva, type ArchivoCopiado, type ArchivoEnDrive } from "./drive";
+import type { ArchivoOmitidoDrive } from "@/db/schema";
+import {
+  convieneRevisar,
+  conversionDrive,
+  descargaFallida,
+  esDesaparicionMasiva,
+  idCarpetaDeEnlace,
+  planSincronizacion,
+  tandaDeCopia,
+  type ArchivoCopiado,
+  type ArchivoEnDrive,
+} from "./drive";
 
 const ID = "1AbCdEfGhIjKlMnOpQrStUvWxYz";
 
@@ -30,7 +41,7 @@ describe("conversionDrive", () => {
     expect(conversionDrive({ ruta: "mga.pdf", mimeType: "application/pdf", tamano: 10 })).toEqual({ nombre: "mga.pdf", mimeType: "application/pdf", exportarComo: null });
     expect(conversionDrive({ ruta: "video.mp4", mimeType: "video/mp4", tamano: 10 })).toEqual({ omitir: "Tipo de archivo no admitido" });
     expect(conversionDrive({ ruta: "plano.pdf", mimeType: "application/pdf", tamano: 60 * 1024 * 1024 })).toEqual({ omitir: "Pesa más de 50 MB" });
-    expect(conversionDrive({ ruta: "Anexos/LEER.txt", mimeType: "text/plain", tamano: 10 })).toEqual({ omitir: "Archivo de sistema o instructivo" });
+    expect(conversionDrive({ ruta: "Anexos/LEER.txt", mimeType: "text/plain", tamano: 10 })).toEqual({ omitir: "Archivo de sistema o instructivo", sinImportancia: true });
     expect(conversionDrive({ ruta: "Formulario", mimeType: "application/vnd.google-apps.form", tamano: null })).toEqual({
       omitir: "Tipo de Google que no se puede exportar",
     });
@@ -110,8 +121,8 @@ describe("planSincronizacion", () => {
     );
     expect(plan.nuevos.map((a) => a.id)).toEqual(["n1", "g1", "g2", "de-quitado"]);
     expect(plan.omitidos).toEqual([
-      { ruta: "B/matriz.xlsb", motivo: "Idéntico a A/matriz.xlsb" },
-      { ruta: "D/anexo.pdf", motivo: "Idéntico a C/anexo.pdf" },
+      { ruta: "B/matriz.xlsb", motivo: "Idéntico a A/matriz.xlsb", sinImportancia: true },
+      { ruta: "D/anexo.pdf", motivo: "Idéntico a C/anexo.pdf", sinImportancia: true },
     ]);
   });
 
@@ -138,17 +149,36 @@ describe("planSincronizacion", () => {
     expect(quitado.nuevos.map((a) => a.id)).toEqual(["n"]);
   });
 
+  const AHORA = new Date("2026-12-25T15:00:00Z");
+
   it("las corridas encadenadas avanzan aunque fallen todas las descargas", () => {
     const plan = planSincronizacion(["a", "b", "c", "d", "e"].map((id) => archivo(id)), []);
-    const saltar: string[] = [];
+    let anotados: ArchivoOmitidoDrive[] = [];
     let corridas = 0;
     for (let pendientes = 1; pendientes > 0 && corridas < 10; corridas++) {
-      const t = tandaDeCopia(plan, saltar, 2);
-      saltar.push(...t.tanda.map((a) => a.id));
+      const t = tandaDeCopia(plan, anotados, 2, AHORA);
+      anotados = [...t.apartados, ...t.tanda.map((a) => descargaFallida(a, "falló", AHORA))];
       pendientes = t.pendientes;
     }
     expect(corridas).toBe(3);
-    expect(tandaDeCopia(plan, saltar, 2)).toMatchObject({ tanda: [], pendientes: 0, saltados: { length: 5 } });
+    expect(tandaDeCopia(plan, anotados, 2, AHORA)).toMatchObject({ tanda: [], pendientes: 0, apartados: { length: 5 } });
+  });
+
+  it("una descarga fallida se repite si el archivo cambia o pasa el plazo", () => {
+    const anotados = [descargaFallida(archivo("a"), "falló", AHORA)];
+    const ids = (version: string, ahora: Date) => tandaDeCopia(planSincronizacion([archivo("a", { version })], []), anotados, 9, ahora).tanda.map((a) => a.id);
+    expect(ids("1", AHORA)).toEqual([]);
+    expect(ids("2", AHORA)).toEqual(["a"]);
+    expect(ids("1", new Date("2026-12-25T21:00:00Z"))).toEqual(["a"]);
+  });
+
+  it("al abrir el proyecto revisa la carpeta solo si la última revisión no es reciente", () => {
+    const carpeta = { estado: "activa", ultimaSincronizacion: AHORA, ultimoError: null, updatedAt: new Date("2026-12-25T14:50:00Z") };
+    expect(convieneRevisar(carpeta, AHORA)).toBe(true);
+    expect(convieneRevisar({ ...carpeta, estado: "sin_acceso" }, AHORA)).toBe(true);
+    expect(convieneRevisar({ ...carpeta, updatedAt: new Date("2026-12-25T14:59:00Z") }, AHORA)).toBe(false);
+    expect(convieneRevisar({ ...carpeta, estado: "pausada" }, AHORA)).toBe(false);
+    expect(convieneRevisar({ ...carpeta, ultimaSincronizacion: null }, AHORA)).toBe(false);
   });
 
   it("distingue una desaparición masiva de borrar unos cuantos archivos", () => {
