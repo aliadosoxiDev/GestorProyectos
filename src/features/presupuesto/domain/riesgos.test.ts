@@ -61,7 +61,7 @@ describe("resultadoContingente", () => {
 });
 
 describe("sustentarContingente", () => {
-  const datosAlertas = (presupuesto: Presupuesto) => ({ presupuesto, cronograma: cronogramaCompleto, opcion: "fiducia" as const, fase: "prefactibilidad" as const, costoEstimado: null });
+  const datosAlertas = (presupuesto: Presupuesto) => ({ presupuesto, cronograma: cronogramaCompleto, opcion: "fiducia" as const, fase: "prefactibilidad" as const, tipologia: null, costoEstimado: null });
   const codigos = (p: Presupuesto) => alertasPresupuesto(datosAlertas(p)).map((a) => a.codigo);
 
   it("el contingente en pesos es la suma de la matriz", () => {

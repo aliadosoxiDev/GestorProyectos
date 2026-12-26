@@ -10,6 +10,11 @@ import type { DocumentoWeb } from "./lectura-web";
  * del contratista.
  */
 
+/** Cuándo sirven estas cifras: va en la herramienta y en las instrucciones de los chats. */
+export const REGLA_HONORARIOS =
+  "Los honorarios de las gobernaciones solo sirven como precio de referencia en proyectos de mobiliario escolar en educación (tipología Mobiliario escolar y menaje). " +
+  "En cualquier otro proyecto, también en dotación tecnológica, la gerencia y la interventoría se sustentan con cotizaciones: dilo, ofrece redactar la solicitud de cotización y, si de todos modos te piden la cifra, preséntala solo como orientación que no sustenta el presupuesto.";
+
 const CONJUNTO = "jbjy-vk9h";
 export const PAGINA_SECOP_II = "https://www.datos.gov.co/Estad-sticas-Nacionales/SECOP-II-Contratos-Electr-nicos/jbjy-vk9h";
 

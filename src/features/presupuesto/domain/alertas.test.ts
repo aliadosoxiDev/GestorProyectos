@@ -62,6 +62,7 @@ const datos = (cambios: Partial<DatosAlertas> = {}): DatosAlertas => ({
   cronograma,
   opcion: "fiducia",
   fase: "factibilidad",
+  tipologia: null,
   costoEstimado: "Entre $100 y $150 millones",
   ...cambios,
 });
@@ -181,4 +182,13 @@ it("avisa de ceros y precios distintos sin mezclar unidades o tratamientos de IV
   const distintas = salida.filter((a) => a.codigo === "precio_distinto");
   expect(distintas).toHaveLength(1);
   expect(distintas[0].mensaje).toContain("900.000");
+});
+
+it("pide cotizar los honorarios que buscó Hugo, salvo en mobiliario escolar", () => {
+  const gerencia = equipo();
+  gerencia.integrantes[0].fuente = { origen: "calculado", referencia: "https://www.datos.gov.co", fecha: null };
+  const conHonorarios = { ...presupuesto, gerencia };
+  expect(codigos(datos({ presupuesto: conHonorarios, tipologia: "educacion_computo_tic" }))).toContain("honorarios_sin_cotizacion");
+  expect(codigos(datos({ presupuesto: conHonorarios, tipologia: null }))).toContain("honorarios_sin_cotizacion");
+  expect(codigos(datos({ presupuesto: conHonorarios, tipologia: "educacion_mobiliario_menaje" }))).toEqual([]);
 });

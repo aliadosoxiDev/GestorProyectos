@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Presupuesto } from "@/db/schema";
 import {
   aplicarPrecios,
+  observacionCargosPorCotizar,
   preciosPendientes,
   presupuestoDePropuesta,
   reutilizarPreciosCalculados,
@@ -158,6 +159,19 @@ describe("precios", () => {
       fuentePrecio: { origen: "calculado", referencia: consultada, fecha: FECHA },
     });
     expect(presupuesto.gerencia?.integrantes[0].valorMensual).toBeNull();
+  });
+
+  it("al volver a armar deja sin valor los honorarios buscados si el proyecto los tiene que cotizar", () => {
+    const anterior = aplicarPrecios(base(), [{ id: "nuevo-3", valor: 8_000_000, incluyeIva: false, url: "https://a.example", fecha: null }], {
+      fecha: FECHA,
+      verificada: () => true,
+    }).presupuesto;
+    const honorario = (conHonorarios: boolean) =>
+      reutilizarPreciosCalculados(anterior, base(), undefined, conHonorarios).gerencia?.integrantes[0].valorMensual;
+    expect(honorario(true)).toBe(8_000_000);
+    expect(honorario(false)).toBeNull();
+    expect(observacionCargosPorCotizar([])).toEqual([]);
+    expect(observacionCargosPorCotizar(preciosPendientes(base()).filter((p) => p.tipo === "integrante"))[0]).toContain("Falta cotizar gerencia: un cargo quedó");
   });
 
   it("al volver a armar recupera el precio que Hugo ya había buscado, salvo que ahora lo traiga el expediente", () => {

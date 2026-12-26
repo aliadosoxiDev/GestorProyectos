@@ -58,7 +58,7 @@ describe("cifras estimadas", () => {
 
   it("se cuentan, dejan una alerta alta y bloquean seguir", () => {
     expect(cifrasEstimadas(conEstimado)).toEqual(["Precio de Estudio de suelos"]);
-    const alerta = alertasPresupuesto({ presupuesto: conEstimado, cronograma: null, opcion: "fiducia", fase: "prefactibilidad", costoEstimado: null }).find(
+    const alerta = alertasPresupuesto({ presupuesto: conEstimado, cronograma: null, opcion: "fiducia", fase: "prefactibilidad", tipologia: null, costoEstimado: null }).find(
       (a) => a.codigo === "cifras_estimadas",
     );
     expect(alerta?.severidad).toBe("alta");

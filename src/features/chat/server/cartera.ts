@@ -11,6 +11,7 @@ import { catalogoDe } from "@/features/catalogos/clasificacion";
 import { estadoConEtapa } from "@/features/proyectos/domain/estados";
 import { textoOrigen } from "@/features/catalogos/origenes";
 import { NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
+import { nombreTipologia } from "@/features/catalogos/tipologias";
 import { FASES_PROYECTO } from "@/features/catalogos/fases";
 import { MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
 import { OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
@@ -19,6 +20,7 @@ import { MAX_PROYECTOS_CARTERA, type ProyectoCartera } from "../data/obtener-car
 import { buscarProyectosPorReferencia } from "../data/buscar-proyectos-por-referencia";
 import { obtenerDetalleCartera } from "../data/obtener-detalle-cartera";
 import { herramientasReferencia, REGLAS_FUERA_DE_LA_BIBLIOTECA } from "@/features/referencia/server/herramientas-referencia";
+import { REGLA_HONORARIOS } from "@/lib/ai/herramientas/honorarios";
 import { herramientasPreciosReferencia } from "@/lib/ai/herramientas/busqueda-local";
 
 /**
@@ -49,7 +51,7 @@ Biblioteca de referencia:
 - Cita la norma con su documento y página, por ejemplo (Anexo 1, línea de educación pública, pág. 52).
 
 Precios y honorarios de referencia:
-- Cuando te pregunten por honorarios de cargos o perfiles (gerencia, interventoría, contratistas de una gobernación como Risaralda), usa consultar_honorarios con el municipio o departamento antes de responder. Presenta las cifras como estimaciones mensuales a partir de contratos de SECOP II de los últimos doce meses. No las atribuyas a una tabla oficial.
+- Cuando te pregunten por honorarios de cargos o perfiles (gerencia, interventoría, contratistas de una gobernación como Risaralda), usa consultar_honorarios con el municipio o departamento antes de responder. Presenta las cifras como estimaciones mensuales a partir de contratos de SECOP II de los últimos doce meses. No las atribuyas a una tabla oficial. ${REGLA_HONORARIOS}
 - Cuando te pregunten por precios de dotación escolar (mobiliario, aulas, laboratorios, bibliotecas, comedores, cocina, enfermería), consulta consultar_acuerdo_marco con el municipio (Acuerdo Marco Dotaciones Escolares III de Colombia Compra Eficiente).
 - Cuando te pregunten por precios unitarios de obra (APU de gobernaciones como Risaralda), consulta consultar_precios_unitarios con el municipio o departamento.
 - Cita la URL y la vigencia o fecha del resultado. Si faltan datos de precios u honorarios, explica el alcance de la consulta sin atribuirlo a la biblioteca. Las reglas siguientes solo aplican a consultas bibliográficas.
@@ -102,7 +104,7 @@ function lineaDeProyecto(p: ProyectoCartera, hoy: Date): string {
   return [
     `- ${p.nombre}${p.bpin ? ` (BPIN ${p.bpin})` : " (sin BPIN, nombre tentativo)"}`,
     `  ${beneficiaria(p)}. Contribuyente: ${p.contribuyente ?? "aún no definido"}.${textoOrigen(p.origen, p.formuladoPor) ? ` Origen: ${textoOrigen(p.origen, p.formuladoPor)}.` : ""}`,
-    `  Estado: ${estadoConEtapa(p.estado)}. ${p.modalidad && p.opcion && p.fase ? `Modalidad: ${MODALIDADES_PROYECTO[p.modalidad].nombre}, ${OPCIONES_VINCULACION[p.opcion].nombre}, ${FASES_PROYECTO[p.fase].nombre.toLowerCase()}.` : "Clasificación normativa aún sin definir."}${p.lineaInversion ? ` Línea de inversión: ${NOMBRES_LINEA_INVERSION[p.lineaInversion]}.` : ""}`,
+    `  Estado: ${estadoConEtapa(p.estado)}. ${p.modalidad && p.opcion && p.fase ? `Modalidad: ${MODALIDADES_PROYECTO[p.modalidad].nombre}, ${OPCIONES_VINCULACION[p.opcion].nombre}, ${FASES_PROYECTO[p.fase].nombre.toLowerCase()}.` : "Clasificación normativa aún sin definir."}${p.lineaInversion ? ` Línea de inversión: ${NOMBRES_LINEA_INVERSION[p.lineaInversion]}.` : ""}${nombreTipologia(p.tipologia) ? ` Tipología: ${nombreTipologia(p.tipologia)}.` : ""}`,
     `  Creado ${fecha(p.createdAt)}, última actualización ${fecha(p.updatedAt)}.${radicacion(p, hoy)}`,
     `  ${documentos}`,
     `  ${resultadoEvaluacion(p)}`,

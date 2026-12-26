@@ -4,6 +4,18 @@ El presupuestador y los agentes con búsqueda consultan con `consultar_honorario
 gobernaciones a sus contratistas de prestación de servicios. Sirve de referencia para el valor mensual
 de los cargos de los equipos de gerencia e interventoría.
 
+## Cuándo sirven
+
+Solo son precio de referencia en proyectos de mobiliario educativo, la tipología *Mobiliario escolar y
+menaje*. Lo definió el equipo en diciembre de 2026. En los demás, o si la ficha no tiene tipología:
+
+- Al armar el presupuesto, los cargos de gerencia e interventoría que no traen valor en el expediente
+  quedan vacíos y una observación pide cotizarlos. Tampoco se recuperan los que Hugo buscó antes.
+- Un presupuesto ya armado con esos honorarios lleva la alerta `honorarios_sin_cotizacion`.
+- En los chats, Hugo da la cifra solo como orientación (`REGLA_HONORARIOS`).
+
+La condición está en `admiteHonorariosDeReferencia` (`src/features/catalogos/tipologias.ts`).
+
 ## Por qué de SECOP II
 
 Las gobernaciones no publican su tabla de honorarios, pero sus contratos la dejan ver. En Risaralda,

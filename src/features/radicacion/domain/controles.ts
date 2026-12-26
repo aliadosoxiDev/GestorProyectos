@@ -93,6 +93,7 @@ export type InsumosRadicacion = {
     opcion: OpcionVinculacion | null;
     fase: FaseProyecto | null;
     lineaInversion: LineaInversion | null;
+    tipologia: string | null;
     departamento: string | null;
     municipios: string[];
     otrosTerritorios?: TerritorioProyecto[];
@@ -265,6 +266,7 @@ function controlPresupuesto({ presupuesto: fila, proyecto, costoEstimado }: Insu
     cronograma: fila.cronograma,
     opcion: proyecto.opcion,
     fase: proyecto.fase,
+    tipologia: proyecto.tipologia,
     costoEstimado,
   }).filter((a) => a.severidad === "alta");
   if (altas.length > 0) {

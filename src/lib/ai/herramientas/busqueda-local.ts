@@ -11,7 +11,7 @@ import { recuperar } from "../recuperacion";
 import { buscarUnspsc } from "./unspsc";
 import { consultarAcuerdoMarco } from "./acuerdos-marco";
 import { consultarPreciosUnitarios, departamentosConPreciosUnitarios } from "./precios-unitarios";
-import { consultarHonorarios } from "./honorarios";
+import { consultarHonorarios, REGLA_HONORARIOS } from "./honorarios";
 import { datosAbiertos } from "./datos-abiertos";
 import { crearFragmento, seleccionar, type DocumentoWeb, type Fragmento } from "./lectura-web";
 import { htmlATexto } from "@/lib/documentos/texto-office";
@@ -476,7 +476,8 @@ export function herramientasBusqueda({ maxBusquedas, registro }: { maxBusquedas:
         "percentiles y valores frecuentes. Aclara que son estimaciones, no tarifas oficiales. Con cargo incluye los contratos cuyo objeto lo menciona " +
         "y los más recientes con su enlace a SECOP. Escribe el cargo como lo pondría un contrato, por ejemplo ingeniero civil, abogado o contador. " +
         "Si no hay coincidencias válidas, dilo, muestra los niveles disponibles como referencia general y sugiere comparar con gobernaciones cercanas. " +
-        "Identifica siempre la gobernación de cada cifra. Cita la URL, el periodo y el identificador E- del resultado.",
+        "Identifica siempre la gobernación de cada cifra. Cita la URL, el periodo y el identificador E- del resultado. " +
+        REGLA_HONORARIOS,
       inputSchema: z.object({
         cargo: z.string().trim().min(3).max(80).optional().describe("Profesión u oficio, por ejemplo ingeniero civil, arquitecto o trabajador social"),
         municipio: z.string().trim().min(2).max(80).optional().describe("Municipio del proyecto"),

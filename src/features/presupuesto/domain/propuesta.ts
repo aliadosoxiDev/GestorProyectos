@@ -307,19 +307,21 @@ const calculadoConValor = (f: FuenteCifra | null, valor: number | null) => f?.or
  * Al volver a armar, un precio que Hugo ya había buscado no se busca otra
  * vez: si el elemento sigue sin precio del expediente, recupera el anterior
  * con su página y su fecha. Lo que ahora sí trae el expediente lo reemplaza.
- * `vencido` marca los que hay que volver a buscar.
+ * `vencido` marca los que hay que volver a buscar. Con `conHonorarios` en
+ * false no recupera los de gerencia e interventoría: esos van con cotización.
  */
 export function reutilizarPreciosCalculados(
   anterior: Presupuesto | null,
   nuevo: Presupuesto,
   vencido: (p: PartidaPresupuesto) => boolean = () => false,
+  conHonorarios = true,
 ): Presupuesto {
   if (!anterior) return nuevo;
   const partidas = new Map(
     anterior.componentes.flatMap((c) => c.partidas.filter((p) => calculadoConValor(p.fuentePrecio, p.valorUnitario) && !vencido(p)).map((p) => [p.id, p])),
   );
   const integrantes = (equipo: EquipoCosteado | null) =>
-    new Map((equipo?.integrantes ?? []).filter((i) => calculadoConValor(i.fuente, i.valorMensual)).map((i) => [i.id, i]));
+    new Map((conHonorarios ? (equipo?.integrantes ?? []) : []).filter((i) => calculadoConValor(i.fuente, i.valorMensual)).map((i) => [i.id, i]));
 
   const recuperarEquipo = (equipo: EquipoCosteado | null, previos: Map<string, IntegranteEquipo>) =>
     equipo && {
@@ -373,6 +375,17 @@ export function preciosPendientes(presupuesto: Presupuesto): PrecioPendiente[] {
     }
   }
   return pendientes;
+}
+
+/** Lo que lee el equipo cuando los cargos quedan sin valor porque se sustentan con cotizaciones. */
+export function observacionCargosPorCotizar(cargos: PrecioPendiente[]): string[] {
+  if (cargos.length === 0) return [];
+  const grupos = [...new Set(cargos.map((c) => c.grupo.toLowerCase()))].join(" e ");
+  return [
+    `Falta cotizar ${grupos}: ${cargos.length === 1 ? "un cargo quedó" : `${cargos.length} cargos quedaron`} sin valor mensual. ` +
+      "Los honorarios de las gobernaciones solo sirven como precio de referencia en proyectos de mobiliario escolar. " +
+      "Pide al menos tres cotizaciones. La solicitud se redacta en la carpeta Certificados. Si el proyecto es de mobiliario escolar, revisa la tipología en su ficha.",
+  ];
 }
 
 /**

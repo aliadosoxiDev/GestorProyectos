@@ -82,7 +82,7 @@ export function seccionPresupuesto({ proyecto, presupuesto }: Pick<EntradaEvalua
   if (!presupuesto) {
     return "=== PRESUPUESTO Y CRONOGRAMA DE ESTRUCTURACIÓN ===\nNo se han armado. Evalúa el presupuesto y el cronograma solo con el expediente.";
   }
-  return `=== PRESUPUESTO Y CRONOGRAMA DE ESTRUCTURACIÓN ===\n${textoPresupuesto({ ...presupuesto, opcion: proyecto.opcion, fase: proyecto.fase })}`;
+  return `=== PRESUPUESTO Y CRONOGRAMA DE ESTRUCTURACIÓN ===\n${textoPresupuesto({ ...presupuesto, opcion: proyecto.opcion, fase: proyecto.fase, tipologia: proyecto.tipologia })}`;
 }
 
 /**

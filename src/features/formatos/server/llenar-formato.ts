@@ -88,7 +88,7 @@ export async function llenarFormato({
     // La carta lleva el valor y el plazo del presupuesto de Estructuración, no los que estimó la idea.
     const fila = formato.entregable === "carta" ? await obtenerPresupuesto(proyecto.id) : null;
     const presupuesto = fila?.presupuesto
-      ? textoPresupuesto({ presupuesto: fila.presupuesto, cronograma: fila.cronograma, opcion: proyecto.opcion, fase: proyecto.fase })
+      ? textoPresupuesto({ presupuesto: fila.presupuesto, cronograma: fila.cronograma, opcion: proyecto.opcion, fase: proyecto.fase, tipologia: proyecto.tipologia })
       : null;
     consumo = await llenarConIdea({ abortSignal, proyecto, perfil, investigacion, presupuesto, formato, contenido: textoParrafos(await parrafosDocx(bytes)) });
     if (consumo.resultado.archivo !== "docx") throw new Error("El llenador devolvió celdas para un Word");

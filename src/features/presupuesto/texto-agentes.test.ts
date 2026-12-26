@@ -4,7 +4,7 @@ import { calcularPresupuesto } from "./domain/calculo";
 import { pesos } from "./domain/pesos";
 import { duracionDelCronograma, origenCifra, textoPresupuesto } from "./texto-agentes";
 
-const datos = { presupuesto: presupuestoCompleto, cronograma: cronogramaCompleto, opcion: "fiducia", fase: "factibilidad" } as const;
+const datos = { presupuesto: presupuestoCompleto, cronograma: cronogramaCompleto, opcion: "fiducia", fase: "factibilidad", tipologia: null } as const;
 
 describe("textoPresupuesto", () => {
   it("da las cifras del cálculo, en números y en letras, y la duración del cronograma", () => {

@@ -55,7 +55,7 @@ export async function contextoProyecto(insumos: InsumosCertificados) {
     textoFicha(proyecto),
     idea ? `=== IDEA APROBADA ===\n${JSON.stringify(perfilSinCitas(idea), null, 2)}` : "No hay una idea aprobada: trabaja con la ficha y el expediente.",
     presupuesto?.presupuesto
-      ? `=== PRESUPUESTO ARMADO ===\n${textoPresupuesto({ presupuesto: presupuesto.presupuesto, cronograma: presupuesto.cronograma, opcion: proyecto.opcion, fase: proyecto.fase })}`
+      ? `=== PRESUPUESTO ARMADO ===\n${textoPresupuesto({ presupuesto: presupuesto.presupuesto, cronograma: presupuesto.cronograma, opcion: proyecto.opcion, fase: proyecto.fase, tipologia: proyecto.tipologia })}`
       : "El proyecto todavía no tiene presupuesto armado en la app.",
     memoria.instrucciones ? `=== INSTRUCCIONES DEL EQUIPO PARA EL PROYECTO ===\n${memoria.instrucciones}` : "",
     plan?.indicaciones ? `=== INDICACIONES DEL EQUIPO PARA ESTOS DOCUMENTOS ===\n${plan.indicaciones}` : "",

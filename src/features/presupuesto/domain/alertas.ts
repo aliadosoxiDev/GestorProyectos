@@ -1,4 +1,5 @@
 import type { Cronograma, FaseProyecto, OpcionVinculacion, Presupuesto, SeveridadObservacion } from "@/db/schema";
+import { admiteHonorariosDeReferencia } from "@/features/catalogos/tipologias";
 import { calcularPresupuesto, equipoIncompleto, TOPE_CONTINGENTE, type PresupuestoCalculado } from "./calculo";
 import { cifrasEstimadas } from "./estimados";
 import { finDe, mesesDe, resumenCronograma, SEMANAS_EN_PLANTILLA } from "./cronograma";
@@ -30,6 +31,7 @@ export type CodigoAlerta =
   | "falta_gerencia"
   | "falta_interventoria"
   | "equipo_incompleto"
+  | "honorarios_sin_cotizacion"
   | "falta_fiducia"
   | "fiducia_sin_interventoria"
   | "fuera_de_rango"
@@ -56,6 +58,8 @@ export type DatosAlertas = {
   cronograma: Cronograma | null;
   opcion: OpcionVinculacion | null;
   fase: FaseProyecto | null;
+  /** La del Anexo 1: decide si los honorarios de las gobernaciones sirven de referencia. */
+  tipologia: string | null;
   /** `costoEstimado.rango` de la idea aprobada. */
   costoEstimado: string | null;
 };
@@ -187,7 +191,7 @@ function alertasPartidas({ presupuesto, fase }: DatosAlertas): AlertaPresupuesto
 }
 
 /** Componentes mínimos de los Anexos 13 (Fiducia) y 23 (Convenio). */
-function alertasEstructura({ presupuesto, opcion }: DatosAlertas, calculado: PresupuestoCalculado): AlertaPresupuesto[] {
+function alertasEstructura({ presupuesto, opcion, tipologia }: DatosAlertas, calculado: PresupuestoCalculado): AlertaPresupuesto[] {
   const alertas: AlertaPresupuesto[] = [];
 
   if (presupuesto.porcentajeContingente > TOPE_CONTINGENTE) {
@@ -222,6 +226,13 @@ function alertasEstructura({ presupuesto, opcion }: DatosAlertas, calculado: Pre
         codigo: "equipo_incompleto",
         severidad: "alta",
         mensaje: `${nombre} debe costearse con su equipo de trabajo: personas, valor mensual, meses y factor multiplicador.`,
+      });
+    }
+    if (!admiteHonorariosDeReferencia(tipologia) && equipo.integrantes.some((i) => i.valorMensual !== null && i.fuente?.origen === "calculado")) {
+      alertas.push({
+        codigo: "honorarios_sin_cotizacion",
+        severidad: "media",
+        mensaje: `${nombre} tiene honorarios de referencia que buscó Hugo. Solo sirven en proyectos de mobiliario escolar: aquí se necesitan cotizaciones.`,
       });
     }
   }

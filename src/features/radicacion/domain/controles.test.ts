@@ -54,7 +54,7 @@ const incumplido = (texto: string, extra: Partial<RequisitoIncumplido> = {}): Re
 };
 
 const enOrden: InsumosRadicacion = {
-  proyecto: { modalidad: "oxi_tradicional", opcion: "convenio", fase: "factibilidad", lineaInversion: "educacion", departamento: "Risaralda", municipios: ["Mistrató"] },
+  proyecto: { modalidad: "oxi_tradicional", opcion: "convenio", fase: "factibilidad", lineaInversion: "educacion", tipologia: null, departamento: "Risaralda", municipios: ["Mistrató"] },
   formulacion: { estado: "aprobada", edicionesDocumento: 2, pdfDeEdicion: 2, validacion: { edicion: 2, pasa: true } },
   evaluacion: { estado: "aprobada", obligatoriosIncumplidos: [] },
   presupuesto: {

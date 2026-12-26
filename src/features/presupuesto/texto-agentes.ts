@@ -17,6 +17,7 @@ export type DatosPresupuestoAgentes = {
   cronograma: Cronograma | null;
   opcion: OpcionVinculacion | null;
   fase: FaseProyecto | null;
+  tipologia: string | null;
   /** `costoEstimado.rango` de la idea aprobada, para la alerta de rango. */
   costoEstimado?: string | null;
 };
@@ -142,6 +143,7 @@ export function textoPresupuesto(datos: DatosPresupuestoAgentes): string {
     cronograma,
     opcion: datos.opcion,
     fase: datos.fase,
+    tipologia: datos.tipologia,
     costoEstimado: datos.costoEstimado ?? null,
   });
   lineas.push(

@@ -61,7 +61,7 @@ export function textoPresupuestoFormulacion({ proyecto, idea, presupuesto }: Pic
     "=== PRESUPUESTO Y CRONOGRAMA DE ESTRUCTURACIÓN ===",
     "Los armó Aliados Oxi y son los que se radican: el total, el valor de cada componente, la estructura de costos y la duración del documento son estos, en todos los capítulos. Los componentes son los productos del proyecto: usa sus nombres en la alternativa, la cadena de valor y los resultados.",
     "Las tablas de los capítulos presupuesto y cronograma las pone el código con estos datos, después del texto que escribas en el capítulo: no escribas tablas en esos dos capítulos y no repitas en prosa cada fila. La duración del proyecto también la fija el cronograma.",
-    textoPresupuesto({ ...presupuesto, opcion: proyecto.opcion, fase: proyecto.fase, costoEstimado: idea?.costoEstimado?.rango ?? null }),
+    textoPresupuesto({ ...presupuesto, opcion: proyecto.opcion, fase: proyecto.fase, tipologia: proyecto.tipologia, costoEstimado: idea?.costoEstimado?.rango ?? null }),
   ].join("\n");
 }
 

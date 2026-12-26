@@ -20,6 +20,7 @@ describe("obtenerInsumosRadicacion contra Postgres", () => {
         opcion: "convenio",
         fase: "prefactibilidad",
         lineaInversion: null,
+        tipologia: null,
         departamento: null,
         municipios: [],
         otrosTerritorios: [],

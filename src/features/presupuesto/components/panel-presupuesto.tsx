@@ -19,7 +19,7 @@ import { MatrizRiesgos } from "./matriz-riesgos";
 import { LeyendaOrigen, OrigenCifra } from "./origen-cifra";
 import { cifrasEstimadas, motivoPorEstimados } from "../domain/estimados";
 
-type Proyecto = { id: string; opcion: OpcionVinculacion | null; fase: FaseProyecto | null };
+type Proyecto = { id: string; opcion: OpcionVinculacion | null; fase: FaseProyecto | null; tipologia: string | null };
 
 const SEVERIDAD = {
   alta: "bg-rose-500",
@@ -396,7 +396,7 @@ export function PanelPresupuesto({ proyecto, vista }: { proyecto: Proyecto; vist
   const cronograma = fila?.cronograma ?? { actividades: [] };
   const calculado = calcularPresupuesto(presupuesto);
   const alertas = proyecto.opcion && proyecto.fase
-    ? alertasPresupuesto({ presupuesto, cronograma, opcion: proyecto.opcion, fase: proyecto.fase, costoEstimado })
+    ? alertasPresupuesto({ presupuesto, cronograma, opcion: proyecto.opcion, fase: proyecto.fase, tipologia: proyecto.tipologia, costoEstimado })
     : [];
   const transversales = calculado.subtotalTransversales;
   const meses = resumenCronograma(cronograma).proyecto?.meses ?? null;

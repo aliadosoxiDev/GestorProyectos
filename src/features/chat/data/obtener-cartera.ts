@@ -34,6 +34,7 @@ export async function obtenerCartera() {
       opcion: true,
       fase: true,
       lineaInversion: true,
+      tipologia: true,
       bpin: true,
       radicadoEn: true,
       createdAt: true,

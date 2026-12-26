@@ -18,7 +18,7 @@ type Vista = {
  */
 export function estadoPasoPresupuesto(
   { fila, costoEstimado }: Vista,
-  proyecto: { opcion: OpcionVinculacion | null; fase: FaseProyecto | null },
+  proyecto: { opcion: OpcionVinculacion | null; fase: FaseProyecto | null; tipologia: string | null },
 ): EstadoPasoPresupuesto {
   if (fila?.estado === "armando") return { estado: "actual", detalle: "Hugo lo está armando" };
   if (fila?.estado === "fallido") return { estado: "alerta", detalle: "No terminó, vuelve a armarlo" };
@@ -27,7 +27,7 @@ export function estadoPasoPresupuesto(
   const total = calcularPresupuesto(fila.presupuesto).total;
   const alertas =
     proyecto.opcion && proyecto.fase
-      ? alertasPresupuesto({ presupuesto: fila.presupuesto, cronograma: fila.cronograma, opcion: proyecto.opcion, fase: proyecto.fase, costoEstimado })
+      ? alertasPresupuesto({ presupuesto: fila.presupuesto, cronograma: fila.cronograma, opcion: proyecto.opcion, fase: proyecto.fase, tipologia: proyecto.tipologia, costoEstimado })
       : [];
   const altas = alertas.filter((a) => a.severidad === "alta").length;
   if (altas > 0) return { estado: "alerta", detalle: altas === 1 ? "1 pendiente" : `${altas} pendientes` };

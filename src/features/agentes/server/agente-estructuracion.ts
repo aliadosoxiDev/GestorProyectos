@@ -121,6 +121,7 @@ function textoPresupuestoFase({ proyecto, presupuesto, idea }: ContextoFase): st
       cronograma: fila.cronograma,
       opcion: proyecto.opcion,
       fase: proyecto.fase,
+      tipologia: proyecto.tipologia,
       costoEstimado: idea?.costoEstimado?.rango ?? null,
     }),
   ]

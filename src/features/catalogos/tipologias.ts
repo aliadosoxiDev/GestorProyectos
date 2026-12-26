@@ -92,3 +92,12 @@ export function tipologiaPorNombre(nombre: string): Tipologia | undefined {
 export function nombreTipologia(tipologia: string | null | undefined): string | null {
   return tipologia && tipologia in TIPOLOGIAS ? TIPOLOGIAS[tipologia as Tipologia].nombre : null;
 }
+
+/**
+ * Los honorarios de las gobernaciones solo valen como precio de referencia en
+ * mobiliario educativo. En los demás proyectos, y mientras no se sepa la
+ * tipología, la gerencia y la interventoría se sustentan con cotizaciones.
+ */
+export function admiteHonorariosDeReferencia(tipologia: string | null | undefined): boolean {
+  return tipologia === ("educacion_mobiliario_menaje" satisfies Tipologia);
+}

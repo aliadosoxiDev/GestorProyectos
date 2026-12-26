@@ -277,7 +277,7 @@ function pedidoRiesgos(presupuesto: Presupuesto, cronograma: Cronograma, proyect
   const eventos = EVENTOS_CONTINGENTE.map((e) => `- ${e.id} (familia ${e.familia}, ${FAMILIAS_CONTINGENTE[e.familia].nombre}): ${e.nombre}.`);
   const cifras = bases.map((b, i) => `- ${codigoDeBase(i)}: ${b.etiqueta}, ${b.valor === null ? "sin valor todavía" : `${pesos(b.valor)}${b.medida === "mes" ? " por mes" : ""}`}${b.soloEn ? `. Solo para la familia ${b.soloEn}` : ""}`);
   return `=== PRESUPUESTO Y CRONOGRAMA YA ARMADOS ===
-${textoPresupuesto({ presupuesto: { ...presupuesto, riesgos: undefined }, cronograma, opcion: proyecto.opcion, fase: proyecto.fase })}
+${textoPresupuesto({ presupuesto: { ...presupuesto, riesgos: undefined }, cronograma, opcion: proyecto.opcion, fase: proyecto.fase, tipologia: proyecto.tipologia })}
 
 === MATRIZ DE RIESGOS DEL RUBRO CONTINGENTE (ANEXO 7 DE OXI-R) ===
 Eventos, los fija el anexo:

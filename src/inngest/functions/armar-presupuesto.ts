@@ -15,6 +15,7 @@ import { obtenerPresupuesto } from "@/features/presupuesto/data/obtener-presupue
 import {
   aplicarPrecios,
   citaDelExpediente,
+  observacionCargosPorCotizar,
   preciosPendientes,
   presupuestoDePropuesta,
   reutilizarPreciosCalculados,
@@ -27,6 +28,7 @@ import { proponerCronograma, proponerPresupuesto, proponerRiesgos } from "@/feat
 import { buscarPrecios, PRECIOS_POR_LOTE } from "@/features/presupuesto/server/buscar-precios";
 import { cotizarAcuerdoMarco } from "@/features/presupuesto/server/cotizar-acuerdo-marco";
 import { obtenerModeloMga } from "@/features/mga/data/obtener-modelo-mga";
+import { admiteHonorariosDeReferencia } from "@/features/catalogos/tipologias";
 import { ACUERDO_MARCO } from "@/lib/ai/herramientas/acuerdos-marco";
 import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
@@ -81,6 +83,7 @@ export const armarPresupuestoFn = inngest.createFunction(
       try {
         const resultado = await vigilada((abortSignal) => proponerPresupuesto(insumos, indicaciones, abortSignal));
         const fecha = hoyEnColombia();
+        const conHonorarios = admiteHonorariosDeReferencia(insumos.proyecto.tipologia);
         const presupuesto = reutilizarPreciosCalculados(
           insumos.anterior,
           presupuestoDePropuesta(resultado.propuesta, {
@@ -92,9 +95,11 @@ export const armarPresupuestoFn = inngest.createFunction(
           }),
           // Los del acuerdo marco de antes de cotizar con el simulador no guardaron su ítem: se buscan otra vez.
           (p) => !p.codigoAcuerdo && !!p.fuentePrecio?.referencia?.startsWith(ACUERDO_MARCO.catalogo),
+          conHonorarios,
         );
         return {
           presupuesto,
+          conHonorarios,
           lugar: { departamento: insumos.proyecto.departamento, municipios: insumos.proyecto.municipios },
           fecha,
           observaciones: resultado.propuesta.observaciones,
@@ -111,7 +116,10 @@ export const armarPresupuestoFn = inngest.createFunction(
     });
 
     // Los lotes corren en paralelo: cada uno es un paso y un reintento no repite los demás.
-    const pendientes = preciosPendientes(propuesto.presupuesto);
+    const sinPrecio = preciosPendientes(propuesto.presupuesto);
+    // Fuera de mobiliario educativo, gerencia e interventoría esperan cotizaciones y no se buscan.
+    const porCotizar = propuesto.conHonorarios ? [] : sinPrecio.filter((p) => p.tipo === "integrante");
+    const pendientes = sinPrecio.filter((p) => !porCotizar.includes(p));
     const lotes = Array.from({ length: Math.ceil(pendientes.length / PRECIOS_POR_LOTE) }, (_, i) =>
       pendientes.slice(i * PRECIOS_POR_LOTE, (i + 1) * PRECIOS_POR_LOTE),
     );
@@ -163,6 +171,7 @@ export const armarPresupuestoFn = inngest.createFunction(
     const observaciones = [
       ...propuesto.observaciones,
       ...propuestaCronograma.observaciones,
+      ...observacionCargosPorCotizar(porCotizar),
       ...buscados.flatMap((b) => b?.observacionesMercado ?? []),
       ...(pendientes.length > 0 && sinBuscar
         ? ["Los precios que no trae el expediente no se buscaron: el proveedor de IA activo no busca en internet."]

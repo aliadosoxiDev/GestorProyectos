@@ -16,6 +16,7 @@ import { contextoMemoria, REGLAS_MEMORIA } from "@/features/conversaciones/serve
 import { modeloElegido } from "@/features/conversaciones/server/modelo-elegido";
 import type { LlamadaHerramienta } from "@/features/conversaciones/trabajo-hilo";
 import { herramientaCompararPrecios } from "@/lib/ai/herramientas/comparar-precios";
+import { REGLA_HONORARIOS } from "@/lib/ai/herramientas/honorarios";
 import { herramientaCalcular } from "@/lib/ai/herramientas/calculadora";
 import { busquedaWeb, CACHE, opcionesAnthropic } from "@/lib/ai/models";
 import type { FaseHilo } from "@/db/schema";
@@ -61,6 +62,7 @@ export const REGLAS_COMUNES = `Cómo trabajas:
 - Para un total, un conteo o una suma sobre filas de tablas, usa calcularTablasExpediente y da su resultado. No sumes ni cuentes tú las filas que leíste.
 - Para lo que exige la norma, consulta la biblioteca: buscarEnReferencia si no sabes dónde está y leerReferencia para leer el numeral. Cita el documento y la página. La biblioteca no es parte del expediente: un soporte no está entregado porque aparezca en una plantilla o un ejemplo.
 - Para precios y honorarios de referencia, usa primero las herramientas locales antes de buscar en internet o decir que no están en la biblioteca: consultar_honorarios para estimar honorarios mensuales a partir de contratos de gobernaciones en SECOP II (por nivel y cargo, con el municipio o departamento), consultar_acuerdo_marco para dotación escolar del Acuerdo Marco Dotaciones Escolares III de Colombia Compra Eficiente, y consultar_precios_unitarios para APU de obra de gobernaciones (como Risaralda).
+- ${REGLA_HONORARIOS}
 - Busca en internet solo lo que no traen el expediente ni la biblioteca (precios de referencia, normas recientes, datos oficiales). Planea búsquedas concretas y bien enfocadas para aprovechar el cupo y los tokens sin repetir consultas ni abrir páginas irrelevantes. Prioriza fuentes oficiales y cita la URL. Lo que sepas de memoria no cuenta como fuente.
 - Para actualizar o comparar precios usa comparar_precios con fuentes reales y la misma unidad. Explica los atípicos y distingue la estimación de la cotización. Toda otra cifra que sale de una cuenta la haces con calcular, nunca de memoria.
 - Si hay un siguiente paso claro (confirmar lo que propones, elegir entre opciones, lanzar lo que sugieres), llama a sugerirRespuestas con hasta ${MAX_OPCIONES} respuestas que el equipo te puede mandar con un clic. No repitas esos botones como lista en tu respuesta.

@@ -33,7 +33,7 @@ export async function obtenerInsumosRadicacion(proyectoId: string): Promise<Insu
   const [proyecto, formulacion, evaluacion, presupuesto, idea, ultimaIdea, [expediente], modelo] = await Promise.all([
     db.query.proyectos.findFirst({
       where: eq(proyectos.id, proyectoId),
-      columns: { estado: true, modalidad: true, opcion: true, fase: true, lineaInversion: true, departamento: true, municipios: true, otrosTerritorios: true },
+      columns: { estado: true, modalidad: true, opcion: true, fase: true, lineaInversion: true, tipologia: true, departamento: true, municipios: true, otrosTerritorios: true },
     }),
     db.query.formulaciones.findFirst({
       where: eq(formulaciones.proyectoId, proyectoId),
@@ -109,6 +109,7 @@ export async function obtenerInsumosRadicacion(proyectoId: string): Promise<Insu
       opcion: proyecto.opcion,
       fase: proyecto.fase,
       lineaInversion: proyecto.lineaInversion,
+      tipologia: proyecto.tipologia,
       departamento: proyecto.departamento,
       municipios: proyecto.municipios,
       otrosTerritorios: proyecto.otrosTerritorios,

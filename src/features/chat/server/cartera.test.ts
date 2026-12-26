@@ -41,6 +41,7 @@ function proyecto(datos: Partial<ProyectoCartera> = {}): ProyectoCartera {
     opcion: "fiducia",
     fase: "factibilidad",
     lineaInversion: null,
+    tipologia: null,
     bpin: null,
     radicadoEn: null,
     createdAt: new Date("2026-12-01T00:00:00Z"),
