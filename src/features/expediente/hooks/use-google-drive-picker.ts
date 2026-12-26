@@ -126,10 +126,15 @@ function abrirPopupAcceso(): Window {
 /** Tiempo máximo que se espera a que el usuario termine de conectar Drive. */
 const ESPERA_MAXIMA_ACCESO = 5 * 60_000;
 
-/** Lleva el popup ya abierto al consentimiento de Google y espera a que el callback avise. */
-async function conectarDrive(popup: Window): Promise<void> {
+/**
+ * Lleva el popup ya abierto al consentimiento de Google y espera a que el callback avise.
+ * Con `compartir`, el permiso que se pide es el completo, para compartir esa carpeta con el gestor.
+ * Sin `cambiarCuenta`, Google entra con la última cuenta usada.
+ */
+async function conectarDrive(popup: Window, { compartir, cambiarCuenta }: { compartir?: string; cambiarCuenta?: boolean } = {}): Promise<void> {
+  const parametros = new URLSearchParams({ ...(compartir ? { compartir } : {}), ...(cambiarCuenta ? { cambiarCuenta: "1" } : {}) });
   try {
-    const res = await fetch("/api/google-drive/url");
+    const res = await fetch(`/api/google-drive/url?${parametros}`);
     if (!res.ok) throw new Error("No se pudo iniciar la conexión con Google Drive.");
     const { url } = (await res.json()) as { url: string };
     popup.location.href = url;
@@ -155,9 +160,9 @@ async function conectarDrive(popup: Window): Promise<void> {
     }
 
     function procesarMensaje(datos: unknown) {
-      const tipo = (datos as { type?: string } | null)?.type;
+      const { type: tipo, error } = (datos ?? {}) as { type?: string; error?: string };
       if (tipo === "GOOGLE_DRIVE_AUTH_SUCCESS") terminar({ ok: true });
-      else if (tipo === "GOOGLE_DRIVE_AUTH_ERROR") terminar({ ok: false, error: "No se pudo conectar con Google Drive." });
+      else if (tipo === "GOOGLE_DRIVE_AUTH_ERROR") terminar({ ok: false, error: error ?? "No se pudo conectar con Google Drive." });
     }
 
     const alRecibirMensaje = (evento: MessageEvent) => {
@@ -182,7 +187,7 @@ async function conectarDrive(popup: Window): Promise<void> {
       revisando = true;
       void consultarSesionDrive().then((ok) => {
         revisando = false;
-        terminar(ok ? { ok: true } : { ok: false, error: "Se cerró la ventana de acceso a Google Drive." });
+        terminar(ok && !compartir ? { ok: true } : { ok: false, error: "Se cerró la ventana de acceso a Google Drive." });
       });
     }, 1000);
 
@@ -253,6 +258,7 @@ async function abrirSelectorCarpeta(): Promise<CarpetaElegida | null> {
  */
 export function useGoogleDrivePicker(habilitado: boolean) {
   const [abriendoPicker, setAbriendoPicker] = useState(false);
+  const [dandoAcceso, setDandoAcceso] = useState(false);
   const [errorPicker, setErrorPicker] = useState<string | null>(null);
 
   // Se precargan el script y el estado de la sesión para que el clic no
@@ -288,7 +294,7 @@ export function useGoogleDrivePicker(habilitado: boolean) {
     try {
       if (opciones?.cambiarCuenta || !sesionVigente()) {
         popup = abrirPopupAcceso();
-        await conectarDrive(popup);
+        await conectarDrive(popup, { cambiarCuenta: opciones?.cambiarCuenta });
         await consultarSesionDrive();
       }
       await cargarApiPicker();
@@ -302,7 +308,25 @@ export function useGoogleDrivePicker(habilitado: boolean) {
     }
   }, []);
 
+  /** Pide a Google el permiso completo y comparte la carpeta con el gestor. También va directo desde el clic. */
+  const darAcceso = useCallback(async (enlace: string): Promise<boolean> => {
+    setErrorPicker(null);
+    setDandoAcceso(true);
+    let popup: Window | null = null;
+    try {
+      popup = abrirPopupAcceso();
+      await conectarDrive(popup, { compartir: enlace });
+      return true;
+    } catch (err) {
+      if (popup && !popup.closed) popup.close();
+      setErrorPicker(err instanceof Error ? err.message : "No se pudo dar acceso a la carpeta.");
+      return false;
+    } finally {
+      setDandoAcceso(false);
+    }
+  }, []);
+
   const limpiarErrorPicker = useCallback(() => setErrorPicker(null), []);
 
-  return { elegirCarpeta, abriendoPicker, errorPicker, limpiarErrorPicker };
+  return { elegirCarpeta, darAcceso, dandoAcceso, abriendoPicker, errorPicker, limpiarErrorPicker };
 }

@@ -19,7 +19,7 @@ import { vincularCarpetaDrive as guardarCarpetaDrive } from "./data/vincular-car
 import { conversionDrive, convieneRevisar, idCarpetaDeEnlace, VIGENCIA_REVISION_MS } from "./domain/drive";
 import { buscarEnTextos } from "./server/buscar-en-textos";
 import { correoCuentaServicio, ErrorDrive, listarArchivosCarpeta } from "./server/google-drive";
-import { asegurarAccesoCarpetaDrive } from "./server/google-drive-oauth";
+import { asegurarAccesoCarpetaDrive, mensajeSinAcceso, pickerDriveDisponible } from "./server/google-drive-oauth";
 import { eliminarDocumento as borrarDocumento } from "./data/eliminar-documento";
 import { proyectoExiste } from "@/db/proyecto-existe";
 import { type CarpetaDriveBorrador, prepararSubidaSchema, registrarDocumentoSchema } from "./schemas";
@@ -30,9 +30,12 @@ import { type CarpetaDriveBorrador, prepararSubidaSchema, registrarDocumentoSche
  * orquesta: las consultas viven en `data/`.
  */
 
-export type ResultadoDrive = { error: string } | null;
+/** `darAcceso`: el gestor no ve la carpeta y puede ofrecer compartirla con el permiso de la persona. */
+type FalloDrive = { error: string; darAcceso?: boolean };
 
-export type ResultadoInspeccionDrive = { carpeta: CarpetaDriveBorrador } | { error: string };
+export type ResultadoDrive = FalloDrive | null;
+
+export type ResultadoInspeccionDrive = { carpeta: CarpetaDriveBorrador } | FalloDrive;
 
 /**
  * Los archivos van directo del navegador a Supabase Storage con una URL
@@ -138,7 +141,7 @@ export async function inspeccionarCarpetaDrive(enlace: string): Promise<Resultad
     }
     return { carpeta: { enlace: limpio.data, carpetaId, nombre, archivos: validos.length } };
   } catch (err) {
-    if (err instanceof ErrorDrive && err.sinAcceso) return { error: `El gestor no ve esa carpeta. Compártela con ${correo} como lector.` };
+    if (err instanceof ErrorDrive && err.sinAcceso) return { error: mensajeSinAcceso(err, correo), darAcceso: pickerDriveDisponible() };
     if (err instanceof ErrorDrive && err.status === 400) return { error: err.message };
     console.error("inspeccionarCarpetaDrive: no se pudo leer la carpeta:", err);
     return { error: "No se pudo leer la carpeta en Drive. Intenta de nuevo." };
@@ -165,7 +168,7 @@ export async function vincularCarpetaDrive(input: z.input<typeof vincularDriveSc
   try {
     ({ nombre } = await asegurarAccesoCarpetaDrive(carpetaId, usuario.id));
   } catch (err) {
-    if (err instanceof ErrorDrive && err.sinAcceso) return { error: `El gestor no ve esa carpeta. Compártela con ${correo} como lector.` };
+    if (err instanceof ErrorDrive && err.sinAcceso) return { error: mensajeSinAcceso(err, correo), darAcceso: pickerDriveDisponible() };
     if (err instanceof ErrorDrive && err.status === 400) return { error: err.message };
     console.error("vincularCarpetaDrive: no se pudo leer la carpeta:", err);
     return { error: "No se pudo leer la carpeta en Drive. Intenta de nuevo." };

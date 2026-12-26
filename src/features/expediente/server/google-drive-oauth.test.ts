@@ -8,11 +8,15 @@ const envMock = {
 };
 
 let cookieTokenValor: string | undefined;
+let cookieCuentaValor: string | undefined;
 
 vi.mock("@/env", () => ({ env: envMock }));
 vi.mock("next/headers", () => ({
   cookies: vi.fn(async () => ({
-    get: (nombre: string) => (nombre === "hugo_drive_oauth" && cookieTokenValor ? { value: cookieTokenValor } : undefined),
+    get: (nombre: string) => {
+      const value = { hugo_drive_oauth: cookieTokenValor, hugo_drive_cuenta: cookieCuentaValor }[nombre];
+      return value ? { value } : undefined;
+    },
   })),
 }));
 
@@ -36,12 +40,20 @@ vi.mock("./google-drive", () => ({
 }));
 
 const {
+  ALCANCE_COMPARTIR_DRIVE,
   ALCANCE_PICKER_DRIVE,
   asegurarAccesoCarpetaDrive,
+  carpetaDeEstado,
   compartirCarpetaConCuentaServicio,
+  compartirConPermisoCompleto,
   configOAuthDrive,
+  correoDeCuentaDrive,
+  crearEstadoDrive,
+  leerCuentaDrive,
   leerTokenCookieDrive,
+  mensajeSinAcceso,
   pickerDriveDisponible,
+  respuestaPopupDrive,
   urlAutorizacionDrive,
 } = await import("./google-drive-oauth");
 
@@ -51,8 +63,10 @@ const json = (cuerpo: unknown, status = 200) =>
 describe("OAuth y auto-compartido de Google Drive Picker", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     obtenerCarpetaMock.mockReset();
     cookieTokenValor = undefined;
+    cookieCuentaValor = undefined;
   });
 
   it("detecta disponibilidad y construye la configuración y URL de autorización con drive.file", () => {
@@ -90,8 +104,29 @@ describe("OAuth y auto-compartido de Google Drive Picker", () => {
     vi.stubGlobal("fetch", vi.fn(async () => json({ error: "unauthorized" }, 401)));
     expect(await compartirCarpetaConCuentaServicio("carpeta-1", "tok")).toBe("token_invalido");
 
-    vi.stubGlobal("fetch", vi.fn(async () => json({ error: "forbidden" }, 403)));
+    const rechazo = (reason: string, status = 403) => vi.fn(async () => json({ error: { errors: [{ reason }] } }, status));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal("fetch", rechazo("insufficientFilePermissions"));
     expect(await compartirCarpetaConCuentaServicio("carpeta-1", "tok")).toBe("sin_permiso");
+    vi.stubGlobal("fetch", rechazo("notFound", 404));
+    expect(await compartirCarpetaConCuentaServicio("carpeta-1", "tok")).toBe("no_elegida");
+    vi.stubGlobal("fetch", rechazo("appNotAuthorizedToChild"));
+    expect(await compartirCarpetaConCuentaServicio("carpeta-1", "tok")).toBe("con_archivos");
+    vi.stubGlobal("fetch", rechazo("domainPolicy"));
+    expect(await compartirCarpetaConCuentaServicio("carpeta-1", "tok")).toBe("politica");
+    vi.stubGlobal("fetch", vi.fn(async () => json({ error: "forbidden" }, 403)));
+    expect(await compartirCarpetaConCuentaServicio("carpeta-1", "tok")).toBe("fallo");
+  });
+
+  it("explica por qué no se pudo compartir la carpeta elegida", async () => {
+    cookieTokenValor = JSON.stringify({ accessToken: "tok-valido", venceEn: Date.now() + 600_000, usuarioId: "u-1" });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    obtenerCarpetaMock.mockRejectedValueOnce(new ErrorDriveMock("404", 404));
+    vi.stubGlobal("fetch", vi.fn(async () => json({ error: { errors: [{ reason: "notFound" }] } }, 404)));
+    const err = await asegurarAccesoCarpetaDrive("carpeta-1", "u-1").catch((e: unknown) => e);
+    expect(err).toMatchObject({ sinAcceso: true, resultado: "no_elegida" });
+    expect(mensajeSinAcceso(err as never, "gestor@x.com")).toMatch(/cambia de cuenta.*gestor@x\.com/);
+    expect(mensajeSinAcceso(new ErrorDriveMock("404", 404), "gestor@x.com")).toMatch(/^El gestor no ve esa carpeta/);
   });
 
   it("comparte automáticamente cuando la cuenta de servicio no ve la carpeta y hay token en cookie", async () => {
@@ -103,6 +138,45 @@ describe("OAuth y auto-compartido de Google Drive Picker", () => {
 
     expect(await asegurarAccesoCarpetaDrive("carpeta-1", "u-1")).toEqual({ id: "carpeta-1", nombre: "Expediente 2026" });
     expect(obtenerCarpetaMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("pide el alcance completo solo cuando el estado lleva una carpeta por compartir", () => {
+    const estado = crearEstadoDrive("azar", "carpeta-1");
+    expect(carpetaDeEstado(estado)).toBe("carpeta-1");
+    expect(carpetaDeEstado(crearEstadoDrive("azar", null))).toBeNull();
+    expect(new URL(urlAutorizacionDrive("http://localhost:3000", estado)).searchParams.get("scope")).toBe(ALCANCE_COMPARTIR_DRIVE);
+  });
+
+  it("comparte con el permiso completo solo si la persona lo aceptó", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    obtenerCarpetaMock.mockResolvedValue({ id: "carpeta-1", nombre: "Expediente" });
+    const compartir = vi.fn(async () => json({ id: "perm-1" }));
+    vi.stubGlobal("fetch", compartir);
+    expect(await compartirConPermisoCompleto("tok", [ALCANCE_PICKER_DRIVE], "carpeta-1")).toMatchObject({ error: expect.stringMatching(/Falta aceptar/) });
+    expect(compartir).not.toHaveBeenCalled();
+    expect(await compartirConPermisoCompleto("tok", [ALCANCE_COMPARTIR_DRIVE], "carpeta-1")).toBeNull();
+
+    vi.stubGlobal("fetch", vi.fn(async () => json({ error: { errors: [{ reason: "insufficientFilePermissions" }] } }, 403)));
+    expect(await compartirConPermisoCompleto("tok", [ALCANCE_COMPARTIR_DRIVE], "carpeta-1")).toMatchObject({ error: expect.stringMatching(/no puede compartir/) });
+  });
+
+  it("recuerda la cuenta conectada, solo para el usuario que la conectó", async () => {
+    cookieCuentaValor = JSON.stringify({ correo: "equipo@x.com", usuarioId: "u-1" });
+    expect(await leerCuentaDrive("u-1")).toBe("equipo@x.com");
+    expect(await leerCuentaDrive("u-2")).toBeNull();
+
+    const url = new URL(urlAutorizacionDrive("http://localhost:3000", "azar", "equipo@x.com"));
+    expect(url.searchParams.get("login_hint")).toBe("equipo@x.com");
+    expect(url.searchParams.has("prompt")).toBe(false);
+
+    vi.stubGlobal("fetch", vi.fn(async () => json({ user: { emailAddress: "equipo@x.com" } })));
+    expect(await correoDeCuentaDrive("tok")).toBe("equipo@x.com");
+    vi.stubGlobal("fetch", vi.fn(async () => json({}, 500)));
+    expect(await correoDeCuentaDrive("tok")).toBeNull();
+  });
+
+  it("el popup lleva a la pestaña el motivo del fallo", async () => {
+    expect(await respuestaPopupDrive(false, 200, "No se pudo compartir.").text()).toContain('{"type":"GOOGLE_DRIVE_AUTH_ERROR","error":"No se pudo compartir."}');
   });
 
   it("propaga el error de acceso cuando no hay token de Picker en la cookie", async () => {

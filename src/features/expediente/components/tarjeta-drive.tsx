@@ -3,6 +3,7 @@
 import { AlertTriangle, EllipsisVerticalIcon, ExternalLink, Loader2, Pause, Play, RefreshCw, Unlink } from "lucide-react";
 import { useState, useTransition } from "react";
 import { AutoRefresco } from "@/components/estado/auto-refresco";
+import { DarAccesoDrive } from "./dar-acceso-drive";
 import { IconoDrive } from "./icono-drive";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -46,24 +47,35 @@ export function useVincularDrive(proyectoId: string, drive: DriveExpediente | un
   const [abierto, setAbierto] = useState(false);
   const [enlace, setEnlace] = useState("");
   const { pendiente, error, ejecutar } = useAccionDrive();
-  const { elegirCarpeta, abriendoPicker, errorPicker, limpiarErrorPicker } = useGoogleDrivePicker(pickerDisponible);
-  const ocupado = pendiente || abriendoPicker;
+  /** El enlace que el gestor no pudo ver: para ese se ofrece darle acceso. */
+  const [sinAcceso, setSinAcceso] = useState<string | null>(null);
+  const { elegirCarpeta, darAcceso, dandoAcceso, abriendoPicker, errorPicker, limpiarErrorPicker } = useGoogleDrivePicker(pickerDisponible);
+  const ocupado = pendiente || abriendoPicker || dandoAcceso;
+
+  function vincular(objetivo: string) {
+    limpiarErrorPicker();
+    ejecutar(async () => {
+      const resultado = await vincularCarpetaDrive({ proyectoId, enlace: objetivo });
+      if (resultado) {
+        // El formulario queda abierto con el enlace, para dar acceso o compartirla a mano.
+        setEnlace(objetivo);
+        setAbierto(true);
+      }
+      setSinAcceso(resultado?.darAcceso ? objetivo : null);
+      return resultado;
+    }, () => setAbierto(false));
+  }
 
   async function elegirConPicker(cambiarCuenta = false) {
     if (ocupado) return;
     const elegida = await elegirCarpeta({ cambiarCuenta });
     if (!elegida) return;
-    const urlCarpeta = enlaceCarpeta(elegida.id);
-    ejecutar(async () => {
-      const resultado = await vincularCarpetaDrive({ proyectoId, enlace: urlCarpeta });
-      if (resultado) {
-        // Si no se pudo compartir automáticamente (p. ej. carpeta de tercero solo lectura),
-        // mostramos la tarjeta con el enlace precargado y el correo para compartirla a mano.
-        setEnlace(urlCarpeta);
-        setAbierto(true);
-      }
-      return resultado;
-    }, () => setAbierto(false));
+    vincular(enlaceCarpeta(elegida.id));
+  }
+
+  async function darAccesoYVincular() {
+    if (ocupado) return;
+    if (await darAcceso(enlace)) vincular(enlace);
   }
 
   function mostrarEnlace(mostrar: boolean) {
@@ -84,7 +96,10 @@ export function useVincularDrive(proyectoId: string, drive: DriveExpediente | un
     abriendoPicker,
     error: errorPicker ?? error,
     elegirConPicker,
-    vincular: () => ejecutar(() => vincularCarpetaDrive({ proyectoId, enlace }), () => setAbierto(false)),
+    puedeDarAcceso: pickerDisponible && sinAcceso !== null && sinAcceso === enlace,
+    dandoAcceso,
+    darAcceso: () => void darAccesoYVincular(),
+    vincular: () => vincular(enlace),
   };
 }
 
@@ -125,10 +140,15 @@ export function VincularCarpeta({ vinculo }: { vinculo: VinculoDrive }) {
           Vincular
         </Button>
         {pickerDisponible && (
-          <Button type="button" size="sm" variant="outline" disabled={ocupado} onClick={() => void elegirConPicker()}>
-            {abriendoPicker ? <Loader2 className="animate-spin" /> : <IconoDrive className="size-3.5" />}
-            Elegir en Drive
-          </Button>
+          <>
+            <Button type="button" size="sm" variant="outline" disabled={ocupado} onClick={() => void elegirConPicker()}>
+              {abriendoPicker ? <Loader2 className="animate-spin" /> : <IconoDrive className="size-3.5" />}
+              Elegir en Drive
+            </Button>
+            <Button type="button" size="sm" variant="ghost" disabled={ocupado} onClick={() => void elegirConPicker(true)}>
+              Cambiar cuenta
+            </Button>
+          </>
         )}
         <Button
           type="button"
@@ -141,6 +161,7 @@ export function VincularCarpeta({ vinculo }: { vinculo: VinculoDrive }) {
         </Button>
       </div>
       {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
+      {vinculo.puedeDarAcceso && <DarAccesoDrive ocupado={ocupado} dandoAcceso={vinculo.dandoAcceso} onDarAcceso={vinculo.darAcceso} />}
     </form>
   );
 }

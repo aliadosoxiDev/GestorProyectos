@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ThoughtLine } from "@/components/ui/thought-line";
+import { DarAccesoDrive } from "@/features/expediente/components/dar-acceso-drive";
 import { IconoDrive } from "@/features/expediente/components/icono-drive";
 import type { CarpetaDriveBorrador } from "@/features/expediente/schemas";
 import { formatoTamano } from "@/lib/formato";
@@ -33,6 +34,9 @@ export function ModalExpedienteBorrador({
   pickerDriveDisponible,
   abriendoPicker,
   revisandoDrive,
+  puedeDarAcceso,
+  dandoAcceso,
+  onDarAcceso,
   errorPicker,
   errorDrive,
   abiertoDrive,
@@ -63,6 +67,9 @@ export function ModalExpedienteBorrador({
   pickerDriveDisponible?: boolean;
   abriendoPicker: boolean;
   revisandoDrive: boolean;
+  puedeDarAcceso: boolean;
+  dandoAcceso: boolean;
+  onDarAcceso: () => void;
   errorPicker: string | null;
   errorDrive: string | null;
   abiertoDrive: boolean;
@@ -256,11 +263,23 @@ export function ModalExpedienteBorrador({
                   {revisandoDrive && <Loader2 className="animate-spin" />}
                   Vincular
                 </Button>
+                {pickerDriveDisponible && (
+                  <>
+                    <Button type="button" size="sm" variant="outline" disabled={deshabilitado} onClick={() => onElegirDriveConPicker(false)}>
+                      {abriendoPicker ? <Loader2 className="animate-spin" /> : <IconoDrive className="size-3.5" />}
+                      Elegir en Drive
+                    </Button>
+                    <Button type="button" size="sm" variant="ghost" disabled={deshabilitado} onClick={() => onElegirDriveConPicker(true)}>
+                      Cambiar cuenta
+                    </Button>
+                  </>
+                )}
                 <Button type="button" size="sm" variant="ghost" disabled={revisandoDrive || abriendoPicker} onClick={onCerrarDrive}>
                   Cancelar
                 </Button>
               </div>
               {(errorPicker || errorDrive) && <p className="text-xs text-red-600 dark:text-red-400">{errorPicker ?? errorDrive}</p>}
+              {puedeDarAcceso && <DarAccesoDrive ocupado={deshabilitado} dandoAcceso={dandoAcceso} onDarAcceso={onDarAcceso} />}
             </div>
           )}
 

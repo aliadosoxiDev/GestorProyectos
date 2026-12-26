@@ -41,13 +41,61 @@ La primera copia corre de inmediato en Inngest. Después se revisa al abrir el
 proyecto, cada 15 minutos en horario de trabajo (cada hora el resto del tiempo) o con «Sincronizar ahora». Si la carpeta deja de estar compartida, la tarjeta lo avisa y lo ya copiado se
 conserva.
 
+## Cuándo puede el gestor leer una carpeta
+
+El gestor lee con la cuenta de servicio, no con la de quien vincula. Dos personas pueden vincular
+carpetas de cuentas distintas en proyectos distintos sin afectarse. Cada proyecto admite una carpeta.
+
+| Cómo está la carpeta | Qué pasa al vincularla |
+| --- | --- |
+| Dentro de una carpeta madre compartida con la cuenta de servicio | Entra directo. Es lo recomendado para expedientes propios |
+| Compartida con la cuenta de servicio como lector | Entra directo |
+| Acceso general en «Cualquier persona con el enlace» | Entra directo, sin compartirla con nadie más |
+| Privada y vacía, elegida en el selector | El gestor la comparte solo |
+| Privada y con archivos | Google no deja compartirla con el permiso del selector. Se usa **Dar acceso a Hugo** o se comparte a mano |
+| La persona solo es lectora y la carpeta es privada | El dueño o un editor debe compartirla |
+
+**Carpetas abiertas por enlace.** En diciembre de 2026 a una persona del equipo le funcionaba el
+selector y a otra no, con la misma versión. La diferencia era la carpeta: la primera estaba en
+«Cualquier persona con el enlace», así que la cuenta de servicio la leía con solo tener su id. La
+segunda era privada y Google rechazó compartirla con `appNotAuthorizedToChild`. Una carpeta abierta por
+enlace no aparece entre lo compartido con la cuenta de servicio, aunque sí la pueda leer.
+
+Sirve como salida rápida, con dos cuidados:
+
+- Que el acceso sea de **Lector**. Con **Editor**, cualquiera que tenga el enlace puede cambiar o borrar
+  documentos, y el gestor trae los cambios en la siguiente sincronización.
+- Que no tenga documentos reservados o con datos personales: el enlace se puede reenviar sin control.
+
+Para cerrarla sin cortar la sincronización, primero compártela con la cuenta de servicio y con quienes
+trabajan en ella, y después cambia el acceso general a «Restringido».
+
+**«La clave de desarrollador de la API no es válida»** al abrir el selector: el origen no está en las
+restricciones de sitios web de la clave (en local, `http://localhost:3000/*`).
+
 ## Selector de carpetas con Google Picker (opcional)
 
-Para evitar que el equipo tenga que compartir manualmente y pegar el enlace, se puede activar el
-**Google Picker API** con alcance `drive.file`. Al elegir una carpeta en el selector, el gestor usa
-un token temporal del usuario (solo en cookie, sin refresh token) para compartir esa carpeta como
-lector con la cuenta de servicio y vincularla automáticamente. La sincronización programada sigue
-corriendo con la cuenta de servicio.
+Para elegir la carpeta sin copiar y pegar su enlace, se puede activar la **Google Picker API** con
+alcance `drive.file`. La sincronización programada sigue corriendo con la cuenta de servicio, así que
+la carpeta debe estar compartida con ella.
+
+**Comparte una sola vez una carpeta madre** (por ejemplo, "Expedientes Hugo") con la cuenta de
+servicio como lector y crea dentro la carpeta de cada proyecto: heredan el acceso y basta elegirlas
+en el selector.
+
+Si la carpeta elegida no está compartida, el gestor intenta compartirla con un token temporal del
+usuario (solo en cookie, sin refresh token). **Google lo rechaza si la carpeta ya tiene archivos**
+(`appNotAuthorizedToChild`): `drive.file` cubre la carpeta elegida, no lo que hay dentro. En ese caso
+el gestor explica el motivo, muestra el correo para compartirla a mano y ofrece **Dar acceso a Hugo**.
+
+Ese botón pide el alcance completo `https://www.googleapis.com/auth/drive`, el único con el que Google
+deja compartir una carpeta con contenido. El token se usa una vez en el servidor para compartir esa
+carpeta como lector: no se guarda ni llega al navegador. El permiso sí queda dado en la cuenta de Google,
+para no pedirlo cada vez, y la persona puede retirarlo en <https://myaccount.google.com/permissions>.
+El gestor recuerda en una cookie el correo de la última cuenta conectada (180 días) y entra con ella.
+"Cambiar cuenta" permite elegir otra. Es un alcance restringido: sin la verificación de Google, la pantalla advierte
+que la app no está verificada, hay un tope de usuarios y una organización puede bloquearla. Quien
+lo usa debe poder compartir la carpeta: a un lector, Google se lo niega.
 
 1. En Google Cloud, habilita también la **Google Picker API** (*APIs y servicios → Biblioteca*).
 2. En *APIs y servicios → Pantalla de consentimiento de OAuth*, configura la app como **Externa**

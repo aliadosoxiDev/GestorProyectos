@@ -4,6 +4,7 @@ import { useImperativeHandle, type Ref, useEffect, useRef, useState } from "reac
 import { z } from "zod";
 import { AlertTriangle, Check, FileUpIcon, FolderUp, Loader2, Plus, X } from "lucide-react";
 import { HaloHugo, MarcaHugo } from "@/components/hugo/hugo-identidad";
+import { DarAccesoDrive } from "@/features/expediente/components/dar-acceso-drive";
 import { IconoDrive } from "@/features/expediente/components/icono-drive";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { Button } from "@/components/ui/button";
@@ -105,14 +106,17 @@ export function LectorExpediente({
   const [enlaceDrive, setEnlaceDrive] = useState("");
   const [revisandoDrive, setRevisandoDrive] = useState(false);
   const [errorDrive, setErrorDrive] = useState<string | null>(null);
-  const { elegirCarpeta, abriendoPicker, errorPicker, limpiarErrorPicker } = useGoogleDrivePicker(Boolean(pickerDriveDisponible && correoDrive && onCarpetaDrive));
+  /** El enlace que el gestor no pudo ver: para ese se ofrece darle acceso. */
+  const [sinAccesoDrive, setSinAccesoDrive] = useState<string | null>(null);
+  const { elegirCarpeta, darAcceso, dandoAcceso, abriendoPicker, errorPicker, limpiarErrorPicker } = useGoogleDrivePicker(Boolean(pickerDriveDisponible && correoDrive && onCarpetaDrive));
   const lecturaRef = useRef<AbortController | null>(null);
   /**
    * Carpeta de borrador de este formulario. Se crea con la primera subida y
    * no al renderizar: Next.js no admite valores aleatorios en el prerender.
    */
   const borradorRef = useRef<string | null>(null);
-  const ocupado = estado.fase === "subiendo" || estado.fase === "leyendo" || revisandoDrive || abriendoPicker;
+  const ocupado = estado.fase === "subiendo" || estado.fase === "leyendo" || revisandoDrive || abriendoPicker || dandoAcceso;
+  const puedeDarAcceso = sinAccesoDrive !== null && sinAccesoDrive === enlaceDrive;
   const deshabilitado = ocupado || Boolean(bloqueado);
   const abiertoModal = modalAbierto ?? modalInterno;
   const cambiarModal = (siguiente: boolean) => {
@@ -214,6 +218,7 @@ export function LectorExpediente({
           setAbiertoDrive(true);
         }
         setErrorDrive(resultado.error);
+        setSinAccesoDrive(resultado.darAcceso ? enlaceObjetivo : null);
         return;
       }
       onCarpetaDrive?.(resultado.carpeta);
@@ -230,6 +235,12 @@ export function LectorExpediente({
     } finally {
       setRevisandoDrive(false);
     }
+  }
+
+  async function darAccesoYVincular() {
+    if (ocupado || bloqueado) return;
+    setErrorDrive(null);
+    if (await darAcceso(enlaceDrive)) await vincularDrive(enlaceDrive);
   }
 
   async function elegirDriveConPicker(cambiarCuenta = false) {
@@ -340,6 +351,9 @@ export function LectorExpediente({
       pickerDriveDisponible={pickerDriveDisponible}
       abriendoPicker={abriendoPicker}
       revisandoDrive={revisandoDrive}
+      puedeDarAcceso={puedeDarAcceso}
+      dandoAcceso={dandoAcceso}
+      onDarAcceso={() => void darAccesoYVincular()}
       errorPicker={errorPicker}
       errorDrive={errorDrive}
       abiertoDrive={abiertoDrive}
@@ -595,6 +609,17 @@ export function LectorExpediente({
                   {revisandoDrive && <Loader2 className="animate-spin" />}
                   Vincular
                 </Button>
+                {pickerDriveDisponible && (
+                  <>
+                    <Button type="button" size="sm" variant="outline" disabled={deshabilitado} onClick={() => void elegirDriveConPicker(false)}>
+                      {abriendoPicker ? <Loader2 className="animate-spin" /> : <IconoDrive className="size-3.5" />}
+                      Elegir en Drive
+                    </Button>
+                    <Button type="button" size="sm" variant="ghost" disabled={deshabilitado} onClick={() => void elegirDriveConPicker(true)}>
+                      Cambiar cuenta
+                    </Button>
+                  </>
+                )}
                 <Button
                   type="button"
                   size="sm"
@@ -610,6 +635,7 @@ export function LectorExpediente({
                 </Button>
               </div>
               {(errorPicker || errorDrive) && <p className="text-xs text-red-600 dark:text-red-400">{errorPicker ?? errorDrive}</p>}
+              {puedeDarAcceso && <DarAccesoDrive ocupado={ocupado} dandoAcceso={dandoAcceso} onDarAcceso={() => void darAccesoYVincular()} />}
             </div>
           )}
 
@@ -848,10 +874,15 @@ export function LectorExpediente({
               Vincular y leer
             </Button>
             {pickerDriveDisponible && (
-              <Button type="button" size="sm" variant="outline" disabled={ocupado} onClick={() => void elegirDriveConPicker()}>
-                {abriendoPicker ? <Loader2 className="animate-spin" /> : <IconoDrive className="size-3.5" />}
-                Elegir en Drive
-              </Button>
+              <>
+                <Button type="button" size="sm" variant="outline" disabled={ocupado} onClick={() => void elegirDriveConPicker(false)}>
+                  {abriendoPicker ? <Loader2 className="animate-spin" /> : <IconoDrive className="size-3.5" />}
+                  Elegir en Drive
+                </Button>
+                <Button type="button" size="sm" variant="ghost" disabled={ocupado} onClick={() => void elegirDriveConPicker(true)}>
+                  Cambiar cuenta
+                </Button>
+              </>
             )}
             <Button
               type="button"
@@ -868,6 +899,7 @@ export function LectorExpediente({
             </Button>
           </div>
           {(errorPicker || errorDrive) && <p className="text-xs text-red-600 dark:text-red-400">{errorPicker ?? errorDrive}</p>}
+          {puedeDarAcceso && <DarAccesoDrive ocupado={ocupado} dandoAcceso={dandoAcceso} onDarAcceso={() => void darAccesoYVincular()} />}
         </div>
       )}
 
