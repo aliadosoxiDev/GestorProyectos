@@ -27,14 +27,24 @@ const sinExtension = (nombre: string) => nombre.replace(/\.[a-z0-9]{1,5}$/i, "")
  */
 export function documentosCitados(texto: string, documentos: readonly string[]): string[] {
   const citas = [...texto.matchAll(/\[([^\]\n]{3,300})\]/g)].map((m) => normalizarNombre(sinExtension(m[1].trim())));
-  const plano = normalizarNombre(texto);
-  return documentos.filter((d) => {
-    const nombre = normalizarNombre(sinExtension(d));
-    if (nombre.length < 3) return false;
-    const entreCorchetes = citas.some((c) => c === nombre || c.includes(nombre) || (c.length >= 8 && nombre.includes(c)));
-    const completo = sinExtension(d) !== d && d.length >= 8 && plano.includes(normalizarNombre(d));
-    return entreCorchetes || completo;
-  });
+  const plano = ` ${normalizarNombre(texto)} `;
+  const nombres = documentos.map((d) => ({ d, corto: normalizarNombre(sinExtension(d)), completo: normalizarNombre(d) })).filter((n) => n.corto.length >= 3);
+  const citados = new Set<string>();
+  for (const cita of citas) {
+    // El nombre exacto manda: "Oferta.xlsx" no cita además a "Oferta (2).xlsx".
+    const exactos = nombres.filter((n) => n.corto === cita || n.completo === cita);
+    const dentro = nombres.filter((n) => cita.includes(n.corto));
+    const elegidos = exactos.length
+      ? exactos
+      : dentro.length
+        ? dentro.filter((n) => !dentro.some((o) => o.corto !== n.corto && o.corto.includes(n.corto) && !cita.replaceAll(o.corto, "|").includes(n.corto)))
+        : nombres.filter((n) => cita.length >= 8 && n.corto.includes(cita));
+    for (const { d } of elegidos) citados.add(d);
+  }
+  for (const { d, completo } of nombres) {
+    if (sinExtension(d) !== d && d.length >= 8 && plano.includes(` ${completo} `)) citados.add(d);
+  }
+  return documentos.filter((d) => citados.has(d));
 }
 
 /** Letras desde las que un nombre sin extensión se reconoce fuera de corchetes: uno corto ("Presupuesto") es una palabra cualquiera. */
@@ -153,21 +163,86 @@ export function documentosSinRespaldo(
 const VERBOS_DE_CITA =
   /\b(?:seg[uú]n|dicen?|dice que|certifican?|acreditan?|indican?|señalan?|confirman?|establecen?|reportan?|muestran?|traen?|consta|constan|aprueban?|exigen?|incluyen?|describen?|demuestran?|respaldan?|sale de|salen de)(?![\p{L}])/iu;
 
+/** Las líneas del texto que nombran el documento. */
+const lineasQueCitan = (texto: string, documento: string, documentos: readonly string[]) =>
+  texto.split("\n").filter((l) => documentosCitados(l, documentos).includes(documento));
+
+/** Si la línea lo cita entre corchetes. */
+const entreCorchetes = (linea: string, documento: string, documentos: readonly string[]) =>
+  documentosCitados([...linea.matchAll(/\[[^\]\n]{3,300}\]/g)].map((m) => m[0]).join(" "), documentos).includes(documento);
+
+/** La línea sin los nombres de los documentos, las llamadas a fuentes ni el número de la lista. */
+function sinNombres(linea: string, documentos: readonly string[]): string {
+  // Los más largos primero, para no dejar pedazos de un nombre que contiene a otro.
+  const nombres = [...documentos].sort((a, b) => b.length - a.length);
+  return nombres.reduce((t, n) => t.replaceAll(n, " ").replaceAll(sinExtension(n), " "), linea).replace(/\[\d{1,2}\]/g, " ").replace(/^\s*\d+[.)]\s/, " ");
+}
+
 /**
  * Si el texto pone algo en boca del documento: lo cita entre corchetes, o la
  * línea que lo nombra trae una cifra o dice qué trae. Nombrar un archivo ("la
  * fuente debe citar X.pdf") no afirma nada de él.
  */
 function atribuyeAlgo(texto: string, documento: string, documentos: readonly string[]): boolean {
-  const lineas = texto.split("\n").filter((l) => documentosCitados(l, documentos).includes(documento));
+  const lineas = lineasQueCitan(texto, documento, documentos);
   // El nombre está partido entre líneas: no se sabe, y es mejor avisar.
   if (!lineas.length) return true;
-  // Los más largos primero, para no dejar pedazos de un nombre que contiene a otro.
-  const nombres = [...documentos].sort((a, b) => b.length - a.length);
   return lineas.some((linea) => {
-    if (documentosCitados([...linea.matchAll(/\[[^\]\n]{3,300}\]/g)].map((m) => m[0]).join(" "), documentos).includes(documento)) return true;
-    const resto = nombres.reduce((t, n) => t.replaceAll(n, " "), linea).replace(/\[\d{1,2}\]/g, " ").replace(/^\s*\d+[.)]\s/, " ");
+    if (entreCorchetes(linea, documento, documentos)) return true;
+    const resto = sinNombres(linea, documentos);
     return /\d/.test(resto) || VERBOS_DE_CITA.test(resto);
+  });
+}
+
+/** Fechas y códigos de requisito ("24 de diciembre", "24/12", "OXIR-12A"): ubican, no son cifras del documento. */
+const FECHAS_Y_CODIGOS =
+  /\b\d{1,2} de (?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)\p{L}*\.?(?: (?:de|del) \d{4})?|\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b|\b\p{Lu}{1,6}-\d+\p{Lu}?\b/giu;
+
+/** Los números de un texto, sin separadores de miles ni ceros a la izquierda, para compararlos. */
+const numerosDe = (texto: string) =>
+  [...texto.matchAll(/\d+(?:[.,]\d+)*/g)].map(([n]) => n.replace(/[.,](?=\d{3}(?!\d))/g, "").replace(",", ".").replace(/^0+(?=\d)/, ""));
+
+/**
+ * Lo que Hugo leyó de segunda mano: textos del gestor que nombran documentos
+ * del expediente con lo que se tomó de ellos.
+ */
+type SegundaMano = {
+  /** Cada línea del contexto sobre la evaluación, el presupuesto, el documento técnico y el modelo MGA. Sin el inventario ni la memoria. */
+  contexto: readonly string[];
+  /** Lo que devolvió este turno el detalle de la evaluación, un texto por requisito. */
+  consultado: readonly string[];
+};
+
+/** Un texto por requisito de cada `leerRequisitos` del turno: justificación, soportes y evidencia. */
+function requisitosConsultados(llamadas: readonly Llamada[]): string[] {
+  return llamadas.flatMap(({ toolName, output }) => {
+    if (toolName !== "leerRequisitos" || !output || typeof output !== "object" || !("requisitos" in output)) return [];
+    return Array.isArray(output.requisitos) ? output.requisitos.map((r) => JSON.stringify(r)) : [];
+  });
+}
+
+/**
+ * Si todo lo que la respuesta le atribuye al documento ya estaba, con ese
+ * documento al lado, en algo que Hugo leyó. Las cifras deben estar en un texto
+ * que lo nombre: que el documento aparezca no respalda una cifra cualquiera.
+ * Sin cifras que cotejar solo vale lo que consultó en el turno, o decir algo
+ * del archivo sin atribuirle contenido ("entró X después de la evaluación").
+ */
+function respaldadoDeSegundaMano(texto: string, documento: string, documentos: readonly string[], { contexto, consultado }: SegundaMano): boolean {
+  const nombre = ` ${normalizarNombre(documento)} `;
+  const loNombra = (t: string) => ` ${normalizarNombre(t)} `.includes(nombre);
+  const enConsulta = consultado.filter(loNombra);
+  const queLoNombran = [...enConsulta, ...contexto.filter(loNombra)];
+  const lineas = lineasQueCitan(texto, documento, documentos);
+  if (!queLoNombran.length || !lineas.length) return false;
+  const junto = new Set(queLoNombran.flatMap((t) => numerosDe(sinNombres(t, documentos))));
+  const todos = new Set([...consultado, ...contexto].flatMap(numerosDe));
+  return lineas.every((linea) => {
+    const resto = sinNombres(linea, documentos);
+    if (!numerosDe(resto).every((n) => todos.has(n))) return false;
+    const cifras = numerosDe(resto.replace(FECHAS_Y_CODIGOS, " "));
+    if (cifras.length) return cifras.every((n) => junto.has(n));
+    return enConsulta.length > 0 || (!entreCorchetes(linea, documento, documentos) && !VERBOS_DE_CITA.test(resto));
   });
 }
 
@@ -175,15 +250,20 @@ function atribuyeAlgo(texto: string, documento: string, documentos: readonly str
  * El aviso que lleva una respuesta que cita documentos del expediente que no
  * consultó en el turno, o null. Consultar solo la biblioteca no cuenta como
  * leer el expediente. Nombra los que citó sin abrir, para no poner en duda lo
- * que sí salió de una herramienta, como una cotización.
+ * que sí salió de una herramienta, como una cotización. Tampoco avisa de lo que
+ * ya venía de ese documento en `segundaMano`.
  */
 export function avisoSinConsulta(
   texto: string,
   llamadas: readonly Llamada[],
   documentos: readonly string[],
   conocidos: readonly string[] = [],
+  contexto: readonly string[] = [],
 ): string | null {
-  const sinRespaldo = documentosSinRespaldo(texto, llamadas, documentos, conocidos).filter((d) => atribuyeAlgo(texto, d, documentos));
+  const segundaMano = { contexto, consultado: requisitosConsultados(llamadas) };
+  const sinRespaldo = documentosSinRespaldo(texto, llamadas, documentos, conocidos).filter(
+    (d) => atribuyeAlgo(texto, d, documentos) && !respaldadoDeSegundaMano(texto, d, documentos, segundaMano),
+  );
   if (!sinRespaldo.length) return null;
   return `${INICIO_AVISO_PARCIAL} ${sinRespaldo.join(", ")}. Si necesitas una cifra exacta de ahí, pídeme que la verifique en el documento.`;
 }

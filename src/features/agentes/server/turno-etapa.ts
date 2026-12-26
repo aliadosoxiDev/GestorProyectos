@@ -41,7 +41,7 @@ export async function contestarEnEtapa({
   const ediciones = registroEdiciones();
   // Lo que Hugo ya cambió desde cualquier hilo del proyecto y nadie deshizo: el dictamen o la evaluación no lo vieron.
   const delProyecto = await listarMensajesProyecto(proyectoId);
-  const texto = await contextoProyecto({
+  const { texto, respaldo } = await contextoProyecto({
     fase,
     contexto,
     corregidos: contexto.evaluacion ? cambiosVigentes(delProyecto, { evaluacionId: contexto.evaluacion.id }) : [],
@@ -57,6 +57,7 @@ export async function contestarEnEtapa({
     herramientas: herramientasProyecto(contexto, registro, ediciones, autor),
     accion: registro.actual,
     documentos: contexto.documentos.map((d) => d.nombre),
+    respaldo,
     expediente: contexto.documentos,
   });
 

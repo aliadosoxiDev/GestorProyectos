@@ -124,7 +124,7 @@ async function main() {
           })),
           tokens: medicion.tokens,
           respuesta,
-          citasSinConsulta: conAviso ? documentosCitados(respuesta, documentos) : [],
+          citasSinConsulta: conAviso ? documentosCitados(salida.texto.slice(respuesta.length), documentos) : [],
         };
       } catch (error) {
         corrida = {
@@ -151,7 +151,7 @@ async function turnoDeFase(proyectoId: string, fase: FaseAgente) {
   if (!contexto) throw new Error(`Proyecto ${proyectoId} no existe en esta base de datos`);
   const documentos = contexto.documentos.map((d) => d.nombre);
   const criterios = await criteriosParaProyecto(proyectoId);
-  const textoContexto = await contextoProyecto({ fase, contexto, corregidos: [], cambiados: [] });
+  const { texto: textoContexto, respaldo } = await contextoProyecto({ fase, contexto, corregidos: [], cambiados: [] });
   console.log(`${contexto.proyecto.nombre}\n${documentos.length} documentos en el expediente. Hilo de ${fase}.`);
   return {
     documentos,
@@ -168,6 +168,7 @@ async function turnoDeFase(proyectoId: string, fase: FaseAgente) {
         accion: registro.actual,
         historial,
         documentos,
+        respaldo,
         expediente: contexto.documentos,
         eleccion: { modelo: values.modelo, esfuerzo },
       });

@@ -102,4 +102,47 @@ describe("avisoSinConsulta", () => {
   it("no avisa de los documentos que ya respaldan lo que Hugo tiene a la vista", () => {
     expect(avisoSinConsulta(inventada, [], documentos, [documentos[0]])).toBeNull();
   });
+
+  describe("lo que Hugo leyó de segunda mano", () => {
+    const [matriz, , , cdp] = documentos;
+    const requisitos = llamada("leerRequisitos", {
+      requisitos: [
+        { codigo: "OXIR-14", justificacion: "Hay 306 sedes.", soportes: [matriz], comprobaciones: [] },
+        { codigo: "OXIR-05", justificacion: "El valor es 9.120.000.000.", soportes: [cdp], comprobaciones: [] },
+      ],
+    });
+
+    it("no avisa de la evidencia que trajo la evaluación en el turno", () => {
+      expect(avisoSinConsulta(`OXIR-14: cubre 306 sedes [${matriz}].`, [requisitos], documentos)).toBeNull();
+      expect(avisoSinConsulta(`El listado sigue pendiente en [${matriz}].`, [requisitos], documentos)).toBeNull();
+    });
+
+    it("avisa si la cifra no estaba junto a ese documento", () => {
+      expect(avisoSinConsulta(`Cubre 412 sedes [${matriz}].`, [requisitos], documentos)).toContain(matriz);
+      // La cifra existe, pero la evaluación la tomó de otro documento.
+      expect(avisoSinConsulta(`Vale 9.120.000.000 [${matriz}].`, [requisitos], documentos)).toContain(matriz);
+    });
+
+    it("no avisa de una cifra del modelo con su fuente, y sí de otra", () => {
+      const contexto = [`- Objetivo: 30.216 (con fuente: ${matriz})`, "- Afectada: 41.000 (sin respaldo)"];
+      expect(avisoSinConsulta(`La población es de 30216 estudiantes [${matriz}].`, [], documentos, [], contexto)).toBeNull();
+      expect(avisoSinConsulta(`La población es de 41.000 estudiantes [${matriz}].`, [], documentos, [], contexto)).toContain(matriz);
+      // Sin cifra que cotejar, el contexto no respalda lo que se le haga decir.
+      expect(avisoSinConsulta(`No hay cronograma [${matriz}].`, [], documentos, [], contexto)).toContain(matriz);
+    });
+
+    it("no avisa al contar que entró un documento después de la evaluación", () => {
+      const contexto = ["=== EVALUACIÓN (del 24 de dic de 2026) ===", `El expediente cambió (documentos nuevos: ${cdp}). Puede afectar: OXIR-01, OXIR-12A.`];
+      expect(avisoSinConsulta(`Desde el 24 de diciembre entró ${cdp}, que puede mover OXIR-01.`, [], documentos, [], contexto)).toBeNull();
+      expect(avisoSinConsulta(`Entró ${cdp}, con 40 equipos.`, [], documentos, [], contexto)).toContain(cdp);
+    });
+  });
+
+  it("citar un archivo no acusa a su copia ni al que contiene su nombre", () => {
+    const copias = ["Oferta v8.xlsb", "Oferta v8 (2).xlsb", "Informe de validación.docx", "Informe de validación_Dic4.pdf"];
+    expect(documentosCitados("Suma 13.197 [Oferta v8.xlsb].", copias)).toEqual([copias[0]]);
+    expect(documentosCitados("Suma 13.197 [Oferta v8 (2).xlsb].", copias)).toEqual([copias[1]]);
+    expect(documentosCitados("Validadas [Informe de validación_Dic4.pdf, pág. 2].", copias)).toEqual([copias[3]]);
+    expect(documentosCitados("[Informe de validación.docx y Informe de validación_Dic4.pdf]", copias)).toEqual([copias[2], copias[3]]);
+  });
 });

@@ -39,7 +39,20 @@ cotización. Consultar solo la biblioteca no cuenta. El catálogo que devolvió
 `consultar_acuerdo_marco` sí, aunque el equipo tenga una copia en el expediente. En Ideación no avisa de los documentos que ya son fuentes del perfil
 con que empezó el turno: esas cifras las coteja el validador (ver
 [producto/ideacion.md](../producto/ideacion.md)). `documentosCitados` reconoce el nombre entre
-corchetes, sin extensión, tildes ni mayúsculas, o el nombre completo con su extensión.
+corchetes, sin extensión, tildes ni mayúsculas, o el nombre completo con su extensión. El nombre
+exacto manda: citar `Oferta.xlsx` no acusa a `Oferta (2).xlsx`.
+
+En Estructuración y Formulación tampoco avisa de lo que Hugo leyó de segunda mano, si se puede
+cotejar (`respaldadoDeSegundaMano`):
+
+- Una cifra vale si aparece en un texto que nombra ese documento: una línea de la evaluación, el
+  presupuesto, el documento técnico o el modelo MGA del contexto (`respaldo` de `contextoProyecto`), o
+  un requisito que devolvió `leerRequisitos` en el turno. Si la cifra está junto a otro documento, avisa.
+- Sin cifras, vale lo que nombró `leerRequisitos` en el turno. Con solo el contexto, vale contar algo
+  del archivo sin atribuirle contenido, como que entró después de la evaluación.
+- La memoria del proyecto no respalda: lo que Hugo recuerda de otro chat no se cotejó con el archivo.
+
+Esto comprueba que la cifra venía del gestor con ese documento, no que el documento la diga.
 `pnpm eval:chat` cuenta las corridas que llevan el aviso (`separarAvisoSinConsulta`).
 
 ## Consulta por tramos

@@ -74,8 +74,9 @@ dos casos quien redacta y quien valida comparten modelo, y pueden compartir erro
 
 ## Límites conocidos
 
-- **Citas sin abrir el documento.** Hugo cita a veces archivos que no consultó en el turno. La
-  respuesta lleva un aviso (`avisoSinConsulta`), pero la cita no se corrige.
+- **Citas sin abrir el documento.** Hugo cita a veces cifras que recuerda de otro chat sin volver al
+  archivo. La respuesta lleva un aviso, pero la cita no se corrige (ver
+  [Respuestas sin consultar el expediente](expediente-en-el-contexto.md#respuestas-sin-consultar-el-expediente)).
 - **`cambiarModeloMga` es muy grande.** Su descripción y su esquema suman unos 19.000 caracteres, el
   44 % de los de todas las herramientas del proyecto, y viajan en cada paso.
 - **El filtro no se ha medido en Formulación** con el modelo. Tiene tests en

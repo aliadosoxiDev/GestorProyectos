@@ -161,6 +161,7 @@ export async function responderEnFase({
   historial,
   documentos = [],
   conocidos = [],
+  respaldo = [],
   expediente,
   puedeIdear = false,
   eleccion,
@@ -188,6 +189,8 @@ export async function responderEnFase({
   documentos?: readonly string[];
   /** Documentos que puede citar sin abrirlos en este turno: los que ya respaldan la idea. */
   conocidos?: readonly string[];
+  /** Las líneas del contexto que dicen qué se tomó de cada documento: una cifra citada que ya estaba ahí con su documento no lleva aviso. */
+  respaldo?: readonly string[];
   /** Los documentos con sus archivos, para ejecutar código sobre ellos. Sin él, Hugo no tiene ejecutarCodigo. */
   expediente?: readonly DocumentoConMetadatos[];
   /** Todavía no hay idea: una respuesta sugerida puede lanzar la ideación. */
@@ -380,7 +383,7 @@ export async function responderEnFase({
     const pasos = await turno.steps;
     const llamadas = pasos.flatMap(llamadasDelPaso);
     // Hugo ve el inventario del expediente, no su texto: una cita sin consultarlo no salió del documento.
-    const aviso = texto ? avisoSinConsulta(texto, llamadas, documentos, conocidos) : null;
+    const aviso = texto ? avisoSinConsulta(texto, llamadas, documentos, conocidos, respaldo) : null;
     if (aviso) texto = `${texto}\n\n${aviso}`;
     texto = descargas.conDescargas(texto);
     // Un mensaje en blanco no le sirve al equipo: falla el turno y se reintenta.

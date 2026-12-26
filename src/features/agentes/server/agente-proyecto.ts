@@ -69,7 +69,9 @@ function lineaEtapa(fase: FaseAgente, contexto: ContextoFase): string {
 
 /**
  * El proyecto como lo lee Hugo: la ficha, el expediente, lo de cada etapa (la
- * del proyecto primero) y el índice de la biblioteca.
+ * del proyecto primero) y el índice de la biblioteca. `respaldo` son las líneas
+ * de cada etapa y del modelo: lo que ya se tomó de los documentos, sin el
+ * inventario, para saber si una cita tiene de dónde salir.
  */
 export async function contextoProyecto({
   fase,
@@ -83,13 +85,13 @@ export async function contextoProyecto({
   corregidos?: string[];
   /** Capítulos de la formulación vigente que Hugo cambió desde cualquier hilo y nadie deshizo. */
   cambiados?: string[];
-}): Promise<string> {
+}): Promise<{ texto: string; respaldo: string[] }> {
   const { proyecto } = contexto;
   const indice = await obtenerIndice();
   const estructuracion = seccionesEstructuracion(contexto, corregidos);
   const formulacion = seccionFormulacion(contexto, cambiados);
   const modelo = await seccionModelo(contexto);
-  return [
+  const texto = [
     textoFicha(proyecto),
     lineaEtapa(fase, contexto),
     textoNoDisponibles(noDisponibles(situacionDe(contexto))),
@@ -100,6 +102,7 @@ export async function contextoProyecto({
   ]
     .filter(Boolean)
     .join("\n\n");
+  return { texto, respaldo: [...estructuracion, formulacion, modelo].join("\n").split("\n") };
 }
 
 /**
