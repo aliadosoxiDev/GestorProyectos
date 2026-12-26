@@ -55,6 +55,10 @@ carpetas de cuentas distintas en proyectos distintos sin afectarse. Cada proyect
 | Privada y con archivos | Google no deja compartirla con el permiso del selector. Se usa **Dar acceso a Hugo** o se comparte a mano |
 | La persona solo es lectora y la carpeta es privada | El dueño o un editor debe compartirla |
 
+**Accesos directos.** Compartir la carpeta no comparte lo que está en otro lugar. Para que entre un archivo
+puesto como acceso directo, comparte también el original con la cuenta de servicio. Un acceso directo a una
+carpeta no se sigue: hay que mover o copiar la carpeta original.
+
 **Archivos sueltos.** «Copiar archivos de Drive» usa el mismo selector y no necesita compartir nada:
 `drive.file` cubre cada archivo elegido. El navegador los descarga y los sube como si vinieran del
 computador, así que se copian una sola vez y no se sincronizan. Se puede usar aunque el proyecto ya
@@ -125,6 +129,25 @@ en el Picker una carpeta donde solo es lector y Google no le permite compartirla
 el correo de la cuenta de servicio con el enlace precargado para pedir el acceso. El módulo OAuth
 vive en `src/features/expediente/server/google-drive-oauth.ts` y el hook cliente en
 `src/features/expediente/hooks/use-google-drive-picker.ts`.
+
+## Probar la sincronización en local
+
+Las pruebas automáticas usan respuestas simuladas de Drive. Si cambias la sincronización, pruébala también con
+una carpeta real de archivos ficticios, la app y el servidor de Inngest (`http://localhost:8288`) corriendo.
+La carpeta necesita más de 200 archivos con contenido distinto, para que la copia se haga en varias tandas, un
+acceso directo a un archivo de otra carpeta compartida y otro a una carpeta.
+
+| Qué hacer | Qué debe pasar |
+| --- | --- |
+| Subir a mano un archivo de la carpeta y después vincularla | El archivo queda una sola vez, con origen Drive |
+| Esperar la primera copia | Entran todos. Entre tandas la tarjeta dice cuántos faltan (dura pocos segundos) |
+| Mirar los accesos directos | El archivo entra y la carpeta sale entre los que requieren atención |
+| Subir otra versión de un archivo en Drive y pulsar «Sincronizar ahora» | Solo ese documento pasa a la versión 2 |
+| Desvincular conservando los documentos y volver a vincular | El total no cambia |
+| En un proyecto en Estructuración, cambiar un archivo en Drive y evaluar sin sincronizar | En Inngest, `evaluar-completitud` pasa por `sincronizar-drive` y `esperar-drive` antes de `preparar-lotes`, y el documento ya tiene la versión nueva |
+
+Detener la evaluación de prueba devuelve el proyecto a la etapa de su última evaluación vigente, que puede no ser
+la que tenía. Al terminar, desvincula la carpeta quitando los documentos antes de borrarla de Drive.
 
 ## Rotar la clave
 
