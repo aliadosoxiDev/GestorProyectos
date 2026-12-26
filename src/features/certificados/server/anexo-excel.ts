@@ -4,7 +4,7 @@ import * as XLSX from "xlsx";
 import { z } from "zod";
 import type { DocumentoExpediente } from "@/db/expediente";
 import type { FuenteAnexo, TablaDeDatos } from "@/db/schema";
-import { columnasSedes, consolidar, type Evidencia } from "../domain/consolidar";
+import { columnasSedes, consolidar, sedesEtnicas, type Evidencia } from "../domain/consolidar";
 import { descargarDocumento } from "@/lib/storage";
 import { armarAnexo, claveEncabezado, encabezadosDelLibro, fuenteDeLibro, type Hoja, type TablaAnexo } from "../domain/anexo";
 import { armarTablaDeDatos, type Fuente, type TablaArmada } from "../domain/tablas";
@@ -127,7 +127,7 @@ export async function anexoDelExpediente(
   const sinTexto = pdf.filter(d => !d.legible).length;
   if (sinTexto) avisos.push(`${sinTexto} PDF sin texto para cruzar. Revisa esos soportes manualmente.`);
   if (pdf.length) avisos.push(`${datos.mencionesPdf} de ${pdf.length} PDF mencionan códigos de sede del anexo. Verifica si acreditan la afectación.`);
-  return { bytes: libroAnexo(tabla, datos), filas: tabla.filas.length, avisos, fuentes: datos.fuentes,
+  return { bytes: libroAnexo(tabla, datos), filas: tabla.filas.length, etnicas: sedesEtnicas(tabla), avisos, fuentes: datos.fuentes,
     municipios: municipio >= 0 ? datos.municipios : null, errores: [...tabla.avisos, ...datos.errores] };
 }
 

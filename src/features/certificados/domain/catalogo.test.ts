@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ambitoNormalizado, CERTIFICADOS_OXI_R, certificadosDelProyecto, esDepartamental, nombreCertificado, quienFirma, tipoCertificado } from "./catalogo";
+import { ambitoNormalizado, CERTIFICADOS_OXI_R, certificadosDelProyecto, esDepartamental, nombreCertificado, quienFirma, tipoCertificado, esPlaneacion } from "./catalogo";
 
 describe("certificadosDelProyecto", () => {
   it("en OXI-R van siempre afectación, planeación, precios y único, y Hugo propone los demás", () => {
@@ -56,4 +56,9 @@ describe("ámbito", () => {
     expect(quienFirma(tipoCertificado("alcalde")!, ficha, "Apía")).toBe("El alcalde del municipio de Apía.");
     expect(quienFirma(tipoCertificado("etnico")!, ficha, "Apía")).toMatch(/planeación del municipio de Apía y la autoridad étnica/);
   });
+});
+
+it("planeación no cuenta como secretaría del sector, salvo que también lleve uno", () => {
+  for (const a of ["Secretaría de Planeación de Risaralda", "Secretaría de Planeación Departamental", "Secretaría Departamental de Planeación", "Planeación municipal"]) expect(esPlaneacion(a)).toBe(true);
+  for (const a of ["Secretaría de Educación Departamental de Risaralda", "Secretaría de Planeación e Infraestructura", "Secretaría de Salud"]) expect(esPlaneacion(a)).toBe(false);
 });

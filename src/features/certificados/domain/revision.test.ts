@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CertificadoRedactado } from "@/db/schema";
-import { construirFicha, vigenciaFicha } from "./ficha-maestra";
+import { camposFaltantes, completarFicha, construirFicha, vigenciaFicha } from "./ficha-maestra";
 import { claveRevision, pendientesDelWord, revisarIdentidad } from "./revision";
 
 const dato = { campo: "ID MGA", valor: "123", fuente: "MGA.pdf", ubicacion: "Página 2" } as const;
@@ -34,9 +34,26 @@ describe("ficha maestra y revisión cruzada", () => {
 
   it("excluye datos sin respaldo, ambiguos o con valores en conflicto", () => {
     expect(construirFicha([dato], [], [], null).fichaMaestra.datos).toEqual([]);
+    expect(construirFicha([{ ...dato, valor: "[ID MGA, por confirmar]" }], [soporte], [], null).fichaMaestra.datos).toEqual([]);
     expect(construirFicha([dato], [soporte, soporte], [], null).fichaMaestra.datos).toEqual([]);
     expect(construirFicha([dato, { ...dato, valor: "321" }], [soporte], [], null).fichaMaestra.datos).toEqual([]);
     expect(construirFicha([{ ...dato, fuente: "Indicaciones del equipo" }], [], ["Indicaciones del equipo"], null).fichaMaestra.datos).toHaveLength(1);
+  });
+
+  it("la segunda entrega llena lo que faltó sin tocar lo ya sustentado", () => {
+    const entidad = { ...dato, campo: "Entidad", valor: "Risaralda" } as const;
+    const faltan = camposFaltantes(construirFicha([dato], [soporte], [], null).fichaMaestra.datos);
+    expect(faltan).toHaveLength(8);
+    expect(faltan).not.toContain("ID MGA");
+    expect(completarFicha([dato], [{ ...dato, valor: "999" }, entidad], faltan)).toEqual([dato, entidad]);
+    expect(completarFicha([{ ...entidad, fuente: "Otra.pdf" }], [entidad], ["Entidad"])).toEqual([entidad]);
+    expect(completarFicha([dato], [], faltan)).toEqual([dato]);
+  });
+
+  it("varios decretos caben en la ficha y dos presupuestos siguen siendo un conflicto", () => {
+    const varios = (campo: "Decretos" | "Presupuesto") => construirFicha([{ ...dato, campo }, { ...dato, campo, valor: "321" }], [soporte], [], null).fichaMaestra.datos;
+    expect(varios("Decretos")).toHaveLength(2);
+    expect(varios("Presupuesto")).toEqual([]);
   });
 
   it("compara el ID con la ficha o entre documentos cuando falta la fuente", () => {

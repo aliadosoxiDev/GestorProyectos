@@ -19,6 +19,7 @@ import type { FichaMaestra } from "@/db/schema";
 import { cn } from "@/lib/utils";
 import { confirmarCertificados } from "../actions";
 import { claveEncabezado } from "../domain/anexo";
+import { camposFaltantes } from "../domain/ficha-maestra";
 import { grupos } from "../domain/seleccion";
 
 type TipoGrupo = keyof typeof grupos;
@@ -148,6 +149,9 @@ export function ConfirmarPropuesta({
     );
   }
 
+  // El nombre y el ID se escriben aquí mismo: los demás solo salen de la ficha.
+  const faltan = camposFaltantes(ficha.datos).filter((c) => c !== "Nombre del proyecto" && c !== "ID MGA");
+
   const alternarItem = (tipo: TipoGrupo, clave: string) => {
     setItemsPorGrupo((prev) => ({
       ...prev,
@@ -250,6 +254,18 @@ export function ConfirmarPropuesta({
           {totalSeleccionados} documentos seleccionados
         </span>
       </div>
+
+      {faltan.length > 0 && (
+        <div role="status" className="flex items-start gap-2.5 rounded-xl border border-amber-200/80 bg-amber-50/70 p-3.5 text-amber-900 dark:border-amber-400/20 dark:bg-amber-500/10 dark:text-amber-200">
+          <AlertTriangle size={15} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+          <div className="min-w-0 text-xs leading-relaxed">
+            <p className="font-semibold">Hugo no pudo sustentar estos datos comunes: {faltan.join(", ")}.</p>
+            <p className="mt-0.5 opacity-90">
+              Si confirmas así, cada documento los busca por su cuenta y pueden no coincidir. Puedes escribirlos en las indicaciones y preparar otra propuesta.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Paso 1: Datos oficiales MGA */}
       <section className="space-y-3">

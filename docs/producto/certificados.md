@@ -93,7 +93,11 @@ documentos. La lista se confirma en la carpeta y ahí se redactan los Word.
    Excel original, no el texto extraído, que redondea los códigos DANE de 12 cifras. Después Hugo
    propone los documentos que dependen del expediente con su ámbito y su motivo. El código descarta
    los que no aplican (alcaldes en un proyecto municipal), normaliza el municipio a como está en la
-   ficha y los suma al paquete. En proyectos departamentales completa los alcaldes que faltan según el anexo. Los que el equipo quitó no vuelven. Si el plan falla, los fijos se
+   ficha y los suma al paquete. Si el anexo trae instituciones indígenas o
+   etnoeducativas (`sedesEtnicas`), el certificado étnico de ese municipio se propone aunque Hugo no lo
+   haya visto. Planeación no se acepta como secretaría del sector, porque sus
+   certificados van siempre. Si la **ficha maestra** llega sin algún dato común o con una fuente que no
+   existe, se le pide a Hugo una vez más. Lo que siga faltando se avisa junto a la confirmación. En proyectos departamentales completa los alcaldes que faltan según el anexo. Los que el equipo quitó no vuelven. Si el plan falla, los fijos se
    redactan igual, sin anexo.
 3. La función `redactar-certificados` manda un `certificados/tipo-solicitado` por tipo. La
    función `redactar-certificados-tipo` lee **una vez** por tipo (los doce alcaldes comparten la

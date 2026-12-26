@@ -59,14 +59,19 @@ export const certificadoRedactadoSchema = z.object({
 
 export type SalidaCertificado = z.infer<typeof certificadoRedactadoSchema>;
 
+const fichaMaestra = z.array(z.object({
+  campo: z.enum(camposMaestros),
+  valor: texto("Valor del proyecto completo, con unidad y alcance cuando sea una cifra."),
+  fuente: texto("Nombre exacto de un archivo o una de estas fuentes internas: Ficha del proyecto, Indicaciones del equipo, Idea aprobada, Presupuesto armado."),
+  ubicacion: texto("Página, sección, hoja y columnas o campo concreto donde se puede comprobar el valor."),
+}));
+
+/** Los datos comunes que faltaron en el plan, cuando se le piden aparte a Hugo. */
+export const fichaMaestraSchema = z.object({ ficha: fichaMaestra });
+
 /** Lo que Hugo propone para el paquete después de leer el expediente y definir el anexo. */
 export const planCertificadosSchema = z.object({
-  ficha: z.array(z.object({
-    campo: z.enum(camposMaestros),
-    valor: texto("Valor del proyecto completo, con unidad y alcance cuando sea una cifra."),
-    fuente: texto("Nombre exacto de un archivo o una de estas fuentes internas: Ficha del proyecto, Indicaciones del equipo, Idea aprobada, Presupuesto armado."),
-    ubicacion: texto("Página, sección, hoja y columnas o campo concreto donde se puede comprobar el valor."),
-  })),
+  ficha: fichaMaestra.describe("Los datos comunes a todos los documentos, uno por campo. No la dejes vacía: lo que sepas del proyecto va aquí, no solo en el resumen."),
   resumen: texto(
     "Para el equipo, en dos a cuatro frases con cifras: qué es el anexo (cuántas filas, de qué libro), qué documentos propones y por qué, y lo que falta en el expediente para el paquete.",
   ),

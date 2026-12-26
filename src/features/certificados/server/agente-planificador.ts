@@ -9,7 +9,8 @@ import { modelo, nombreModelo, opcionesAnthropic } from "@/lib/ai/models";
 import type { FuenteAnexo } from "@/db/schema";
 import type { InsumosCertificados } from "../data/obtener-insumos-certificados";
 import { CERTIFICADOS_OXI_R, esDepartamental } from "../domain/catalogo";
-import { planCertificadosSchema, type SalidaPlan } from "../schemas";
+import { camposFaltantes, completarFicha, construirFicha } from "../domain/ficha-maestra";
+import { fichaMaestraSchema, planCertificadosSchema, type SalidaPlan } from "../schemas";
 import { contextoProyecto, INSTRUCCIONES_HUGO } from "./agente-certificador";
 import { herramientasAnexo, type lectorDeLibros } from "./anexo-excel";
 
@@ -39,6 +40,16 @@ function pedidoPlan(insumos: InsumosCertificados) {
   ].join("\n");
 }
 
+function pedidoFicha(avisos: readonly string[], faltan: readonly string[], internas: readonly string[]) {
+  return [
+    `La ficha maestra quedó incompleta. Al revisarla salió esto:\n${avisos.map((a) => `- ${a}`).join("\n")}`,
+    `Entrega solo estos campos: ${faltan.join(", ")}.`,
+    `En "fuente" va el nombre exacto de un archivo del expediente, con su extensión, o una de estas fuentes internas: ${internas.join(", ")}. En "ubicacion", el campo, la página o la hoja donde se comprueba.`,
+    "Decretos y Soportes admiten varios registros. En los demás, si hay cifras de distinto alcance (las sedes del proyecto y las del departamento), júntalas en un solo valor que diga a qué corresponde cada una.",
+    "Usa lo que ya leíste y lo que trae el contexto. Omite solo el dato que no tenga evidencia o que siga en conflicto: no lo inventes.",
+  ].join("\n\n");
+}
+
 export type PlanDeHugo = SalidaPlan & { anexo: FuenteAnexo | null; modelo: string; usage: { entrada: number; salida: number } };
 
 /**
@@ -48,10 +59,13 @@ export type PlanDeHugo = SalidaPlan & { anexo: FuenteAnexo | null; modelo: strin
  */
 export async function planificarConHugo({
   insumos,
+  internas,
   leerLibro,
   abortSignal,
 }: {
   insumos: InsumosCertificados;
+  /** Las fuentes que no son archivos y sí puede citar en la ficha maestra. */
+  internas: readonly string[];
   leerLibro: ReturnType<typeof lectorDeLibros>;
   abortSignal?: AbortSignal;
 }): Promise<PlanDeHugo> {
@@ -90,17 +104,15 @@ export async function planificarConHugo({
       if (lectura.rawFinishReason !== "pause_turn") break;
     }
 
+    mensajes.push({
+      role: "user",
+      content:
+        "Terminaste de leer. Entrega lo que propones para el paquete. Solo documentos que el expediente sustenta, con el ámbito como está en la ficha y el motivo con la cifra. El anexo es el que quedó definido con definirAnexo.",
+    });
     const salida = await generateText({
       model: await modelo("formulador"),
       instructions: INSTRUCCIONES_HUGO,
-      messages: [
-        ...mensajes,
-        {
-          role: "user",
-          content:
-            "Terminaste de leer. Entrega lo que propones para el paquete. Solo documentos que el expediente sustenta, con el ámbito como está en la ficha y el motivo con la cifra. El anexo es el que quedó definido con definirAnexo.",
-        },
-      ],
+      messages: mensajes,
       tools: herramientas,
       toolChoice: "none",
       output: Output.object({ schema: planCertificadosSchema }),
@@ -112,6 +124,33 @@ export async function planificarConHugo({
     sumar(salida.totalUsage);
     if (salida.finishReason !== "stop") throw new Error(`El plan terminó con finishReason=${salida.finishReason}`);
 
-    return { ...salida.output, anexo: anexo.definido(), modelo: await nombreModelo("formulador"), usage };
+    // Un modelo puede dejar la ficha vacía y contar los datos solo en el resumen: se le piden una vez más, con lo que falló.
+    let { ficha } = salida.output;
+    const revisada = construirFicha(ficha, documentos, internas, null);
+    const faltan = camposFaltantes(revisada.fichaMaestra.datos);
+    if (faltan.length > 0) {
+      try {
+        const otra = await generateText({
+          model: await modelo("formulador"),
+          instructions: INSTRUCCIONES_HUGO,
+          messages: [...mensajes, ...salida.response.messages, { role: "user", content: pedidoFicha(revisada.avisos, faltan, internas) }],
+          tools: herramientas,
+          toolChoice: "none",
+          output: Output.object({ schema: fichaMaestraSchema }),
+          maxOutputTokens: 4_000,
+          abortSignal,
+          providerOptions: opcionesAnthropic({ effort: "low" }),
+          telemetry: { functionId: "planificar-certificados-ficha" },
+        });
+        sumar(otra.totalUsage);
+        if (otra.finishReason === "stop") ficha = completarFicha(ficha, otra.output.ficha, faltan);
+      } catch (err) {
+        // El plan ya está: sin la segunda entrega quedan los avisos de lo que falta.
+        if (abortSignal?.aborted) throw err;
+        console.warn("planificar-certificados: no se pudo completar la ficha maestra:", err);
+      }
+    }
+
+    return { ...salida.output, ficha, anexo: anexo.definido(), modelo: await nombreModelo("formulador"), usage };
   });
 }

@@ -107,7 +107,7 @@ En la nota para la entidad avisa si el expediente trae valores distintos del pro
     alcance: "secretaria",
     propuesto: true,
     cuando:
-      "Va cuando los bienes o servicios se entregan a establecimientos o sedes que administra una secretaría del sector de la entidad territorial (educación, salud, agua). El ámbito es el nombre de la secretaría como firma, p. ej. Secretaría de Educación Departamental de Risaralda.",
+      "Va cuando los bienes o servicios se entregan a establecimientos o sedes que administra una secretaría del sector de la entidad territorial (educación, salud, agua). El ámbito es el nombre de la secretaría como firma, p. ej. Secretaría de Educación Departamental de Risaralda. La de Planeación no es una secretaría del sector: sus certificados van siempre.",
     requisito:
       "Relación de documentos de la entidad territorial: la secretaría del sector certifica la existencia y el funcionamiento de los establecimientos o sedes beneficiarias con su código y su localización, que cuentan con los servicios públicos para recibir los bienes, la planta de personal, la no duplicidad del servicio con otros programas y que la información del diagnóstico es oficial. En educación lo firma la secretaría de la entidad territorial certificada.",
     guia: `Encabezado: quién certifica en dos líneas (LA SECRETARÍA DE ... y PARA EL PROYECTO DE OBRAS POR IMPUESTOS PARA LA RECONSTRUCCIÓN), la ficha del proyecto con la matrícula o población beneficiaria y su corte, y el verbo CERTIFICA QUE después de la ficha. Numerales en cifras ("1. Existencia y funcionamiento de los establecimientos.").
@@ -207,6 +207,10 @@ export function esDepartamental({ entidad, municipios }: { entidad: string | nul
   if (entidad) return /gobernaci[oó]n|departamento/i.test(entidad);
   return municipios.length !== 1;
 }
+
+/** Si el ámbito es solo la secretaría de planeación, que ya firma documentos fijos. Una que también lleva un sector (Planeación e Infraestructura) no cuenta. */
+export const esPlaneacion = (ambito: string) =>
+  /^\s*(secretar[ií]a|oficina|departamento administrativo)?\s*(departamental|municipal)?\s*(de\s+)?planeaci[oó]n(\s+(departamental|municipal))?(\s+(de|del)\s+[^,]+)?\s*$/i.test(ambito) && !/\s(e|y)\s/i.test(ambito);
 
 /** El nombre del documento con su ámbito: "Certificado del alcalde de Apía". */
 export function nombreCertificado(tipo: Pick<TipoCertificado, "id" | "nombre" | "alcance">, ambito: string) {

@@ -160,7 +160,7 @@ export function ResumenPlan({
                         d.ubicacion.trim().toLowerCase() !== d.fuente.trim().toLowerCase();
                       return (
                         <div
-                          key={d.campo}
+                          key={`${d.campo}|${d.fuente}|${d.valor}`}
                           className="min-w-0 rounded-xl border border-slate-200/70 bg-white p-3 dark:border-white/8 dark:bg-white/[0.03]"
                         >
                           <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">

@@ -17,6 +17,33 @@ export function columnasSedes(tabla: { columnas: readonly string[] }) {
   };
 }
 
+const ETNICA = /\b(indigenas?|etnoeducativ[oa]s?|resguardos?|cabildos?|em?bera|afrodescendientes?|afrocolombian[oa]s?|palenquer[oa]s?|consejo comunitario)\b/;
+
+/**
+ * Las sedes de instituciones que por su nombre son indígenas o
+ * etnoeducativas, por municipio. No prueba que el proyecto esté en territorio
+ * étnico: basta para que el certificado se proponga y lo decida el equipo.
+ */
+export function sedesEtnicas(tabla: { columnas: readonly string[]; filas: readonly (readonly unknown[])[] }) {
+  const { municipio, matricula } = columnasSedes(tabla);
+  const nombres = tabla.columnas.map((c) => claveEncabezado(c));
+  const institucion = nombres.findIndex((c) => /^(nombre (de la |del )?)?(institucion|establecimiento)/.test(c));
+  const sede = nombres.findIndex((c) => /^(nombre (de la )?)?sede( educativa)?$/.test(c));
+  if (municipio < 0) return [];
+  const grupos = new Map<string, { municipio: string; sedes: number; matricula: number; instituciones: Set<string> }>();
+  for (const f of tabla.filas) {
+    const textos = [institucion, sede].flatMap((i) => (i >= 0 && f[i] ? [String(f[i]).trim().replace(/\s+/g, " ")] : []));
+    if (!textos.some((t) => ETNICA.test(claveEncabezado(t)))) continue;
+    const nombre = String(f[municipio] ?? "").trim();
+    const grupo = grupos.get(claveEncabezado(nombre)) ?? { municipio: nombre, sedes: 0, matricula: 0, instituciones: new Set<string>() };
+    grupo.sedes++;
+    grupo.matricula += Number(f[matricula]) || 0;
+    grupo.instituciones.add(textos[0]);
+    grupos.set(claveEncabezado(nombre), grupo);
+  }
+  return [...grupos.values()].map((g) => ({ ...g, instituciones: [...g.instituciones] }));
+}
+
 /** El código identifica una mención en un archivo. La entidad verifica si acredita el daño. */
 export function consolidar(tabla: TablaAnexo, pdf: Evidencia[]) {
   const { municipio, dane, estado, uso, matricula } = columnasSedes(tabla);
