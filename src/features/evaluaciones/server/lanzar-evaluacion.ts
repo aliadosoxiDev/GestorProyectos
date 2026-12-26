@@ -1,6 +1,7 @@
 import "server-only";
 import { catalogoDe } from "@/features/catalogos/clasificacion";
 import { obtenerClasificacion } from "@/features/proyectos/data/obtener-clasificacion";
+import { hayCambiosSinCopiar } from "@/features/expediente/server/sincronizar-drive";
 import { inngest } from "@/inngest/client";
 import { evaluacionCancelada, evaluacionSolicitada } from "@/inngest/events";
 import { DETENIDO_POR_EL_EQUIPO } from "@/lib/detencion";
@@ -35,13 +36,16 @@ export async function motivoParaNoEvaluar(proyectoId: string): Promise<string | 
  * entonces (misma huella), o null. El modelo no da siempre el mismo veredicto:
  * repetir una evaluación sin cambios solo movería el resultado por azar. Si no
  * se puede calcular la huella (el worker local no responde, por ejemplo), null.
+ * También null si la carpeta de Drive tiene cambios sin copiar: la evaluación
+ * empieza por traerlos.
  */
 export async function evaluacionSinCambios(proyectoId: string): Promise<Date | null> {
   const ultima = await obtenerUltimaEvaluacion(proyectoId);
   if (!ultima?.huella || !TERMINADA.has(ultima.estado)) return null;
   const insumos = await obtenerInsumos(proyectoId);
   const huella = insumos ? await huellaEvaluacion(insumos).catch(() => null) : null;
-  return huella === ultima.huella ? ultima.createdAt : null;
+  if (huella !== ultima.huella) return null;
+  return (await hayCambiosSinCopiar(proyectoId)) ? null : ultima.createdAt;
 }
 
 /** Cancela la corrida en Inngest. Si no se puede avisar, la corrida se detiene sola al ver que ya no está en proceso. */

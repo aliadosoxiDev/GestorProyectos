@@ -85,6 +85,10 @@ a que termine y a que se extraiga el texto de lo recién copiado, hasta unos 25 
 nunca se ha podido copiar completa, o la copia no termina en ese tiempo, la evaluación falla y lo
 explica. Si solo falló esta revisión, evalúa con la última copia completa.
 
+Una evaluación no se repite si nada cambió desde la anterior. Antes de responder eso, el gestor mira la
+carpeta de Drive (`hayCambiosSinCopiar`): si hay archivos nuevos, modificados o con otro nombre, o si
+Drive no responde, la evaluación arranca y empieza por traerlos.
+
 En Estructuración con DeepInfra, cuando no cabe todo el texto, Hugo hace una lectura
 previa por lotes de los documentos extensos. En «Revisados por lotes» se pueden consultar
 los archivos cuyo texto extraído se envió por partes y de los que el dictamen recibió una

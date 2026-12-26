@@ -4,9 +4,9 @@ import { eliminarArchivos, rutaDocumento, subirArchivo } from "@/lib/storage";
 import { listarArchivosDrive } from "../data/listar-archivos-drive";
 import { obtenerCarpetaDrive } from "../data/obtener-carpeta-drive";
 import { registrarArchivoDrive } from "../data/registrar-archivo-drive";
-import { esDesaparicionMasiva, planSincronizacion, type ArchivoEnDrive, type ConversionDrive } from "../domain/drive";
+import { esDesaparicionMasiva, planSincronizacion, tandaDeCopia, type ArchivoEnDrive, type ConversionDrive } from "../domain/drive";
 import { MAX_TAMANO_DOCUMENTO } from "../domain/archivos-admitidos";
-import { descargarArchivoDrive, listarArchivosCarpeta } from "./google-drive";
+import { descargarArchivoDrive, ErrorDrive, listarArchivosCarpeta } from "./google-drive";
 
 /** Compara la carpeta de Drive con lo ya copiado al expediente. */
 export async function planearSincronizacion(proyectoId: string, carpetaId: string) {
@@ -14,6 +14,41 @@ export async function planearSincronizacion(proyectoId: string, carpetaId: strin
   const plan = planSincronizacion(enDrive, copiados);
   const activos = copiados.filter((c) => c.vigente && c.estado === "activo").length;
   return { ...plan, desaparicionMasiva: esDesaparicionMasiva(plan.desaparecidos.length, activos) };
+}
+
+/** Tope para mirar la carpeta mientras una persona espera la respuesta. */
+const LIMITE_CONSULTA_MS = 10_000;
+
+/**
+ * Si la carpeta de Drive tiene algo que cambiaría el expediente y todavía no
+ * se ha copiado: archivos nuevos, con otro contenido o con otro nombre. No
+ * cuenta las descargas que fallaron hace poco ni los archivos que ya no
+ * aparecen, porque sincronizar otra vez no cambiaría lo que leen los agentes.
+ * Sin acceso a la carpeta vale lo copiado. Si Drive no responde, true: no se
+ * puede afirmar que el expediente está al día.
+ */
+export async function hayCambiosSinCopiar(proyectoId: string): Promise<boolean> {
+  const carpeta = await obtenerCarpetaDrive(proyectoId);
+  if (!carpeta || carpeta.estado === "pausada") return false;
+  let reloj: NodeJS.Timeout | undefined;
+  try {
+    const limite = new Promise<never>((_, rechazar) => {
+      reloj = setTimeout(() => rechazar(new Error("Drive tardó demasiado en responder")), LIMITE_CONSULTA_MS);
+    });
+    const [enDrive, copiados] = await Promise.race([
+      Promise.all([listarArchivosCarpeta(carpeta.carpetaId), listarArchivosDrive(proyectoId)]),
+      limite,
+    ]);
+    const plan = planSincronizacion(enDrive, copiados);
+    const rutas = new Map(copiados.map((c) => [c.archivoId, c.ruta]));
+    return tandaDeCopia(plan, carpeta.omitidos, 1, new Date()).tanda.length > 0 || plan.metadatos.some((m) => rutas.get(m.archivoId) !== m.ruta);
+  } catch (err) {
+    if (err instanceof ErrorDrive && err.sinAcceso) return false;
+    console.warn("sincronizar-drive: no se pudo comprobar si la carpeta cambió:", err);
+    return true;
+  } finally {
+    clearTimeout(reloj);
+  }
 }
 
 /**
