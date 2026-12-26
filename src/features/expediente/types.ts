@@ -61,6 +61,8 @@ export type DriveExpediente = {
     omitidos: ArchivoOmitidoDrive[];
     /** Archivos que no aparecieron en Drive y se están volviendo a buscar. */
     comprobando: number;
+    /** Archivos que faltan por copiar en las tandas que siguen de una carpeta grande. */
+    porCopiar: number;
     /** Terminó hace poco: los textos de lo copiado pueden estar extrayéndose. */
     recienRevisada: boolean;
   } | null;

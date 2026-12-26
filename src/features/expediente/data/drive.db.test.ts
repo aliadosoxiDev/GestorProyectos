@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { expedienteVigente } from "@/db/expediente";
 import { archivosDrive, carpetasDrive, documentos, formatosLlenados } from "@/db/schema";
 import { citarVersion, crearDocumentoConVersion, crearEvaluacion, crearProyecto, crearUsuario } from "@test/db/fixtures";
-import { planSincronizacion } from "../domain/drive";
+import { copiandoPorPrimeraVez, planSincronizacion } from "../domain/drive";
 import { actualizarArchivosDrive } from "./actualizar-archivos-drive";
 import { decidirEliminadoEnOrigen } from "./decidir-eliminado-en-origen";
 import { desvincularCarpetaDrive } from "./desvincular-carpeta-drive";
@@ -221,6 +221,19 @@ describe("carpeta de Google Drive contra Postgres", () => {
     await db.update(carpetasDrive).set({ estado: "pausada" }).where(eq(carpetasDrive.proyectoId, proyecto.id));
     await terminarSincronizacionDrive(proyecto.id, { error: null, omitidos: [] });
     expect(await obtenerCarpetaDrive(proyecto.id)).toMatchObject({ estado: "pausada" });
+  });
+
+  it("una tanda de una carpeta grande no la da por copiada", async () => {
+    const proyecto = await proyectoConCarpeta();
+    await terminarSincronizacionDrive(proyecto.id, { error: null, omitidos: [], faltan: 276 }, "carpeta-123");
+    const aMedias = await obtenerCarpetaDrive(proyecto.id);
+    expect(aMedias).toMatchObject({ ultimaSincronizacion: null, omitidos: [{ porCopiar: 276 }] });
+    expect(copiandoPorPrimeraVez(aMedias)).toBe(true);
+
+    await terminarSincronizacionDrive(proyecto.id, { error: null, omitidos: [], faltan: 0 }, "carpeta-123");
+    const completa = await obtenerCarpetaDrive(proyecto.id);
+    expect(completa).toMatchObject({ ultimaSincronizacion: expect.any(Date), omitidos: [] });
+    expect(copiandoPorPrimeraVez(completa)).toBe(false);
   });
 
   it("quitar el aviso de comprobación conserva los omitidos, su orden y la fecha del cambio", async () => {

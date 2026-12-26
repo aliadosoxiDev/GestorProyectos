@@ -212,7 +212,7 @@ export function CarpetaVinculada({
     <section className={cn(marco, "py-1.5 pr-2 pl-3")} aria-label="Carpeta de Google Drive">
       <AutoRefresco activo={sincronizando} cadaMs={2000} />
       {/* Más lento: la comprobación dura minutos y cada refresco repite las consultas de la página. */}
-      <AutoRefresco activo={!sincronizando && !pausada && (carpeta.comprobando > 0 || (avance.leyendo > 0 && carpeta.recienRevisada))} cadaMs={10_000} />
+      <AutoRefresco activo={!sincronizando && !pausada && (carpeta.comprobando > 0 || carpeta.porCopiar > 0 || (avance.leyendo > 0 && carpeta.recienRevisada))} cadaMs={10_000} />
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <IconoDrive className="size-4 shrink-0" />
@@ -288,6 +288,12 @@ export function CarpetaVinculada({
             </span>
           )}
           {avance.imagenes > 0 && <span>{avance.imagenes === 1 ? "1 imagen sin texto" : `${avance.imagenes} imágenes sin texto`}</span>}
+        </p>
+      )}
+      {carpeta.porCopiar > 0 && (
+        <p role="status" className="flex items-center gap-1.5 pl-6 text-xs text-slate-600 dark:text-slate-400">
+          <Loader2 size={12} className="shrink-0 motion-safe:animate-spin" aria-hidden />
+          {carpeta.porCopiar === 1 ? "Falta 1 archivo por copiar" : `Faltan ${carpeta.porCopiar} archivos por copiar`}
         </p>
       )}
       {carpeta.comprobando > 0 && !pausada && (

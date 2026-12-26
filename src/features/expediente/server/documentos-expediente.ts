@@ -59,8 +59,10 @@ export function driveExpediente(
           ultimaSincronizacion: c.ultimaSincronizacion?.toISOString() ?? null,
           ultimoError: c.ultimoError,
           actualizadaEn: c.updatedAt.toISOString(),
-          omitidos: c.omitidos.filter((o) => !o.comprobando),
+          omitidos: c.omitidos.filter((o) => !o.comprobando && !o.porCopiar),
           comprobando: c.omitidos.reduce((n, o) => n + (o.comprobando && new Date(o.comprobando.hasta) > ahora ? o.comprobando.archivos : 0), 0),
+          // Con error o en pausa no hay otra tanda en camino.
+          porCopiar: c.estado === "activa" && !c.ultimoError ? c.omitidos.reduce((n, o) => n + (o.porCopiar ?? 0), 0) : 0,
           recienRevisada: c.ultimaSincronizacion !== null && ahora.getTime() - c.ultimaSincronizacion.getTime() < PLAZO_LECTURA_MS,
         }
       : null,

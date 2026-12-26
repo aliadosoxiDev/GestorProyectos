@@ -34,4 +34,14 @@ describe("driveExpediente", () => {
     expect(vencida).toMatchObject({ comprobando: 0, recienRevisada: false });
     expect(vencida?.omitidos).toHaveLength(1);
   });
+
+  it("cuenta lo que falta por copiar sin mostrarlo como un archivo omitido", () => {
+    const conTanda = (cambios: object) => {
+      const { carpetaDrive } = carpeta("2026-12-26T02:59:00Z");
+      return driveExpediente({ carpetaDrive: { ...(carpetaDrive as object), omitidos: [{ ruta: "", motivo: "", porCopiar: 276 }], ...cambios } as never }, AHORA).carpeta;
+    };
+    expect(conTanda({})).toMatchObject({ porCopiar: 276, omitidos: [] });
+    expect(conTanda({ estado: "pausada" })).toMatchObject({ porCopiar: 0 });
+    expect(conTanda({ ultimoError: "falló" })).toMatchObject({ porCopiar: 0 });
+  });
 });

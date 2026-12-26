@@ -15,6 +15,8 @@ export type ArchivoOmitidoDrive = {
   fallo?: { archivoId: string; version: string; reintentarDesde: string };
   /** No es un archivo omitido: cuántos no aparecieron y se vuelven a buscar antes de darlos por borrados, y hasta cuándo. */
   comprobando?: { archivos: number; hasta: string };
+  /** No es un archivo omitido: cuántos faltan por copiar en las tandas que siguen de una carpeta grande. */
+  porCopiar?: number;
 };
 
 /**
@@ -31,6 +33,7 @@ export const carpetasDrive = pgTable("carpetas_drive", {
   carpetaId: text("carpeta_id").notNull(),
   nombre: text("nombre").notNull(),
   estado: estadoCarpetaDrive("estado").notNull().default("activa"),
+  /** Cuándo terminó de copiarse la carpeta completa. Las tandas intermedias de una carpeta grande no cuentan. */
   ultimaSincronizacion: timestamp("ultima_sincronizacion", { withTimezone: true }),
   /** Por qué falló la última sincronización. Null si terminó bien. */
   ultimoError: text("ultimo_error"),

@@ -121,7 +121,7 @@ export const sincronizarCarpetaDriveFn = inngest.createFunction(
         const hasta = new Date(ahora.getTime() + (plan.desaparicionMasiva ? 16 : 3) * MINUTO_MS).toISOString();
         omitidos.push({ ruta: "", motivo: "", comprobando: { archivos: plan.desaparecidos.length, hasta } });
       }
-      return terminarSincronizacionDrive(proyectoId, { error: null, omitidos }, carpetaId);
+      return terminarSincronizacionDrive(proyectoId, { error: null, omitidos, faltan: pendientes }, carpetaId);
     });
 
     if (pendientes > 0) {

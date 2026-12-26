@@ -140,7 +140,8 @@ metadatos, y compara con `archivos_drive` (`planSincronizacion` en `features/exp
 - El nombre del documento es la ruta dentro de la carpeta (`Estudios/Suelos.pdf`): en carpetas
   grandes se repiten nombres y los agentes citan los soportes por nombre.
 - Cada descarga es un paso de Inngest, de a cuatro a la vez y hasta 200 por corrida. Si quedan
-  más, la función se vuelve a lanzar. Un archivo que falla queda anotado y las revisiones
+  más, la función se vuelve a lanzar, la tarjeta dice cuántos faltan y la carpeta no cuenta como
+  sincronizada hasta la última tanda. Un archivo que falla queda anotado y las revisiones
   automáticas no lo repiten hasta 6 horas después, salvo que cambie en Drive. «Sincronizar ahora» lo
   intenta de inmediato.
 - La segunda lectura de lo que ya no aparece espera 2 minutos, o 15 si falta de golpe buena parte
