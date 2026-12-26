@@ -25,6 +25,13 @@ export const TAREAS_FORMULACION = `Con el documento técnico (Formulación):
 
 El documento es una vista de los datos del proyecto. El árbol de problemas, el objetivo general y los objetivos específicos, y las tablas de alineación, población, involucrados, presupuesto, cadena de valor, productos con sus indicadores y cronograma los pone el código desde el modelo MGA y el presupuesto: en leerCapitulo salen como "[Aquí va la tabla de ...]". Las cifras clave van como marcadores ({{poblacion_objetivo}}, {{valor_total}}, {{duracion_meses}}...) que el código cambia por el valor vigente. Para cambiar algo de eso no edites el capítulo: cambia el modelo (cambiarModeloMga, fijarDatoModelo) o la cifra del presupuesto (corregirCifras), y el documento se vuelve a validar y a armar solo. Conserva los marcadores al editar la prosa. No inventes cifras: cada dato nuevo con su fuente.`;
 
+/**
+ * Largo máximo de las indicaciones para redactar. Holgado frente a los 2.500
+ * que se le piden a Hugo: pasarse rechaza la llamada, y cada reintento gasta un
+ * paso que relee todo el contexto.
+ */
+const MAX_INDICACIONES = 8000;
+
 /** Un capítulo en texto, como lo lee Hugo. */
 function textoCapitulo(capitulo: CapituloDocumento | undefined): string | null {
   if (!capitulo) return null;
@@ -185,8 +192,8 @@ export function herramientasFormulacion(contexto: ContextoFase, registro: Return
       inputSchema: z.object({
         indicaciones: z
           .string()
-          .max(3000)
-          .describe("Instrucción para el formulador, completa y entendible sin leer la conversación: qué capítulos cambiar, cómo, y cada dato nuevo con su fuente."),
+          .max(MAX_INDICACIONES)
+          .describe("Instrucción para el formulador, entendible sin leer la conversación: qué capítulos cambiar, cómo, y cada dato nuevo con su fuente. Breve, de unos 2.500 caracteres: el formulador ya lee el expediente, el modelo y el presupuesto, no los repitas."),
       }),
       execute: async ({ indicaciones }) => {
         const motivo = await motivoParaNoRedactar(contexto.proyecto.id);

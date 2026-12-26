@@ -81,6 +81,3 @@ dos casos quien redacta y quien valida comparten modelo, y pueden compartir erro
   44 % de los de todas las herramientas del proyecto, y viajan en cada paso.
 - **En Formulación el filtro casi no ahorra.** Evita intentos inútiles, pero quita pocas herramientas
   (ver [la medición](../decisiones/2026-12-un-agente-con-flujos-durables.md#en-formulación)).
-- **`redactarDocumento` rechaza indicaciones de más de 3.000 caracteres.** Hugo suele pasarse y las
-  recorta de a poco: en 7 de 8 corridas hubo reintentos, hasta 12 en un turno, que llegó a 1,2 millones
-  de tokens de entrada.

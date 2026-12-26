@@ -59,6 +59,12 @@ redactar, porque sus reintentos por el límite de las indicaciones pesan más qu
 de corregir un precio se repitió porque el eval no pasaba el autor del mensaje, y una respuesta se
 recalificó: decía «aprobada desde» y el caso no lo aceptaba.
 
+Esos reintentos venían de `redactarDocumento`, que rechazaba indicaciones de más de 3.000 caracteres:
+Hugo las recortaba de a poco, hasta 12 veces en un turno, que llegó a 1,2 millones de tokens de entrada.
+Con el límite en 8.000 y el pedido de ser breve, las 8 corridas repetidas pasaron a la primera, con
+143.957 tokens en promedio (329.260 antes, con el mismo filtro). Las indicaciones midieron entre 2.833
+y 4.702 caracteres.
+
 ## Cuándo revisarla
 
 - Si los turnos empiezan a llegar al tope de 16 pasos por leer muchos documentos. Ahí tendría sentido
