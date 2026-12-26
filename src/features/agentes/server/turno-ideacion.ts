@@ -35,6 +35,9 @@ export type SalidaIdeacion = Pick<SalidaFase, "texto" | "opciones" | "trabajo" |
   idea?: IdeaDelTurno;
 };
 
+/** Holgado frente a los 2.500 que se le piden a Hugo: pasarse rechaza la llamada y gasta un paso, como en `redactarDocumento`. */
+const MAX_INDICACIONES = 8000;
+
 /** Propone la primera idea con una tarjeta: el ideador la arma cuando una persona confirma. */
 function herramientaIdear(registro: ReturnType<typeof registroAccion>) {
   return {
@@ -46,8 +49,8 @@ function herramientaIdear(registro: ReturnType<typeof registroAccion>) {
           .string()
           .trim()
           .min(1)
-          .max(3000)
-          .describe("Lo que necesita el ideador, completo y entendible sin leer el chat: enfoque, territorio, población y los documentos y datos del expediente que debe usar. Menos de 3000 caracteres."),
+          .max(MAX_INDICACIONES)
+          .describe("Lo que necesita el ideador, entendible sin leer el chat: enfoque, territorio, población y los documentos y datos del expediente que debe usar. Breve, de unos 2.500 caracteres: el ideador ya lee la ficha y el expediente, no los repitas."),
       }),
       execute: async ({ indicaciones }) => registro.anotar({ tipo: "idear", indicaciones }),
     }),
