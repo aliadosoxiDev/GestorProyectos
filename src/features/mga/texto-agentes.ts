@@ -62,13 +62,13 @@ export function textoModelo(modelo: ModeloMga | null, observaciones: readonly Ob
     for (const a of p.actividades) lineas.push(`  - Actividad [${a.id}] ${a.nombre} (${a.etapa})`);
     const costo = costos?.productos[p.id];
     if (costo) {
-      for (const t of costo.transversales) lineas.push(`  - Costo transversal, lo pone el código: ${t.nombre}. ${enPesos(t.costo)}`);
+      for (const t of costo.transversales) lineas.push(`  - Costo del presupuesto, lo pone el código: ${t.nombre}. ${enPesos(t.costo)}`);
       lineas.push(`  - Costo del producto: ${enPesos(costo.costo)}${costos.principalId === p.id ? ". Es el producto principal: lleva los costos transversales" : ""}`);
     }
   }
   if (costos) {
     lineas.push(`Total de la cadena de valor: ${enPesos(costos.total)}.${costos.sinUbicar.length > 0 ? ` Falta ubicar: ${costos.sinUbicar.join(", ")}.` : ""}`);
-    lineas.push("La gerencia, la interventoría, las pólizas, la fiducia, el contingente y el gravamen los agrega el código al producto principal: no los agregues como actividades.");
+    lineas.push("El AIU de la obra lo agrega el código a su producto. La gerencia, la interventoría, las pólizas, la fiducia, el contingente y el gravamen los agrega el código al producto principal: no los agregues como actividades.");
   }
 
   lineas.push(...textoPreparacion(preparacion));

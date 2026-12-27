@@ -7,7 +7,7 @@ export function sitiosDeComponente(modelo: ModeloMga, componenteId: string) {
   return new Set(modelo.preparacion.productos.filter(p => p.componenteId === componenteId).flatMap(p => p.sitioIds));
 }
 
-/** El IVA y el flete siguen la proporción de unidades. No se imputan gastos transversales. */
+/** El IVA, el flete y el AIU de la obra siguen la proporción de unidades. No se imputan gastos transversales. */
 export function coberturaOxiR(modelo: ModeloMga, presupuesto: Presupuesto | null, soportes: DocumentoMga[]) {
   const calculo = presupuesto && calcularPresupuesto(presupuesto);
   const intervenidos = new Set(modelo.preparacion.productos.flatMap(p => p.sitioIds));
@@ -17,6 +17,7 @@ export function coberturaOxiR(modelo: ModeloMga, presupuesto: Presupuesto | null
   const partidas = (calculo?.componentes ?? []).flatMap(c => {
     const permitidos = sitiosDeComponente(modelo, c.id);
     return c.partidas.map(p => {
+      const total = p.total + p.aiu;
       const filas = p.distribucion ?? [];
       const cantidad = p.cantidad ?? 0;
       const repartido = filas.reduce((n,f) => n + f.cantidad, 0);
@@ -26,8 +27,8 @@ export function coberturaOxiR(modelo: ModeloMga, presupuesto: Presupuesto | null
         repartido <= cantidad + tolerancia;
       const completa = valida && Math.abs(repartido - cantidad) <= tolerancia;
       const unidades = filas.reduce((n,f) => n + (acreditados.has(f.sitioId) ? f.cantidad : 0), 0);
-      const acreditado = valida ? p.total * Math.min(1, unidades / cantidad) : 0;
-      return { ...p, componenteId: c.id, completa, acreditado, repartido, valida };
+      const acreditado = valida ? total * Math.min(1, unidades / cantidad) : 0;
+      return { ...p, total, componenteId: c.id, completa, acreditado, repartido, valida };
     });
   });
   const acreditado = partidas.reduce((n,p) => n + p.acreditado, 0);

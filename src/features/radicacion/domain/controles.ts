@@ -321,7 +321,7 @@ function controlModelo({ modelo, proyecto, presupuesto, catalogoDnp }: InsumosRa
       resuelve: "Una persona, con Armar el modelo en la sección Modelo MGA.",
     };
   }
-  const altas = revisarCoherencia(modelo, { municipios: municipiosDelProyecto(proyecto), presupuesto: presupuesto?.presupuesto ?? null, catalogo: catalogoDnp }).filter(
+  const altas = revisarCoherencia(modelo, { municipios: municipiosDelProyecto(proyecto), linea: proyecto.lineaInversion, presupuesto: presupuesto?.presupuesto ?? null, catalogo: catalogoDnp }).filter(
     (o) => o.severidad === "alta",
   );
   if (altas.length > 0) {

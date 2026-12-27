@@ -142,6 +142,34 @@ describe("libroPresupuesto", () => {
     expect(hoja.E9).toBeUndefined();
   });
 
+  it("con obra agrega el AIU, y sus fórmulas dan lo mismo que el cálculo", async () => {
+    const conObra: Presupuesto = {
+      ...presupuesto,
+      componentes: [
+        { id: "o1", nombre: "Obra", partidas: ["a", "b", "c", "d"].map((id) => partida(id, { aplicaIva: false, llevaAiu: id !== "c" })) },
+        { id: "o2", nombre: "Drenaje", partidas: [partida("e", { aplicaIva: false, llevaAiu: true })] },
+        presupuesto.componentes[1],
+      ],
+      aiu: { administracion: 0.2, imprevistos: 0.02, utilidad: 0.05, fuente: null },
+    };
+    const bytes = await libroPresupuesto(await archivo("plantilla-presupuesto.xlsx"), { nombre: "Vía", presupuesto: conObra });
+    const libro = XLSX.read(bytes, { cellFormula: true });
+    const hoja = libro.Sheets["Presupuesto final"];
+    const valor = evaluador(libro);
+    const calculado = calcularPresupuesto(conObra);
+    const filaDe = (texto: string) => XLSX.utils.decode_cell(Object.keys(hoja).find((k) => !k.startsWith("!") && (hoja[k] as XLSX.CellObject).v === texto)!).r + 1;
+    expect(valor("Presupuesto final", `I${filaDe("Subtotal AIU de la obra")}`)).toBeCloseTo(calculado.aiu!.total, 2);
+    expect(valor("Presupuesto final", `I${filaDe("Total")}`)).toBeCloseTo(calculado.total, 2);
+    // Ningún ítem repite número: la plantilla numera los transversales desde 3.
+    const numeros = Object.keys(hoja).filter((k) => /^B\d+$/.test(k)).map((k) => String((hoja[k] as XLSX.CellObject).v)).filter((v) => /^\d+\.\d+\.?$/.test(v)).map((v) => v.replace(/\.$/, ""));
+    expect(numeros).toContain("5.5");
+    expect(new Set(numeros).size).toBe(numeros.length);
+    for (const [ref, c] of Object.entries(hoja)) {
+      const cell = c as XLSX.CellObject;
+      if (!ref.startsWith("!") && cell.f) expect(valor("Presupuesto final", ref), ref).toBeCloseTo(Number(cell.v), 2);
+    }
+  });
+
   it("deja un libro que Excel abre sin reparar: sin cadena de cálculo y con recálculo al abrir", async () => {
     const zip = await JSZip.loadAsync(await libroPresupuesto(await archivo("plantilla-presupuesto.xlsx"), { nombre: "X", presupuesto }));
     expect(zip.file("xl/calcChain.xml")).toBeNull();

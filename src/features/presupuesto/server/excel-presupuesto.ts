@@ -6,7 +6,7 @@ import { abrirLibro, altoPara, cerrarLibro, rehacerHoja, type Celda, type FilaNu
 /**
  * El presupuesto en la plantilla de Aliados Oxi (`15. Plantilla
  * Presupuesto.xlsx`): hoja Presupuesto final con un bloque por componente y
- * los costos transversales, y las hojas Gerencia e Interventoría con su
+ * el AIU si hay obra, los costos transversales, y las hojas Gerencia e Interventoría con su
  * equipo. Lleva las fórmulas de la plantilla, así quien corrija una cifra en
  * Excel ve los totales al día, y cada fórmula guarda el valor que calcula
  * `calculo.ts` para quien abra el archivo sin recalcular.
@@ -148,6 +148,17 @@ function hojaEquipo(
   return { filas, combinadas, filaTotal: total };
 }
 
+/** La suma de unas filas de la columna I, con las seguidas en un solo rango. */
+function sumaDeFilas(filas: number[]): string {
+  const rangos: [number, number][] = [];
+  for (const f of filas) {
+    const ultimo = rangos.at(-1);
+    if (ultimo && ultimo[1] === f - 1) ultimo[1] = f;
+    else rangos.push([f, f]);
+  }
+  return rangos.map(([a, b]) => (a === b ? `I${a}` : `SUM(I${a}:I${b})`)).join("+");
+}
+
 /** Referencia a una celda de otra hoja, con comillas si el nombre lo pide. */
 const deHoja = (hoja: string, celda: string) => (/^[A-Za-z_][\w.]*$/.test(hoja) ? `${hoja}!${celda}` : `'${hoja}'!${celda}`);
 
@@ -170,12 +181,14 @@ export async function libroPresupuesto(plantilla: Uint8Array, { nombre, presupue
   agregar({ molde: m.vacia });
 
   const subtotales: number[] = [];
+  const filasObra: number[] = [];
   calculado.componentes.forEach((componente, k) => {
     agregar({ molde: m.encabezado, conservar: true, celdas: { A: texto(`Componente ${k + 1}`) } });
     const primera = filas.length + 1;
     const partidas = componente.partidas.length ? componente.partidas : [null];
     partidas.forEach((p, j) => {
       const n = filas.length + 1;
+      if (p?.llevaAiu) filasObra.push(n);
       agregar({
         molde: j === 0 ? m.primerItem : m.item,
         alto: Math.max(14.4, altoPara([p?.concepto ?? ""], ANCHO_CONCEPTO), j === 0 ? altoPara([componente.nombre], 45) / partidas.length : 0),
@@ -200,8 +213,54 @@ export async function libroPresupuesto(plantilla: Uint8Array, { nombre, presupue
     combinadas.push(`A${primera}:A${subtotal}`, `B${subtotal}:H${subtotal}`);
   });
 
+  if (calculado.aiu) {
+    const { aiu } = calculado;
+    agregar({ molde: m.encabezado, conservar: true, celdas: { A: texto("Obra") } });
+    const primera = filas.length + 1;
+    const base = sumaDeFilas(filasObra);
+    const numero = calculado.componentes.length + 1;
+    const partes = [
+      ["Administración", presupuesto.aiu?.administracion, aiu.administracion],
+      ["Imprevistos", presupuesto.aiu?.imprevistos, aiu.imprevistos],
+      ["Utilidad", presupuesto.aiu?.utilidad, aiu.utilidad],
+    ] as const;
+    partes.forEach(([concepto, tasa, valor], j) => {
+      const n = filas.length + 1;
+      agregar({
+        molde: m.contingente,
+        celdas: sinVacias({
+          A: j === 0 ? texto("Administración, imprevistos y utilidad (AIU)") : undefined,
+          B: texto(`${numero}.${j + 1}`),
+          C: texto(concepto),
+          D: texto("Porcentaje"),
+          E: formula(base, aiu.base),
+          H: cifra(tasa),
+          I: formula(`E${n}*H${n}`, valor),
+        }),
+      });
+    });
+    const iva = filas.length + 1;
+    agregar({
+      molde: m.contingente,
+      celdas: {
+        B: texto(`${numero}.4`),
+        C: texto("IVA sobre la utilidad"),
+        D: texto("Porcentaje"),
+        E: formula(`I${iva - 1}`, aiu.utilidad),
+        H: { numero: TARIFA_IVA },
+        I: formula(`E${iva}*H${iva}`, aiu.iva),
+      },
+    });
+    const subtotal = agregar({ molde: m.subtotal, celdas: { B: texto("Subtotal AIU de la obra"), I: formula(`SUM(I${primera}:I${iva})`, aiu.total) } });
+    subtotales.push(subtotal);
+    combinadas.push(`A${primera}:A${subtotal}`, `B${subtotal}:H${subtotal}`);
+  }
+
   const directos = subtotales.length ? subtotales.map((f) => `I${f}`).join("+") : "0";
   agregar({ molde: m.encabezadoTransversales, conservar: true });
+  // La plantilla los trae fijos en 3.1 a 3.5, y chocaban con un tercer componente o con el AIU.
+  const numeroTransversales = calculado.componentes.length + (calculado.aiu ? 2 : 1);
+  const itemTransversal = (k: number) => texto(`${numeroTransversales}.${k}.`);
 
   const totalGerencia = calculado.gerencia?.total ?? 0;
   const filaGerencia = filas.length + 1;
@@ -209,6 +268,7 @@ export async function libroPresupuesto(plantilla: Uint8Array, { nombre, presupue
     molde: m.gerencia,
     conservar: true,
     celdas: {
+      B: itemTransversal(1),
       E: formula(`+I${filaGerencia}/1.19`, totalGerencia / (1 + TARIFA_IVA)),
       F: formula(`+E${filaGerencia}*0.19`, (totalGerencia / (1 + TARIFA_IVA)) * TARIFA_IVA),
       I: presupuesto.gerencia ? formula(`+${deHoja(HOJA_GERENCIA, `I${gerencia.filaTotal}`)}`, totalGerencia) : { numero: 0 },
@@ -219,6 +279,7 @@ export async function libroPresupuesto(plantilla: Uint8Array, { nombre, presupue
     molde: m.polizas,
     conservar: true,
     celdas: sinVacias({
+      B: itemTransversal(2),
       E: cifra(presupuesto.polizas?.valor),
       F: formula(`E${filaPolizas}*19%`, calculado.polizas.iva),
       I: formula(`E${filaPolizas}+F${filaPolizas}`, calculado.polizas.total),
@@ -229,6 +290,7 @@ export async function libroPresupuesto(plantilla: Uint8Array, { nombre, presupue
     molde: m.fiducia,
     conservar: true,
     celdas: sinVacias({
+      B: itemTransversal(3),
       E: cifra(presupuesto.encargoFiduciario?.valorMensual),
       H: cifra(presupuesto.encargoFiduciario?.meses),
       I: formula(`E${filaFiducia}*H${filaFiducia}`, calculado.encargoFiduciario),
@@ -240,6 +302,7 @@ export async function libroPresupuesto(plantilla: Uint8Array, { nombre, presupue
     molde: m.interventoria,
     conservar: true,
     celdas: {
+      B: itemTransversal(4),
       E: formula(`+I${filaInterventoria}/1.19`, totalInterventoria / (1 + TARIFA_IVA)),
       F: formula(`E${filaInterventoria}*0.19`, (totalInterventoria / (1 + TARIFA_IVA)) * TARIFA_IVA),
       I: presupuesto.interventoria
@@ -252,6 +315,7 @@ export async function libroPresupuesto(plantilla: Uint8Array, { nombre, presupue
     molde: m.contingente,
     conservar: true,
     celdas: {
+      B: itemTransversal(5),
       E: formula(directos, calculado.costosDirectos),
       H: { numero: presupuesto.porcentajeContingente },
       I: formula(`(${directos})*H${filaContingente}`, calculado.contingente),

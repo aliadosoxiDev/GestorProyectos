@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type {
+  AiuPresupuesto,
   ComponentePresupuesto,
   EquipoCosteado,
   FuenteCifra,
@@ -7,7 +8,10 @@ import type {
   PartidaPresupuesto,
   Presupuesto,
 } from "@/db/schema";
-import { TARIFA_IVA } from "./calculo";
+import { calcularPresupuesto, TARIFA_IVA } from "./calculo";
+import { citaDelExpediente } from "./cita-expediente";
+import { cotizacionesDePropuesta, precioSinIva } from "./cotizaciones";
+import { pesos, porcentaje } from "./pesos";
 import { repartirPorMunicipio } from "./reparto-municipios";
 
 /**
@@ -35,6 +39,13 @@ const referencia = (que: string) =>
       `De dónde sale ${que}: el nombre exacto del documento del expediente con la hoja, la fila o la página, o la norma con su página. null si no sale de ninguno.`,
     );
 
+/** Hugo copia el precio y dice cómo trae el IVA. La cuenta la hace el código: al descontarlo él, se equivocaba en los dos sentidos. */
+const ivaDelPrecio = z
+  .enum(["aparte", "incluido", "no_paga"])
+  .describe(
+    'Cómo trata el IVA el documento. "aparte" si se suma después: dice "más IVA", "adicionar IVA", "no incluye IVA", o lo suma tras un subtotal. "incluido" si el precio ya lo trae: "IVA incluido". "no_paga" solo si el bien o el proveedor está exento o excluido, o si es obra con AIU. Un bien al que hay que adicionarle el IVA es "aparte", nunca "no_paga".',
+  );
+
 const partidaPropuestaSchema = z.object({
   id: idAnterior,
   concepto: z.string().describe("El ítem como lo nombra el documento de donde sale, o un nombre corto y preciso."),
@@ -55,10 +66,33 @@ const partidaPropuestaSchema = z.object({
   valorUnitario: z
     .number()
     .nullable()
-    .describe("Valor unitario sin IVA, en pesos colombianos. Solo si está en un documento del expediente. null si hay que buscarlo."),
+    .describe("Valor unitario en pesos colombianos, tal como lo trae el documento, sin quitarle ni sumarle IVA. Solo si está en un documento del expediente. null si hay que buscarlo."),
   referenciaPrecio: referencia("el valor unitario"),
-  aplicaIva: z.boolean().describe("Si el ítem paga IVA. Los bienes casi siempre. Algunos servicios y bienes exentos no."),
-  flete: z.number().describe("Flete del ítem completo en pesos, no por unidad. 0 si no lo trae."),
+  iva: ivaDelPrecio,
+  llevaAiu: z
+    .boolean()
+    .describe("true si es obra y su precio es costo directo, sin administración, imprevistos ni utilidad: el código le suma el AIU. false en suministros, dotaciones, servicios y planes que el presupuesto del ingeniero deja fuera de la base del AIU."),
+  cotizaciones: z
+    .array(
+      z.object({
+        proveedor: z.string().describe("Empresa que cotiza."),
+        valorUnitario: z.number().describe("Valor unitario por la misma unidad del ítem, tal como lo trae la cotización, sin quitarle ni sumarle IVA."),
+        iva: ivaDelPrecio,
+        diferencia: z
+          .string()
+          .nullable()
+          .describe("En qué se diferencia de lo que pide el ítem: un bien, programa o servicio que no trae, o que trae de más. Máximo 15 palabras, sin cifras ni páginas. null si es igual."),
+        alcance: z
+          .enum(["completo", "parcial"])
+          .describe(
+            'Según la diferencia. "parcial" solo si no trae un bien, programa o servicio que el ítem pide, como los equipos sin el software. "completo" en los demás casos: traer de más, otra marca, otra garantía, otra forma de pago, estar vencida o no incluir matrícula ni seguros no la hacen parcial. La oferta que cubre todo el ítem es completa aunque integre otras cosas en el precio.',
+          ),
+        referencia: z.string().describe("Nombre exacto del documento del expediente con su página."),
+      }),
+    )
+    .describe("Si el expediente trae dos o más cotizaciones de este ítem, todas, también la que pusiste en valorUnitario. Lista vacía si hay una sola o ninguna."),
+  precioIncluyeEntrega: z.boolean().describe("true si la cotización de donde sale el precio ya incluye el transporte o la entrega en el sitio."),
+  flete: z.number().describe("Flete del ítem completo en pesos, no por unidad. 0 si el precio ya incluye la entrega o si nadie lo cotiza."),
 });
 
 const integrantePropuestoSchema = z.object({
@@ -88,6 +122,9 @@ export const propuestaPresupuestoSchema = z.object({
   alcance: z
     .string()
     .describe("Qué presupuestas, en una o dos frases: los estudios y diseños que faltan (prefactibilidad) o el proyecto completo (factibilidad)."),
+  porPresupuestar: z
+    .array(z.string())
+    .describe("Antes de armar los componentes, cada bien, obra, servicio o estudio que hay que pagar según la ficha y las cotizaciones, con el nombre que llevará como ítem. Si una oferta trae tres máquinas, son tres. Sin gerencia, interventoría, pólizas ni fiducia. Todos deben salir después como ítem."),
   componentes: z.array(
     z.object({
       id: idAnterior,
@@ -95,6 +132,18 @@ export const propuestaPresupuestoSchema = z.object({
       partidas: z.array(partidaPropuestaSchema),
     }),
   ),
+  aiu: z
+    .object({
+      porcentajeAdministracion: z.number().nullable(),
+      valorAdministracion: z.number().nullable(),
+      porcentajeImprevistos: z.number().nullable(),
+      valorImprevistos: z.number().nullable(),
+      porcentajeUtilidad: z.number().nullable(),
+      valorUtilidad: z.number().nullable(),
+      referencia: referencia("el AIU"),
+    })
+    .nullable()
+    .describe("Administración, imprevistos y utilidad de la obra, con el porcentaje en fracción y el valor en pesos que trae el presupuesto del ingeniero, sin el IVA de la utilidad. Cifras en null si hay obra y el expediente no las trae. null si no hay obra."),
   gerencia: equipoPropuestoSchema.nullable().describe("null si no va (en Convenio, cuando la entidad no la pide)."),
   interventoria: equipoPropuestoSchema.nullable().describe("null si no va (en Convenio, cuando la entidad no la pide)."),
   polizas: z
@@ -156,21 +205,108 @@ export const fuenteCifra = (origen: FuenteCifra["origen"], ref: string | null, f
   fecha: origen === "calculado" ? fecha : null,
 });
 
-const normalizar = (t: string) => t.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
-const sinExtension = (nombre: string) => nombre.replace(/\.[a-z0-9]{2,5}$/i, "");
+/** Diferencia que se le perdona a un porcentaje impreso con dos decimales frente a su valor en pesos. */
+const REDONDEO_PORCENTAJE = 0.0006;
 
 /**
- * Si una referencia nombra un documento del expediente. El modelo también
- * cita la norma o la ficha, y eso no hace a una cifra del expediente: cuenta
- * como de Hugo, con la cita.
+ * El AIU que propone el modelo. El presupuesto del ingeniero imprime el
+ * porcentaje redondeado (19,97 %) y el valor exacto: si los dos coinciden
+ * sobre la obra del presupuesto, la fracción sale del valor, y el AIU da lo
+ * mismo que el documento.
  */
-export function citaDelExpediente(documentos: readonly string[]) {
-  const nombres = documentos.map((d) => normalizar(sinExtension(d))).filter((n) => n.length >= 3);
-  return (ref: string | null) => {
-    if (!ref?.trim()) return false;
-    const texto = normalizar(ref);
-    return nombres.some((n) => texto.includes(n));
+function convertirAiu(propuesto: PropuestaPresupuesto["aiu"], componentes: ComponentePresupuesto[], ctx: Contexto): AiuPresupuesto | null {
+  if (!propuesto?.referencia && !componentes.some((c) => c.partidas.some((p) => p.llevaAiu))) return null;
+  const delExpediente = ctx.delExpediente(propuesto?.referencia ?? null);
+  const base = componentes.some((c) => c.partidas.some((p) => p.llevaAiu && (p.valorUnitario === null || p.cantidad === null))) ? 0 : baseAiu(componentes);
+  const exacto = (porcentajeImpreso: number | null, enPesos: number | null) => {
+    // Sin documento no hay AIU: no se ponen porcentajes de memoria.
+    if (!delExpediente) return null;
+    const impreso = fraccion(porcentajeImpreso);
+    const calculado = base > 0 && noNegativo(enPesos) !== null ? enPesos! / base : null;
+    if (impreso === null) return calculado !== null && calculado <= 1 ? calculado : null;
+    return calculado !== null && Math.abs(calculado - impreso) <= REDONDEO_PORCENTAJE ? calculado : impreso;
   };
+  return {
+    administracion: exacto(propuesto?.porcentajeAdministracion ?? null, propuesto?.valorAdministracion ?? null),
+    imprevistos: exacto(propuesto?.porcentajeImprevistos ?? null, propuesto?.valorImprevistos ?? null),
+    utilidad: exacto(propuesto?.porcentajeUtilidad ?? null, propuesto?.valorUtilidad ?? null),
+    fuente: delExpediente ? fuenteCifra("expediente", propuesto!.referencia, ctx.fecha) : null,
+  };
+}
+
+const baseAiu = (componentes: ComponentePresupuesto[]) =>
+  calcularPresupuesto({ componentes, gerencia: null, interventoria: null, polizas: null, encargoFiduciario: null, porcentajeContingente: 0, fuenteContingente: null }).aiu?.base ?? 0;
+
+/** Diferencia que se admite entre la base del AIU y la del documento, por los precios redondeados. */
+const TOLERANCIA_AIU = 0.001;
+/** Con más componentes, probar todas sus combinaciones cuesta demasiado y alguna puede coincidir por azar. */
+const MAX_COMPONENTES_POR_COMBINAR = 8;
+
+/**
+ * Marca como obra los ítems sobre los que el ingeniero calculó el AIU. Hugo a
+ * veces trae bien el AIU y no marca ninguno, o marca uno de más. El valor en
+ * pesos entre el porcentaje da la base, y si esa base es la suma de todos los
+ * ítems, de todos menos uno o de unos componentes, son esos. Si no, no toca nada.
+ */
+export function marcarObra(componentes: ComponentePresupuesto[], propuesto: PropuestaPresupuesto["aiu"]): ComponentePresupuesto[] {
+  const partes = propuesto && [
+    [propuesto.porcentajeAdministracion, propuesto.valorAdministracion],
+    [propuesto.porcentajeImprevistos, propuesto.valorImprevistos],
+    [propuesto.porcentajeUtilidad, propuesto.valorUtilidad],
+  ];
+  const tasa = partes?.reduce((s, [t]) => s + (fraccion(t) ?? NaN), 0) ?? NaN;
+  const base = (partes?.reduce((s, [, v]) => s + (noNegativo(v) ?? NaN), 0) ?? NaN) / tasa;
+  if (!Number.isFinite(base) || base <= 0) return componentes;
+  const esLaBase = (n: number) => Math.abs(n - base) / base <= TOLERANCIA_AIU;
+  if (esLaBase(baseAiu(componentes))) return componentes;
+
+  const partidas = componentes.flatMap((c) => c.partidas);
+  if (partidas.some((p) => p.valorUnitario === null || p.cantidad === null)) return componentes;
+  const costo = (p: PartidaPresupuesto) => p.valorUnitario! * p.cantidad! + p.flete;
+  const total = partidas.reduce((s, p) => s + costo(p), 0);
+  const marcar = (esObra: (p: PartidaPresupuesto, c: ComponentePresupuesto) => boolean) =>
+    componentes.map((c) => ({
+      ...c,
+      partidas: c.partidas.map((p) => {
+        const { llevaAiu, ...resto } = p;
+        if (esObra(p, c)) return { ...resto, llevaAiu: true, aplicaIva: false };
+        return llevaAiu ? resto : p;
+      }),
+    }));
+
+  if (esLaBase(total)) return marcar(() => true);
+  // Un ítem que pesa menos que la tolerancia no se distingue por la suma.
+  const sobran = partidas.filter((p) => esLaBase(total - costo(p)));
+  if (sobran.length === 1) return marcar((p) => p !== sobran[0]);
+  if (componentes.length > MAX_COMPONENTES_POR_COMBINAR) return componentes;
+  const sumas = componentes.map((c) => c.partidas.reduce((s, p) => s + costo(p), 0));
+  const combinaciones = Array.from({ length: 2 ** componentes.length - 1 }, (_, i) => i + 1).filter((m) => esLaBase(sumas.reduce((s, n, k) => s + (m & (1 << k) ? n : 0), 0)));
+  // Con dos combinaciones posibles no se sabe cuál es: lo decide el equipo.
+  return combinaciones.length === 1 ? marcar((_, c) => (combinaciones[0] & (1 << componentes.indexOf(c))) !== 0) : componentes;
+}
+
+/** Si el expediente trae el AIU de la obra y en el presupuesto no quedó, o quedó a medias: el total sale corto. */
+export function aiuSinArmar(propuesta: PropuestaPresupuesto, presupuesto: Presupuesto, documentos: readonly string[]): boolean {
+  const traeAiu = propuesta.aiu ? citaDelExpediente(documentos)(propuesta.aiu.referencia) : documentos.some((d) => /(?<!\p{L})AIU(?!\p{L})/u.test(d));
+  if (!traeAiu) return false;
+  const { administracion, imprevistos, utilidad } = presupuesto.aiu ?? {};
+  return administracion == null || imprevistos == null || utilidad == null || !presupuesto.componentes.some((c) => c.partidas.some((p) => p.llevaAiu));
+}
+
+/** Avisa si falta el AIU, o si el que calcula el código no da lo que trae el documento: casi siempre es un ítem que sobra o falta en la base. */
+export function observacionAiu(propuesta: PropuestaPresupuesto, presupuesto: Presupuesto, documentos: readonly string[] = []): string[] {
+  if (aiuSinArmar(propuesta, presupuesto, documentos)) {
+    return ["El expediente trae el AIU de la obra y no quedó completo en el presupuesto, así que el total sale bajo. Marca los ítems de obra en la columna de IVA y escribe los tres porcentajes."];
+  }
+  const aiu = calcularPresupuesto(presupuesto).aiu;
+  const { valorAdministracion: a, valorImprevistos: i, valorUtilidad: u } = propuesta.aiu ?? {};
+  if (!aiu || !presupuesto.aiu?.fuente || a == null || i == null || u == null) return [];
+  const documento = a + i + u;
+  const calculado = aiu.administracion + aiu.imprevistos + aiu.utilidad;
+  if (documento <= 0 || Math.abs(calculado - documento) / documento <= TOLERANCIA_AIU) return [];
+  return [
+    `El AIU da ${pesos(calculado)} y el documento trae ${pesos(documento)}, sin el IVA de la utilidad (${porcentaje(TARIFA_IVA)}). Revisa qué ítems llevan AIU y sus cantidades.`,
+  ];
 }
 
 type Contexto = { fecha: string; nuevoId: () => string; delExpediente: (ref: string | null) => boolean };
@@ -248,22 +384,29 @@ export function presupuestoDePropuesta(
   const idComponente = asignadorDeIds(anterior?.componentes.map((c) => c.id) ?? [], nuevoId);
   const idPartida = asignadorDeIds(anterior?.componentes.flatMap((c) => c.partidas.map((p) => p.id)) ?? [], nuevoId);
 
-  const componentes = propuesta.componentes.map(
+  const propuestos = propuesta.componentes.map(
     (c): ComponentePresupuesto => ({
       id: idComponente(c.id),
       nombre: c.nombre.trim() || "Sin nombre",
       partidas: c.partidas.map((p): PartidaPresupuesto => {
         const cantidad = noNegativo(p.cantidad);
         const porMunicipio = repartirPorMunicipio(textos, p.tablaPorMunicipio, cantidad);
+        const cotizaciones = cotizacionesDePropuesta(p.cotizaciones, documentos, nuevoId);
         const conDocumento = !p.cantidadEstimada && ctx.delExpediente(p.referenciaCantidad);
-        const valorUnitario = ctx.delExpediente(p.referenciaPrecio) ? noNegativo(p.valorUnitario) : null;
+        const impreso = ctx.delExpediente(p.referenciaPrecio) ? noNegativo(p.valorUnitario) : null;
+        // El precio de obra con AIU es costo directo: no trae IVA.
+        const valorUnitario = impreso === null || p.llevaAiu ? impreso : precioSinIva(impreso, p.iva);
         return {
           id: idPartida(p.id),
           concepto: p.concepto.trim() || "Sin concepto",
           unidad: p.unidad.trim() || "Unidad",
           valorUnitario,
-          aplicaIva: p.aplicaIva,
-          flete: noNegativo(p.flete) ?? 0,
+          // El contrato de obra paga IVA sobre la utilidad, no por ítem.
+          aplicaIva: p.iva !== "no_paga" && !p.llevaAiu,
+          ...(p.llevaAiu && { llevaAiu: true }),
+          ...(cotizaciones.length > 0 && { cotizaciones }),
+          // Hugo escribía que el precio ya traía la entrega y aun así sumaba el flete.
+          flete: p.precioIncluyeEntrega ? 0 : (noNegativo(p.flete) ?? 0),
           cantidad,
           cantidadEstimada: cantidad !== null && !conDocumento,
           fuentePrecio: valorUnitario === null ? null : fuenteCifra("expediente", p.referenciaPrecio, fecha),
@@ -286,8 +429,11 @@ export function presupuestoDePropuesta(
       }
     : null;
 
+  const componentes = ctx.delExpediente(propuesta.aiu?.referencia ?? null) ? marcarObra(propuestos, propuesta.aiu) : propuestos;
+  const aiu = convertirAiu(propuesta.aiu, componentes, ctx);
   return {
     componentes,
+    ...(aiu && { aiu }),
     gerencia: convertirEquipo(propuesta.gerencia, anterior?.gerencia ?? null, ctx),
     interventoria: convertirEquipo(propuesta.interventoria, anterior?.interventoria ?? null, ctx),
     polizas,
@@ -295,6 +441,29 @@ export function presupuestoDePropuesta(
     porcentajeContingente: fraccion(propuesta.porcentajeContingente) ?? 0,
     fuenteContingente: fuenteCifra(origenDe(propuesta.referenciaContingente, ctx), propuesta.referenciaContingente, fecha),
   };
+}
+
+/** Los ítems con precio y sin el documento de donde sale. */
+export function itemsSinDocumento(propuesta: PropuestaPresupuesto, documentos: readonly string[]): string[] {
+  const delExpediente = citaDelExpediente(documentos);
+  return propuesta.componentes.flatMap((c) => c.partidas.filter((p) => noNegativo(p.valorUnitario) && !delExpediente(p.referenciaPrecio)).map((p) => p.concepto));
+}
+
+/**
+ * Los precios que Hugo dio y no quedaron, porque la referencia no nombra un
+ * documento del expediente. Se le dice al equipo: antes desaparecían y el
+ * ítem salía con un precio de internet aunque la cotización estuviera cargada.
+ */
+export function observacionPreciosSinDocumento(propuesta: PropuestaPresupuesto, documentos: readonly string[]): string[] {
+  const delExpediente = citaDelExpediente(documentos);
+  const sinDocumento = [
+    ...itemsSinDocumento(propuesta, documentos),
+    ...[propuesta.gerencia, propuesta.interventoria].flatMap((e) => (e?.integrantes ?? []).filter((i) => noNegativo(i.valorMensual) && !delExpediente(i.referencia)).map((i) => i.rol)),
+  ].map((nombre) => `"${nombre.trim()}"`);
+  if (sinDocumento.length === 0) return [];
+  return [
+    `Hugo propuso un valor sin decir de qué documento sale, y no se usó: ${sinDocumento.join(", ")}. Si está en el expediente, escríbelo en el presupuesto con su documento.`,
+  ];
 }
 
 /* -------------------------------------------------------------------------- */
@@ -339,7 +508,7 @@ export function reutilizarPreciosCalculados(
       partidas: c.partidas.map((p) => {
         const previa = partidas.get(p.id);
         if (p.valorUnitario !== null || !previa) return p;
-        return { ...p, valorUnitario: previa.valorUnitario, aplicaIva: previa.aplicaIva, fuentePrecio: previa.fuentePrecio, ...(previa.codigoAcuerdo && { codigoAcuerdo: previa.codigoAcuerdo }) };
+        return { ...p, valorUnitario: previa.valorUnitario, aplicaIva: previa.aplicaIva && !p.llevaAiu, fuentePrecio: previa.fuentePrecio, ...(previa.codigoAcuerdo && { codigoAcuerdo: previa.codigoAcuerdo }) };
       }),
     })),
     gerencia: recuperarEquipo(nuevo.gerencia, integrantes(anterior.gerencia)),
@@ -363,7 +532,8 @@ export type PrecioPendiente = {
 export function preciosPendientes(presupuesto: Presupuesto): PrecioPendiente[] {
   const pendientes: PrecioPendiente[] = presupuesto.componentes.flatMap((c) =>
     c.partidas
-      .filter((p) => p.valorUnitario === null)
+      // "Cubiertas, global" no se busca en internet: salía a $37.637 un capítulo de cientos de millones.
+      .filter((p) => p.valorUnitario === null && !esCapituloDeObra(p))
       .map((p) => ({ id: p.id, tipo: "partida" as const, nombre: p.concepto, detalle: p.unidad, grupo: c.nombre })),
   );
   for (const [grupo, equipo] of [
@@ -444,4 +614,41 @@ export function aplicarPrecios(
     },
     descartados,
   };
+}
+
+/** Van en su sección y no como ítem, aunque Hugo los anote en la lista. */
+const COSTO_TRANSVERSAL = /gerencia|interventor[ií]a|p[oó]liza|fiduci|contingente|gravamen|transversal|\bGMF\b/i;
+
+/** Más largo que esto no es el nombre de un ítem sino una explicación. */
+const MAX_NOMBRE_ITEM = 150;
+
+export const raices = (texto: string) =>
+  new Set((texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().match(/[a-z0-9]{4,}/g) ?? []).map((p) => p.slice(0, 7)));
+
+/**
+ * Lo que Hugo anotó para presupuestar y no puso como ítem. Con tres máquinas
+ * en la misma oferta devolvió solo la primera, y el total salía bajo sin que
+ * nadie lo notara. Basta una palabra en común: el nombre puede cambiar.
+ */
+export function sinPresupuestar(propuesta: Pick<PropuestaPresupuesto, "porPresupuestar" | "componentes">): string[] {
+  const items = propuesta.componentes.flatMap((c) => c.partidas.map((p) => raices(p.concepto)));
+  // Sin ningún ítem tampoco suele venir la lista, y un presupuesto en cero no puede pasar por completo.
+  if (items.length === 0 && propuesta.porPresupuestar.length === 0) return ["Todos los bienes, obras y servicios del proyecto"];
+  return propuesta.porPresupuestar.filter((nombre) => {
+    const propias = raices(nombre);
+    return propias.size > 0 && nombre.length <= MAX_NOMBRE_ITEM && !COSTO_TRANSVERSAL.test(nombre) && !items.some((i) => !i.isDisjointFrom(propias));
+  });
+}
+
+export function observacionSinPresupuestar(propuesta: Parameters<typeof sinPresupuestar>[0]): string[] {
+  const faltan = sinPresupuestar(propuesta);
+  return faltan.length ? [`El presupuesto está incompleto: ${faltan.map((f) => `"${f}"`).join(", ")} no quedó como ítem. Agrégalo o vuelve a armar el presupuesto.`] : [];
+}
+
+/** Un capítulo de obra, que cuesta lo que sume el presupuesto del ingeniero: no tiene un precio de mercado. */
+export const esCapituloDeObra = (p: Pick<PartidaPresupuesto, "llevaAiu" | "unidad">) => !!p.llevaAiu && /^(gl|glb|global|un\.? global)\.?$/i.test(p.unidad.trim());
+
+/** Los capítulos de obra que quedaron sin valor. */
+export function obraSinPrecio(presupuesto: Presupuesto): string[] {
+  return presupuesto.componentes.flatMap((c) => c.partidas.filter((p) => esCapituloDeObra(p) && p.valorUnitario === null).map((p) => `${p.concepto}, de ${c.nombre}`));
 }

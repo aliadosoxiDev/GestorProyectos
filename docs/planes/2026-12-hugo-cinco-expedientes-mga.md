@@ -4,7 +4,7 @@ Propuesta del 21 de diciembre de 2026. Empezaría por **reconstruir el recorrido
 
 El primer entregable sería una vista de revisión con dos casos de prueba. En Córdoba, Hugo debe poder explicar y comprobar una corrección de precio. En Segovia, debe mostrar una diferencia de cinco niños en una sede y pedir el soporte que permita resolverla. Ambos casos se pueden ensayar con archivos reducidos antes de cambiar el proceso de formulación.
 
-**Para retomar:** lo hecho está en [Avance](#avance-al-23-de-diciembre-de-2026), lo que sigue, en orden, en [Cómo retomar](#cómo-retomar) y lo que mostraron las pruebas con Qwen y DeepSeek en [Pruebas de Hugo](#pruebas-de-hugo).
+**Para retomar:** lo hecho está en [Avance](#avance-al-27-de-diciembre-de-2026), lo que sigue, en orden, en [Cómo retomar](#cómo-retomar) y lo que mostraron las pruebas con Qwen y DeepSeek en [Pruebas de Hugo](#pruebas-de-hugo).
 
 ## Alcance y uso de las fuentes
 
@@ -104,6 +104,48 @@ Si la población comparable fuera 67, el beneficio por periodo bajaría $30.281.
   Córdoba, San Rafael y Segovia pasan el primero (Segovia tiene 22 actividades), y Eje y Córdoba, con
   12 participantes, el segundo. Lo que no cabe sale en los pendientes del formato.
 
+## Avance al 27 de diciembre de 2026
+
+Se separaron los expedientes aprobados en lo que Hugo puede leer (cotizaciones, estudios, certificados) y
+la respuesta aprobada, que no ve. Con eso se repitieron en local Córdoba, Santa Rosa, San Rafael y Segovia,
+y se comparó cada resultado con su MGA. Los resultados están en [Pruebas de Hugo](#pruebas-de-hugo).
+
+**Hecho**
+
+- **Precios del expediente.** El código exigía la carpeta y las tildes exactas en la cita, y descartaba
+  precios que sí tenían documento. Los reemplazaba con precios de internet o los dejaba vacíos.
+- **IVA de las cotizaciones.** Se coteja con el subtotal, el IVA y el total del documento. En Córdoba se
+  sumaba dos veces.
+- **AIU de la obra y varias cotizaciones por ítem.** Ver [Presupuesto](../producto/presupuesto.md).
+- **Producto del DNP.** La búsqueda lee la descripción y pone primero los programas de la línea. La
+  coherencia avisa si el producto es de otra línea o si dos llevan el mismo código.
+- **Modelo más completo.** La coherencia pide causas y efectos indirectos, magnitud, población afectada,
+  estudio de necesidades y fuentes. Ya no sugiere poner en cero la operación.
+- **Cambios anunciados que no se hicieron.** Si Hugo dice que guardó y ninguna herramienta lo registró, el
+  turno se lo vuelve a pedir y, si sigue sin quedar, se lo dice al equipo.
+- **Ideación.** Un segundo pedido cuando el modelo no devuelve ni perfil ni preguntas, y un aviso cuando
+  propone prefactibilidad para una dotación ya cotizada.
+
+**Pendiente**
+
+- **Producto del DNP.** Con Qwen solo acertó en Córdoba. Es lo que más separa la MGA de Hugo de la aprobada.
+- **Gerencia e interventoría.** Quedan con cifras vacías cuando el expediente no trae el equipo de trabajo.
+- **Evaluación económica.** Queda incompleta: faltan beneficios y clasificar costos.
+- **Componentes huérfanos.** Al juntar dos productos en uno, el componente del que se quita queda sin
+  producto.
+- **Cifras de un solo año tomadas como anuales**, como los $532 millones de 2025 en Santa Rosa.
+- **Población de Córdoba.** Cuenta 26.038 estudiantes y no suma los 1.173 docentes.
+- **Eje Cafetero.** No se ha corrido: sus insumos traen partes de la respuesta aprobada.
+- **Variación entre corridas.** Con Qwen y con DeepSeek, el mismo expediente da presupuestos distintos (ver
+  [Presupuesto con AIU y cotizaciones](#presupuesto-con-aiu-y-cotizaciones)).
+- **Componente omitido.** Si Hugo no pone una sede entera y tampoco la anota en su lista, solo se nota si el
+  AIU no cuadra.
+- **Decidir con el equipo** si se compra todo a un proveedor cuando cada oferta trae todos los equipos. Hoy se
+  escoge la más barata por ítem.
+- **Formación repetida en Córdoba.** Se quita si el desglose de la oferta lo prueba. Si Hugo solo anota la del ITM
+  ($1.058.400.000), queda sumada y con aviso: la decide el equipo.
+- **Últimos cambios de repetidos.** Se comprobaron sobre respuestas guardadas y falta correrlos con el modelo.
+
 ## Qué preguntan los evaluadores
 
 La ART mira que el expediente esté completo, el ministerio lo técnico y los precios, y el DNP la
@@ -201,9 +243,44 @@ tsx scripts/con-entorno.ts .env.local no-produccion env IA_PROVEEDOR=deepinfra t
 El script de esta prueba no quedó en el repositorio. Si se va a repetir, conviene agregarlo como un
 eval del modelo MGA.
 
+### Presupuesto con AIU y cotizaciones
+
+El 27 de diciembre, en local con Qwen4 35B. El código cambió entre rondas a partir de cada falla, así que las
+corridas no son repeticiones del mismo código.
+
+| Proyecto | Última ronda | Contra el documento |
+|---|---|---|
+| San Rafael | AIU de $5.692.699.277, 24 ítems de obra | Igual al del ingeniero |
+| Segovia, corrida 1 | AIU de $420.746.412, 22 ítems de obra | Igual al del ingeniero |
+| Segovia, corrida 2 | Sin AIU y sin el CDI de Campo Alegre | Mal. Avisó por el AIU, no por la sede |
+| Santa Rosa, dos corridas | Tres equipos y $2.653.730.000 con IVA en ambas | Precios e IVA iguales a los de las tres ofertas |
+| Córdoba, dos corridas | Aulas Amigas a $19.274.567 en ambas | Precio igual al aprobado, con costos de más |
+
+En Córdoba el paquete aprobado cuesta $7.285.786.312. Una corrida sumó además software, transporte y una
+formación, y la otra $1.058.400.000 de formación con el ITM. La primera avisó de la formación y del software. En
+la segunda solo lo dijo Hugo en sus observaciones.
+
+**Con DeepSeek V4.1 Flash en DeepInfra**, el mismo día, fueron 16 corridas por unos US$1,80. San Rafael, Santa Rosa y
+Segovia quedan con los costos directos correctos. En Córdoba, el paquete sale bien y la formación repetida se quita o
+queda con aviso. Las rondas, las fallas y cómo repetirlo están en
+[Presupuesto con DeepSeek](../archivo/2026-12-presupuesto-con-deepseek.md).
+
+Lo que falló en el camino y ahora atrapa el código, descrito en [Presupuesto](../producto/presupuesto.md):
+
+| Falla de Hugo | Dónde |
+|---|---|
+| Puso un equipo de tres, y otra vez ninguno: quedó en $0 como listo | Santa Rosa |
+| Descontó un IVA que el precio no traía, o lo descontó dos veces | Santa Rosa |
+| Trajo el AIU y no marcó la obra, o lo dejó vacío | San Rafael, Segovia |
+| Dio por completa una oferta sin software | Córdoba |
+| Sumó un flete que el precio ya incluía | Córdoba |
+| Citó un precio que no está en el documento, o no citó ninguno | Córdoba |
+
 ## Cómo retomar
 
-En este orden:
+Los expedientes separados están en `~/Desktop/proyectos/limpios`, fuera de Git. Lo pendiente de las pruebas está en
+[Avance al 27 de diciembre](#avance-al-27-de-diciembre-de-2026). Lo que más separa la MGA de Hugo de la aprobada es
+el producto del DNP. Después, en este orden:
 
 1. **Papel de cada entidad.** Ya está fijo en `src/features/mga/domain/participantes.ts`. Falta que Paula
    revise los seis textos.

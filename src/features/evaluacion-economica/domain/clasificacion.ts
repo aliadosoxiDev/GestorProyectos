@@ -24,7 +24,7 @@ export function conceptosRpc(modelo: ModeloMga, presupuesto: Presupuesto | null,
   }
   if (presupuesto) {
     const p = calcularPresupuesto(presupuesto);
-    let impuestos = p.gmf + p.polizas.iva + (p.gerencia?.iva ?? 0) + (p.interventoria?.iva ?? 0);
+    let impuestos = p.gmf + p.polizas.iva + (p.gerencia?.iva ?? 0) + (p.interventoria?.iva ?? 0) + (p.aiu?.iva ?? 0);
     let fletes = 0;
     for (const c of p.componentes) {
       for (const item of c.partidas) {
@@ -39,6 +39,9 @@ export function conceptosRpc(modelo: ModeloMga, presupuesto: Presupuesto | null,
     }
     if (fletes) agregar("fletes", "Fletes", fletes, "insumos", "Transporte");
     if (impuestos) agregar("impuestos", "IVA y GMF", impuestos, "insumos", "Impuestos, pagos de derechos, contribuciones, multas y sanciones");
+    if (p.aiu?.administracion) agregar("aiu_administracion", "Administración de la obra (AIU)", p.aiu.administracion);
+    if (p.aiu?.utilidad) agregar("aiu_utilidad", "Utilidad de la obra (AIU)", p.aiu.utilidad);
+    if (p.aiu?.imprevistos) agregar("aiu_imprevistos", "Imprevistos de la obra (AIU)", p.aiu.imprevistos, "insumos", "Gastos imprevistos");
     if (p.contingente) agregar("contingente", "Contingente", p.contingente, "insumos", "Gastos imprevistos");
     if (p.gerencia?.subtotal) agregar("gerencia", "Gerencia", p.gerencia.subtotal);
     if (p.interventoria?.subtotal) agregar("interventoria", "Interventoría", p.interventoria.subtotal);

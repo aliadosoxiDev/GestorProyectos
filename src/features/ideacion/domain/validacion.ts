@@ -62,6 +62,28 @@ export function seccionesVacias(perfil: PerfilIdea): ObservacionIdea[] {
   return faltan;
 }
 
+/**
+ * Una dotación con cotizaciones que la idea propuso en prefactibilidad. En
+ * esa fase solo se presupuestan estudios, y el presupuesto salía sin los bienes
+ * aunque el expediente trajera sus cotizaciones. Si la fase la eligió el
+ * equipo, es su decisión y no se observa.
+ */
+export function dotacionEnPrefactibilidad(perfil: PerfilIdea, faseDelEquipo: PerfilIdea["clasificacion"]["fase"]): ObservacionIdea[] {
+  const { fase, tipoIntervencion } = perfil.clasificacion;
+  const { rango = "", base = "" } = perfil.costoEstimado ?? {};
+  const cotizada = /[1-9]/.test(rango) && /cotiza|oferta/i.test(base);
+  if (faseDelEquipo || fase !== "prefactibilidad" || tipoIntervencion !== "dotacion" || !cotizada) return [];
+  return [
+    {
+      aspecto: "clasificacion",
+      severidad: "media",
+      detalle: "La idea propone prefactibilidad para una dotación que ya tiene cotizaciones. En esa fase solo se presupuestan estudios y diseños: los bienes quedarían por fuera del presupuesto.",
+      sugerencia: "Propón factibilidad. Los certificados y soportes que faltan se consiguen en estructuración y van en soportes.",
+      origen: "codigo",
+    },
+  ];
+}
+
 /** Las observaciones como se las devuelve el validador al ideador. */
 export function textoObservaciones(validacion: ValidacionIdea): string {
   const lineas = validacion.observaciones.map(

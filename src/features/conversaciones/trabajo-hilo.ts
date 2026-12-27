@@ -56,6 +56,10 @@ function pasoDeLlamada(l: LlamadaHerramienta): PasoHugo[] {
       const consulta = texto(campo(l.input, "consulta"));
       return consulta ? [{ tipo: "biblioteca", consulta }] : [];
     }
+    case "buscarCatalogoDnp": {
+      const consulta = texto(campo(l.input, "texto"));
+      return consulta ? [{ tipo: "biblioteca", consulta: `${consulta} (catálogo del DNP)` }] : [];
+    }
     case "leerReferencia": {
       const documento = texto(campo(l.output, "titulo")) ?? texto(campo(l.input, "documento"));
       return documento ? [{ tipo: "referencia", documento }] : [];

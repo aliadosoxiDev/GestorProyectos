@@ -27,6 +27,7 @@ import { hayEjecutorCodigo } from "@/lib/codigo/ejecutor";
 import type { DocumentoConMetadatos } from "@/features/expediente/server/leer-documento-expediente";
 import { herramientaCodigo, RECORDATORIO_CODIGO, REGLA_CODIGO } from "@/features/expediente/server/herramienta-codigo";
 import { herramientaSimulador, REGLA_SIMULADOR } from "@/features/expediente/server/herramienta-simulador";
+import { anunciaCambios, NOTA_SIN_CAMBIOS, PEDIDO_CAMBIOS_PENDIENTES } from "../domain/cambios-anunciados";
 import { avisoPaginasSinAbrir } from "../domain/paginas-citadas";
 import { esperaConfirmacion, vaConTarjeta } from "../domain/propuestas";
 import { ACOMPANAN, contestoYSugirio, respuestaDelTurno } from "@/features/conversaciones/respuesta-turno";
@@ -39,6 +40,9 @@ const MAX_BUSQUEDAS = 4;
  * uno. En el último ya no hay herramientas: Hugo escribe su respuesta.
  */
 const MAX_PASOS = 16;
+
+/** Pasos para aplicar los cambios que Hugo anunció sin hacerlos. */
+const MAX_PASOS_PENDIENTES = 8;
 
 /** Cada cuánto se publica el texto parcial de Hugo. */
 const INTERVALO_MS = 150;
@@ -161,6 +165,7 @@ export async function responderEnFase({
   contexto,
   herramientas,
   accion,
+  huboCambios,
   historial,
   documentos = [],
   conocidos = [],
@@ -186,6 +191,8 @@ export async function responderEnFase({
   herramientas: ToolSet | ((turno: { paginas: () => ReadonlyMap<string, string | null> }) => ToolSet);
   /** Dónde anotan las herramientas de acción lo que Hugo dejó listo. */
   accion: () => AccionMensajeFase | null;
+  /** Si alguna herramienta del turno anotó un cambio. Con él, una respuesta que anuncia un cambio que no hizo tiene una oportunidad más de aplicarlo. */
+  huboCambios?: () => boolean;
   /** Lo que se habló en el hilo hasta el mensaje que contesta. */
   historial: { de: MensajeFase["de"]; texto: string }[];
   /** Los nombres de los documentos del expediente: una respuesta que cita uno sin haberlo consultado lleva un aviso. */
@@ -383,7 +390,39 @@ export async function responderEnFase({
       uso.push(await cierre.totalUsage);
       texto = texto.trim();
     }
-    const pasos = await turno.steps;
+    const pasos = [...(await turno.steps)];
+    const sinCumplir = () => Boolean(huboCambios && !huboCambios() && !accion() && anunciaCambios(texto));
+    if (sinCumplir()) {
+      // Dijo que cambió algo y ninguna herramienta lo registró: una oportunidad más, con las mismas herramientas.
+      const corregida = respuestaDelTurno();
+      const pendientes = streamText({
+        ...comunes,
+        messages: [...mensajes, ...(await turno.responseMessages), { role: "user", content: PEDIDO_CAMBIOS_PENDIENTES }],
+        stopWhen: [isStepCount(MAX_PASOS_PENDIENTES), ({ steps }) => contestoYSugirio(steps.at(-1))],
+        prepareStep: ({ stepNumber }) => (stepNumber >= MAX_PASOS_PENDIENTES - 1 ? { toolChoice: "none" as const } : {}),
+        onChunk: async ({ chunk }) => {
+          if (chunk.type === "text-delta") corregida.escribir(chunk.text);
+          else if (chunk.type === "tool-call") {
+            if (ACOMPANAN.has(chunk.toolName)) corregida.acompanar();
+            else corregida.herramienta();
+          }
+        },
+        telemetry: { functionId: `conversar-${fase}-pendientes` },
+        onError: ({ error }) => {
+          fallo = error;
+        },
+      });
+      await pendientes.consumeStream();
+      abortSignal?.throwIfAborted();
+      if (fallo) throw fallo;
+      if ((await pendientes.finishReason) === "length") throw new RespuestaFaseCortadaError();
+      uso.push(await pendientes.totalUsage);
+      pasos.push(...(await pendientes.steps));
+      anotarPaginas();
+      texto = corregida.texto() || texto;
+      if (sinCumplir()) texto = `${texto}\n\n${NOTA_SIN_CAMBIOS}`;
+      await publicar(texto, true);
+    }
     const llamadas = pasos.flatMap(llamadasDelPaso);
     // Hugo ve el inventario del expediente, no su texto: una cita sin consultarlo no salió del documento.
     const aviso = texto ? avisoSinConsulta(texto, llamadas, documentos, conocidos, respaldo) : null;
@@ -412,7 +451,7 @@ export async function responderEnFase({
       medicion: {
         modelo: elegido.id,
         pasos: pasos.length,
-        alTope: pasos.length >= MAX_PASOS,
+        alTope: (await turno.steps).length >= MAX_PASOS,
         llamadas,
         tokens: {
           entrada: uso.reduce((t, u) => t + (u.inputTokens ?? 0), 0),

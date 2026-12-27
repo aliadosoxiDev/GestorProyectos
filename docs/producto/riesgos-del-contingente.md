@@ -25,7 +25,7 @@ El anexo y el presupuesto usan bases distintas para el mismo valor en pesos:
 | Dónde | Base |
 |---|---|
 | Porcentaje central del Anexo 7 | Presupuesto sin contingente, con transversales y gravamen |
-| `porcentajeContingente` y tope del 10 % | Costos directos |
+| `porcentajeContingente` y tope del 10 % | Costos directos, con el [AIU de la obra](presupuesto.md#aiu-de-la-obra) |
 
 `sustentarContingente` pone en el presupuesto la suma de las familias, sin pasar del tope. No toca el
 porcentaje que escribió el equipo o que trae el expediente.

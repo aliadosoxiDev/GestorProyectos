@@ -6,6 +6,7 @@ import { BOTON_AGENTE } from "@/components/hugo/agente-hugo";
 import { cn } from "@/lib/utils";
 import { editarPresupuesto } from "../actions";
 import type { EdicionCifra } from "../domain/edicion";
+import type { CotizacionPartida } from "@/db/schema";
 import { pesos } from "../domain/pesos";
 
 /** Manda un cambio al servidor y guarda el error si falla. */
@@ -26,22 +27,59 @@ function useCambio(proyectoId: string) {
   return { pendiente, error, enviar };
 }
 
-/** El IVA de un ítem: clic para quitarlo o ponerlo. */
-export function CeldaIva({ proyectoId, partidaId, aplicaIva, iva }: { proyectoId: string; partidaId: string; aplicaIva: boolean; iva: number }) {
+const TRATOS = { iva: "IVA 19 %", sin_iva: "Sin IVA", aiu: "Obra con AIU" } as const;
+
+/** Qué impuesto lleva un ítem: IVA, ninguno, o el AIU si es obra (su IVA va solo sobre la utilidad). */
+export function CeldaIva({ proyectoId, partidaId, concepto, aplicaIva, llevaAiu, iva }: { proyectoId: string; partidaId: string; concepto: string; aplicaIva: boolean; llevaAiu: boolean; iva: number }) {
   const { pendiente, error, enviar } = useCambio(proyectoId);
+  const cambiar = (trato: string) =>
+    enviar(trato === "aiu" ? { campo: "partida_aiu", partidaId, llevaAiu: true } : { campo: "partida_iva", partidaId, aplicaIva: trato === "iva" });
   return (
     <span className="inline-flex flex-col items-end">
-      <button
-        type="button"
+      <select
+        aria-label={`IVA o AIU de ${concepto}`}
         disabled={pendiente}
-        onClick={() => enviar({ campo: "partida_iva", partidaId, aplicaIva: !aplicaIva })}
-        title={aplicaIva ? "Paga IVA del 19 %. Clic si el ítem no lo paga" : "No paga IVA. Clic si el ítem lo paga"}
-        className="rounded-md px-1.5 py-0.5 text-right tabular-nums text-slate-500 transition-colors hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-white/10"
+        value={llevaAiu ? "aiu" : aplicaIva ? "iva" : "sin_iva"}
+        onChange={(e) => cambiar(e.target.value)}
+        className="rounded-md bg-transparent px-1 py-0.5 text-right text-xs text-slate-500 transition-colors hover:bg-slate-100 disabled:opacity-60 dark:bg-[#121824] dark:text-slate-400 dark:hover:bg-white/10"
       >
-        {pendiente ? <Loader2 size={13} className="animate-spin" /> : aplicaIva ? pesos(iva) : "No aplica"}
-      </button>
+        {Object.entries(TRATOS).map(([valor, nombre]) => (
+          <option key={valor} value={valor}>
+            {nombre}
+          </option>
+        ))}
+      </select>
+      {aplicaIva && <span className="px-1.5 text-[11px] tabular-nums text-slate-500 dark:text-slate-400">{pesos(iva)}</span>}
       {error && <span className="mt-0.5 text-[11px] text-rose-600 dark:text-rose-300">{error}</span>}
     </span>
+  );
+}
+
+/** Las otras cotizaciones del ítem, para cambiar la que usa Hugo. */
+export function OtrasCotizaciones({ proyectoId, partidaId, proveedor, cotizaciones }: { proyectoId: string; partidaId: string; proveedor?: string; cotizaciones: readonly CotizacionPartida[] }) {
+  const { pendiente, error, enviar } = useCambio(proyectoId);
+  return (
+    <details className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+      <summary className="cursor-pointer">
+        {proveedor && `Cotizó ${proveedor}. `}
+        {cotizaciones.length === 1 ? "Hay otra cotización" : `Hay ${cotizaciones.length} cotizaciones más`}
+      </summary>
+      <ul className="mt-1.5 space-y-2">
+        {cotizaciones.map((c) => (
+          <li key={c.id} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+            <span className="min-w-0 flex-1 basis-48">
+              <span className="text-slate-700 dark:text-slate-300">{c.proveedor}</span>, {pesos(c.valorUnitario)} {c.aplicaIva ? "más IVA" : "sin IVA"}
+              {!c.cumple && <span className="block text-amber-700 dark:text-amber-300">No cumple{c.motivo ? `: ${c.motivo}` : ""}</span>}
+              <span className="block">{c.referencia}</span>
+            </span>
+            <button type="button" disabled={pendiente} onClick={() => enviar({ campo: "usar_cotizacion", partidaId, cotizacionId: c.id })} className={cn(BOTON_AGENTE.secundario, "py-0.5")}>
+              Usar esta
+            </button>
+          </li>
+        ))}
+      </ul>
+      {error && <span className="text-[11px] text-rose-600 dark:text-rose-300">{error}</span>}
+    </details>
   );
 }
 

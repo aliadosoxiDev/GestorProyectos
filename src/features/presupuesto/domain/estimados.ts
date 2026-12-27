@@ -15,6 +15,7 @@ export function cifrasEstimadas(presupuesto: Presupuesto): string[] {
       if (estimada(p.fuenteCantidad) && p.cantidad !== null) cifras.push(`Cantidad de ${p.concepto}`);
     }
   }
+  if (estimada(presupuesto.aiu?.fuente)) cifras.push("Porcentajes del AIU de la obra");
   for (const [nombre, equipo] of [
     ["gerencia", presupuesto.gerencia],
     ["interventoría", presupuesto.interventoria],

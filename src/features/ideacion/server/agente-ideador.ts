@@ -1,6 +1,6 @@
 import "server-only";
 import { propagateAttributes } from "@langfuse/tracing";
-import { isStepCount, Output, streamText, type ModelMessage, type StepResult, type TextPart, type ToolSet } from "ai";
+import { isStepCount, Output, streamText, type LanguageModelUsage, type ModelMessage, type StepResult, type TextPart, type ToolSet } from "ai";
 import type { z } from "zod";
 import type { CalculoIdea, CoberturaIdea, LineaInversion, PerfilIdea, PreguntaIdea, Proyecto, RespuestaIdea } from "@/db/schema";
 import { obtenerIndice } from "@/features/referencia/server/indice";
@@ -19,6 +19,7 @@ import { textoInventario } from "@/features/expediente/domain/inventario";
 import type { DocumentoConMetadatos } from "@/features/expediente/server/leer-documento-expediente";
 import { conTextoGuardado, entradasExpediente } from "@/features/expediente/server/textos-expediente";
 import { herramientasReferencia } from "@/features/referencia/server/herramientas-referencia";
+import { herramientaCatalogoDnp } from "@/features/mga/server/herramienta-catalogo-dnp";
 import type { LlamadaHerramienta } from "@/features/conversaciones/trabajo-hilo";
 import { VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
 import { documentosClave } from "../domain/documentos-clave";
@@ -64,8 +65,10 @@ Cómo trabajar:
 - "efectos" lleva lo que el problema le produce a la población o al territorio si no se resuelve (por ejemplo, peores condiciones para aprender o menor permanencia escolar). No es un efecto un riesgo del proyecto (duplicar bienes con otro aporte), ni lo que queda fuera de su alcance, ni una causa dicha con otras palabras. El límite del alcance se dice en la alternativa. El riesgo se dice en la justificación y, si hay algo que conseguir para controlarlo, en "soportes" como tarea concreta.
 - Causas y efectos se conectan por el problema central, no uno a uno. No busques un efecto por causa ni la misma cantidad en las dos listas.
 - La alternativa responde al objetivo general y es algo que Obras por Impuestos puede financiar: obra, dotación u obra con dotación en una de las 14 líneas de inversión. No propongas gasto de funcionamiento, subsidios ni compra de predios. La alternativa resuelve el problema central completo, no una parte. Prioriza el enfoque de mayor impacto (maximizar beneficiarios con sustento en cifras y comparaciones) para que el proyecto demuestre claramente su priorización e interés ante la ART, los ministerios y el DNP. Cada producto o componente que incluyas, en especial si es nuevo frente a referentes, debe tener razón de ser, justificación con cifras y propósito claro.
+- "productos" lleva los productos de la cadena de valor de la MGA, con el nombre del catálogo del DNP que encuentras con buscarCatalogoDnp. Un producto es lo que recibe la entidad o la población ("Banco de maquinaria dotado"), no cada bien que se compra: la motoniveladora, la retroexcavadora y la excavadora son actividades de un solo producto. Pon varios solo si el catálogo los distingue, por ejemplo la dotación de aulas y la formación de docentes. Si la ficha ya tiene línea, elige entre los que la búsqueda marca con deLaLinea y lee su descripción: sirve el que cubre la compra aunque su nombre no mencione el bien. Uno de otro sector solo si ninguno de la línea la cubre, y lo dices en la justificación. Los bienes, con sus cantidades, van en la descripción de la alternativa. Cada producto es solo su nombre, sin precios ni fuentes.
+- "objetivosEspecificos" lleva uno por cada causa directa, y cada objetivo se cumple con al menos un producto. Comprar tres equipos no son tres objetivos ni tres causas: si todos atacan la misma causa, es una causa, un objetivo y un producto.
 - Clasificación: respeta lo que el equipo ya eligió. Lo demás propónlo solo con base en la norma. En Reconstrucción, el vínculo con la afectación va en "vinculoEmergencia". En la ordinaria, "vinculoEmergencia" va en null. Si no hay base para un campo, déjalo en null y dilo en la justificación. No propongas la opción de vinculación (Fiducia o Convenio): la elige el contribuyente.
-- La fase: prefactibilidad si todavía hay que hacer estudios y diseños, factibilidad si el proyecto se puede presentar estructurado. En educación, la dotación va directo a factibilidad según el Anexo 1.
+- La fase: prefactibilidad si todavía hay que hacer estudios y diseños, factibilidad si el proyecto se puede presentar estructurado. En prefactibilidad solo se presupuestan estudios y diseños: una dotación que ya tiene definidos los bienes, con cotizaciones o precios, va en factibilidad aunque falten certificados, porque esos se consiguen en estructuración. En educación, la dotación va directo a factibilidad según el Anexo 1.
 - En "soportes" lista lo que exigirán la modalidad y la línea propuestas (certificados de la entidad, estudios, cotizaciones...) y que no está en lo subido. Di quién lo expide.
 - Un documento en una carpeta de borradores, con "borrador" en el nombre, sin firmar o con espacios por llenar entre corchetes no está expedido. Sirve para saber qué falta, no para acreditar: no escribas que la entidad "certifica" algo con él y ponlo en "soportes" como documento por firmar.
 - La fuente de una causa o de un efecto tiene que decir ese hecho. Una norma que cambia el calendario no prueba que un bien se dañó. Si nada lo prueba, escríbelo sin cita y ponlo en "vacios" con quién lo confirma.
@@ -328,6 +331,7 @@ export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIde
   const herramientas: ToolSet = {
     ...herramientasLecturaExpediente(documentos),
     ...herramientasReferencia({ modalidad: proyecto.modalidad }),
+    ...herramientaCatalogoDnp(proyecto.lineaInversion),
     calcular: herramientaCalcular,
   };
   const comunes = {
@@ -369,43 +373,51 @@ export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIde
 
       // 2. Propuesta: el perfil (o las preguntas) con lo que consultó, ya sin herramientas.
       // En streaming para que la conexión no quede muda mientras el modelo piensa.
-      const respuesta = streamText({
-        ...comunes,
-        messages: [...mensajes, ...(await trabajo.responseMessages), { role: "user", content: pedido }],
-        toolChoice: "none",
-        output: Output.object<PerfilIdea | z.infer<typeof planteamientoIdeaSchema>>({
-          schema: puedePreguntar ? planteamientoIdeaSchema : perfilIdeaSchema,
-        }),
-        maxOutputTokens: MAX_SALIDA[elegido.esfuerzo],
-        telemetry: { functionId: "agente-ideador" },
-        onError: ({ error }) => {
-          fallo = error;
-        },
-      });
+      const usos: LanguageModelUsage[] = [];
+      const proponer = async (texto: string, conPreguntas: boolean) => {
+        const respuesta = streamText({
+          ...comunes,
+          messages: [...mensajes, ...(await trabajo.responseMessages), { role: "user", content: texto }],
+          toolChoice: "none",
+          output: Output.object<PerfilIdea | z.infer<typeof planteamientoIdeaSchema>>({
+            schema: conPreguntas ? planteamientoIdeaSchema : perfilIdeaSchema,
+          }),
+          maxOutputTokens: MAX_SALIDA[elegido.esfuerzo],
+          telemetry: { functionId: "agente-ideador" },
+          onError: ({ error }) => {
+            fallo = error;
+          },
+        });
 
-      // El borrador se publica a lo sumo cada INTERVALO_BORRADOR_MS: el último
-      // parcial no hace falta, porque al terminar se guarda el perfil completo.
-      let ultimaVez = 0;
-      for await (const parcial of respuesta.partialOutputStream) {
-        if (!alEscribir || Date.now() - ultimaVez < INTERVALO_BORRADOR_MS) continue;
-        ultimaVez = Date.now();
-        await alEscribir(parcial);
-      }
-      if (fallo) fallar(fallo);
-      const finishReason = await respuesta.finishReason;
-      if (finishReason === "length") throw new IdeaCortadaError();
-      if (finishReason !== "stop") throw new Error(`El ideador terminó con finishReason=${finishReason}`);
-      let output: Awaited<typeof respuesta.output>;
-      try {
-        output = await respuesta.output;
-      } catch (err) {
-        return fallar(err);
-      }
+        // El borrador se publica a lo sumo cada INTERVALO_BORRADOR_MS: el último
+        // parcial no hace falta, porque al terminar se guarda el perfil completo.
+        let ultimaVez = 0;
+        for await (const parcial of respuesta.partialOutputStream) {
+          if (!alEscribir || Date.now() - ultimaVez < INTERVALO_BORRADOR_MS) continue;
+          ultimaVez = Date.now();
+          await alEscribir(parcial);
+        }
+        if (fallo) fallar(fallo);
+        const finishReason = await respuesta.finishReason;
+        if (finishReason === "length") throw new IdeaCortadaError();
+        if (finishReason !== "stop") throw new Error(`El ideador terminó con finishReason=${finishReason}`);
+        usos.push(await respuesta.usage);
+        let output: Awaited<typeof respuesta.output>;
+        try {
+          output = await respuesta.output;
+        } catch (err) {
+          return fallar(err);
+        }
+        // Con preguntas, el perfil se arma después con las respuestas. Sin preguntas válidas, tiene que venir el perfil.
+        const salida = "preguntas" in output ? output : { preguntas: [], perfil: output };
+        return { preguntas: normalizarPreguntas(salida.preguntas), perfil: salida.perfil };
+      };
 
-      // Con preguntas, el perfil se arma después con las respuestas. Sin preguntas válidas, tiene que venir el perfil.
-      const salida = "preguntas" in output ? output : { preguntas: [], perfil: output };
-      const preguntas = normalizarPreguntas(salida.preguntas);
-      if (preguntas.length === 0 && !salida.perfil) throw new Error("El ideador no propuso perfil ni preguntas válidas");
+      let propuesta = await proponer(pedido, puedePreguntar);
+      // Ni preguntas ni perfil: con lo ya leído se le pide solo el perfil, sin repetir todo el trabajo.
+      if (propuesta.preguntas.length === 0 && !propuesta.perfil) propuesta = await proponer("Propón el perfil de la idea.", false);
+      const { preguntas, perfil } = propuesta;
+      if (preguntas.length === 0 && !perfil) throw new Error("El ideador no propuso perfil ni preguntas válidas");
 
       const nombres = documentos.map((d) => d.nombre);
       const completos = clave.filter((_, i) => expediente.cobertura[i] === "texto").map((d) => d.nombre);
@@ -416,11 +428,11 @@ export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIde
       // Lo que escribió en el turno de trabajo: las notas van en el último paso.
       const notasNuevas = pasos.map((p) => p.text.trim()).filter(Boolean).join("\n\n");
       const notas = previo ? [previo.notas, notasNuevas].filter(Boolean).join("\n\n") : notasNuevas;
-      const uso = [await trabajo.totalUsage, await respuesta.usage];
+      const uso = [await trabajo.totalUsage, ...usos];
       const suma = (f: (u: (typeof uso)[number]) => number | undefined) => uso.reduce((t, u) => t + (f(u) ?? 0), 0);
 
       return {
-        perfil: preguntas.length > 0 ? null : salida.perfil,
+        perfil: preguntas.length > 0 ? null : perfil,
         preguntas,
         modelo: elegido.id,
         omitidos: expediente.omitidos,

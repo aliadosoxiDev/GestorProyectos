@@ -659,7 +659,7 @@ function Producto({
           )}
           {costo && costo.transversales.length > 0 && (
             <div className="space-y-0.5 pt-1">
-              <p className={DETALLE}>Costos transversales del presupuesto</p>
+              <p className={DETALLE}>Costos que agrega el presupuesto</p>
               <ul className="space-y-0.5 text-sm text-slate-800 dark:text-slate-200">
                 {costo.transversales.map((t) => (
                   <li key={t.clave} className="flex justify-between gap-3">

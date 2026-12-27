@@ -1,6 +1,6 @@
 import type { Cronograma, EquipoCosteado, FaseProyecto, FuenteCifra, OpcionVinculacion, Presupuesto } from "@/db/schema";
 import { alertasPresupuesto } from "./domain/alertas";
-import { calcularPresupuesto, equipoIncompleto, partidaIncompleta, presupuestoIncompleto, TARIFA_GMF, type EquipoCalculado } from "./domain/calculo";
+import { aiuIncompleto, calcularPresupuesto, directosIncompletos, equipoIncompleto, partidaIncompleta, presupuestoIncompleto, TARIFA_GMF, type EquipoCalculado } from "./domain/calculo";
 import { ETAPAS, ETAPAS_CRONOGRAMA } from "./domain/catalogo";
 import { finDe, mesDe, resumenCronograma } from "./domain/cronograma";
 import { pesos, pesosEnLetras, porcentaje } from "./domain/pesos";
@@ -98,23 +98,31 @@ export function textoPresupuesto(datos: DatosPresupuestoAgentes): string {
     "Costos directos por componente:",
   ];
 
-  const directosIncompletos = presupuesto.componentes.some((c) => c.partidas.some(partidaIncompleta));
+  const sinDirectos = directosIncompletos(presupuesto);
   presupuesto.componentes.forEach((c, k) => {
     const componente = calculado.componentes[k];
     const incompleto = c.partidas.some(partidaIncompleta);
     lineas.push(`${k + 1}. ${c.nombre}: ${total(componente.subtotal, incompleto)}${incompleto ? "" : participacion(componente.subtotal)}`);
     c.partidas.forEach((p, j) => {
       const cantidad = p.cantidad === null ? "Sin cantidad" : `${p.cantidad} ${p.unidad}${p.cantidadEstimada ? ", estimada con la ficha," : ""}`;
-      const precio = p.valorUnitario === null ? "sin precio" : `a ${pesos(p.valorUnitario)} ${p.aplicaIva ? "más IVA" : "sin IVA"}`;
+      const precio = p.valorUnitario === null ? "sin precio" : `a ${pesos(p.valorUnitario)} ${p.llevaAiu ? "más AIU" : p.aplicaIva ? "más IVA" : "sin IVA"}`;
       const flete = p.flete > 0 ? `, flete ${pesos(p.flete)}` : "";
       lineas.push(
         `   ${k + 1}.${j + 1} ${p.concepto}. ${cantidad} ${precio}${flete}. ` +
           `Total ${total(componente.partidas[j].total, partidaIncompleta(p))}. Precio: ${origenCifra(p.fuentePrecio)}. Cantidad: ${origenCifra(p.fuenteCantidad)}.`,
+        ...(p.cotizaciones ?? []).map((q) => `      Otra cotización: ${q.proveedor}, ${pesos(q.valorUnitario)} ${q.aplicaIva ? "más IVA" : "sin IVA"}. ${q.cumple ? "Cumple" : `No cumple${q.motivo ? `: ${q.motivo}` : ""}`}. Está en ${q.referencia}.`),
       );
     });
   });
+  if (calculado.aiu && presupuesto.aiu) {
+    const { administracion, imprevistos, utilidad, fuente } = presupuesto.aiu;
+    const parte = (nombre: string, tasa: number | null, valor: number) => `${nombre} ${tasa === null ? "sin porcentaje" : `${porcentaje(tasa)} (${total(valor, sinDirectos)})`}`;
+    lineas.push(
+      `AIU de la obra: ${total(calculado.aiu.total, sinDirectos || aiuIncompleto(presupuesto))}. ${parte("Administración", administracion, calculado.aiu.administracion)}, ${parte("imprevistos", imprevistos, calculado.aiu.imprevistos)}, ${parte("utilidad", utilidad, calculado.aiu.utilidad)}, más el IVA de la utilidad. Los imprevistos del AIU no son el rubro contingente. Origen: ${origenCifra(fuente)}.`,
+    );
+  }
   lineas.push(
-    `Total costos directos: ${total(calculado.costosDirectos, directosIncompletos)}${directosIncompletos ? "" : participacion(calculado.costosDirectos)}.`,
+    `Total costos directos: ${total(calculado.costosDirectos, sinDirectos)}${sinDirectos ? "" : participacion(calculado.costosDirectos)}.`,
     "",
     "Costos transversales:",
   );
@@ -131,7 +139,7 @@ export function textoPresupuesto(datos: DatosPresupuestoAgentes): string {
     presupuesto.encargoFiduciario
       ? `- Encargo fiduciario: ${total(calculado.encargoFiduciario, presupuesto.encargoFiduciario.valorMensual === null || presupuesto.encargoFiduciario.meses === null)} (${cifra(presupuesto.encargoFiduciario.valorMensual)} al mes por ${presupuesto.encargoFiduciario.meses ?? "sin"} meses). Origen: ${origenCifra(presupuesto.encargoFiduciario.fuente)}.`
       : "- Sin encargo fiduciario.",
-    `- Rubro contingente: ${total(calculado.contingente, directosIncompletos)}, el ${porcentaje(presupuesto.porcentajeContingente)} de los costos directos.`,
+    `- Rubro contingente: ${total(calculado.contingente, sinDirectos)}, el ${porcentaje(presupuesto.porcentajeContingente)} de los costos directos.`,
     `Total costos transversales: ${total(calculado.subtotalTransversales, totalIncompleto)}${participacion(calculado.subtotalTransversales)}.`,
     `Gastos financieros: el ${porcentaje(TARIFA_GMF)} del subtotal general.`,
   );

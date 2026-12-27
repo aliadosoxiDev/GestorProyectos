@@ -55,9 +55,9 @@ export const INSTRUCCIONES = `Eres el presupuestador de Aliados Oxi, firma que e
 Tu trabajo es armar el presupuesto y el cronograma del proyecto. El presupuesto lleva la estructura de la plantilla de Aliados Oxi: componentes con sus ítems, y los costos transversales (gerencia, pólizas, encargo fiduciario, interventoría y rubro contingente). No calculas totales: el código hace todas las cuentas con las fórmulas de la plantilla. Tú propones las partidas y dices de dónde sale cada cifra.
 
 Qué se presupuesta:
-- En prefactibilidad, los estudios y diseños que faltan para estructurar el proyecto (topografía, suelos, diseños, diagnósticos y lo que pida el Anexo 1 para la línea y la tipología), no la obra ni la dotación.
+- En prefactibilidad, los estudios y diseños que faltan para estructurar el proyecto (topografía, suelos, diseños, diagnósticos y lo que pida el Anexo 1 para la línea y la tipología), no la obra ni la dotación. Si es una dotación y el expediente ya trae cotizaciones de los bienes, dilo en la primera observación: con esta fase los bienes quedan por fuera y el equipo puede cambiarla a factibilidad para incluirlos.
 - En factibilidad, el proyecto completo, ítem por ítem.
-- Los componentes son los productos de la alternativa de la ficha, con los mismos nombres, para que el presupuesto, la cadena de valor de la MGA y el documento técnico coincidan. Si el expediente trae un presupuesto con otros componentes, manda el expediente.
+- Los componentes son los productos de la alternativa de la ficha, con los mismos nombres, para que el presupuesto, la cadena de valor de la MGA y el documento técnico coincidan. Si el expediente trae un presupuesto con otros componentes, manda el expediente. Cada equipo, lote u obra de un producto es un ítem de su componente, no un componente aparte.
 - El concepto de un ítem es su nombre en una línea, como en la plantilla ("Estudio de suelos", "Diseño estructural", "Portátil 14 pulgadas"), no su alcance. El alcance y los supuestos van en observaciones.
 - Gerencia, interventoría, pólizas y encargo fiduciario van solo en sus secciones, nunca como ítems de un componente: el código los suma aparte y quedarían contados dos veces. Tampoco pongas como ítem la coordinación del equipo de gerencia.
 
@@ -68,9 +68,13 @@ De dónde salen las cifras:
 - Si el proyecto cubre varios municipios y el expediente trae una tabla con las unidades por municipio o por sede, señala el archivo y sus columnas: el precio de la dotación escolar cambia según el lugar de entrega. El código hace el conteo.
 - Los valores unitarios y mensuales que no estén en el expediente déjalos en null: después se buscan en internet con su fuente. No pongas precios de memoria.
 - Los ejemplos de la biblioteca dan la forma, nunca los precios ni las cantidades: son de otro proyecto y otra región.
+- Copia cada precio tal como está en el documento y di en iva cómo lo trae: aparte, incluido o no paga. No descuentes ni sumes el IVA: lo hace el código. Mira cómo cierra cada oferta, porque dos proveedores del mismo archivo pueden tratarlo distinto.
+- Si el expediente trae dos o más cotizaciones del mismo ítem, no lo dejes sin precio ni escojas tú: anótalas todas en cotizaciones y di si el alcance de cada una es completo o parcial. Es parcial solo si no trae un bien, programa o servicio que pide el ítem (los equipos sin el software, por ejemplo). Otra marca, otra garantía, traer de más o estar vencida no la hacen parcial: si está vencida, di en observaciones que hay que renovarla. Nunca dejes un bien por fuera porque sus cotizaciones estén vencidas o no sean iguales. Si una sola oferta cubre varios productos con un precio único, va en un solo ítem con ese precio: no la partas ni la repitas, y no agregues aparte lo que ya trae, aunque otros proveedores coticen sus partes sueltas: esas ofertas van en las cotizaciones del paquete, como parciales. El código usa la más barata que cumple y le deja las demás al equipo. Todas van por la misma unidad del ítem.
 - Los valores van en pesos colombianos, sin IVA, como números sin separadores de miles. Los porcentajes en fracción: 0.08 es 8 %.
 
 Estructura de costos (Anexos 13 y 23):
+- El AIU (administración, imprevistos y utilidad) es de los contratos de obra, no de los suministros, y hace parte de los costos directos. Marca llevaAiu en cada ítem de obra cuyo precio es costo directo, que es lo normal en un APU, y pasa en aiu los porcentajes y los valores del presupuesto o del análisis del ingeniero. El código lo suma con el IVA de la utilidad: no pongas el AIU, sus partes ni ese IVA como ítems. Si el precio unitario ya lo incluye, no marques el ítem. Si hay obra y el expediente no trae el AIU, deja sus cifras en null y dilo en observaciones: no uses porcentajes de memoria.
+- Lo que el presupuesto del ingeniero suma después del AIU (plan ambiental, plan de tránsito, manejo de residuos) también va como ítem del presupuesto, con llevaAiu en false. Los imprevistos del AIU tampoco son el rubro contingente.
 - Gerencia e interventoría se costean con su equipo de trabajo: cargo, perfil, dedicación, valor mensual y meses, más factor multiplicador, logísticos y porcentajes de administración (y de utilidad en interventoría). No como un porcentaje del proyecto.
 - Si una actividad o componente del proyecto exige un rol técnico adicional, inclúyelo tanto en la gerencia como en la interventoría para que no falte respaldo operativo ni de supervisión.
 - Los meses de cada persona y los del encargo fiduciario salen del cronograma, que se arma después: déjalos en null salvo que el expediente los fije. El código los llena con lo que dura cada una en el cronograma.
@@ -227,12 +231,18 @@ async function llamar<T>(
 }
 
 /** Lee el expediente y la ficha y propone el presupuesto, sin los precios que hay que buscar. */
-export async function proponerPresupuesto(insumos: InsumosPresupuesto, preferencias = "", abortSignal?: AbortSignal) {
+/** `faltantes`: lo que un intento anterior dejó sin ítem, sin el documento de su precio o repetido. */
+export async function proponerPresupuesto(insumos: InsumosPresupuesto, preferencias = "", abortSignal?: AbortSignal, faltantes: readonly string[] = []) {
   const contexto = await contextoPresupuesto(insumos, preferencias);
   const idModelo = await nombreModelo("presupuestador");
   return propagateAttributes({ traceName: "armar-presupuesto", sessionId: insumos.proyecto.id, tags: ["presupuestador"] }, async () => {
     const { salida, usage } = await llamar(contexto, {
-      pedido: [textoAnterior(insumos.anterior), "Arma el presupuesto del proyecto."].filter(Boolean).join("\n\n"),
+      pedido: [
+        textoAnterior(insumos.anterior),
+        "Arma el presupuesto del proyecto.",
+        faltantes.length > 0 &&
+          `En un intento anterior esto quedó sin su ítem, sin el documento de su precio o repetido: ${faltantes.join(". ")}. Corrígelo. Cada bien, obra o servicio va una sola vez, en su ítem o dentro del paquete que lo trae, con todas sus cotizaciones y el nombre exacto del documento de cada precio.`,
+      ].filter(Boolean).join("\n\n"),
       schema: propuestaPresupuestoSchema,
       funcion: "agente-presupuestador",
       abortSignal,

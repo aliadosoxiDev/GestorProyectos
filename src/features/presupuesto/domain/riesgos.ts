@@ -1,5 +1,5 @@
 import type { EquipoCosteado, EventoValorado, MatrizContingente, NivelContingente, Presupuesto, SumandoContingente, TratamientoRiesgo } from "@/db/schema";
-import { calcularPresupuesto, equipoIncompleto, partidaIncompleta, presupuestoIncompleto, TOPE_CONTINGENTE } from "./calculo";
+import { calcularPresupuesto, directosIncompletos, equipoIncompleto, partidaIncompleta, presupuestoIncompleto, TOPE_CONTINGENTE } from "./calculo";
 import { pesos, porcentaje } from "./pesos";
 
 /**
@@ -203,7 +203,7 @@ export function resultadoContingente(presupuesto: Presupuesto): ResultadoConting
   const total = faltantes.length > 0 ? null : familias.reduce((t, f) => t + f.valor!, 0);
   const calculado = calcularPresupuesto({ ...presupuesto, porcentajeContingente: 0 });
   const sinContingente = presupuestoIncompleto(presupuesto) || calculado.total <= 0 ? null : Math.round(calculado.total);
-  const directos = presupuesto.componentes.some((c) => c.partidas.some(partidaIncompleta)) ? 0 : calculado.costosDirectos;
+  const directos = directosIncompletos(presupuesto) ? 0 : calculado.costosDirectos;
   return {
     familias,
     total,

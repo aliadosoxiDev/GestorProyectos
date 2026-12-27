@@ -22,7 +22,7 @@ export const PROPORCION_REFERENCIA = 0.4;
 async function coherenciaDelModelo({ datos, proyecto }: InsumosFormulacion) {
   if (!datos.modelo) return [];
   const catalogo = await obtenerProductosDnp(codigosDnp(datos.modelo));
-  return observacionesDelModelo(revisarCoherencia(datos.modelo, { municipios: municipiosDelProyecto(proyecto), presupuesto: datos.presupuesto, catalogo }));
+  return observacionesDelModelo(revisarCoherencia(datos.modelo, { municipios: municipiosDelProyecto(proyecto), linea: proyecto.lineaInversion, presupuesto: datos.presupuesto, catalogo }));
 }
 
 /**

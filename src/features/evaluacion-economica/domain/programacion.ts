@@ -69,10 +69,11 @@ export function regionalizar(modelo: ModeloMga, presupuesto: Presupuesto | null)
       const filas = (p.distribucion ?? []).filter((f) => f.cantidad > 0 && municipioDe.has(f.sitioId));
       const cantidad = p.cantidad ?? 0;
       const repartido = filas.reduce((a, f) => a + f.cantidad, 0);
-      let resto = p.total;
+      const total = p.total + p.aiu;
+      let resto = total;
       if (cantidad > 0 && filas.length > 0 && repartido <= cantidad * (1 + 1e-9)) {
         for (const f of filas) {
-          const valor = (p.total * f.cantidad) / cantidad;
+          const valor = (total * f.cantidad) / cantidad;
           sumar(municipioDe.get(f.sitioId)!, valor);
           resto -= valor;
         }

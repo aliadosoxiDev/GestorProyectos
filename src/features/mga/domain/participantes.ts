@@ -17,9 +17,19 @@ export const PAPELES = {
 export type Papel = keyof typeof PAPELES;
 export const CLAVES_PAPEL = Object.keys(PAPELES) as [Papel, ...Papel[]];
 
+/** La ART y el DNP se reconocen por su nombre: su papel no depende de que Hugo lo diga. */
+function papelPorNombre(entidad: string): Papel | null {
+  const nombre = entidad.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  if (/\bart\b|agencia (de|para la) renovacion del territorio/.test(nombre)) return "art";
+  if (/\bdnp\b|departamento nacional de planeacion/.test(nombre)) return "dnp";
+  return null;
+}
+
 /** La contribución de un participante: su papel fijo y después lo propio del proyecto. */
-export function contribucionDe(papel: Papel | null | undefined, propio: string): string {
-  if (!papel) return propio;
-  const fijo = PAPELES[papel];
+export function contribucionDe(papel: Papel | null | undefined, propio: string, entidad = ""): string {
+  // Lo que ya venía escrito se respeta: solo se llena lo vacío.
+  const elPapel = papel ?? (propio ? null : papelPorNombre(entidad));
+  if (!elPapel) return propio;
+  const fijo = PAPELES[elPapel];
   return [fijo, propio.replace(fijo, "").trim()].filter(Boolean).join(" ");
 }

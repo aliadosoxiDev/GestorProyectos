@@ -1,4 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { citaDelExpediente } from "@/features/presupuesto/domain/cita-expediente";
+import { cotejarPrecios, observacionesDobleConteo, observacionPaquetesConSusPartes, observacionPreciosSinComprobar, paquetesConSusPartes, partesDelDesglose, preciosSinComprobar } from "@/features/presupuesto/domain/cotejo-precios";
+import { corregirIvaDeCotizaciones, elegirCotizaciones } from "@/features/presupuesto/domain/cotizaciones";
 import { NonRetriableError } from "inngest";
 import { claveUrl } from "@/lib/url";
 import { preferenciasProyecto } from "@/features/conversaciones/server/preferencias";
@@ -14,18 +17,26 @@ import { obtenerInsumosPresupuesto } from "@/features/presupuesto/data/obtener-i
 import { obtenerPresupuesto } from "@/features/presupuesto/data/obtener-presupuesto";
 import {
   aplicarPrecios,
-  citaDelExpediente,
+  observacionAiu,
   observacionCargosPorCotizar,
+  observacionPreciosSinDocumento,
   preciosPendientes,
   presupuestoDePropuesta,
   reutilizarPreciosCalculados,
+  esCapituloDeObra,
+  itemsSinDocumento,
+  observacionSinPresupuestar,
+  obraSinPrecio,
+  sinPresupuestar,
 } from "@/features/presupuesto/domain/propuesta";
+import { observacionPosiblesRepetidos, observacionRepetidos, quitarRepetidos } from "@/features/presupuesto/domain/repetidos";
 import { completarMeses, cronogramaDePropuesta } from "@/features/presupuesto/domain/propuesta-cronograma";
 import { cronogramaSchema, presupuestoSchema } from "@/features/presupuesto/schemas";
 import { matrizDePropuesta, observacionesDeRiesgos } from "@/features/presupuesto/domain/propuesta-riesgos";
 import { sustentarContingente } from "@/features/presupuesto/domain/riesgos";
 import { proponerCronograma, proponerPresupuesto, proponerRiesgos } from "@/features/presupuesto/server/agente-presupuestador";
 import { buscarPrecios, PRECIOS_POR_LOTE } from "@/features/presupuesto/server/buscar-precios";
+import { revisarRepetidos } from "@/features/presupuesto/server/revisar-repetidos";
 import { cotizarAcuerdoMarco } from "@/features/presupuesto/server/cotizar-acuerdo-marco";
 import { obtenerModeloMga } from "@/features/mga/data/obtener-modelo-mga";
 import { admiteHonorariosDeReferencia } from "@/features/catalogos/tipologias";
@@ -77,35 +88,71 @@ export const armarPresupuestoFn = inngest.createFunction(
     const indicaciones = [preferencias, criterios].filter(Boolean).join("\n\n");
 
     // La fecha sale del paso para que sea la misma si Inngest repite la función.
-    const propuesto = await step.run("proponer-presupuesto", async () => {
+    const proponer = async (faltantes: string[] = []) => {
       const insumos = await obtenerInsumosPresupuesto(proyectoId);
       if (!insumos) throw new NonRetriableError(`Proyecto ${proyectoId} no existe`);
       try {
-        const resultado = await vigilada((abortSignal) => proponerPresupuesto(insumos, indicaciones, abortSignal));
+        const resultado = await vigilada((abortSignal) => proponerPresupuesto(insumos, indicaciones, abortSignal, faltantes));
         const fecha = hoyEnColombia();
         const conHonorarios = admiteHonorariosDeReferencia(insumos.proyecto.tipologia);
-        const presupuesto = reutilizarPreciosCalculados(
-          insumos.anterior,
-          presupuestoDePropuesta(resultado.propuesta, {
+        const textos = insumos.documentos.map((d) => ({ nombre: d.nombre, texto: d.texto?.texto ?? null }));
+        const documentos = insumos.documentos.map((d) => d.nombre);
+        const cotejada = cotejarPrecios(resultado.propuesta, textos);
+        const conIva = corregirIvaDeCotizaciones(
+          presupuestoDePropuesta(cotejada, {
             anterior: insumos.anterior,
-            documentos: insumos.documentos.map((d) => d.nombre),
-            textos: insumos.documentos.map((d) => ({ nombre: d.nombre, texto: d.texto?.texto ?? null })),
+            documentos,
+            textos,
             fecha,
             nuevoId: randomUUID,
           }),
+          textos,
+        );
+        // Si la revisión falla, el presupuesto sigue: quedan los avisos de doble conteo.
+        const revision = await vigilada((abortSignal) => revisarRepetidos(proyectoId, conIva.presupuesto, resultado.propuesta.observaciones, abortSignal)).catch((err: unknown) => {
+          if (err instanceof NonRetriableError) throw err;
+          console.warn("armar-presupuesto: no se pudo revisar si hay ítems repetidos:", err);
+          return { pares: [], usage: { entrada: 0, salida: 0 } };
+        });
+        const { presupuesto: sinRepetidos, repetidos } = quitarRepetidos(
+          conIva.presupuesto,
+          // Lo que prueba el desglose de la oferta va primero: no depende del modelo.
+          [...partesDelDesglose(conIva.presupuesto, textos), ...revision.pares],
+          resultado.propuesta.observaciones,
+        );
+        const fuera = new Set(repetidos.map((r) => r.concepto));
+        const propuesta = { ...cotejada, componentes: cotejada.componentes.map((c) => ({ ...c, partidas: c.partidas.filter((p) => !fuera.has(p.concepto)) })) };
+        const elegido = elegirCotizaciones(sinRepetidos, insumos.proyecto.lineaInversion);
+        const presupuesto = reutilizarPreciosCalculados(
+          insumos.anterior,
+          elegido.presupuesto,
           // Los del acuerdo marco de antes de cotizar con el simulador no guardaron su ítem: se buscan otra vez.
-          (p) => !p.codigoAcuerdo && !!p.fuentePrecio?.referencia?.startsWith(ACUERDO_MARCO.catalogo),
+          (p) => esCapituloDeObra(p) || (!p.codigoAcuerdo && !!p.fuentePrecio?.referencia?.startsWith(ACUERDO_MARCO.catalogo)),
           conHonorarios,
         );
         return {
           presupuesto,
+          faltan: [
+            // Con los repetidos: están en su paquete y no hay que pedirlos otra vez.
+            ...sinPresupuestar(cotejada),
+            ...itemsSinDocumento(propuesta, documentos),
+            ...preciosSinComprobar(propuesta, textos).map((i) => `${i} (el precio no aparece en el documento citado)`),
+            // Si el AIU no cuadra con el del documento, a la obra le falta o le sobra algo.
+            ...observacionAiu(propuesta, elegido.presupuesto, documentos).map(
+              () => "La obra y su AIU: pasa los porcentajes y valores del documento, marca llevaAiu en cada ítem de obra y pon cada sede o tramo una sola vez, con el valor propio de cada capítulo",
+            ),
+            ...paquetesConSusPartes(presupuesto, textos).map(
+              ({ paquete, partes }) => `"${paquete}" es una oferta completa y también pusiste aparte ${partes.join(", ")}: si el paquete ya los trae, déjalos solo en él y pon a los proveedores que cotizan una parte en sus cotizaciones, con alcance parcial`,
+            ),
+            ...obraSinPrecio(elegido.presupuesto).map((i) => `${i} (el valor del capítulo está en el presupuesto del ingeniero)`),
+          ],
           conHonorarios,
           lugar: { departamento: insumos.proyecto.departamento, municipios: insumos.proyecto.municipios },
           fecha,
-          observaciones: resultado.propuesta.observaciones,
+          observaciones: [...observacionSinPresupuestar(resultado.propuesta), ...observacionRepetidos(repetidos), ...observacionPosiblesRepetidos(presupuesto, resultado.propuesta.observaciones), ...observacionPreciosSinDocumento(propuesta, documentos), ...conIva.observaciones, ...elegido.observaciones, ...observacionesDobleConteo(presupuesto, textos), ...observacionPaquetesConSusPartes(presupuesto, textos), ...observacionPreciosSinComprobar(propuesta, textos), ...observacionAiu(propuesta, elegido.presupuesto, documentos), ...resultado.propuesta.observaciones],
           modelo: resultado.modelo,
           omitidos: resultado.omitidos,
-          usage: resultado.usage,
+          usage: { entrada: resultado.usage.entrada + revision.usage.entrada, salida: resultado.usage.salida + revision.usage.salida },
         };
       } catch (err) {
         if (err instanceof ExpedienteDemasiadoGrandeError) throw new NonRetriableError(err.message);
@@ -113,7 +160,21 @@ export const armarPresupuestoFn = inngest.createFunction(
       } finally {
         await flushTelemetria();
       }
-    });
+    };
+    const primero = await step.run("proponer-presupuesto", () => proponer());
+    // Un ítem que falta baja el total sin que se note: se pide otra vez diciendo cuáles. Va en su paso porque cada uno tiene 300 s.
+    // Una corrida que empezó antes de este cambio no trae `faltan`.
+    const segundo = primero.faltan?.length ? await step.run("completar-presupuesto", () => proponer(primero.faltan)) : null;
+    const conItems = (p: typeof primero) => p.presupuesto.componentes.some((c) => c.partidas.length > 0);
+    // Uno vacío solo cuenta un faltante ("todo"), y empataba con uno bueno al que le faltaba algo.
+    const propuesto =
+      segundo && (conItems(primero) ? conItems(segundo) && segundo.faltan.length < primero.faltan.length : conItems(segundo))
+        ? { ...segundo, usage: { entrada: primero.usage.entrada + segundo.usage.entrada, salida: primero.usage.salida + segundo.usage.salida } }
+        : primero;
+    // En cero parecería un presupuesto terminado. Con el error, el equipo ve que falló y conserva el anterior.
+    if (propuesto.presupuesto.componentes.every((c) => c.partidas.length === 0)) {
+      throw new NonRetriableError("Hugo no propuso ningún ítem para el presupuesto. Vuelve a armarlo y, si se repite, dile en el chat qué se compra.");
+    }
 
     // Los lotes corren en paralelo: cada uno es un paso y un reintento no repite los demás.
     const sinPrecio = preciosPendientes(propuesto.presupuesto);

@@ -2,7 +2,8 @@ import { z } from "zod";
 import type { ActividadCronograma, Cronograma, EquipoCosteado, Presupuesto } from "@/db/schema";
 import { ETAPAS_CRONOGRAMA } from "./catalogo";
 import { finDe, resumenCronograma, SEMANAS_POR_MES } from "./cronograma";
-import { asignadorDeIds, citaDelExpediente, fuenteCifra } from "./propuesta";
+import { citaDelExpediente } from "./cita-expediente";
+import { asignadorDeIds, fuenteCifra } from "./propuesta";
 
 /**
  * Lo que propone el agente para el cronograma y cómo se vuelve cronograma.

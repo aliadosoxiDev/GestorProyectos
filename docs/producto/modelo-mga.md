@@ -82,7 +82,8 @@ encargan las comprobaciones de coherencia.
 ## Costo de los productos
 
 Como en la MGA, los productos suman el total del proyecto. `costosDeCadena`
-(`features/presupuesto/domain/costos-cadena.ts`) le da a cada producto el costo de su componente, y
+(`features/presupuesto/domain/costos-cadena.ts`) le da a cada producto el costo de su componente, con el
+[AIU de su obra](presupuesto.md#aiu-de-la-obra) como una actividad, y
 al **producto principal** le agrega los costos transversales como actividades: gerencia,
 interventoría, pólizas, encargo fiduciario, rubro contingente y gravamen a los movimientos
 financieros. No se guardan: salen del presupuesto cada vez.
@@ -109,6 +110,7 @@ encima de la identificación.
 | Producto sin objetivo, sin indicador, sin actividades o sin sitio | media |
 | Producto que ningún componente del presupuesto costea, o componente sin producto | media |
 | Indicador sin meta | media |
+| Árbol sin causas indirectas o sin efectos indirectos | media |
 | Falta la población objetivo, o los beneficiarios de los sitios suman más que ella | media |
 
 La preparación suma observaciones que avisan y no bloquean, porque un proyecto armado antes no
@@ -119,7 +121,8 @@ tenía dónde ponerla:
 | Sin alternativa, o ninguna elegida como la del proyecto | media |
 | Necesidad sin oferta y demanda en todos sus años, o sin déficit en ningún año | media |
 | Proyecto con productos y sin riesgos, o riesgo sin mitigación | media |
-| Proyecto con productos y sin quien opere y mantenga | media |
+| Proyecto con productos y sin quien opere y mantenga, o con la operación en cero sin una fuente que lo diga | media |
+| Proyecto con productos y sin estudio de necesidades | media |
 | Alternativa descartada sin costo o sin motivo, ningún riesgo del objetivo general, operación sin costo anual, beneficio sin cifras en todos sus años | baja |
 
 La programación también avisa y no bloquea:
@@ -128,7 +131,7 @@ La programación también avisa y no bloquea:
 |---|---|
 | Las metas por vigencia de un indicador no suman su meta | media |
 | Una categoría de focalización pasa de la población objetivo | media |
-| Fuente sin aporte, focalización sin beneficiarios | baja |
+| Proyecto con productos y sin fuentes, fuente sin aporte, focalización sin beneficiarios | baja |
 
 Cuando el modelo ya tiene productos, se pide además lo que traen las MGA aprobadas que revisamos
 (ver [Cinco expedientes](../planes/2026-12-hugo-cinco-expedientes-mga.md)). También avisa y no
@@ -136,10 +139,10 @@ bloquea, y junta en una observación lo que se repite por elemento:
 
 | Comprobación | Severidad |
 |---|---|
-| Sin participantes, ninguno beneficiario, alguno sin interés o sin contribución, con datos por confirmar, o falta la entidad territorial, el ministerio, la ART o el DNP | media |
+| Sin participantes, ninguno beneficiario, alguno sin interés o sin contribución, con datos por confirmar, o falta la entidad territorial, la entidad nacional de la línea, la ART o el DNP | media |
 | Objetivo general sin indicador, proyecto sin indicador de gestión, o alguno de ellos sin meta o sin fuente de verificación | media |
-| Una característica de la población pasa de la población objetivo | media |
-| Población sin caracterizar, ningún riesgo de producto o de actividad, riesgo sin supuesto, sin análisis técnico, sin factores de localización, sitio sin coordenadas | baja |
+| Una característica de la población pasa de la población objetivo, o falta la población afectada | media |
+| Problema sin magnitud, población sin caracterizar, ningún riesgo de producto o de actividad, riesgo sin supuesto, sin análisis técnico, sin factores de localización, sitio sin coordenadas | baja |
 
 Las coordenadas van en grados decimales y las operaciones rechazan las que no son de Colombia. También
 rechazan un código de indicador de gestión sin la forma del catálogo (9900G054). Hugo no le atribuye a
@@ -154,7 +157,8 @@ control de [evaluación y financiación](#evaluación-económica-y-programación
 
 Con el catálogo del DNP se suman las de código: producto sin código (media), código que no existe
 (alta), producto que ya no está vigente (media), indicador sin código o que no es de su producto
-(media) y producto sin su indicador principal (media). Las observaciones entran en los controles de
+(media), producto sin su indicador principal (media), dos productos con el mismo código (media) y
+producto que no es de los programas de la línea (media, `features/catalogos/sectores-linea.ts`). Las observaciones entran en los controles de
 radicación como **Modelo MGA coherente**, que desde la fase 3 bloquea: sin modelo o con una
 observación grave el proyecto no se declara listo. A su lado, **Cifras clave del modelo con
 respaldo** bloquea mientras falte la magnitud del problema, la población afectada u objetivo, los
@@ -162,6 +166,13 @@ beneficiarios de un sitio o la meta de un indicador, o alguna esté sin respaldo
 **Pedirle a Hugo**. Las cifras de la preparación no entran en ese control: sus faltas las marca la
 coherencia, y los supuestos que entran al flujo económico los exige el control de
 [evaluación y financiación](#evaluación-económica-y-programación).
+
+## El producto del catálogo del DNP
+
+Hugo busca el producto con `buscarCatalogoDnp` (`features/mga/server/herramienta-catalogo-dnp.ts`), por
+palabras o por el comienzo del código. La búsqueda lee el nombre y la descripción, y pone primero los de los
+programas de la línea. El catálogo nombra lo que recibe la población, no cada bien que se compra: tres
+máquinas son un solo producto, «banco de maquinaria».
 
 ## Hugo sobre el modelo
 

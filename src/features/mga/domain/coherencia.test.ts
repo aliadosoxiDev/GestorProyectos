@@ -29,14 +29,14 @@ const FIJOS: ModeloMga["identificacion"]["participantes"] = ["Alcaldía de Pijao
 
 /** Una preparación sin observaciones: la alternativa elegida, un riesgo mitigado y quién opera con su costo. */
 const preparacionCompleta = (): Omit<ModeloMga["preparacion"], "productos"> => ({
-  necesidades: [],
+  necesidades: [{ id: "n1", bien: "Aulas dotadas", descripcion: "", serie: [{ anio: 2026, oferta: dato(1), demanda: dato(3) }] }] as unknown as ModeloMga["preparacion"]["necesidades"],
   alternativas: [{ id: "al1", nombre: "Dotación nueva", descripcion: "", seleccionada: true, costoInversion: dato(null), motivo: "" }],
   riesgos: [
     { id: "r1", nivel: "proposito", refId: null, tipo: "calendario", descripcion: "Retraso", probabilidad: 2, impacto: 3, efectos: "Clases sin mobiliario", mitigacion: "Entregas por sede", supuesto: "Entrega a tiempo" },
     { id: "r2", nivel: "componente", refId: "p1", tipo: "costos", descripcion: "Alza", probabilidad: 2, impacto: 3, efectos: "", mitigacion: "Precio fijo", supuesto: "Precios estables" },
     { id: "r3", nivel: "actividad", refId: "a1", tipo: "mercado", descripcion: "Sin oferentes", probabilidad: 2, impacto: 3, efectos: "", mitigacion: "Sondeo", supuesto: "Hay oferentes" },
   ],
-  operacion: { responsable: "Secretaría de Educación", descripcion: "", costoAnual: dato(0) },
+  operacion: { responsable: "Secretaría de Educación", descripcion: "", costoAnual: dato(5_000_000) },
   beneficios: [],
   analisisTecnico: "Mobiliario con norma técnica",
   factoresLocalizacion: ["poblacion"],
@@ -49,7 +49,7 @@ function modelo(
   return {
     identificacion: {
       alineacion: [],
-      problema: { enunciado: "Deserción escolar", magnitud: { ...dato(null), valor: null } },
+      problema: { enunciado: "Deserción escolar", magnitud: { ...dato(null), valor: { cantidad: 40, unidad: "estudiantes", anio: 2025 } } },
       causas: [
         { id: "c1", texto: "Aulas sin mobiliario", padreId: null },
         { id: "c2", texto: "Mobiliario dañado", padreId: "c1" },
@@ -65,7 +65,7 @@ function modelo(
     sitios: cambios.sitios ?? [{ id: "s1", nombre: "IE Pijao", codigoOficial: null, municipio: "Pijao", coordenadas: [4.33, -75.7], beneficiarios: dato(400) }],
     preparacion: { productos: cambios.productos ?? [producto], ...preparacionCompleta(), ...cambios.preparacion },
     evaluacion: { metodo: null, anioInicio: null, horizonteAnios: null, parametros: null },
-    programacion: { metasPorVigencia: [], fuentes: [], focalizacion: [], indicadoresGestion: [{ id: "ig", codigoDnp: null, nombre: "Informes de interventoría", unidad: null, meta: dato(1), verificacion: "Informe" }] },
+    programacion: { metasPorVigencia: [], fuentes: [{ id: "f1", entidad: "Contribuyente", vigencia: 2027, valor: dato(1) }] as unknown as ModeloMga["programacion"]["fuentes"], focalizacion: [], indicadoresGestion: [{ id: "ig", codigoDnp: null, nombre: "Informes de interventoría", unidad: null, meta: dato(1), verificacion: "Informe" }] },
   };
 }
 
@@ -128,7 +128,7 @@ describe("revisarCoherencia", () => {
 
   it("ordena de la más grave a la más leve", () => {
     const m = modelo({ ident: { problema: { enunciado: "", magnitud: { ...dato(null), valor: null } } }, productos: [{ ...producto, indicadores: [] }] });
-    expect(revisarCoherencia(m, contexto).map((o) => o.severidad)).toEqual(["alta", "media"]);
+    expect(revisarCoherencia(m, contexto).map((o) => o.severidad)).toEqual(["alta", "media", "baja"]);
   });
 });
 
@@ -177,6 +177,19 @@ describe("lo que pide la MGA", () => {
     expect(observaciones[2].detalle).toBe('Falta el supuesto de "Retraso", "Alza", "Sin oferentes".');
   });
 
+  it("avisa la magnitud y la población afectada que faltan", () => {
+    const m = modelo();
+    m.identificacion.problema.magnitud.valor = null;
+    m.identificacion.poblacion.afectada = dato(null);
+    expect(revisarCoherencia(m, contexto).map((o) => o.codigo)).toEqual(["sin_poblacion_afectada", "sin_magnitud"]);
+  });
+
+  it("avisa que no hay necesidades ni fuentes de financiación", () => {
+    const m = modelo({ preparacion: { necesidades: [] } });
+    m.programacion.fuentes = [];
+    expect(revisarCoherencia(m, contexto).map((o) => o.codigo)).toEqual(["sin_necesidades", "sin_fuentes"]);
+  });
+
   it("avisa los participantes con datos por confirmar", () => {
     const m = modelo();
     m.identificacion.participantes[1] = { ...FIJOS[0], contribucion: "Recibe la dotación. Contrapartida por confirmar." };
@@ -189,7 +202,7 @@ describe("lo que pide la MGA", () => {
       m.identificacion.participantes = entidades.map((entidad, i) => ({ ...FIJOS[0], id: `e${i}`, entidad, posicion: "beneficiario" }));
       return revisarCoherencia(m, contexto).map((o) => o.detalle);
     };
-    expect(con("Alcaldía de Pijao", "Café del Eje S.A.S.")).toEqual(["Entre los participantes no está el ministerio del sector, ni la Agencia de Renovación del Territorio (ART), ni el Departamento Nacional de Planeación (DNP)."]);
+    expect(con("Alcaldía de Pijao", "Café del Eje S.A.S.")).toEqual(["Entre los participantes no está el ministerio o la entidad nacional del sector, ni la Agencia de Renovación del Territorio (ART), ni el Departamento Nacional de Planeación (DNP)."]);
     // El DNP es un departamento, pero no la entidad territorial.
     expect(con("Departamento Nacional de Planeación", "Ministerio de Educación", "Agencia de Renovación del Territorio (ART)")).toEqual(["Entre los participantes no está la entidad territorial."]);
     expect(con("Departamento del Quindío", "Mineducación", "ART", "DNP")).toEqual([]);
@@ -236,6 +249,13 @@ describe("revisarCoherencia con el catálogo del DNP", () => {
     expect(codigos(modelo({ productos: [conCodigo] }), { ...contexto, catalogo: viejo })).toEqual(["codigo_producto_no_vigente"]);
   });
 
+  it("avisa que dos productos con el mismo código son uno solo", () => {
+    const doble = modelo({ productos: [{ ...producto, codigoDnp: sedes.codigo }, { ...producto, id: "p2", nombre: "Otra dotación", codigoDnp: sedes.codigo }] });
+    const aviso = revisarCoherencia(doble, { ...contexto, catalogo }).filter((o) => o.codigo === "producto_repetido");
+    expect(aviso).toHaveLength(1);
+    expect(aviso[0].detalle).toContain("Otra dotación");
+  });
+
   it("marca el indicador sin código, el de otro producto y la falta del principal", () => {
     const p = {
       ...conCodigo,
@@ -248,7 +268,41 @@ describe("revisarCoherencia con el catálogo del DNP", () => {
     expect(conCatalogo(p).map((o) => o.codigo)).toEqual(["indicador_sin_codigo", "indicador_ajeno_al_producto", "sin_indicador_principal"]);
   });
 
+  it("avisa el producto que no es de la línea de la ficha", () => {
+    const con = (linea: ContextoCoherencia["linea"]) => revisarCoherencia(modelo({ productos: [conCodigo] }), { ...contexto, catalogo, linea });
+    expect(con("educacion")).toEqual([]);
+    const fuera = con("cambio_climatico");
+    expect(fuera.map((o) => [o.codigo, o.severidad])).toEqual([["producto_fuera_de_linea", "media"], ["faltan_participantes", "media"]]);
+    expect(fuera[0].sugerencia).toContain("32 o 4503");
+    expect(fuera[1].detalle).toContain("UNGRD");
+  });
+
+  it("con el producto elegido, pide la entidad de ese programa y no otra de la línea", () => {
+    const riesgo = { ...sedes, codigo: "4503004", nombre: "Atención de emergencias" };
+    const con = (entidad: string) => {
+      const m = modelo({ productos: [{ ...conCodigo, codigoDnp: "4503004" }] });
+      m.identificacion.participantes[2] = { ...FIJOS[1], entidad };
+      return revisarCoherencia(m, { ...contexto, catalogo: new Map([["4503004", riesgo]]), linea: "cambio_climatico" }).map((o) => o.codigo);
+    };
+    expect(con("UNGRD")).toEqual([]);
+    expect(con("Ministerio de Ambiente")).toEqual(["faltan_participantes"]);
+  });
+
   it("junta los códigos que usa el modelo, sin repetir", () => {
     expect(codigosDnp(modelo({ productos: [conCodigo, { ...conCodigo, id: "p2" }, producto] }))).toEqual(["2201006"]);
+  });
+
+  it("avisa si faltan las causas y los efectos indirectos", () => {
+    const directo = { id: "x1", texto: "Directo", padreId: null };
+    const m = modelo({ ident: { causas: [{ id: "c1", texto: "Aulas sin mobiliario", padreId: null }], efectos: [directo] } });
+    expect(revisarCoherencia(m, contexto).filter((o) => o.codigo === "sin_indirectas")).toHaveLength(2);
+    const completo = modelo({ ident: { efectos: [directo, { id: "x2", texto: "Indirecto", padreId: "x1" }] } });
+    expect(revisarCoherencia(completo, contexto).filter((o) => o.codigo === "sin_indirectas")).toEqual([]);
+  });
+
+  it("un costo de operación en cero necesita su fuente", () => {
+    const con = (respaldo: Dato<number>["respaldo"]) =>
+      revisarCoherencia(modelo({ preparacion: { operacion: { responsable: "Alcaldía", descripcion: "", costoAnual: { ...dato(0), respaldo } } } }), contexto).map((o) => o.codigo);
+    expect(con({ tipo: "sin_respaldo", nota: "Lo asume la Gobernación" })).toContain("operacion_sin_costo");
   });
 });

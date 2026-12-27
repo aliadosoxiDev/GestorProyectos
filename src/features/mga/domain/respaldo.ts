@@ -41,7 +41,7 @@ function posicionDelNumero(texto: string, n: number): { inicio: number; largo: n
   let mejor: { inicio: number; largo: number } | null = null;
   for (const forma of formasDeNumero(n)) {
     const escapado = forma.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const hallado = new RegExp(`(?<![\\d.,])${escapado}(?![\\d]|[.,]\\d)`, "u").exec(texto);
+    const hallado = new RegExp(`(?<![\\d.,])${escapado}(?:[.,]0{1,2}(?!\\d))?(?![\\d]|[.,]\\d)`, "u").exec(texto);
     if (hallado && (!mejor || hallado.index < mejor.inicio)) mejor = { inicio: hallado.index, largo: forma.length };
   }
   return mejor;

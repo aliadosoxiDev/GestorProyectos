@@ -1,6 +1,6 @@
 import { calcularTabla } from "@/features/expediente/domain/calculo-tablas";
-import { normalizarNombre } from "@/features/expediente/domain/organizar-expediente";
 import { todasEnCeldas } from "@/features/expediente/domain/tablas";
+import { citaDelExpediente } from "./cita-expediente";
 
 /** La tabla del expediente de donde sale cuánto va a cada municipio, como la señala el modelo. */
 export type TablaReparto = { documento: string; columnaMunicipio: string; columnaCantidad: string | null };
@@ -18,8 +18,7 @@ export function repartirPorMunicipio(
   cantidad: number | null,
 ): { municipio: string; cantidad: number }[] | null {
   if (!tabla || cantidad === null) return null;
-  const buscado = normalizarNombre(tabla.documento);
-  const texto = documentos.find((d) => normalizarNombre(d.nombre) === buscado)?.texto;
+  const texto = documentos.find((d) => citaDelExpediente([d.nombre])(tabla.documento))?.texto;
   if (!texto) return null;
   for (const t of todasEnCeldas(texto)) {
     const r = calcularTabla(t, { agruparPor: tabla.columnaMunicipio, sumar: tabla.columnaCantidad ? [tabla.columnaCantidad] : [] });

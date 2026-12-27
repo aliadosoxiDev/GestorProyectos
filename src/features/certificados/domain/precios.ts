@@ -1,5 +1,5 @@
 import type { CertificadoRedactado, FuenteCifra, NumeralCertificado, Presupuesto, TablaCertificado } from "@/db/schema";
-import { calcularPresupuesto, partidaIncompleta, presupuestoIncompleto } from "@/features/presupuesto/domain/calculo";
+import { calcularPresupuesto, directosIncompletos, partidaIncompleta, presupuestoIncompleto } from "@/features/presupuesto/domain/calculo";
 import { pesos } from "@/features/presupuesto/domain/pesos";
 import { claveEncabezado } from "./anexo";
 import type { TablaFija } from "./tablas-fijas";
@@ -14,7 +14,7 @@ const referencia = (f: FuenteCifra | null) => (f && (f.origen === "expediente" |
 export function tablaDePrecios(presupuesto: Presupuesto): TablaFija {
   const calculado = calcularPresupuesto(presupuesto);
   const incompleto = presupuestoIncompleto(presupuesto);
-  const directosIncompletos = presupuesto.componentes.some((c) => c.partidas.some(partidaIncompleta));
+  const sinDirectos = directosIncompletos(presupuesto);
   const filas = presupuesto.componentes.map((c, i) => {
     const referencias = [...new Set(c.partidas.map((p) => referencia(p.fuentePrecio)))];
     const sustentadas = referencias.filter(Boolean);
@@ -32,10 +32,13 @@ export function tablaDePrecios(presupuesto: Presupuesto): TablaFija {
       columnas: COLUMNAS,
       filas: [
         ...filas,
+        ...(calculado.aiu
+          ? [["Administración, imprevistos y utilidad de la obra (AIU)", referencia(presupuesto.aiu?.fuente ?? null) || "[análisis del AIU]", sinDirectos ? POR_LLENAR : pesos(calculado.aiu.total)]]
+          : []),
         [
           "Costos de Obras por Impuestos (gerencia, interventoría, fiducia y demás de la Tabla 3 del Manual Operativo)",
           "Tabla 3 del Manual Operativo OXI-R",
-          incompleto || directosIncompletos ? POR_LLENAR : pesos(calculado.total - calculado.costosDirectos),
+          incompleto || sinDirectos ? POR_LLENAR : pesos(calculado.total - calculado.costosDirectos),
         ],
         ["Total", "", incompleto ? POR_LLENAR : pesos(calculado.total)],
       ],

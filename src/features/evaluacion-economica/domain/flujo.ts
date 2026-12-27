@@ -2,7 +2,7 @@ import { conceptosRpc, convertirConceptos } from "./clasificacion";
 import type { Cronograma, ParametrosEvaluacion, Presupuesto } from "@/db/schema";
 import type { Dato, EvaluacionMga, ModeloMga } from "@/db/schema/modelos-mga";
 import { nombreDato, type RutaDato } from "@/features/mga/domain/operaciones";
-import { calcularPresupuesto, equipoIncompleto, partidaIncompleta } from "@/features/presupuesto/domain/calculo";
+import { calcularPresupuesto, presupuestoIncompleto } from "@/features/presupuesto/domain/calculo";
 import { tramoDe } from "@/features/presupuesto/domain/cronograma";
 
 /**
@@ -84,15 +84,7 @@ export const ESCENARIOS = [
 const MESES_POR_ANIO = 12;
 
 /** Si al presupuesto le falta alguna cifra para dar su total. */
-export function presupuestoSinTotal(presupuesto: Presupuesto): boolean {
-  const { componentes, gerencia, interventoria, polizas, encargoFiduciario: fiducia } = presupuesto;
-  return (
-    componentes.some((c) => c.partidas.some(partidaIncompleta)) ||
-    [gerencia, interventoria].some((e) => e !== null && equipoIncompleto(e)) ||
-    (polizas !== null && polizas.valor === null) ||
-    (fiducia !== null && (fiducia.valorMensual === null || fiducia.meses === null))
-  );
-}
+export const presupuestoSinTotal = (presupuesto: Presupuesto): boolean => presupuestoIncompleto(presupuesto);
 
 /** El total del presupuesto repartido por partes iguales en los meses del cronograma, por año desde el año 0. */
 export function inversionPorAnio(total: number, cronograma: Cronograma | null): number[] {

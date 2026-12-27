@@ -1,3 +1,4 @@
+import type { LineaInversion } from "@/db/schema";
 import { randomUUID } from "node:crypto";
 import type { PerfilIdea } from "@/db/schema/ideaciones";
 import type { ArbolDocumento } from "@/db/schema/formulaciones";
@@ -15,7 +16,7 @@ import { borrarCitas } from "@/lib/citas-fuente";
 
 /** Lo que ya existe del proyecto y de donde sale el modelo cuando nadie lo ha armado. */
 export type FuentesArmado = {
-  proyecto: { municipios: string[] };
+  proyecto: { municipios: string[]; lineaInversion?: LineaInversion | null };
   /** La última idea aprobada. */
   idea: { id: string; perfil: PerfilIdea } | null;
   /** La última formulación con documento: de ella salen los árboles. */

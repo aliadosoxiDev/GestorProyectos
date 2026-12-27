@@ -79,7 +79,8 @@ necesita semántica: concepto, universo de referencia, cobertura territorial y f
   por partes iguales en los meses del cronograma, la operación es un costo anual plano (sin
   mantenimientos periódicos) y no hay situación sin proyecto frente a con proyecto.
 - **Presupuesto.** `features/presupuesto/domain/calculo.ts` aplica IVA del 19 % con un booleano
-  (sin 0 %, 5 %, exento ni excluido) y no hay AIU para obra. Gerencia e interventoría sí están
+  (sin 0 %, 5 %, exento ni excluido). El AIU de la obra ya está (ver
+  [Presupuesto](../producto/presupuesto.md#aiu-de-la-obra)). Gerencia e interventoría sí están
   modeladas según los anexos.
 - **Plantilla MGA.** `features/formatos/domain/plantilla-mga.ts` tiene topes de celdas (5 causas
   directas, 8 participantes, 3 productos por objetivo, 4 actividades por producto) y no escribe
@@ -177,7 +178,7 @@ se limita a **educación: dotación e infraestructura educativa, en OxI y OxI-R*
 
 1. Alternativas comparables con datos, o alternativa única justificada.
 2. Localización y análisis técnico en el modelo.
-3. Presupuesto de obra con AIU y tarifa de IVA por partida.
+3. Tarifa de IVA por partida. El presupuesto de obra con AIU ya está hecho.
 4. La plantilla MGA avisa cuando un dato no cabe, en vez de perderlo sin aviso, y escribe las hojas que faltan
    cuando sus celdas estén verificadas contra el original de la ART.
 5. Contribuyentes y entidades territoriales como tablas, con soportes reutilizables.

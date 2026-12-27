@@ -56,6 +56,7 @@ export async function contestarEnEtapa({
     contexto: criterios ? `${texto}\n\n${criterios}` : texto,
     herramientas: herramientasProyecto(contexto, registro, ediciones, autor),
     accion: registro.actual,
+    huboCambios: () => ediciones.todas().length > 0,
     documentos: contexto.documentos.map((d) => d.nombre),
     respaldo,
     expediente: contexto.documentos,

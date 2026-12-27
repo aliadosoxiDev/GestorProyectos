@@ -1,4 +1,4 @@
-import type { EquipoCosteado, PartidaPresupuesto, Presupuesto } from "@/db/schema";
+import type { AiuPresupuesto, ComponentePresupuesto, EquipoCosteado, PartidaPresupuesto, Presupuesto } from "@/db/schema";
 
 /**
  * Las cuentas del presupuesto con las fórmulas de la plantilla de Aliados Oxi
@@ -19,7 +19,8 @@ export const TOPE_CONTINGENTE = 0.1;
 
 const valor = (n: number | null | undefined) => n ?? 0;
 
-export type PartidaCalculada = PartidaPresupuesto & { iva: number; total: number };
+/** `aiu`: lo que le toca del AIU de la obra, con el IVA de la utilidad. No está en `total`. */
+export type PartidaCalculada = PartidaPresupuesto & { iva: number; total: number; aiu: number };
 
 /** Le falta el precio o la cantidad: su total cuenta como 0 y no es cierto. */
 export const partidaIncompleta = (p: PartidaPresupuesto) => p.valorUnitario === null || p.cantidad === null;
@@ -28,14 +29,28 @@ export const partidaIncompleta = (p: PartidaPresupuesto) => p.valorUnitario === 
 export const equipoIncompleto = (e: EquipoCosteado) =>
   e.integrantes.length === 0 || e.factorMultiplicador === null || e.integrantes.some((i) => i.valorMensual === null || i.meses === null);
 
+type ConAiu = Pick<Presupuesto, "aiu">;
+
+const faltaAiu = ({ aiu }: ConAiu) => !aiu || aiu.administracion === null || aiu.imprevistos === null || aiu.utilidad === null;
+
+/** Hay obra con AIU y falta alguno de sus porcentajes. */
+export const aiuIncompleto = (presupuesto: Presupuesto) => presupuesto.componentes.some((c) => c.partidas.some((p) => p.llevaAiu)) && faltaAiu(presupuesto);
+
+/** A un componente le falta el precio o la cantidad de un ítem, o el AIU de su obra. */
+export const componenteIncompleto = (presupuesto: ConAiu, c: ComponentePresupuesto) =>
+  c.partidas.some(partidaIncompleta) || (c.partidas.some((p) => p.llevaAiu) && faltaAiu(presupuesto));
+
+/** Los costos directos, con su AIU, no se pueden sumar todavía. */
+export const directosIncompletos = (presupuesto: Presupuesto) => presupuesto.componentes.some((c) => componenteIncompleto(presupuesto, c));
+
 /**
  * Le falta una cifra que cambia el total: el precio o la cantidad de un ítem,
- * el costeo de la gerencia o la interventoría, las pólizas o la fiducia.
+ * el AIU de la obra, el costeo de la gerencia o la interventoría, las pólizas o la fiducia.
  */
 export function presupuestoIncompleto(presupuesto: Presupuesto): boolean {
-  const { componentes, gerencia, interventoria, polizas, encargoFiduciario: fiducia } = presupuesto;
+  const { gerencia, interventoria, polizas, encargoFiduciario: fiducia } = presupuesto;
   return (
-    componentes.some((c) => c.partidas.some(partidaIncompleta)) ||
+    directosIncompletos(presupuesto) ||
     [gerencia, interventoria].some((e) => e !== null && equipoIncompleto(e)) ||
     (polizas !== null && polizas.valor === null) ||
     (fiducia !== null && (fiducia.valorMensual === null || fiducia.meses === null))
@@ -43,10 +58,22 @@ export function presupuestoIncompleto(presupuesto: Presupuesto): boolean {
 }
 
 /** IVA = valor unitario × 19 % y total = (valor unitario + IVA) × cantidad + flete. */
-export function calcularPartida(partida: PartidaPresupuesto): PartidaCalculada {
+export function calcularPartida(partida: PartidaPresupuesto, aiu: AiuPresupuesto | null = null): PartidaCalculada {
   const unitario = valor(partida.valorUnitario);
   const iva = partida.aplicaIva ? unitario * TARIFA_IVA : 0;
-  return { ...partida, iva, total: (unitario + iva) * valor(partida.cantidad) + partida.flete };
+  const total = (unitario + iva) * valor(partida.cantidad) + partida.flete;
+  return { ...partida, iva, total, aiu: partida.llevaAiu ? calcularAiu(total, aiu).total : 0 };
+}
+
+export type AiuCalculado = { base: number; administracion: number; imprevistos: number; utilidad: number; iva: number; total: number };
+
+/** Cada porcentaje va sobre el costo directo de la obra, y el IVA solo sobre la utilidad. */
+function calcularAiu(base: number, aiu: AiuPresupuesto | null): AiuCalculado {
+  const administracion = base * valor(aiu?.administracion);
+  const imprevistos = base * valor(aiu?.imprevistos);
+  const utilidad = base * valor(aiu?.utilidad);
+  const iva = utilidad * TARIFA_IVA;
+  return { base, administracion, imprevistos, utilidad, iva, total: administracion + imprevistos + utilidad + iva };
 }
 
 export type EquipoCalculado = {
@@ -83,8 +110,11 @@ export function calcularEquipo(equipo: EquipoCosteado, tipo: "gerencia" | "inter
 }
 
 export type PresupuestoCalculado = {
-  componentes: { id: string; nombre: string; partidas: PartidaCalculada[]; subtotal: number }[];
-  /** Suma de los componentes: la base del rubro contingente. */
+  /** `subtotal` son los ítems y `aiu`, lo que le toca al componente del AIU de la obra. */
+  componentes: { id: string; nombre: string; partidas: PartidaCalculada[]; subtotal: number; aiu: number }[];
+  /** Null si ningún ítem es obra con AIU. */
+  aiu: AiuCalculado | null;
+  /** Suma de los componentes y del AIU: la base del rubro contingente (Anexos 13 y 23). */
   costosDirectos: number;
   gerencia: EquipoCalculado | null;
   interventoria: EquipoCalculado | null;
@@ -100,10 +130,12 @@ export type PresupuestoCalculado = {
 /** Todo el presupuesto, de las partidas al total con gastos financieros. */
 export function calcularPresupuesto(presupuesto: Presupuesto): PresupuestoCalculado {
   const componentes = presupuesto.componentes.map((c) => {
-    const partidas = c.partidas.map(calcularPartida);
-    return { id: c.id, nombre: c.nombre, partidas, subtotal: suma(partidas.map((p) => p.total)) };
+    const partidas = c.partidas.map((p) => calcularPartida(p, presupuesto.aiu));
+    return { id: c.id, nombre: c.nombre, partidas, subtotal: suma(partidas.map((p) => p.total)), aiu: suma(partidas.map((p) => p.aiu)) };
   });
-  const costosDirectos = suma(componentes.map((c) => c.subtotal));
+  const obra = componentes.flatMap((c) => c.partidas.filter((p) => p.llevaAiu));
+  const aiu = obra.length > 0 ? calcularAiu(suma(obra.map((p) => p.total)), presupuesto.aiu ?? null) : null;
+  const costosDirectos = suma(componentes.map((c) => c.subtotal)) + valor(aiu?.total);
 
   const gerencia = presupuesto.gerencia ? calcularEquipo(presupuesto.gerencia, "gerencia") : null;
   const interventoria = presupuesto.interventoria ? calcularEquipo(presupuesto.interventoria, "interventoria") : null;
@@ -119,6 +151,7 @@ export function calcularPresupuesto(presupuesto: Presupuesto): PresupuestoCalcul
 
   return {
     componentes,
+    aiu,
     costosDirectos,
     gerencia,
     interventoria,

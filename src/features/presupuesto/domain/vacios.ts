@@ -49,6 +49,18 @@ export function cifrasDe(presupuesto: Presupuesto): CifraPresupuesto[] {
       });
     }
   }
+  if (presupuesto.aiu && presupuesto.componentes.some((c) => c.partidas.some((p) => p.llevaAiu))) {
+    for (const [parte, nombre] of [["administracion", "administración"], ["imprevistos", "imprevistos"], ["utilidad", "utilidad"]] as const) {
+      cifras.push({
+        clave: `aiu:${parte}`,
+        destino: { campo: `aiu_${parte}` },
+        etiqueta: `porcentaje de ${nombre} del AIU de la obra`,
+        medida: "fracción, 0.08 es 8 %",
+        valor: presupuesto.aiu[parte],
+        fuente: presupuesto.aiu.fuente,
+      });
+    }
+  }
   for (const equipo of ["gerencia", "interventoria"] as const) {
     const e = presupuesto[equipo];
     if (!e) continue;

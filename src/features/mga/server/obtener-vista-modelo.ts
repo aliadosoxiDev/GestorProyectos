@@ -39,6 +39,7 @@ export async function obtenerVistaModelo(proyectoId: string) {
     coherencia: fila
       ? revisarCoherencia(fila.modelo, {
           municipios: fuentes?.proyecto.municipios ?? [],
+          linea: fuentes?.proyecto.lineaInversion,
           presupuesto: fuentes?.presupuesto?.presupuesto ?? null,
           catalogo,
         })

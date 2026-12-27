@@ -14,6 +14,9 @@ describe("respaldo de una cifra", () => {
     expect(fragmentoTraeNumero("Son 3870 personas", 387)).toBe(false);
     expect(fragmentoTraeNumero("Una población de 12.345 habitantes.", 12345)).toBe(true);
     expect(fragmentoTraeNumero("Total: 387.", 387)).toBe(true);
+    expect(fragmentoTraeNumero("Valor $532.000.000,00", 532_000_000)).toBe(true);
+    expect(fragmentoTraeNumero("Mide 387,05 metros", 387)).toBe(false);
+    expect(fragmentoTraeNumero("Son 387.000 personas", 387)).toBe(false);
   });
 
   it("al editar, una persona confirma y conserva la cita solo si el valor no cambió", () => {

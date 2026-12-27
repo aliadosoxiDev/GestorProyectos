@@ -1,6 +1,9 @@
+import type { LineaInversion } from "@/db/schema";
 import type { SeveridadObservacion } from "@/db/schema/ideaciones";
 import type { ModeloMga } from "@/db/schema/modelos-mga";
 import type { Presupuesto } from "@/db/schema/presupuestos";
+import { NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
+import { esDeSectores, sectoresDeLinea } from "@/features/catalogos/sectores-linea";
 
 /**
  * La coherencia del modelo, comprobada por el código y no por un modelo de
@@ -18,6 +21,7 @@ import type { Presupuesto } from "@/db/schema/presupuestos";
 export type CodigoCoherencia =
   | "sin_problema"
   | "sin_causas"
+  | "sin_indirectas"
   | "causa_sin_objetivo"
   | "sin_objetivo_general"
   | "sin_objetivos"
@@ -39,10 +43,16 @@ export type CodigoCoherencia =
   | "indicador_sin_codigo"
   | "indicador_ajeno_al_producto"
   | "sin_indicador_principal"
+  | "producto_repetido"
+  | "producto_fuera_de_linea"
+  | "sin_magnitud"
+  | "sin_poblacion_afectada"
   | "sin_alternativa"
   | "sin_alternativa_seleccionada"
   | "alternativa_sin_costo"
   | "alternativa_sin_motivo"
+  | "sin_necesidades"
+  | "sin_fuentes"
   | "necesidad_sin_cifras"
   | "necesidad_sin_deficit"
   | "sin_riesgos"
@@ -93,6 +103,8 @@ export type ObservacionModelo = {
 export type ContextoCoherencia = {
   /** Municipios de la ficha del proyecto. Vacío si cubre todo el departamento. */
   municipios: readonly string[];
+  /** La línea de inversión de la ficha. Sin ella no se comprueba que el producto y la entidad nacional correspondan. */
+  linea?: LineaInversion | null;
   presupuesto: Presupuesto | null;
   /**
    * Los productos del catálogo del DNP con los códigos que usa el modelo
@@ -114,12 +126,12 @@ export function revisarCoherencia(modelo: ModeloMga, contexto: ContextoCoherenci
   const observaciones = [
     ...identificacion(modelo),
     ...cadenaDeValor(modelo, contexto),
-    ...(contexto.catalogo ? codigosDelCatalogo(modelo, contexto.catalogo) : []),
+    ...(contexto.catalogo ? codigosDelCatalogo(modelo, contexto.catalogo, contexto.linea ?? null) : []),
     ...sitios(modelo, contexto),
     ...poblacion(modelo),
     ...preparacion(modelo),
     ...programacion(modelo),
-    ...loQuePideLaMga(modelo),
+    ...loQuePideLaMga(modelo, contexto.linea ?? null),
   ];
   return observaciones.sort((a, b) => ORDEN[a.severidad] - ORDEN[b.severidad]);
 }
@@ -145,6 +157,20 @@ function identificacion({ identificacion: ident }: ModeloMga): ObservacionModelo
   const directas = ident.causas.filter((c) => c.padreId === null);
   if (directas.length === 0) {
     resultado.push(obs("sin_causas", "alta", "El árbol de problemas no tiene causas directas.", "Identificar las causas directas del problema."));
+  }
+  for (const [arbol, nodos] of [["causas", ident.causas], ["efectos", ident.efectos]] as const) {
+    if (nodos.length > 0 && nodos.every((n) => n.padreId === null)) {
+      resultado.push(
+        obs(
+          "sin_indirectas",
+          "media",
+          arbol === "causas" ? "El árbol de problemas no tiene causas indirectas." : "El árbol de problemas no tiene efectos indirectos.",
+          arbol === "causas"
+            ? "Agregar debajo de cada causa directa lo que la origina, según el diagnóstico."
+            : "Agregar debajo de cada efecto directo lo que ocasiona después, según el diagnóstico.",
+        ),
+      );
+    }
   }
   if (!ident.objetivoGeneral.trim()) {
     resultado.push(obs("sin_objetivo_general", "alta", "El modelo no tiene objetivo general.", "Definir el objetivo general en el árbol de objetivos."));
@@ -204,8 +230,21 @@ function cadenaDeValor({ identificacion: ident, preparacion }: ModeloMga, { pres
   return resultado;
 }
 
-function codigosDelCatalogo({ preparacion }: ModeloMga, catalogo: ReadonlyMap<string, ProductoDnp>): ObservacionModelo[] {
+function codigosDelCatalogo({ preparacion }: ModeloMga, catalogo: ReadonlyMap<string, ProductoDnp>, linea: LineaInversion | null): ObservacionModelo[] {
   const resultado: ObservacionModelo[] = [];
+  const sectores = sectoresDeLinea(linea);
+  for (const [codigo, iguales] of Map.groupBy(preparacion.productos.filter((p) => p.codigoDnp), (p) => p.codigoDnp!)) {
+    if (iguales.length < 2) continue;
+    resultado.push(
+      obs(
+        "producto_repetido",
+        "media",
+        `${iguales.length} productos del modelo llevan el mismo código ${codigo}: ${nombrar(iguales.map((p) => p.nombre))}.`,
+        "En la MGA son un solo producto y cada equipo u obra es una actividad. Juntarlos, también en los componentes del presupuesto. Si atienden objetivos distintos, revisar si esos objetivos son uno solo.",
+        iguales[1].id,
+      ),
+    );
+  }
   for (const p of preparacion.productos) {
     if (!p.codigoDnp) {
       resultado.push(obs("producto_sin_codigo", "media", `El producto "${p.nombre}" no tiene código del catálogo del DNP.`, "Elegir el producto del catálogo que corresponde.", p.id));
@@ -221,6 +260,17 @@ function codigosDelCatalogo({ preparacion }: ModeloMga, catalogo: ReadonlyMap<st
     if (!delCatalogo.vigente) {
       resultado.push(
         obs("codigo_producto_no_vigente", "media", `El producto ${p.codigoDnp} (${delCatalogo.nombre}) ya no está en el catálogo vigente.`, "Cambiarlo por el producto que lo reemplaza en el catálogo.", p.id),
+      );
+    }
+    if (linea && !esDeSectores(p.codigoDnp, sectores)) {
+      resultado.push(
+        obs(
+          "producto_fuera_de_linea",
+          "media",
+          `El producto ${p.codigoDnp} (${delCatalogo.nombre}) no es de la línea de la ficha, ${NOMBRES_LINEA_INVERSION[linea]}.`,
+          `Leer la descripción, y no solo el nombre, de los productos de los programas que empiezan por ${sectores.flatMap((s) => s.programas).join(" o ")} y poner el que cubra lo que se entrega. Solo si ninguno lo cubre, el equipo decide si la línea de la ficha es otra.`,
+          p.id,
+        ),
       );
     }
     const propios = new Map(delCatalogo.indicadores.map((i) => [i.codigo, i]));
@@ -322,6 +372,9 @@ function preparacion({ preparacion: prep }: ModeloMga): ObservacionModelo[] {
     if (!a.motivo) resultado.push(obs("alternativa_sin_motivo", "baja", `La alternativa "${a.nombre}" no dice por qué se descartó.`, "Escribir el motivo.", a.id));
   }
 
+  if (conProductos && prep.necesidades.length === 0) {
+    resultado.push(obs("sin_necesidades", "media", "El modelo no tiene el estudio de necesidades.", "Agregar el bien o servicio que hace falta, con su oferta y su demanda por año. Las que no estén en el expediente quedan vacías y se dice a quién pedirlas."));
+  }
   for (const n of prep.necesidades) {
     const completos = n.serie.filter((s) => s.oferta.valor !== null && s.demanda.valor !== null);
     if (n.serie.length === 0 || completos.length < n.serie.length) {
@@ -346,7 +399,11 @@ function preparacion({ preparacion: prep }: ModeloMga): ObservacionModelo[] {
   if (conProductos && !prep.operacion) {
     resultado.push(obs("sin_operacion", "media", "No dice quién opera y mantiene lo que deja el proyecto.", "Fijar el responsable de la operación y el mantenimiento y su costo anual."));
   } else if (prep.operacion && prep.operacion.costoAnual.valor === null) {
-    resultado.push(obs("operacion_sin_costo", "baja", "Falta el costo anual de operación y mantenimiento.", "Fijarlo con su fuente, o en cero si no hay costo."));
+    resultado.push(obs("operacion_sin_costo", "baja", "Falta el costo anual de operación y mantenimiento.", "Fijarlo con su fuente. Si no está en el expediente queda vacío y se dice a quién pedirlo."));
+  } else if (prep.operacion?.costoAnual.valor === 0 && prep.operacion.costoAnual.respaldo.tipo === "sin_respaldo") {
+    resultado.push(
+      obs("operacion_sin_costo", "media", "La operación y el mantenimiento están en cero sin una fuente que lo diga.", "Dejar el costo vacío y decir a quién pedirlo. Que lo pague otra entidad no lo hace cero."),
+    );
   }
 
   for (const b of prep.beneficios) {
@@ -366,6 +423,9 @@ function preparacion({ preparacion: prep }: ModeloMga): ObservacionModelo[] {
  */
 function programacion({ programacion: prog, preparacion: prep, identificacion: ident }: ModeloMga): ObservacionModelo[] {
   const resultado: ObservacionModelo[] = [];
+  if (prep.productos.length > 0 && prog.fuentes.length === 0) {
+    resultado.push(obs("sin_fuentes", "baja", "El modelo no tiene fuentes de financiación.", "Agregar el aporte del contribuyente por vigencia. Si no se conoce, va como contribuyente por definir."));
+  }
   for (const f of prog.fuentes) {
     if (f.valor.valor === null) {
       resultado.push(obs("fuente_sin_valor", "baja", `La fuente "${f.entidad}" de ${f.vigencia} no dice cuánto aporta.`, "Fijar su aporte en pesos.", f.id));
@@ -406,10 +466,12 @@ function programacion({ programacion: prog, preparacion: prep, identificacion: i
   return resultado;
 }
 
+/** La entidad nacional del sector cuando la ficha no tiene línea: un ministerio, el ICBF o la UNGRD. */
+const ENTIDAD_DE_CUALQUIER_SECTOR = /\bmin(isterio|[a-z]+)\b|\bicbf\b|bienestar familiar|\bungrd\b|gestion del riesgo/;
+
 /** Quiénes están en todas las MGA aprobadas que revisamos y cómo se reconocen en el nombre de la entidad. */
 const PARTICIPANTES_FIJOS: [string, RegExp][] = [
   ["la entidad territorial", /\b(alcaldia|municipio|gobernacion|distrito|departamento (de|del) )/],
-  ["el ministerio del sector", /\bmin(isterio|[a-z]+)\b/],
   ["la Agencia de Renovación del Territorio (ART)", /\bart\b|renovacion del territorio/],
   ["el Departamento Nacional de Planeación (DNP)", /\bdnp\b|nacional de planeacion|planeacion nacional/],
 ];
@@ -428,21 +490,30 @@ const nombrar = (nombres: string[]) => `${nombres.slice(0, 3).map((n) => `"${n}"
  * cuando ya hay productos, y avisa sin bloquear. Lo que se repite por
  * elemento va en una sola observación, para no tapar las demás.
  */
-function loQuePideLaMga(modelo: ModeloMga): ObservacionModelo[] {
+function loQuePideLaMga(modelo: ModeloMga, linea: LineaInversion | null): ObservacionModelo[] {
   const { identificacion: ident, preparacion: prep, programacion: prog, sitios } = modelo;
   if (prep.productos.length === 0) return [];
   const resultado: ObservacionModelo[] = [];
 
   if (ident.participantes.length === 0) {
     resultado.push(
-      obs("sin_participantes", "media", "El modelo no tiene participantes.", "Agregar la entidad territorial, la comunidad beneficiaria, el contribuyente, el ministerio del sector, la Agencia de Renovación del Territorio (ART) y el Departamento Nacional de Planeación (DNP), con su interés y su contribución."),
+      obs("sin_participantes", "media", "El modelo no tiene participantes.", "Agregar la entidad territorial, la comunidad beneficiaria, el contribuyente, la entidad nacional de la línea, la Agencia de Renovación del Territorio (ART) y el Departamento Nacional de Planeación (DNP), con su interés y su contribución."),
     );
   } else {
     if (!ident.participantes.some((p) => p.posicion === "beneficiario")) {
       resultado.push(obs("sin_beneficiario", "media", "Ningún participante es beneficiario.", "Agregar la comunidad que recibe el proyecto como beneficiaria."));
     }
     const entidades = ident.participantes.map((p) => sinTildes(p.entidad));
-    const faltan = PARTICIPANTES_FIJOS.filter(([, patron]) => !entidades.some((e) => patron.test(e))).map(([nombre]) => nombre);
+    // Con el producto ya elegido se sabe cuál de las entidades de la línea es la del proyecto.
+    const deLaLinea = sectoresDeLinea(linea);
+    const delProducto = deLaLinea.filter((s) => prep.productos.some((p) => p.codigoDnp && esDeSectores(p.codigoDnp, [s])));
+    const sectores = delProducto.length > 0 ? delProducto : deLaLinea;
+    const sector: [string, RegExp] =
+      sectores.length > 0
+        ? [`la entidad nacional de la línea (${sectores.map((s) => s.entidad).join(" o ")})`, new RegExp(sectores.map((s) => s.patron.source).join("|"))]
+        : ["el ministerio o la entidad nacional del sector", ENTIDAD_DE_CUALQUIER_SECTOR];
+    const [territorial, ...nacionales] = PARTICIPANTES_FIJOS;
+    const faltan = [territorial, sector, ...nacionales].filter(([, patron]) => !entidades.some((e) => patron.test(e))).map(([nombre]) => nombre);
     if (faltan.length > 0) {
       resultado.push(obs("faltan_participantes", "media", `Entre los participantes no está ${faltan.join(", ni ")}.`, "Agregar cada uno con su interés y su contribución."));
     }
@@ -480,7 +551,13 @@ function loQuePideLaMga(modelo: ModeloMga): ObservacionModelo[] {
     );
   }
 
+  if (ident.problema.magnitud.valor === null) {
+    resultado.push(obs("sin_magnitud", "baja", "El problema central no tiene magnitud.", "Buscar en el diagnóstico, el inventario y los soportes la cifra que mide el problema hoy, con su unidad y su año. Un dato que solo describe el territorio no lo mide. Si no está, decir a quién se le pide."));
+  }
   const { caracteristicas, objetivo } = ident.poblacion;
+  if (ident.poblacion.afectada.valor === null) {
+    resultado.push(obs("sin_poblacion_afectada", "media", "Falta la población afectada por el problema.", "Buscarla en el diagnóstico. Si el documento da una sola cifra para la población afectada y la objetivo, va en las dos."));
+  }
   if (caracteristicas.length === 0) {
     resultado.push(obs("sin_caracteristicas", "baja", "La población objetivo no está caracterizada.", "Agregar cuántas personas hay por edad, por género y por grupo étnico o población vulnerable, con su fuente."));
   }
@@ -520,7 +597,7 @@ function loQuePideLaMga(modelo: ModeloMga): ObservacionModelo[] {
   }
   const sinCoordenadas = sitios.filter((s) => s.coordenadas === null);
   if (sinCoordenadas.length > 0) {
-    resultado.push(obs("sitio_sin_coordenadas", "baja", `Faltan las coordenadas de ${nombrar(sinCoordenadas.map((s) => s.nombre))}.`, "Tomarlas de los estudios, en grados decimales.", sinCoordenadas[0].id));
+    resultado.push(obs("sitio_sin_coordenadas", "baja", `Faltan las coordenadas de ${nombrar(sinCoordenadas.map((s) => s.nombre))}.`, "Buscar en el expediente latitud, longitud o paralelos y pasarlas a grados decimales, con la longitud negativa. Si solo están las del municipio, sirven, y se dice.", sinCoordenadas[0].id));
   }
   return resultado;
 }

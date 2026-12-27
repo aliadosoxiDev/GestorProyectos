@@ -45,12 +45,48 @@ export type PartidaPresupuesto = {
   valorUnitario: number | null;
   /** Si el ítem paga IVA (19 % del valor unitario). Algunos servicios no lo pagan. */
   aplicaIva: boolean;
+  /**
+   * Es obra: el AIU se calcula sobre su valor (`Presupuesto.aiu`). Los
+   * suministros no lo llevan (Anexos 13 y 23). Un ítem con AIU no paga IVA
+   * propio: el de la obra va solo sobre la utilidad.
+   */
+  llevaAiu?: boolean;
   flete: number;
   cantidad: number | null;
   /** La cantidad salió de los productos de la ficha, no de estudios ni de un presupuesto recibido. */
   cantidadEstimada: boolean;
   fuentePrecio: FuenteCifra | null;
   fuenteCantidad: FuenteCifra | null;
+  /** Quién cotizó el precio que lleva, si había varias cotizaciones. */
+  proveedor?: string;
+  /** Las demás cotizaciones del ítem que trae el expediente, para que el equipo pueda cambiar de proveedor. */
+  cotizaciones?: CotizacionPartida[];
+};
+
+/** Una cotización de un ítem que no es la que se usa. El valor va sin IVA, como el del ítem. */
+export type CotizacionPartida = {
+  id: string;
+  proveedor: string;
+  valorUnitario: number;
+  aplicaIva: boolean;
+  /** Si cubre lo mismo que pide el proyecto. Una que cubre menos no se compara por precio. */
+  cumple: boolean;
+  /** Por qué no cumple, o lo que el equipo debe saber de ella. */
+  motivo: string | null;
+  /** El documento del expediente con su página. */
+  referencia: string;
+};
+
+/**
+ * Administración, imprevistos y utilidad del contrato de obra, en fracción de
+ * los ítems con `llevaAiu`. Hace parte de los costos directos (Anexos 13 y 23)
+ * y sus imprevistos no son el rubro contingente.
+ */
+export type AiuPresupuesto = {
+  administracion: number | null;
+  imprevistos: number | null;
+  utilidad: number | null;
+  fuente: FuenteCifra | null;
 };
 
 /** Un componente del presupuesto: en la plantilla, un objetivo específico o producto. */
@@ -124,6 +160,8 @@ export type MatrizContingente = {
  */
 export type Presupuesto = {
   componentes: ComponentePresupuesto[];
+  /** El AIU de la obra. Sin el campo o en null, ningún ítem lo lleva. */
+  aiu?: AiuPresupuesto | null;
   /** Null si no se incluye (en Convenio, cuando la entidad no la pide). */
   gerencia: EquipoCosteado | null;
   interventoria: EquipoCosteado | null;

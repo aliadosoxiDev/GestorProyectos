@@ -175,7 +175,7 @@ export const perfilIdeaSchema = z.object({
   objetivosEspecificos: z.array(z.string()).describe("Uno por cada causa directa que se ataca."),
   alternativa: z.object({
     descripcion: z.string().describe("La alternativa de solución propuesta."),
-    productos: z.array(z.string()).describe("Productos o entregables (sedes intervenidas, dotaciones, km de vía...)."),
+    productos: z.array(z.string()).describe("Productos de la cadena de valor, con su nombre en el catálogo del DNP. No uno por cada bien que se compra: los bienes van en la descripción."),
   }),
   localizacion: z.string().describe("Departamento, municipios y, si se sabe, veredas o sedes."),
   vinculoEmergencia: z

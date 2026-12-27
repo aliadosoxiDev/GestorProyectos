@@ -4,10 +4,10 @@
  * modelo y el presupuesto, y no se guarda.
  */
 
-/** Un costo transversal del presupuesto, como la actividad que es en la MGA. `costo` es null si le faltan cifras. */
-export type ActividadTransversal = { clave: "gerencia" | "interventoria" | "polizas" | "fiducia" | "contingente" | "gmf"; nombre: string; costo: number | null };
+/** Un costo que pone el presupuesto, transversal o el AIU de la obra del producto, como la actividad que es en la MGA. `costo` es null si le faltan cifras. */
+export type ActividadTransversal = { clave: "aiu" | "gerencia" | "interventoria" | "polizas" | "fiducia" | "contingente" | "gmf"; nombre: string; costo: number | null };
 
-/** El costo de un producto: su componente del presupuesto y, en el principal, los transversales. */
+/** El costo de un producto: su componente del presupuesto, el AIU si es obra y, en el principal, los transversales. */
 export type CostoProducto = { transversales: ActividadTransversal[]; costo: number | null };
 
 export type CostosCadena = {

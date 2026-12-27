@@ -1,5 +1,5 @@
 import type { BloqueDocumento, Cronograma, Presupuesto } from "@/db/schema";
-import { calcularPresupuesto, equipoIncompleto, partidaIncompleta, presupuestoIncompleto, TARIFA_GMF } from "@/features/presupuesto/domain/calculo";
+import { aiuIncompleto, calcularPresupuesto, directosIncompletos, equipoIncompleto, partidaIncompleta, presupuestoIncompleto, TARIFA_GMF } from "@/features/presupuesto/domain/calculo";
 import { ETAPAS, ETAPAS_CRONOGRAMA } from "@/features/presupuesto/domain/catalogo";
 import { finDe, mesDe, SEMANAS_POR_MES } from "@/features/presupuesto/domain/cronograma";
 import { pesos, porcentaje } from "@/features/presupuesto/domain/pesos";
@@ -31,7 +31,7 @@ export const partidasIncompletas = (presupuesto: Presupuesto) => presupuesto.com
 export function tablasPresupuesto(presupuesto: Presupuesto): BloqueDocumento[] {
   const calculado = calcularPresupuesto(presupuesto);
   const componenteIncompleto = presupuesto.componentes.map((c) => c.partidas.some(partidaIncompleta));
-  const directosIncompletos = componenteIncompleto.some(Boolean);
+  const sinDirectos = directosIncompletos(presupuesto);
 
   type Fila = { concepto: string; valor: number; incompleto: boolean };
   const transversales: Fila[] = [
@@ -54,7 +54,7 @@ export function tablasPresupuesto(presupuesto: Presupuesto): BloqueDocumento[] {
     {
       concepto: `Rubro contingente (${porcentaje(presupuesto.porcentajeContingente)} de los costos directos)`,
       valor: calculado.contingente,
-      incompleto: directosIncompletos,
+      incompleto: sinDirectos,
     },
   ];
   const totalIncompleto = presupuestoIncompleto(presupuesto);
@@ -67,7 +67,7 @@ export function tablasPresupuesto(presupuesto: Presupuesto): BloqueDocumento[] {
     return resaltar ? celdas.map(negrita) : celdas;
   };
 
-  const directos: Fila = { concepto: "Total costos directos", valor: calculado.costosDirectos, incompleto: directosIncompletos };
+  const directos: Fila = { concepto: "Total costos directos", valor: calculado.costosDirectos, incompleto: sinDirectos };
   const total: Fila = { concepto: "Valor total del proyecto", valor: calculado.total, incompleto: totalIncompleto };
 
   return [
@@ -79,6 +79,15 @@ export function tablasPresupuesto(presupuesto: Presupuesto): BloqueDocumento[] {
         ...presupuesto.componentes.map((c, k) =>
           fila({ concepto: c.nombre, valor: calculado.componentes[k].subtotal, incompleto: componenteIncompleto[k] }),
         ),
+        ...(calculado.aiu
+          ? [
+              fila({
+                concepto: "Administración, imprevistos y utilidad de la obra (AIU), con el IVA de la utilidad",
+                valor: calculado.aiu.total,
+                incompleto: sinDirectos || aiuIncompleto(presupuesto),
+              }),
+            ]
+          : []),
         fila(directos, true),
       ],
       fuente: FUENTE_ESTRUCTURACION,

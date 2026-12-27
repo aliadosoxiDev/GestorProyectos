@@ -171,14 +171,16 @@ async function turnoDeFase(proyectoId: string, fase: FaseAgente) {
     turno: async (historial: MensajePrevio[]) => {
       // Cada corrida con sus registros: lo que Hugo deja listo o edita no pasa a la siguiente.
       const registro = registroAccion();
+      const ediciones = registroEdiciones();
       const salida = await responderEnFase({
         hiloId: crypto.randomUUID(),
         fase,
         proyecto: contexto.proyecto,
         instrucciones: instruccionesProyecto(fase),
         contexto: criterios ? `${textoContexto}\n\n${criterios}` : textoContexto,
-        herramientas: herramientasProyecto(contexto, registro, registroEdiciones(), AUTOR),
+        herramientas: herramientasProyecto(contexto, registro, ediciones, AUTOR),
         accion: registro.actual,
+        huboCambios: () => ediciones.todas().length > 0,
         historial,
         documentos,
         respaldo,

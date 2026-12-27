@@ -11,7 +11,8 @@ import { expedienteMga } from "./data/expediente-mga";
 import { obtenerFragmentoExpediente } from "./data/obtener-fragmento-expediente";
 import { claveDato, verificable } from "./domain/evidencia";
 import { datoEn, nombreDato } from "./domain/operaciones";
-import { buscarCatalogoDnp } from "./data/buscar-catalogo-dnp";
+import { listarCatalogoDnp } from "./data/listar-catalogo-dnp";
+import { buscarProductos } from "./domain/buscar-producto-dnp";
 import { obtenerProductosDnp } from "./data/obtener-productos-dnp";
 import { armarModeloMga } from "./server/armar-modelo-mga";
 import { candidatosRespaldo, editarModeloMga as editar, fijarCifra, respaldarCifra, type CandidatoRespaldo } from "./server/editar-modelo-mga";
@@ -80,11 +81,15 @@ export async function respaldarCifraModeloMga(input: z.input<typeof respaldarSch
 
 const textoSchema = z.object({ texto: z.string().max(200) });
 
-/** Productos del catálogo del DNP por código o nombre, para elegir el de un producto del modelo. */
+/** Cuántos productos del catálogo se ofrecen por búsqueda. */
+const MAX_PRODUCTOS_DNP = 12;
+
+/** Productos del catálogo del DNP por código o por palabras, para elegir el de un producto del modelo. */
 export async function buscarProductosDnp(input: z.input<typeof textoSchema>) {
   await requireUser();
   const { texto } = textoSchema.parse(input);
-  return buscarCatalogoDnp(texto);
+  const productos = buscarProductos(await listarCatalogoDnp(), texto, MAX_PRODUCTOS_DNP);
+  return productos.map(({ codigo, nombre, medidoA, sector }) => ({ codigo, nombre, medidoA, sector }));
 }
 
 const codigoSchema = z.object({ codigo: z.string().trim().min(1).max(20) });

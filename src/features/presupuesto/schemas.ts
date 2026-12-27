@@ -30,6 +30,7 @@ export const partidaSchema = z.object({
   unidad: texto,
   valorUnitario: valor.nullable(),
   aplicaIva: z.boolean(),
+  llevaAiu: z.boolean().optional(),
   flete: valor,
   cantidad: valor.nullable(),
   cantidadEstimada: z.boolean(),
@@ -38,6 +39,10 @@ export const partidaSchema = z.object({
   codigoAcuerdo: z.string().regex(/^\d{3}$/).optional(),
   fuentePrecio: fuenteCifraSchema.nullable(),
   fuenteCantidad: fuenteCifraSchema.nullable(),
+  proveedor: texto.optional(),
+  cotizaciones: z
+    .array(z.object({ id, proveedor: texto, valorUnitario: valor.positive(), aplicaIva: z.boolean(), cumple: z.boolean(), motivo: texto.nullable(), referencia: texto }))
+    .optional(),
 });
 
 export const componenteSchema = z.object({ id, nombre: texto, partidas: z.array(partidaSchema) });
@@ -84,6 +89,10 @@ export const matrizContingenteSchema = z.object({
 export const presupuestoSchema = z
   .object({
     componentes: z.array(componenteSchema),
+    aiu: z
+      .object({ administracion: fraccion.nullable(), imprevistos: fraccion.nullable(), utilidad: fraccion.nullable(), fuente: fuenteCifraSchema.nullable() })
+      .nullable()
+      .optional(),
     gerencia: equipoSchema.nullable(),
     interventoria: equipoSchema.nullable(),
     polizas: z.object({ valor: valor.nullable(), fuente: fuenteCifraSchema.nullable() }).nullable(),

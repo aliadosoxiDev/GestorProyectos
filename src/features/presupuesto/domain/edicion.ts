@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { EquipoCosteado, FuenteCifra, Presupuesto } from "@/db/schema";
 import { sustentarContingente } from "./riesgos";
+import { usarCotizacion } from "./cotizaciones";
 import { esQuitada } from "./conservar-ediciones";
 
 /**
@@ -25,11 +26,16 @@ export const edicionCifraSchema = z.discriminatedUnion("campo", [
   z.object({ campo: z.literal("equipo_factor"), equipo, valor }),
   z.object({ campo: z.literal("equipo_administracion"), equipo, valor: fraccion }),
   z.object({ campo: z.literal("equipo_utilidad"), equipo, valor: fraccion }),
+  z.object({ campo: z.literal("aiu_administracion"), valor: fraccion }),
+  z.object({ campo: z.literal("aiu_imprevistos"), valor: fraccion }),
+  z.object({ campo: z.literal("aiu_utilidad"), valor: fraccion }),
   z.object({ campo: z.literal("contingente"), valor: fraccion }),
   z.object({ campo: z.literal("polizas"), valor }),
   z.object({ campo: z.literal("fiducia_valor"), valor }),
   z.object({ campo: z.literal("fiducia_meses"), valor }),
   z.object({ campo: z.literal("partida_iva"), partidaId: id, aplicaIva: z.boolean() }),
+  z.object({ campo: z.literal("partida_aiu"), partidaId: id, llevaAiu: z.boolean() }),
+  z.object({ campo: z.literal("usar_cotizacion"), partidaId: id, cotizacionId: id }),
   z.object({ campo: z.literal("agregar_partida"), componenteId: id, concepto: texto(300), unidad: texto(40) }),
   z.object({ campo: z.literal("quitar_partida"), partidaId: id }),
 ]);
@@ -46,6 +52,9 @@ export type EdicionValor = Extract<EdicionCifra, { valor: unknown }>;
 export const CAMPOS_ESTIMABLES = [
   "partida_precio",
   "partida_cantidad",
+  "aiu_administracion",
+  "aiu_imprevistos",
+  "aiu_utilidad",
   "integrante_valor",
   "integrante_meses",
   "equipo_factor",
@@ -55,6 +64,9 @@ export const CAMPOS_ESTIMABLES = [
   "fiducia_valor",
   "fiducia_meses",
 ] as const satisfies readonly EdicionValor["campo"][];
+
+/** Qué parte del AIU cambia cada campo. */
+const PARTE_AIU = { aiu_administracion: "administracion", aiu_imprevistos: "imprevistos", aiu_utilidad: "utilidad" } as const;
 
 export type EdicionEstimable = Extract<EdicionValor, { campo: (typeof CAMPOS_ESTIMABLES)[number] }>;
 
@@ -86,6 +98,10 @@ export function cifraDe(presupuesto: Presupuesto, edicion: EdicionEstimable): { 
         edicion.campo === "equipo_factor" ? e.factorMultiplicador : edicion.campo === "equipo_administracion" ? e.porcentajeAdministracion : e.porcentajeUtilidad;
       return { valor, fuente: e.fuente };
     }
+    case "aiu_administracion":
+    case "aiu_imprevistos":
+    case "aiu_utilidad":
+      return presupuesto.aiu ? { valor: presupuesto.aiu[PARTE_AIU[edicion.campo]], fuente: presupuesto.aiu.fuente } : null;
     case "polizas":
       return presupuesto.polizas ? { valor: presupuesto.polizas.valor, fuente: presupuesto.polizas.fuente } : null;
     case "fiducia_valor":
@@ -122,10 +138,40 @@ function cambiarCifra(presupuesto: Presupuesto, edicion: EdicionCifra, fuente: F
         partidas: c.partidas.map((p) => {
           if (p.id !== edicion.partidaId) return p;
           encontrada = true;
-          return { ...p, aplicaIva: edicion.aplicaIva, fuentePrecio: fuente };
+          return { ...p, aplicaIva: edicion.aplicaIva, llevaAiu: false, fuentePrecio: fuente };
         }),
       }));
       return encontrada ? { ...presupuesto, componentes } : null;
+    }
+    case "partida_aiu":
+    case "usar_cotizacion": {
+      let encontrada = false;
+      const componentes = presupuesto.componentes.map((c) => ({
+        ...c,
+        partidas: c.partidas.map((p) => {
+          if (p.id !== edicion.partidaId) return p;
+          if (edicion.campo === "partida_aiu") {
+            encontrada = true;
+            // El contrato de obra paga IVA sobre la utilidad, no por ítem.
+            return { ...p, llevaAiu: edicion.llevaAiu, aplicaIva: edicion.llevaAiu ? false : p.aplicaIva, fuentePrecio: fuente };
+          }
+          const elegida = p.cotizaciones?.find((q) => q.id === edicion.cotizacionId);
+          // El certificado de precios cita la referencia: va el documento, y quién la eligió.
+          const conDocumento = elegida && fuente ? { ...fuente, referencia: `${elegida.referencia.replace(/\.+$/, "")}. La eligió ${fuente.referencia ?? "el equipo"}` } : fuente;
+          const cambiada = usarCotizacion(p, edicion.cotizacionId, conDocumento, nuevoId);
+          encontrada ||= cambiada !== null;
+          return cambiada ?? p;
+        }),
+      }));
+      if (!encontrada) return null;
+      const aiu = presupuesto.aiu ?? (edicion.campo === "partida_aiu" && edicion.llevaAiu ? { administracion: null, imprevistos: null, utilidad: null, fuente: null } : undefined);
+      return { ...presupuesto, componentes, ...(aiu && { aiu }) };
+    }
+    case "aiu_administracion":
+    case "aiu_imprevistos":
+    case "aiu_utilidad": {
+      const actual = presupuesto.aiu ?? { administracion: null, imprevistos: null, utilidad: null };
+      return { ...presupuesto, aiu: { ...actual, [PARTE_AIU[edicion.campo]]: edicion.valor, fuente } };
     }
     case "agregar_partida": {
       if (!presupuesto.componentes.some((c) => c.id === edicion.componenteId)) return null;

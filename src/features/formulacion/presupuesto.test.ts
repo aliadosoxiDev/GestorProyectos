@@ -11,6 +11,16 @@ type Tabla = Extract<BloqueDocumento, { tipo: "tabla" }>;
 const calculado = calcularPresupuesto(presupuestoCompleto);
 
 describe("tablasPresupuesto", () => {
+  it("con obra pone el AIU antes del total de costos directos, y las filas suman", () => {
+    const conObra = {
+      ...presupuestoCompleto,
+      componentes: [{ id: "c1", nombre: "Obra", partidas: [partida({ aplicaIva: false, llevaAiu: true, valorUnitario: 1_000_000, cantidad: 1 })] }],
+      aiu: { administracion: 0.2, imprevistos: 0.02, utilidad: 0.05, fuente: null },
+    };
+    const [componentes] = tablasPresupuesto(conObra) as Tabla[];
+    expect(componentes.filas.map((f) => f[1])).toEqual([pesos(1_000_000), pesos(279_500), `**${pesos(1_279_500)}**`]);
+  });
+
   it("pone los componentes y la estructura de costos con las cifras del cálculo", () => {
     const [componentes, estructura] = tablasPresupuesto(presupuestoCompleto) as Tabla[];
     expect(componentes.filas[0]).toEqual(["Dotación TIC", pesos(calculado.componentes[0].subtotal), expect.stringMatching(/ %$/)]);

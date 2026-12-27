@@ -1,7 +1,7 @@
 # Presupuesto y cronograma en Estructuración
 
 Hugo arma el presupuesto y el cronograma del proyecto en Estructuración, después del expediente y
-antes de la evaluación. Hoy nadie los arma: Ideación los deja fuera a propósito porque necesitan
+antes de la evaluación. El comportamiento vigente está en [Presupuesto](../producto/presupuesto.md). Antes nadie los armaba: Ideación los deja fuera a propósito porque necesitan
 costos o estudios (`features/formatos/domain/catalogo.ts`), la evaluación los exige en los requisitos
 `presupuesto` y `mga` (`features/requisitos/domain/documentos.ts`) y Formulación los deja *por confirmar*
 en los capítulos `presupuesto` y `cronograma` (`features/formulacion/domain/capitulos.ts`).

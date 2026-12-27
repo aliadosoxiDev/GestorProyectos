@@ -32,6 +32,13 @@ describe("revisarForma", () => {
     ]);
   });
 
+  it("marca los productos que son restos de otro campo", () => {
+    const con = (...productos: string[]) => fallasDeForma({ ...perfilBase, alternativa: { ...perfilBase.alternativa, productos } }).map((f) => f.campo);
+    expect(con("Banco de maquinaria dotado (producto 2402125)", "[{", "nombre", "1092000000")).toEqual(["alternativa"]);
+    expect(con("Banco de maquinaria dotado", "valor_base_cifras_promedio_de_las_cotizaciones")).toEqual(["alternativa"]);
+    expect(con("Banco de maquinaria dotado (producto 2402125)")).toEqual([]);
+  });
+
   it("marca con severidad alta las citas [n] que apuntan a fuentes inexistentes", () => {
     const observaciones = revisarForma({
       ...perfilBase,

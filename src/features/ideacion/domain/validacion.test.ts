@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { ObservacionIdea } from "@/db/schema";
+import type { ObservacionIdea, PerfilIdea } from "@/db/schema";
 import { perfilBase } from "@test/fixtures/perfil-idea";
-import { convieneCorregir, dictamen, observacionesDeRevision, seccionesVacias, sinRepetirRevision, textoElementos, textoObservaciones, textoVeredicto } from "./validacion";
+import { convieneCorregir, dictamen, dotacionEnPrefactibilidad, observacionesDeRevision, seccionesVacias, sinRepetirRevision, textoElementos, textoObservaciones, textoVeredicto } from "./validacion";
 
 const observacion = (severidad: ObservacionIdea["severidad"]): ObservacionIdea => ({
   aspecto: "evidencia",
@@ -73,6 +73,28 @@ describe("seccionesVacias", () => {
   });
 
   it("no señala nada si están completas", () => expect(seccionesVacias(completo)).toEqual([]));
+});
+
+describe("dotacionEnPrefactibilidad", () => {
+  const con = (cambios: Partial<PerfilIdea["clasificacion"]>, rango = "$2.723.910.000 a $2.804.250.000", base = "Tres cotizaciones"): PerfilIdea => ({
+    ...perfilBase,
+    costoEstimado: { rango, base },
+    clasificacion: { ...perfilBase.clasificacion, tipoIntervencion: "dotacion", fase: "prefactibilidad", ...cambios },
+  });
+
+  it("pide factibilidad para una dotación cotizada, y hace que el ideador corrija", () => {
+    const observaciones = dotacionEnPrefactibilidad(con({}), null);
+    expect(observaciones).toHaveLength(1);
+    expect(convieneCorregir(dictamen({ resumen: "", observaciones }))).toBe(true);
+  });
+
+  it("no reabre la fase que eligió el equipo ni aplica a obra, a factibilidad o sin cotizaciones", () => {
+    expect(dotacionEnPrefactibilidad(con({}), "prefactibilidad")).toEqual([]);
+    expect(dotacionEnPrefactibilidad(con({ tipoIntervencion: "obra_dotacion" }), null)).toEqual([]);
+    expect(dotacionEnPrefactibilidad(con({ fase: "factibilidad" }), null)).toEqual([]);
+    expect(dotacionEnPrefactibilidad(con({}, "Por determinar en estructuración"), null)).toEqual([]);
+    expect(dotacionEnPrefactibilidad(con({}, undefined, "Precios de proyectos similares"), null)).toEqual([]);
+  });
 });
 
 describe("textoVeredicto", () => {

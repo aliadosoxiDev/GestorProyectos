@@ -13,7 +13,7 @@ import type { FuentesArmado } from "../domain/armado";
 export async function obtenerFuentesModelo(proyectoId: string): Promise<FuentesArmado | null> {
   const conDocumento = and(eq(formulaciones.proyectoId, proyectoId), isNotNull(formulaciones.documento));
   const [proyecto, idea, aprobada, ultima, presupuesto] = await Promise.all([
-    db.query.proyectos.findFirst({ where: eq(proyectos.id, proyectoId), columns: { municipios: true, otrosTerritorios: true } }),
+    db.query.proyectos.findFirst({ where: eq(proyectos.id, proyectoId), columns: { municipios: true, otrosTerritorios: true, lineaInversion: true } }),
     db.query.ideaciones.findFirst({
       where: and(eq(ideaciones.proyectoId, proyectoId), eq(ideaciones.estado, "aprobada"), isNotNull(ideaciones.perfil)),
       orderBy: [desc(ideaciones.createdAt)],
@@ -39,7 +39,7 @@ export async function obtenerFuentesModelo(proyectoId: string): Promise<FuentesA
   const formulacion = aprobada ?? ultima;
   return {
     // Los de todos sus departamentos, si cubre varios.
-    proyecto: { municipios: [...new Set([...proyecto.municipios, ...proyecto.otrosTerritorios.flatMap((t) => t.municipios)])] },
+    proyecto: { lineaInversion: proyecto.lineaInversion, municipios: [...new Set([...proyecto.municipios, ...proyecto.otrosTerritorios.flatMap((t) => t.municipios)])] },
     idea: idea?.perfil ? { id: idea.id, perfil: idea.perfil } : null,
     formulacion: formulacion?.documento
       ? { id: formulacion.id, arbolProblemas: formulacion.documento.arbolProblemas, arbolObjetivos: formulacion.documento.arbolObjetivos }

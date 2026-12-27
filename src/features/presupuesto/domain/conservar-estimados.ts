@@ -18,6 +18,12 @@ export function estimadosDe(presupuesto: Presupuesto): CifraConFuente[] {
       }
     }
   }
+  const { aiu } = presupuesto;
+  if (aiu && estimada(aiu.fuente)) {
+    for (const parte of ["administracion", "imprevistos", "utilidad"] as const) {
+      if (aiu[parte] !== null) cifras.push({ edicion: { campo: `aiu_${parte}`, valor: aiu[parte] }, fuente: aiu.fuente });
+    }
+  }
   for (const equipo of ["gerencia", "interventoria"] as const) {
     const e = presupuesto[equipo];
     if (!e) continue;

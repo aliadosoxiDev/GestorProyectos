@@ -158,12 +158,21 @@ describe("operación y mantenimiento", () => {
 });
 
 describe("coherencia de la preparación", () => {
+  /** El modelo de base no trae de dónde sale la plata, y eso también se avisa. */
+  const completo = () => {
+    const m = modeloCoherente();
+    m.programacion.fuentes = [{ id: "fuente", tipo: "oxi", entidad: "Contribuyente", vigencia: 2027, valor: m.preparacion.operacion!.costoAnual }];
+    // Ni desarrolla el árbol más allá de lo directo.
+    for (const nodos of [m.identificacion.causas, m.identificacion.efectos]) nodos.push({ id: `bajo-${nodos[0].id}`, texto: "Indirecto", padreId: nodos[0].id });
+    return m;
+  };
+
   it("el modelo completo no tiene observaciones", () => {
-    expect(codigos(modeloCoherente())).toEqual([]);
+    expect(codigos(completo())).toEqual([]);
   });
 
   it("avisa lo que falta sin observaciones graves", () => {
-    const m = modeloCoherente();
+    const m = completo();
     m.preparacion = { ...m.preparacion, alternativas: [], riesgos: [], operacion: null };
     const observaciones = revisarCoherencia(m, { municipios: ["Mistrató"], presupuesto: null });
     expect(observaciones.map((o) => o.codigo)).toEqual(["sin_alternativa", "sin_riesgos", "sin_operacion"]);
@@ -171,7 +180,7 @@ describe("coherencia de la preparación", () => {
   });
 
   it("marca la necesidad sin déficit, el riesgo sin mitigación y la alternativa descartada sin costo ni motivo", () => {
-    const m = modeloCoherente();
+    const m = completo();
     m.preparacion.necesidades[0].serie[0].oferta = { ...m.preparacion.necesidades[0].serie[0].oferta, valor: 100 };
     m.preparacion.riesgos[0].mitigacion = "";
     m.preparacion.alternativas.push({ ...m.preparacion.alternativas[0], id: "otra", nombre: "Reparar", seleccionada: false, motivo: "", costoInversion: { ...m.preparacion.alternativas[0].costoInversion, valor: null } });

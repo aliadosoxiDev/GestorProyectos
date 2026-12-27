@@ -12,6 +12,7 @@ export function conservarEdicionesDelEquipo(anterior: Presupuesto, nuevo: Presup
   return {
     ...nuevo,
     componentes: sinQuitadas(conservarComponentes(anterior.componentes, nuevo.componentes), quitadas),
+    ...(delEquipo(anterior.aiu?.fuente) ? { aiu: anterior.aiu } : {}),
     gerencia: conservarEquipo(anterior.gerencia, nuevo.gerencia),
     interventoria: conservarEquipo(anterior.interventoria, nuevo.interventoria),
     polizas: delEquipo(anterior.polizas?.fuente) ? anterior.polizas : nuevo.polizas,
@@ -57,7 +58,15 @@ const partidaTocada = (p: PartidaPresupuesto) => !!p.distribucion?.length || del
 /** El ítem nuevo con el precio o la cantidad que puso el equipo. */
 function conservarPartida(anterior: PartidaPresupuesto, nueva: PartidaPresupuesto): PartidaPresupuesto {
   const precio = delEquipo(anterior.fuentePrecio)
-    ? { valorUnitario: anterior.valorUnitario, aplicaIva: anterior.aplicaIva, flete: anterior.flete, fuentePrecio: anterior.fuentePrecio }
+    ? {
+        valorUnitario: anterior.valorUnitario,
+        aplicaIva: anterior.aplicaIva,
+        llevaAiu: anterior.llevaAiu,
+        flete: anterior.flete,
+        fuentePrecio: anterior.fuentePrecio,
+        proveedor: anterior.proveedor,
+        cotizaciones: anterior.cotizaciones,
+      }
     : {};
   const cantidad = delEquipo(anterior.fuenteCantidad)
     ? { cantidad: anterior.cantidad, cantidadEstimada: anterior.cantidadEstimada, fuenteCantidad: anterior.fuenteCantidad }

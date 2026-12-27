@@ -111,7 +111,7 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // sitios y cadena de valor. Se arma desde la idea aprobada, los árboles de la
   // formulación y el presupuesto leyendo sus tablas, sin depender de esas features
   // (ideación, proyectos y radicación dependen de esta).
-  mga: [],
+  mga: ["catalogos"],
   // La evaluación económica y la programación del modelo MGA: flujo, indicadores,
   // sensibilidad, financiación y regionalización, calculados con el modelo y el
   // presupuesto. Aparte de mga porque mga no puede depender de presupuesto.

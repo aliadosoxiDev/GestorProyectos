@@ -1,6 +1,6 @@
 import type { Cronograma, FaseProyecto, OpcionVinculacion, Presupuesto, SeveridadObservacion } from "@/db/schema";
 import { admiteHonorariosDeReferencia } from "@/features/catalogos/tipologias";
-import { calcularPresupuesto, equipoIncompleto, TOPE_CONTINGENTE, type PresupuestoCalculado } from "./calculo";
+import { aiuIncompleto, calcularPresupuesto, equipoIncompleto, TOPE_CONTINGENTE, type PresupuestoCalculado } from "./calculo";
 import { cifrasEstimadas } from "./estimados";
 import { finDe, mesesDe, resumenCronograma, SEMANAS_EN_PLANTILLA } from "./cronograma";
 import { pesos, porcentaje } from "./pesos";
@@ -34,6 +34,8 @@ export type CodigoAlerta =
   | "honorarios_sin_cotizacion"
   | "falta_fiducia"
   | "fiducia_sin_interventoria"
+  | "aiu_incompleto"
+  | "aiu_sin_obra"
   | "fuera_de_rango"
   | "sin_cronograma"
   | "componente_sin_actividad"
@@ -132,6 +134,7 @@ const TRANSVERSALES: { nombre: string; patron: RegExp; loCuenta: (p: Presupuesto
   { nombre: "el encargo fiduciario", patron: /\b(encargo fiduciario|fiducia|comision fiduciaria)\b/, loCuenta: (p) => p.encargoFiduciario !== null },
   { nombre: "la interventoría", patron: /\binterventoria\b/, loCuenta: (p) => p.interventoria !== null },
   { nombre: "la gerencia", patron: /\bgerencia (del|de) proyecto\b/, loCuenta: (p) => p.gerencia !== null },
+  { nombre: "el AIU de la obra", patron: /\baiu\b|\ba\.i\.u\b|\badministracion\b.*\butilidad(es)?\b|\biva sobre (la )?utilidad\b/, loCuenta: (p) => Boolean(p.aiu) },
   { nombre: "el rubro contingente", patron: /\b(rubro )?contingentes?\b/, loCuenta: (p) => p.porcentajeContingente > 0 },
 ];
 
@@ -193,6 +196,16 @@ function alertasPartidas({ presupuesto, fase }: DatosAlertas): AlertaPresupuesto
 /** Componentes mínimos de los Anexos 13 (Fiducia) y 23 (Convenio). */
 function alertasEstructura({ presupuesto, opcion, tipologia }: DatosAlertas, calculado: PresupuestoCalculado): AlertaPresupuesto[] {
   const alertas: AlertaPresupuesto[] = [];
+
+  if (aiuIncompleto(presupuesto)) {
+    alertas.push({
+      codigo: "aiu_incompleto",
+      severidad: "alta",
+      mensaje: "Hay obra y faltan los porcentajes de administración, imprevistos y utilidad (AIU). Salen del análisis del AIU que hace el ingeniero.",
+    });
+  } else if (presupuesto.aiu && !calculado.aiu && (presupuesto.aiu.administracion || presupuesto.aiu.imprevistos || presupuesto.aiu.utilidad)) {
+    alertas.push({ codigo: "aiu_sin_obra", severidad: "alta", mensaje: "El presupuesto trae el AIU y ningún ítem está marcado como obra: no se está sumando." });
+  }
 
   if (presupuesto.porcentajeContingente > TOPE_CONTINGENTE) {
     alertas.push({

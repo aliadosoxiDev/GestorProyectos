@@ -645,7 +645,7 @@ function aplicar(modelo: ModeloMga, op: OperacionModelo, { autor, nuevoId }: Aut
       const entidad = limpio(op.entidad);
       if (!entidad) return vacio("La entidad");
       const id = nuevoId();
-      ident.participantes.push({ id, actor: limpio(op.actor), entidad, posicion: op.posicion, interes: limpio(op.interes), contribucion: contribucionDe(op.papel, limpio(op.contribucion)) });
+      ident.participantes.push({ id, actor: limpio(op.actor), entidad, posicion: op.posicion, interes: limpio(op.interes), contribucion: contribucionDe(op.papel, limpio(op.contribucion), entidad) });
       return { cambio: `agregó el participante ${comillas(entidad)}`, nuevo: id };
     }
 
@@ -661,7 +661,7 @@ function aplicar(modelo: ModeloMga, op: OperacionModelo, { autor, nuevoId }: Aut
       if (op.actor !== undefined) p.actor = limpio(op.actor);
       if (op.posicion !== undefined) p.posicion = op.posicion;
       if (op.interes !== undefined) p.interes = limpio(op.interes);
-      if (op.contribucion !== undefined || op.papel) p.contribucion = contribucionDe(op.papel, limpio(op.contribucion ?? ""));
+      if (op.contribucion !== undefined || op.papel) p.contribucion = contribucionDe(op.papel, limpio(op.contribucion ?? ""), p.entidad);
       return { cambio: `cambió el participante ${comillas(p.entidad)}` };
     }
 
@@ -1017,7 +1017,7 @@ function aplicar(modelo: ModeloMga, op: OperacionModelo, { autor, nuevoId }: Aut
       const beneficio = op.clave.startsWith("beneficio:");
       const activo = op.clave.startsWith("activo:");
       if (beneficio && !modelo.preparacion.beneficios.some((b) => "beneficio:" + b.id === op.clave)) return { error: "El beneficio ya no existe." };
-      if (!beneficio && !/^(?:(?:partida|activo):.+|gerencia|interventoria|polizas|fiducia|operacion)$/.test(op.clave)) return { error: "El concepto RPC no se puede clasificar." };
+      if (!beneficio && !/^(?:(?:partida|activo):.+|aiu_administracion|aiu_utilidad|gerencia|interventoria|polizas|fiducia|operacion)$/.test(op.clave)) return { error: "El concepto RPC no se puede clasificar." };
       const ultimaFila = beneficio ? 365 : activo ? 19 : 23;
       if (op.fila !== null && (!Number.isInteger(op.fila) || op.fila < 3 || op.fila > ultimaFila)) return { error: "La fila no pertenece a la hoja de este concepto." };
       const filas = ev.clasificaciones?.filter((c) => c.clave !== op.clave) ?? [];

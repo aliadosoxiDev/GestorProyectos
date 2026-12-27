@@ -15,6 +15,14 @@ export function pareceMarcador(texto: string | null | undefined): boolean {
   return /^(?:null|undefined|none|n\/?a|ninguno|ninguna|sin dato|por definir|tbd|\.{3}|…)$/i.test(limpio);
 }
 
+/**
+ * Un elemento de lista que es un pedazo de JSON o de otro campo: un modelo
+ * pequeño a veces sigue escribiendo la ficha dentro de la lista ("[{",
+ * "1092000000", "valor_base_cifras_promedio...").
+ */
+const RESTO_DE_ESTRUCTURA = /^[[{]|[}\]]\]$|\p{L}+_\p{L}+_\p{L}+/u;
+const elementoVacio = (texto: string) => pareceMarcador(texto) || !/\p{L}{3}/u.test(texto) || RESTO_DE_ESTRUCTURA.test(texto.trim());
+
 /** Un rango de costo que no es un orden de magnitud: "$0", "0", "COP 0". */
 export const costoSinValor = (rango: string) => pareceMarcador(rango) || /^(?:cop|\$)?\s*0+(?:[.,]0+)*\s*(?:cop|pesos)?$/i.test(rango.trim());
 
@@ -76,9 +84,10 @@ export function fallasDeForma(perfil: PerfilIdea): FallaForma[] {
     ["causas", "causas", perfil.causas],
     ["efectos", "efectos", perfil.efectos],
     ["objetivosEspecificos", "objetivos específicos", perfil.objetivosEspecificos],
+    ["alternativa", "productos de la alternativa", perfil.alternativa.productos],
   ];
   for (const [campo, etiqueta, items] of listas) {
-    const vacios = items.filter((i) => pareceMarcador(i));
+    const vacios = items.filter(elementoVacio);
     if (items.length === 0 || vacios.length > 0) {
       agregar(campo, {
         aspecto: "coherencia",

@@ -1,16 +1,16 @@
 import type { ReactNode } from "react";
 import { AlertTriangle, CalendarRange, Info, Loader2, ShieldAlert, Sparkles, Table2 } from "lucide-react";
-import type { EquipoCosteado, FaseProyecto, OpcionVinculacion, Presupuesto } from "@/db/schema";
+import type { AiuPresupuesto, EquipoCosteado, FaseProyecto, OpcionVinculacion, Presupuesto } from "@/db/schema";
 import { BotonDetener } from "@/components/hugo/boton-detener";
 import { DETENIDO_POR_EL_EQUIPO } from "@/lib/detencion";
 import { cn } from "@/lib/utils";
 import { detenerArmado } from "../actions";
 import { alertasPresupuesto, type AlertaPresupuesto } from "../domain/alertas";
-import { calcularPresupuesto, TARIFA_GMF, type EquipoCalculado, type PresupuestoCalculado } from "../domain/calculo";
+import { calcularPresupuesto, TARIFA_GMF, TARIFA_IVA, type AiuCalculado, type EquipoCalculado, type PresupuestoCalculado } from "../domain/calculo";
 import { resumenCronograma } from "../domain/cronograma";
 import { pesos, porcentaje } from "../domain/pesos";
 import type { VistaPresupuesto } from "../data/obtener-vista-presupuesto";
-import { AgregarPartida, CeldaIva, QuitarPartida } from "./acciones-partida";
+import { AgregarPartida, CeldaIva, OtrasCotizaciones, QuitarPartida } from "./acciones-partida";
 import { BotonArmarPresupuesto } from "./boton-armar";
 import { CeldaCifra } from "./celda-cifra";
 import { CronogramaProyecto } from "./cronograma-proyecto";
@@ -103,7 +103,7 @@ function TablaComponentes({
             <th className={TH}>Unidad</th>
             <th className={cn(TH, "text-right")}>Cantidad</th>
             <th className={cn(TH, "text-right")}>Valor unitario</th>
-            <th className={cn(TH, "text-right")}>IVA</th>
+            <th className={cn(TH, "text-right")}>IVA o AIU</th>
             <th className={cn(TH, "text-right")}>Total</th>
             <th className="w-10">
               <span className="sr-only">Quitar</span>
@@ -126,6 +126,7 @@ function TablaComponentes({
                   {p.cantidadEstimada && p.cantidad !== null && (
                     <span className="ml-2 text-[11px] text-amber-700 dark:text-amber-300">cantidad estimada</span>
                   )}
+                  {!!p.cotizaciones?.length && <OtrasCotizaciones proyectoId={proyectoId} partidaId={p.id} proveedor={p.proveedor} cotizaciones={p.cotizaciones} />}
                 </td>
                 <td className={cn(TD, "text-slate-500 dark:text-slate-400")}>{p.unidad}</td>
                 <td className={cn(TD, "text-right")}>
@@ -150,7 +151,7 @@ function TablaComponentes({
                   />
                 </td>
                 <td className={cn(TD, "text-right")}>
-                  <CeldaIva proyectoId={proyectoId} partidaId={p.id} aplicaIva={p.aplicaIva} iva={p.iva} />
+                  <CeldaIva proyectoId={proyectoId} partidaId={p.id} concepto={p.concepto} aplicaIva={p.aplicaIva} llevaAiu={!!p.llevaAiu} iva={p.iva} />
                 </td>
                 <td className={cn(TD, "text-right font-medium tabular-nums")}>{pesos(p.total)}</td>
                 <td className={cn(TD, "text-right")}>
@@ -166,6 +167,56 @@ function TablaComponentes({
           </tbody>
         ))}
       </table>
+    </div>
+  );
+}
+
+const PARTES_AIU = [
+  ["administracion", "Administración"],
+  ["imprevistos", "Imprevistos"],
+  ["utilidad", "Utilidad"],
+] as const;
+
+/** El AIU de la obra: los tres porcentajes se editan y el código pone el IVA de la utilidad. */
+function TablaAiu({ proyectoId, aiu, calculado }: { proyectoId: string; aiu: AiuPresupuesto | null | undefined; calculado: AiuCalculado }) {
+  const nombreFila = cn(TD, "text-left font-normal text-slate-700 dark:text-slate-300");
+  return (
+    <div className="rounded-xl border border-slate-200 dark:border-white/10">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-slate-200 px-3 py-2 dark:border-white/10">
+        <h4 className="text-sm font-semibold">AIU de la obra</h4>
+        <span className="text-sm font-semibold tabular-nums">{pesos(calculado.total)}</span>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[420px] text-sm">
+          <tbody>
+            {PARTES_AIU.map(([parte, nombre]) => (
+              <tr key={parte} className="border-t border-slate-100 first:border-t-0 dark:border-white/5">
+                <th className={nombreFila}>{nombre}</th>
+                <td className={cn(TD, "text-right")}>
+                  <CeldaCifra
+                    proyectoId={proyectoId}
+                    destino={{ campo: `aiu_${parte}` }}
+                    valor={aiu?.[parte] ?? null}
+                    formato="porcentaje"
+                    fuente={aiu?.fuente ?? null}
+                    etiqueta={`${nombre} del AIU`}
+                    falta
+                  />
+                </td>
+                <td className={cn(TD, "w-40 text-right tabular-nums")}>{pesos(calculado[parte])}</td>
+              </tr>
+            ))}
+            <tr className="border-t border-slate-100 dark:border-white/5">
+              <th className={nombreFila}>IVA sobre la utilidad</th>
+              <td className="py-1.5 pr-4 text-right align-top tabular-nums">{porcentaje(TARIFA_IVA)}</td>
+              <td className={cn(TD, "w-40 text-right tabular-nums")}>{pesos(calculado.iva)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p className="border-t border-slate-200 px-3 py-2 text-xs text-slate-500 dark:border-white/10 dark:text-slate-400">
+        Se calcula sobre {pesos(calculado.base)} de los ítems marcados como obra con AIU. Hace parte de los costos directos.
+      </p>
     </div>
   );
 }
@@ -440,6 +491,7 @@ export function PanelPresupuesto({ proyecto, vista }: { proyecto: Proyecto; vist
 
       <Seccion icono={<Table2 size={15} className="text-slate-500" />} titulo="Presupuesto" extra={<LeyendaOrigen />}>
         <TablaComponentes proyectoId={proyecto.id} calculado={calculado} alertas={alertas} />
+        {calculado.aiu && <TablaAiu proyectoId={proyecto.id} aiu={presupuesto.aiu} calculado={calculado.aiu} />}
         {presupuesto.gerencia && calculado.gerencia && (
           <TablaEquipo proyectoId={proyecto.id} tipo="gerencia" equipo={presupuesto.gerencia} calculado={calculado.gerencia} />
         )}
@@ -449,7 +501,7 @@ export function PanelPresupuesto({ proyecto, vista }: { proyecto: Proyecto; vist
         <OtrosCostos proyectoId={proyecto.id} presupuesto={presupuesto} calculado={calculado} />
         <p className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
           <OrigenCifra fuente={{ origen: "equipo", referencia: null, fecha: null }} />
-          Haz clic en una cifra o en el IVA para corregirlos. Lo que cambies, agregues o quites queda como del equipo y Hugo lo respeta al volver a armar.
+          Haz clic en una cifra para corregirla, o elige si el ítem lleva IVA o AIU. Lo que cambies, agregues o quites queda como del equipo y Hugo lo respeta al volver a armar.
         </p>
         {cifrasEstimadas(presupuesto).length > 0 && (
           <p className="flex items-center gap-1.5 text-xs text-amber-800 dark:text-amber-300">
