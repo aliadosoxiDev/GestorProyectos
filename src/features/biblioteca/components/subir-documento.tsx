@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import { IconoDocumento } from "@/components/documentos/icono-documento";
-import { createClient } from "@/lib/supabase/client";
+import { subirConUrlFirmada } from "@/lib/subir-archivo";
 import { cn } from "@/lib/utils";
 import { prepararSubidaBiblioteca, registrarDocumentoBiblioteca, type DuplicadoBiblioteca } from "../actions";
 import { CATEGORIAS } from "../domain/categorias";
@@ -102,7 +102,6 @@ export function SubirDocumento({
       }
       if (hayErroresArchivo || porSubir.length === 0) return;
 
-      const supabase = createClient();
       const fallidos = new Set<string>();
       const duplicados = new Map<string, DuplicadoBiblioteca>();
 
@@ -121,10 +120,7 @@ export function SubirDocumento({
             continue;
           }
 
-          const { error } = await supabase.storage
-            .from(preparacion.bucket)
-            .uploadToSignedUrl(preparacion.storagePath, preparacion.token, item.archivo, { contentType: datos.mimeType });
-          if (error) throw error;
+          await subirConUrlFirmada(preparacion, item.archivo);
 
           const registro = await registrarDocumentoBiblioteca(
             { ...datos, storagePath: preparacion.storagePath, sha256 },

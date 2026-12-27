@@ -1,6 +1,6 @@
 import { prepararSubida, registrarDocumento } from "../actions";
 import { archivoSchema } from "../schemas";
-import { createClient } from "@/lib/supabase/client";
+import { subirConUrlFirmada } from "@/lib/subir-archivo";
 import { tipoDeArchivo } from "../domain/archivos-admitidos";
 
 /**
@@ -41,9 +41,8 @@ export async function subirDatosAlExpediente(
 ): Promise<SubidaExpediente> {
   const preparada = await prepararSubida({ ...datos, sha256: reemplazaA ? null : sha256 });
   if ("duplicado" in preparada) return { estado: "duplicado", nombre: datos.nombre, de: preparada.duplicado };
-  const { bucket, storagePath, token } = preparada;
-  const { error } = await createClient().storage.from(bucket).uploadToSignedUrl(storagePath, token, archivo, { contentType: datos.mimeType });
-  if (error) throw error;
+  const { storagePath } = preparada;
+  await subirConUrlFirmada(preparada, archivo);
   const registrado = await registrarDocumento({ ...datos, storagePath, sha256, reemplazaA });
   return registrado.sinCambios ? { estado: "sinCambios", nombre: datos.nombre } : { estado: "subido", id: registrado.id, nombre: datos.nombre };
 }

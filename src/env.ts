@@ -1,6 +1,11 @@
 import "server-only";
 import { z } from "zod";
 
+/** Vacía cuenta como ausente: `.env.example` la trae sin valor. */
+const opcional = z.preprocess((v) => (v === "" ? undefined : v), z.string().optional());
+
+const VARIABLES_S3 = ["S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"] as const;
+
 /**
  * Variables de entorno del servidor, validadas una sola vez al arrancar.
  * Si falta alguna, la app falla rápido con un mensaje claro en lugar de
@@ -17,6 +22,15 @@ const schema = z.object({
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
   SUPABASE_SECRET_KEY: z.string().min(1),
   SUPABASE_STORAGE_BUCKET: z.string().default("documentos"),
+
+  // Archivos en un bucket compatible con S3, como Cloudflare R2 (ver docs/operaciones/archivos-en-r2.md).
+  // Van todas o ninguna. Sin ellas los archivos están en Supabase Storage.
+  S3_ENDPOINT: z.preprocess((v) => (v === "" ? undefined : v), z.url().optional()),
+  S3_BUCKET: opcional,
+  S3_ACCESS_KEY_ID: opcional,
+  S3_SECRET_ACCESS_KEY: opcional,
+  // R2 usa siempre `auto`.
+  S3_REGION: z.preprocess((v) => (v === "" ? undefined : v), z.string().default("auto")),
 
   // Quiénes editan los datos de referencia (catálogo de requisitos y biblioteca). Sin lista, fuera de producción todos.
   ADMIN_EMAILS: z.string().default(""),
@@ -76,6 +90,12 @@ const schema = z.object({
   // Sin ella, uno remoto solo recibe la medición. Ver src/lib/telemetria/sin-contenido.ts.
   LANGFUSE_CONTENIDO: z.enum(["true", "false"]).optional(),
 }).superRefine((v, ctx) => {
+  // A medias, los archivos se seguirían guardando en Supabase sin que nadie lo note.
+  if (VARIABLES_S3.some((k) => v[k])) {
+    for (const k of VARIABLES_S3.filter((k) => !v[k])) {
+      ctx.addIssue({ code: "custom", path: [k], message: "Obligatoria si se define alguna de las variables S3_*" });
+    }
+  }
   if (v.IA_PROVEEDOR === "anthropic" && !v.ANTHROPIC_API_KEY) {
     ctx.addIssue({ code: "custom", path: ["ANTHROPIC_API_KEY"], message: "Obligatoria con IA_PROVEEDOR=anthropic" });
   }
@@ -109,7 +129,14 @@ const lista = (valor: string) =>
     .map((v) => v.trim().toLowerCase())
     .filter(Boolean);
 
+const { S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, S3_REGION } = parsed.data;
+
 export const env = {
   ...parsed.data,
+  /** El bucket compatible con S3, o null si los archivos están en Supabase Storage. */
+  s3:
+    S3_ENDPOINT && S3_BUCKET && S3_ACCESS_KEY_ID && S3_SECRET_ACCESS_KEY
+      ? { endpoint: S3_ENDPOINT, region: S3_REGION, bucket: S3_BUCKET, accessKeyId: S3_ACCESS_KEY_ID, secretAccessKey: S3_SECRET_ACCESS_KEY }
+      : null,
   adminEmails: lista(parsed.data.ADMIN_EMAILS),
 };

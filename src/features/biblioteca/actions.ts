@@ -45,7 +45,7 @@ export type DuplicadoBiblioteca = { id: string; titulo: string };
 export type ResultadoBiblioteca = { slug: string } | { errores: ErroresBiblioteca };
 export type ResultadoPreparacion =
   | { duplicado: DuplicadoBiblioteca }
-  | { bucket: string; storagePath: string; token: string };
+  | Awaited<ReturnType<typeof crearUrlDeSubida>>;
 export type ResultadoRegistro = { slug: string } | { duplicado: DuplicadoBiblioteca };
 
 async function buscarDuplicado(sha256: string | undefined): Promise<DuplicadoBiblioteca | null> {
@@ -67,7 +67,7 @@ export async function prepararSubidaBiblioteca(
   const datos = prepararBibliotecaSchema.parse(input);
   const duplicado = await buscarDuplicado(datos.sha256);
   if (duplicado) return { duplicado };
-  return crearUrlDeSubida(rutaBiblioteca(datos.nombre));
+  return crearUrlDeSubida(rutaBiblioteca(datos.nombre), datos.mimeType);
 }
 
 /**

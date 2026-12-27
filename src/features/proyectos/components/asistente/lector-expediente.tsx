@@ -10,7 +10,7 @@ import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ThoughtLine } from "@/components/ui/thought-line";
-import { createClient } from "@/lib/supabase/client";
+import { subirConUrlFirmada } from "@/lib/subir-archivo";
 import { cn } from "@/lib/utils";
 import { prepararSubidaBorrador, quitarArchivoBorrador } from "@/features/proyectos/actions";
 import { inspeccionarCarpetaDrive } from "@/features/expediente/actions";
@@ -155,7 +155,6 @@ export function LectorExpediente({
     setEstado({ fase: "subiendo", texto: "Preparando los archivos" });
     const { archivos: lista, fallos, avisos } = await empaquetarCapas(elegidos);
 
-    const supabase = createClient();
     // Una pestaña de un deploy anterior falla con todos los archivos: se corta al primero.
     let versionObsoleta = false;
     let terminados = 0;
@@ -171,10 +170,9 @@ export function LectorExpediente({
         });
         if (!validacion.success) throw new Error(validacion.error.issues[0]?.message ?? "Archivo no válido");
         const { nombre, mimeType, tamanoBytes } = validacion.data;
-        const { bucket, storagePath, token } = await prepararSubidaBorrador(validacion.data);
-        const { error } = await supabase.storage.from(bucket).uploadToSignedUrl(storagePath, token, archivo, { contentType: mimeType });
-        if (error) throw error;
-        return { nombre, mimeType, tamanoBytes, storagePath, subidoEn: Date.now() };
+        const subida = await prepararSubidaBorrador(validacion.data);
+        await subirConUrlFirmada(subida, archivo);
+        return { nombre, mimeType, tamanoBytes, storagePath: subida.storagePath, subidoEn: Date.now() };
       } catch (e) {
         if (esVersionObsoleta(e)) versionObsoleta = true;
         else fallos.push(`${archivo.name}: ${e instanceof Error ? e.message : "error desconocido"}`);

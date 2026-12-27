@@ -55,6 +55,8 @@
     "eval:chat:prod": "tsx scripts/con-entorno.ts .env.produccion produccion tsx --conditions=react-server scripts/evaluar-chat.ts",
     "expediente:indexar": "tsx scripts/con-entorno.ts .env.local no-produccion tsx --conditions=react-server scripts/indexar-expediente.ts",
     "expediente:indexar:prod": "tsx scripts/con-entorno.ts .env.produccion produccion tsx --conditions=react-server scripts/indexar-expediente.ts",
+    "archivos:copiar": "tsx scripts/con-entorno.ts .env.local no-produccion tsx --conditions=react-server scripts/copiar-archivos-a-s3.ts",
+    "archivos:copiar:prod": "tsx scripts/con-entorno.ts .env.produccion produccion tsx --conditions=react-server scripts/copiar-archivos-a-s3.ts",
     "eval:estabilidad": "tsx scripts/con-entorno.ts .env.local no-produccion tsx --conditions=react-server scripts/evaluar-estabilidad.ts",
     "eval:busqueda-expediente": "tsx scripts/con-entorno.ts .env.local no-produccion tsx --conditions=react-server scripts/comparar-busqueda-expediente.ts"
   },
@@ -63,6 +65,8 @@
     "@ai-sdk/openai-compatible": "^3.0.97",
     "@ai-sdk/otel": "^1.0.186",
     "@ai-sdk/react": "4.0.191",
+    "@aws-sdk/client-s3": "^3.1197.0",
+    "@aws-sdk/s3-request-presigner": "^3.1197.0",
     "@base-ui/react": "^1.9.0",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/utilities": "^3.2.2",

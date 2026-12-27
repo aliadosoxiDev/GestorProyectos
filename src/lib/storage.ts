@@ -1,13 +1,29 @@
 import "server-only";
 import { env } from "@/env";
 import { VERSION_VISTA_DOCUMENTOS } from "@/lib/version-vista";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { almacenS3 } from "@/lib/almacen/s3";
+import { almacenSupabase } from "@/lib/almacen/supabase";
+import type { Almacen } from "@/lib/almacen/tipos";
 
 /**
- * Operaciones sobre el bucket privado de documentos. Usa la llave secreta,
- * así que quien llame debe haber validado la sesión antes.
+ * Operaciones sobre el bucket privado de documentos. Usa las llaves del
+ * servidor, así que quien llame debe haber validado la sesión antes.
+ *
+ * Con las variables `S3_*` los archivos están en un bucket compatible con S3
+ * (Cloudflare R2). Sin ellas, en Supabase Storage.
  */
-const bucket = () => createAdminClient().storage.from(env.SUPABASE_STORAGE_BUCKET);
+const almacen: Almacen = env.s3 ? almacenS3(env.s3) : almacenSupabase(env.SUPABASE_STORAGE_BUCKET);
+
+const motivo = (err: unknown) => (err instanceof Error ? err.message || err.name : String(err));
+
+/** Repite el error del almacén con lo que se intentaba hacer. */
+async function intentar<T>(accion: string, operacion: Promise<T>): Promise<T> {
+  try {
+    return await operacion;
+  } catch (err) {
+    throw new Error(`${accion}: ${motivo(err)}`, { cause: err });
+  }
+}
 
 /** Ruta única dentro del bucket: `<proyectoId>/<uuid>-<nombre saneado>`. */
 export function rutaDocumento(proyectoId: string, nombre: string) {
@@ -77,18 +93,14 @@ export function rutaBorrador(usuarioId: string, borradorId: string, nombre: stri
   return `${prefijoBorrador(usuarioId)}${borradorId}/${crypto.randomUUID()}-${limpio}`;
 }
 
-/** URL firmada para que el navegador suba el archivo directo a Storage. */
-export async function crearUrlDeSubida(storagePath: string) {
-  const { data, error } = await bucket().createSignedUploadUrl(storagePath);
-  if (error) throw new Error(`No se pudo preparar la subida: ${error.message}`);
-  return { bucket: env.SUPABASE_STORAGE_BUCKET, storagePath: data.path, token: data.token };
+/** URL firmada para que el navegador suba el archivo directo al almacén (ver `subirConUrlFirmada`). */
+export async function crearUrlDeSubida(storagePath: string, mimeType: string) {
+  return { storagePath, ...(await intentar("No se pudo preparar la subida", almacen.firmarSubida(storagePath, mimeType))) };
 }
 
 /** URL firmada y de corta vida para que el navegador descargue un archivo con su nombre original. */
 export async function crearUrlDeDescarga(storagePath: string, nombre: string) {
-  const { data, error } = await bucket().createSignedUrl(storagePath, 60, { download: nombre });
-  if (error) throw new Error(`No se pudo preparar la descarga de ${storagePath}: ${error.message}`);
-  return data.signedUrl;
+  return intentar(`No se pudo preparar la descarga de ${storagePath}`, almacen.firmarLectura(storagePath, 60, nombre));
 }
 
 // Una firma nueva cambia la URL y evita que el navegador reutilice la respuesta.
@@ -101,52 +113,33 @@ export async function crearUrlDeVista(storagePath: string) {
   const ahora = Date.now();
   const vista = vistas.get(storagePath);
   if (vista && ahora < vista.renovarEn) return vista.url;
-  const { data, error } = await bucket().createSignedUrl(storagePath, VIGENCIA_VISTA);
-  if (error) throw new Error(`No se pudo preparar la vista de ${storagePath}: ${error.message}`);
+  const url = await intentar(`No se pudo preparar la vista de ${storagePath}`, almacen.firmarLectura(storagePath, VIGENCIA_VISTA));
   // Margen para que el visor de PDF pueda pedir rangos durante la apertura.
   vistas.delete(storagePath);
   if (vistas.size >= MAX_VISTAS) vistas.delete(vistas.keys().next().value!);
-  vistas.set(storagePath, { url: data.signedUrl, renovarEn: ahora + (VIGENCIA_VISTA - 300) * 1000 });
-  return data.signedUrl;
+  vistas.set(storagePath, { url, renovarEn: ahora + (VIGENCIA_VISTA - 300) * 1000 });
+  return url;
 }
 
 export async function descargarDocumento(storagePath: string) {
-  const { data, error } = await bucket().download(storagePath);
-  if (error) throw new Error(`No se pudo descargar ${storagePath}: ${error.message}`);
-  return new Uint8Array(await data.arrayBuffer());
+  return intentar(`No se pudo descargar ${storagePath}`, almacen.descargar(storagePath));
 }
 
 /** Sube un archivo que genera el servidor (p. ej. el PDF del documento técnico), reemplazando el que haya. */
 export async function subirArchivo(storagePath: string, contenido: Uint8Array, mimeType: string) {
-  const { error } = await bucket().upload(storagePath, contenido, { contentType: mimeType, upsert: true });
-  if (error) throw new Error(`No se pudo subir ${storagePath}: ${error.message}`);
+  await intentar(`No se pudo subir ${storagePath}`, almacen.subir(storagePath, contenido, mimeType));
   vistas.delete(storagePath);
 }
 
 export async function moverArchivo(origen: string, destino: string) {
-  const { error } = await bucket().move(origen, destino);
-  if (error) throw new Error(`No se pudo mover ${origen}: ${error.message}`);
+  await intentar(`No se pudo mover ${origen}`, almacen.mover(origen, destino));
   vistas.delete(origen);
   vistas.delete(destino);
 }
 
 /** Lo que hay directamente en una carpeta: sus archivos con la fecha de subida y las rutas de sus subcarpetas. */
 export async function listarCarpeta(carpeta: string) {
-  const archivos: { ruta: string; creadoEn: number }[] = [];
-  const subcarpetas: string[] = [];
-  const POR_PAGINA = 1000;
-  for (let offset = 0; ; offset += POR_PAGINA) {
-    const { data, error } = await bucket().list(carpeta, { limit: POR_PAGINA, offset });
-    if (error) throw new Error(`No se pudo listar ${carpeta}: ${error.message}`);
-    for (const a of data) {
-      const ruta = `${carpeta}/${a.name}`;
-      // Las subcarpetas llegan sin id.
-      if (a.id && a.created_at) archivos.push({ ruta, creadoEn: Date.parse(a.created_at) });
-      else if (!a.id) subcarpetas.push(ruta);
-      else throw new Error(`Storage no dio la fecha de ${ruta}`);
-    }
-    if (data.length < POR_PAGINA) return { archivos, subcarpetas };
-  }
+  return intentar(`No se pudo listar ${carpeta}`, almacen.listar(carpeta));
 }
 
 /** Rutas de los archivos que hay directamente en una carpeta, sin entrar en subcarpetas. */
@@ -155,7 +148,6 @@ export async function listarArchivos(carpeta: string) {
 }
 
 export async function eliminarArchivos(storagePaths: string[]) {
-  const { error } = await bucket().remove(storagePaths);
-  if (error) throw new Error(`No se pudieron borrar los archivos: ${error.message}`);
+  await intentar("No se pudieron borrar los archivos", almacen.eliminar(storagePaths));
   for (const ruta of storagePaths) vistas.delete(ruta);
 }

@@ -73,6 +73,7 @@ se crea con su primer documento.
 
 - [Tests contra Postgres real](operaciones/tests-contra-postgres.md)
 - [Quién entra a la app y quién administra](operaciones/accesos.md)
+- [Archivos en Cloudflare R2: configurar el bucket y pasar los de Supabase](operaciones/archivos-en-r2.md)
 - [Google Drive: cuenta de servicio para leer las carpetas del expediente](operaciones/google-drive.md)
 - [Medir a Hugo en los hilos del proyecto con preguntas de respuesta conocida](operaciones/eval-chat.md)
 

@@ -195,6 +195,8 @@ const SERVIDOR_EN_LIB = [
   "src/lib/auth.ts",
   "src/lib/rol-de-correo.ts",
   "src/lib/storage.ts",
+  "src/lib/almacen/s3.ts",
+  "src/lib/almacen/supabase.ts",
   "src/lib/telemetria/langfuse.ts",
   "src/lib/supabase/server.ts",
   "src/lib/supabase/admin.ts",

@@ -38,7 +38,7 @@ export type ResultadoDrive = FalloDrive | null;
 export type ResultadoInspeccionDrive = { carpeta: CarpetaDriveBorrador } | FalloDrive;
 
 /**
- * Los archivos van directo del navegador a Supabase Storage con una URL
+ * Los archivos van directo del navegador al almacén con una URL
  * firmada: no pasan por el servidor (las Server Actions limitan el cuerpo).
  * Con la huella, si el expediente ya tiene un documento idéntico no da URL y
  * devuelve su nombre en `duplicado`: los agentes leerían dos veces lo mismo.
@@ -51,7 +51,7 @@ export async function prepararSubida(
   await asegurarProyecto(datos.proyectoId);
   const duplicado = sha256 ? await documentoConHuella(datos.proyectoId, sha256) : null;
   if (duplicado) return { duplicado };
-  return crearUrlDeSubida(rutaDocumento(datos.proyectoId, datos.nombre));
+  return crearUrlDeSubida(rutaDocumento(datos.proyectoId, datos.nombre), datos.mimeType);
 }
 
 /**

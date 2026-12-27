@@ -9,7 +9,7 @@ Primera línea: **Obras por Impuestos para la Reconstrucción**.
 |---|---|
 | App | Next.js 16 (App Router, Cache Components) + Tailwind 4 |
 | Datos | Supabase Postgres + **Drizzle ORM** (migraciones con `drizzle-kit`) |
-| Auth y archivos | Supabase Auth (Google y correo + contraseña, cuentas por invitación) + Supabase Storage (bucket privado) |
+| Auth y archivos | Supabase Auth (Google y correo + contraseña, cuentas por invitación) + Supabase Storage (bucket privado), u opcionalmente [Cloudflare R2](docs/operaciones/archivos-en-r2.md) |
 | IA | AI SDK 7. Según `IA_PROVEEDOR`: Claude (Sonnet 5.5 / Haiku 5.5), DeepSeek en DeepInfra o un worker local (ver [los agentes](docs/arquitectura/agentes.md)) |
 | Orquestación | Inngest (pasos durables, reintentos, revisión humana) |
 | Observabilidad | Langfuse vía OpenTelemetry |
@@ -41,7 +41,9 @@ src/
     esfuerzos.ts            Niveles de esfuerzo y opción de modelo, compartidos por el chat y los agentes
     auth.ts                 requireUser(): sesión + lista de correos autorizados
     rol-de-correo.ts        Rol del correo en la tabla `accesos` (lo usa auth.ts)
-    storage.ts              Bucket privado de documentos
+    storage.ts              Bucket privado de documentos: rutas, URL firmadas y operaciones
+    almacen/                Dónde están los archivos: Supabase Storage o un bucket S3 como Cloudflare R2
+    subir-archivo.ts        Subida del navegador con la URL firmada
     supabase/               Clientes server / browser / admin
     telemetria/             Langfuse + OpenTelemetry y el filtro de contenido para un Langfuse remoto
     rutas-publicas.ts       Única lista de rutas accesibles sin sesión

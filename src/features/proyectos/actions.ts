@@ -110,7 +110,7 @@ export async function cambiarTipologia(input: z.input<typeof cambiarTipologiaSch
 export async function prepararSubidaBorrador(input: z.input<typeof archivoBorradorSchema>) {
   const usuario = await requireUser();
   const datos = archivoBorradorSchema.parse(input);
-  return crearUrlDeSubida(rutaBorrador(usuario.id, datos.borradorId, datos.nombre));
+  return crearUrlDeSubida(rutaBorrador(usuario.id, datos.borradorId, datos.nombre), datos.mimeType);
 }
 
 /** Quita un archivo del borrador antes de crear el proyecto. */
