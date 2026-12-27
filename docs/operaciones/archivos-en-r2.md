@@ -8,10 +8,19 @@ del código no cambia. La base de datos y el login siguen en Supabase.
 R2 no cobra la salida de datos e incluye 10 GB de almacenamiento al mes. El plan gratuito de Supabase
 tiene 1 GB de archivos, y sus descargas gastan los mismos 5 GB de egress que la base.
 
+## Estado al 27 de diciembre de 2026
+
+- El código está en producción (`beb694d`) **sin** las variables `S3_*`: los archivos siguen en Supabase.
+- Existen los buckets `hugo-pruebas` (probado desde local) y `hugo-produccion` (vacío, sin CORS ni token).
+- La copia espera al 9 de enero de 2027, cuando se reinicia la cuota de egress. Descarga cerca de 0,9 GB
+  y el ciclo actual ya se pasó (5,30 de 5 GB). Adelantarla ahorraría más o menos lo mismo que cuesta.
+- Se adelanta solo si se va a llenar el almacenamiento (0,91 de 1 GB).
+- No pongas las variables en Vercel antes de copiar: la app buscaría en R2 archivos que no están.
+
 ## Crear el bucket
 
 1. En Cloudflare, R2, crea un bucket **privado** (sin dominio público ni `r2.dev`).
-2. En *Manage API tokens* crea un token con permiso *Object Read & Write* solo para ese bucket.
+2. En *Manage API tokens* crea un *Account API token* (no depende de un usuario) con permiso *Object Read & Write* solo para ese bucket.
 3. En *Settings*, *CORS policy* del bucket, permite las subidas desde la app:
 
 ```json

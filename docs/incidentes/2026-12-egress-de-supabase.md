@@ -92,6 +92,10 @@ fijación de los insumos y la compilación. Ahora leen solo la ficha o los metad
 redactan sí lo siguen leyendo, porque va en el prompt. Para sacar los archivos del egress de Supabase,
 ver [Archivos en Cloudflare R2](../operaciones/archivos-en-r2.md).
 
+Estos cambios (`8de1363`) se desplegaron el mismo 27 de diciembre, con el ciclo en 5,30 de 5 GB y sin
+restricción visible en el panel. Falta medir el efecto: la referencia es un promedio estimado de
+0,24 GB al día, y hay que compararla con días de uso parecido.
+
 ## Cómo detectarlo otra vez
 
 - En Supabase, el egress por día: el pooler alto indica lecturas de la base y Storage alto indica
