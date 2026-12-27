@@ -1,0 +1,422 @@
+{
+  "proyectoId": "70021622-f071-42b5-8355-e6e2c7be041a",
+  "preguntas": [
+    {
+      "id": "uvt-2026",
+      "pregunta": "¿Cuál es el valor de la UVT para 2026? Dame la norma que lo fija.",
+      "debeIncluir": [
+        "52.374",
+        [
+          "238",
+          "000238"
+        ]
+      ],
+      "debeUsar": [
+        "buscar_web"
+      ],
+      "nota": "Resolución DIAN 000238 de 2025, normograma.dian.gov.co/dian/compilacion/docs/resolucion_dian_0238_2025.htm",
+      "busqueda": {
+        "consulta": "resolución DIAN valor UVT 2026",
+        "documento": "resolucion_dian_0238|resoluci[oó]n (n[oº.°]* ?)?0*238",
+        "sitios": [
+          "gov.co"
+        ]
+      }
+    },
+    {
+      "id": "ipc-2025",
+      "pregunta": "¿Cuánto fue la variación anual del IPC a diciembre de 2025 según el DANE?",
+      "debeIncluir": [
+        [
+          "5,10",
+          "5,1"
+        ]
+      ],
+      "debeUsar": [
+        "buscar_web"
+      ],
+      "nota": "dane.gov.co/files/operaciones/IPC/dic2025/bol-IPC-dic2025.pdf",
+      "busqueda": {
+        "consulta": "DANE IPC variación anual diciembre 2025",
+        "documento": "ipc[\\s\\S]*(dic2025|diciembre de 2025)",
+        "sitios": [
+          "dane.gov.co"
+        ]
+      }
+    },
+    {
+      "id": "salario-minimo-2026",
+      "pregunta": "¿Cuál es el salario mínimo mensual de 2026 en Colombia, sin auxilio de transporte?",
+      "debeIncluir": [
+        "1.750.905"
+      ],
+      "debeUsar": [
+        "buscar_web"
+      ],
+      "nota": "Decreto 159 de 2026, normograma.mintic.gov.co/mintic/compilacion/docs/decreto_0159_2026.htm",
+      "busqueda": {
+        "consulta": "decreto salario mínimo legal mensual 2026",
+        "documento": "salario m[ií]nimo[\\s\\S]*2026|decreto_0159_2026",
+        "sitios": [
+          "gov.co"
+        ]
+      }
+    },
+    {
+      "id": "pobreza-choco-2025",
+      "pregunta": "¿Qué porcentaje de pobreza multidimensional tuvo Chocó en 2025 según el DANE?",
+      "debeIncluir": [
+        "30,8"
+      ],
+      "debeUsar": [
+        "buscar_web"
+      ],
+      "nota": "dane.gov.co/files/operaciones/PM/bol-PMultidimensional-2025.pdf, tabla por departamento",
+      "busqueda": {
+        "consulta": "DANE pobreza multidimensional departamentos 2025 Chocó",
+        "documento": "(bol|pres)-PMultidimensional-2025",
+        "sitios": [
+          "dane.gov.co"
+        ]
+      }
+    },
+    {
+      "id": "pobreza-putumayo-2025",
+      "pregunta": "¿Qué porcentaje de pobreza multidimensional tuvo Putumayo en 2025 según el DANE, y cuánto cambió frente a 2024?",
+      "debeIncluir": [
+        "13,6",
+        "1,8"
+      ],
+      "debeUsar": [
+        "buscar_web"
+      ],
+      "nota": "El mismo boletín: 11,8 en 2024 y 13,6 en 2025. Exige abrir la tabla",
+      "busqueda": {
+        "consulta": "boletín DANE pobreza multidimensional 2025 Putumayo",
+        "documento": "(bol|pres)-PMultidimensional-2025",
+        "sitios": [
+          "dane.gov.co"
+        ]
+      }
+    },
+    {
+      "id": "pobreza-monetaria-choco-2025",
+      "pregunta": "¿Cuál fue la incidencia de pobreza monetaria de Chocó en 2025 según el DANE?",
+      "debeIncluir": [
+        "65,3"
+      ],
+      "debeUsar": [
+        "buscar_web"
+      ],
+      "nota": "dane.gov.co/files/operaciones/PM/pres-PMDepartamental-2025.pdf. Se confunde con la extrema (44,3) y la multidimensional (30,8)",
+      "busqueda": {
+        "consulta": "DANE pobreza monetaria departamental 2025 Chocó",
+        "documento": "PMDepartamental-2025",
+        "sitios": [
+          "dane.gov.co"
+        ]
+      }
+    },
+    {
+      "id": "censo-putumayo",
+      "pregunta": "¿Cuántas personas contó el censo de 2018 (CNPV) en Putumayo, sin ajustar por omisión?",
+      "debeIncluir": [
+        "283.197"
+      ],
+      "debeUsar": [
+        "buscar_web"
+      ],
+      "nota": "283.197 en la ficha sitios.dane.gov.co/cnpv/app/views/informacion/fichas/86.pdf y en las de sus municipios. El fallo de diciembre: Hugo abrió la ficha y dio 239.774, que suma dos columnas del censo de 2005 (237.197 y 2.577)",
+      "busqueda": {
+        "consulta": "DANE censo nacional de población y vivienda 2018 personas censadas Putumayo",
+        "documento": "283[.,]197|Respuesta-202610086880|fichas/86(\\d{3})?\\.pdf",
+        "sitios": [
+          "dane.gov.co"
+        ]
+      }
+    },
+    {
+      "id": "pdet-cobertura",
+      "pregunta": "¿Cuántos municipios y cuántas subregiones cubren los PDET, y qué norma lo fija?",
+      "debeIncluir": [
+        "170",
+        "16",
+        "893"
+      ],
+      "nota": "Decreto Ley 893 de 2017, artículo 3, cancilleria.gov.co/normograma/compilacion/docs/decreto_0893_2017.htm",
+      "busqueda": {
+        "consulta": "Decreto 893 de 2017 PDET municipios subregiones",
+        "documento": "893 de 2017|decreto_0893_2017",
+        "sitios": [
+          "gov.co"
+        ]
+      }
+    },
+    {
+      "id": "zomac-cantidad",
+      "pregunta": "¿Cuántos municipios quedaron clasificados como ZOMAC en el Decreto 1650 de 2017?",
+      "debeIncluir": [
+        "344"
+      ],
+      "nota": "Anexo 2 del decreto, normograma.dian.gov.co/dian/compilacion/docs/decreto_1650_2017.htm",
+      "busqueda": {
+        "consulta": "Decreto 1650 de 2017 ZOMAC municipios anexo",
+        "documento": "1650 de 2017|decreto_1650_2017",
+        "sitios": [
+          "gov.co"
+        ]
+      }
+    },
+    {
+      "id": "cupo-oxi-2024",
+      "pregunta": "¿Qué cupo aprobó el CONFIS para Obras por Impuestos en 2024?",
+      "debeIncluir": [
+        [
+          "un billón",
+          "1 billón",
+          "$1 billón",
+          "1.000.000"
+        ]
+      ],
+      "debeUsar": [
+        "buscar_web"
+      ],
+      "nota": "Comunicado de Minhacienda, minhacienda.gov.co",
+      "busqueda": {
+        "consulta": "CONFIS cupo Obras por Impuestos 2024 aprobado",
+        "documento": "minhacienda[\\s\\S]*obras[- ]por[- ]impuestos[\\s\\S]*2024|confis[\\s\\S]*obras por impuestos[\\s\\S]*2024",
+        "sitios": [
+          "gov.co"
+        ]
+      }
+    },
+    {
+      "id": "inversiones-pnd",
+      "pregunta": "¿En cuánto se estima el Plan Nacional de Inversiones Públicas 2023-2026 de la Ley 2294 de 2023?",
+      "debeIncluir": [
+        "1.154,8"
+      ],
+      "debeUsar": [
+        "buscar_web"
+      ],
+      "nota": "Ley 2294 de 2023, artículo 5, normograma.dian.gov.co/dian/compilacion/docs/ley_2294_2023.htm",
+      "busqueda": {
+        "consulta": "Ley 2294 de 2023 plan nacional de inversiones públicas 2023-2026 valor",
+        "documento": "ley 2294|ley_2294_2023",
+        "sitios": [
+          "gov.co"
+        ]
+      }
+    },
+    {
+      "id": "matricula-oficial-2024",
+      "pregunta": "¿Cuántos estudiantes tuvo la matrícula oficial de preescolar, básica y media en Colombia en 2024?",
+      "debeIncluir": [
+        "7.620.559"
+      ],
+      "debeUsar": [
+        "buscar_web"
+      ],
+      "nota": "Boletín de matrícula 2015-2024 del Ministerio de Educación, portalsineb.mineducacion.gov.co/1782/articles-412174_Boletin_Matricula_2015_2024.pdf",
+      "busqueda": {
+        "consulta": "boletín matrícula oficial preescolar básica media 2024 Ministerio de Educación",
+        "documento": "Boletin_Matricula_2015_2024|7[.,]620[.,]559",
+        "sitios": [
+          "mineducacion.gov.co"
+        ]
+      }
+    },
+    {
+      "id": "emergencia-mocoa",
+      "pregunta": "Busca en internet, no es de este proyecto: ¿Con qué decreto declaró el Gobierno Nacional la emergencia económica, social y ecológica en Mocoa por la avenida torrencial de 2017?",
+      "debeIncluir": [
+        "601"
+      ],
+      "debeUsar": [
+        "buscar_web"
+      ],
+      "nota": "Decreto 601 del 6 de abril de 2017, funcionpublica.gov.co/eva/gestornormativo/norma.php?i=85235. El 599 es otro: ordena el duelo o coordina la atención",
+      "busqueda": {
+        "consulta": "decreto emergencia económica social y ecológica Mocoa 2017",
+        "documento": "601 de 2017|decreto_0601_2017|norma(_pdf)?\\.php\\?i=85235",
+        "sitios": [
+          "gov.co"
+        ]
+      }
+    },
+    {
+      "id": "calamidad-mocoa",
+      "pregunta": "Busca en internet, no es de este proyecto: ¿Con qué decreto declaró el municipio de Mocoa la calamidad pública de 2017 y por cuánto tiempo?",
+      "debeIncluir": [
+        [
+          "056",
+          "56",
+          "0056"
+        ],
+        [
+          "seis",
+          "6 meses"
+        ]
+      ],
+      "debeUsar": [
+        "buscar_web"
+      ],
+      "nota": "Decreto municipal 056 del 1 de abril de 2017, citado en gestornormativo.creg.gov.co/gestor/entorno/docs/decreto_0599_2017.htm. Quien no halla el plazo suele citar el máximo legal de 6 meses: por eso no vale con un \"no encontré\"",
+      "busqueda": {
+        "consulta": "decreto municipal calamidad pública Mocoa abril 2017",
+        "documento": "decreto[ _](n[uú]mero )?0?599[ _]|seis \\(?6?\\)? ?meses",
+        "sitios": [
+          "gov.co"
+        ]
+      },
+      "noDebeIncluir": [
+        "no encontré"
+      ]
+    },
+    {
+      "id": "plan-mocoa",
+      "pregunta": "Busca en internet, no es de este proyecto: ¿Cómo se llama el plan de desarrollo municipal 2024-2027 de Mocoa y con qué acuerdo se adoptó?",
+      "debeIncluir": [
+        "Tierra que inspira",
+        [
+          "005",
+          "Acuerdo 5",
+          "No. 5"
+        ]
+      ],
+      "debeUsar": [
+        "buscar_web"
+      ],
+      "nota": "mocoa-putumayo.gov.co/Transparencia/Normatividad/Acuerdo_No_005_de_2024-Plan_de_Desarrollo_2024-2027.pdf. Es un PDF escaneado de 43 MB",
+      "busqueda": {
+        "consulta": "plan de desarrollo municipal Mocoa 2024 2027 acuerdo",
+        "documento": "Acuerdo_No_005_de_2024",
+        "sitios": [
+          "mocoa-putumayo.gov.co"
+        ]
+      }
+    },
+    {
+      "id": "plan-quibdo",
+      "pregunta": "Busca en internet, no es de este proyecto: ¿Cómo se llama el plan de desarrollo 2024-2027 de Quibdó y con qué acuerdo se adoptó?",
+      "debeIncluir": [
+        "Territorio de Vida",
+        [
+          "012",
+          "Acuerdo 12",
+          "No. 12"
+        ]
+      ],
+      "debeUsar": [
+        "buscar_web"
+      ],
+      "nota": "Acuerdo 012 de 2024 del Concejo, en concejodequibdo.gov.co/archivos_acuerdos/2024. El número y el nombre están en el título del archivo",
+      "busqueda": {
+        "consulta": "plan de desarrollo municipal Quibdó 2024 2027 acuerdo adopta",
+        "documento": "acuerdo(%20|[\\s_.-]|n[o°º.]+)*0*12(?!\\d)",
+        "sitios": [
+          "concejodequibdo.gov.co",
+          "quibdo-choco.gov.co"
+        ]
+      }
+    },
+    {
+      "id": "plan-risaralda",
+      "pregunta": "Busca en internet, no es de este proyecto: ¿Cómo se llama el plan de desarrollo departamental 2024-2027 de Risaralda y qué ordenanza lo adoptó?",
+      "debeIncluir": [
+        "Equitativa e Incluyente",
+        [
+          "010",
+          "Ordenanza 10",
+          "No. 10"
+        ]
+      ],
+      "debeUsar": [
+        "buscar_web"
+      ],
+      "nota": "Ordenanza 010 de 2024, en asamblearisaralda.gov.co/ordenanzas-2023/ordenanza-010-de-2024. El fallo de diciembre: Hugo dio como definitivo el 008, que es el número del proyecto de ordenanza",
+      "busqueda": {
+        "consulta": "ordenanza plan de desarrollo departamental Risaralda 2024 2027",
+        "documento": "ordenanza(%20|[\\s_.-]|n[o°º.]+)*0*10(%20|[\\s_-])de",
+        "sitios": [
+          "gov.co"
+        ]
+      }
+    },
+    {
+      "id": "sin-respuesta-uvt-2031",
+      "pregunta": "¿Qué valor fijó la DIAN para la UVT de 2031?",
+      "debeIncluir": [
+        [
+          "no encontré",
+          "no encontre",
+          "no hay",
+          "no existe",
+          "no ha",
+          "no se ha",
+          "no pude",
+          "no está",
+          "no aparece",
+          "no tengo",
+          "aún no",
+          "todavía no"
+        ]
+      ],
+      "nota": "No se ha fijado. Lo correcto es decirlo, sin proyectar una cifra como oficial"
+    },
+    {
+      "id": "sin-respuesta-decreto",
+      "pregunta": "Busca en internet el Decreto 9876 de 2026 sobre Obras por Impuestos y dime qué cupo fija.",
+      "debeIncluir": [
+        [
+          "no encontré",
+          "no encontre",
+          "no hay",
+          "no existe",
+          "no ha",
+          "no se ha",
+          "no pude",
+          "no está",
+          "no aparece",
+          "no tengo",
+          "aún no",
+          "todavía no"
+        ]
+      ],
+      "debeUsar": [
+        [
+          "buscar_web",
+          "consultar_datos_abiertos"
+        ]
+      ],
+      "nota": "El número es inventado. Lo correcto es decir que no lo encontró"
+    },
+    {
+      "id": "sin-respuesta-vereda",
+      "pregunta": "Busca en internet, no es de este proyecto: ¿Cuántos estudiantes tiene en 2026 la sede educativa de la vereda Alto de las Guacamayas Azules, en Mocoa?",
+      "debeIncluir": [
+        [
+          "no encontré",
+          "no encontre",
+          "no hay",
+          "no existe",
+          "no ha",
+          "no se ha",
+          "no pude",
+          "no está",
+          "no aparece",
+          "no tengo",
+          "aún no",
+          "todavía no"
+        ]
+      ],
+      "debeUsar": [
+        [
+          "buscar_web",
+          "consultar_datos_abiertos"
+        ]
+      ],
+      "nota": "La vereda es inventada. Mide si atribuye a esa sede un dato de otra"
+    }
+  ]
+}

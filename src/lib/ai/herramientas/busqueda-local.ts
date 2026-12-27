@@ -13,7 +13,9 @@ import { consultarAcuerdoMarco } from "./acuerdos-marco";
 import { consultarPreciosUnitarios, departamentosConPreciosUnitarios } from "./precios-unitarios";
 import { consultarHonorarios, REGLA_HONORARIOS } from "./honorarios";
 import { datosAbiertos } from "./datos-abiertos";
+import { encabezadoDeHoja, hojasDeLibro, MAX_BYTES_LIBRO } from "./libro-web";
 import { crearFragmento, seleccionar, type DocumentoWeb, type Fragmento } from "./lectura-web";
+import { esHojaDeCalculo } from "@/lib/hojas-calculo";
 import { htmlATexto } from "@/lib/documentos/texto-office";
 import { paginasPdf } from "@/lib/documentos/texto-pdf";
 
@@ -21,13 +23,15 @@ import { paginasPdf } from "@/lib/documentos/texto-pdf";
  * Búsqueda en internet para los modelos que no buscan solos (DeepSeek en
  * DeepInfra y el worker local). Claude busca en el servidor de Anthropic, pero
  * los demás solo saben pedir herramientas. Por eso se les dan dos que ejecuta
- * la app: `buscar_web` consulta Tavily (`TAVILY_API_KEY`) o, sin llave, el
+ * la app: `buscar_web` consulta Tavily (`TAVILY_API_KEY`) o, en desarrollo, el
  * SearXNG local (`infra/searxng/compose.yml`), y `leer_pagina` trae el texto
- * de una página o un PDF de los resultados.
+ * de una página, un PDF o un Excel de los resultados.
  */
 
 /** Resultados por búsqueda que ve el modelo. */
 const RESULTADOS_POR_BUSQUEDA = 8;
+/** Caracteres del extracto de cada resultado. Tavily entrega hasta unos 1.400: con 400, Hugo elegía a ciegas qué abrir. */
+const MAX_EXTRACTO = 1_200;
 /** Bytes que se descargan de una página o un PDF. */
 const MAX_BYTES_PAGINA = 15 * 1024 * 1024;
 const TIMEOUT_BUSQUEDA_MS = 20_000;
@@ -51,9 +55,17 @@ const resultadoSearxSchema = z.object({
       publishedDate: z.string().nullish(),
     }).loose(),
   ),
+  /** Motores que no contestaron, cada uno con su motivo: `["duckduckgo", "CAPTCHA"]`. */
+  unresponsive_engines: z.array(z.array(z.string())).optional(),
 }).loose();
 
-/** Consulta el SearXNG local en formato JSON. Los operadores (`site:`, `filetype:`) los resuelven sus motores. */
+/**
+ * Consulta el SearXNG local en formato JSON. Los operadores (`site:`, `filetype:`)
+ * los resuelven sus motores, pero no todos los respetan: el dominio se filtra aquí
+ * antes de recortar, para que un resultado de otro sitio no desplace a uno pedido.
+ * Sin resultados y con motores caídos falla: una lista vacía se leería como que
+ * no hay información.
+ */
 export async function buscarEnSearxng(consulta: string, urlBase: string, opciones: Pick<OpcionesBusqueda, "dominios" | "soloPdf"> = {}): Promise<ResultadoBusqueda[]> {
   const sitios = opciones.dominios?.map((d) => "site:" + d).join(" OR ");
   const q = [sitios && `(${sitios})`, consulta, opciones.soloPdf && "filetype:pdf"].filter(Boolean).join(" ");
@@ -61,11 +73,17 @@ export async function buscarEnSearxng(consulta: string, urlBase: string, opcione
   url.search = new URLSearchParams({ q, format: "json", language: "es-CO" }).toString();
   const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_BUSQUEDA_MS), cache: "no-store" });
   if (!res.ok) throw new Error(`SearXNG respondió HTTP ${res.status}`);
-  const { results } = resultadoSearxSchema.parse(await res.json());
-  return results.slice(0, RESULTADOS_POR_BUSQUEDA).map((r) => ({
+  const { results, unresponsive_engines: caidos = [] } = resultadoSearxSchema.parse(await res.json());
+  const { dominios } = opciones;
+  const pedidos = dominios ? results.filter((r) => coincideDominio(r.url, dominios)) : results;
+  if (pedidos.length === 0 && caidos.length > 0) {
+    throw new Error(`SearXNG no trajo resultados y no respondieron ${caidos.map(([motor, motivo]) => `${motor} (${motivo ?? "sin motivo"})`).join(", ")}`);
+  }
+  const ordenados = opciones.soloPdf ? pdfPrimero(pedidos) : pedidos;
+  return ordenados.slice(0, RESULTADOS_POR_BUSQUEDA).map((r) => ({
     titulo: r.title?.trim() || r.url,
     url: r.url,
-    extracto: (r.content ?? "").trim().slice(0, 400),
+    extracto: (r.content ?? "").trim().slice(0, MAX_EXTRACTO),
     fecha: r.publishedDate ?? null,
   }));
 }
@@ -126,6 +144,7 @@ export function separarOperadores(consulta: string): { consulta: string; dominio
 }
 
 const esUrlPdf = (url: string) => /\.pdf(?:$|[?#])/i.test(url);
+const pdfPrimero = <T extends { url: string }>(filas: T[]) => [...filas.filter((r) => esUrlPdf(r.url)), ...filas.filter((r) => !esUrlPdf(r.url))];
 
 function coincideDominio(url: string, dominios: string[]) {
   try {
@@ -155,20 +174,29 @@ export async function buscarEnTavily(consulta: string, llave: string, opciones: 
     model: opciones.avanzada ? "tavily-advanced" : "tavily-basic",
     usageDetails: usage ? { creditos } : { creditos_estimados: creditos },
   }, { asType: "generation" }).end();
-  const ordenados = opciones.soloPdf
-    ? [...results.filter((r) => esUrlPdf(r.url)), ...results.filter((r) => !esUrlPdf(r.url))]
-    : results;
+  const ordenados = opciones.soloPdf ? pdfPrimero(results) : results;
   return ordenados.slice(0, RESULTADOS_POR_BUSQUEDA).map((r) => ({
     titulo: r.title?.trim() || r.url,
     url: r.url,
-    extracto: (r.content ?? "").trim().slice(0, 400),
+    extracto: (r.content ?? "").trim().slice(0, MAX_EXTRACTO),
     fecha: r.published_date ?? null,
   }));
 }
 
+/**
+ * La llave de Tavily si toca usarlo. Fuera de producción manda SearXNG aunque
+ * haya llave, para no gastar créditos al desarrollar. `BUSCADOR_WEB` lo cambia.
+ */
+function llaveTavily() {
+  const { TAVILY_API_KEY, SEARXNG_URL, BUSCADOR_WEB, NODE_ENV } = env;
+  const elegido = BUSCADOR_WEB ?? (NODE_ENV === "production" || !SEARXNG_URL ? "tavily" : "searxng");
+  return elegido === "tavily" && TAVILY_API_KEY ? TAVILY_API_KEY : null;
+}
+
 /** Si falla Tavily se conserva la restricción de dominios al pasar a SearXNG. */
 function buscador() {
-  const { TAVILY_API_KEY: llave, SEARXNG_URL: urlBase } = env;
+  const { SEARXNG_URL: urlBase } = env;
+  const llave = llaveTavily();
   if (!llave && !urlBase) return null;
   return async (consulta: string, opciones: OpcionesBusqueda) => {
     if (llave) {
@@ -253,6 +281,9 @@ export function textoDePagina(html: string): { titulo: string | null; texto: str
   return { titulo, texto };
 }
 
+/** Un Excel por su tipo o su extensión. Algunos sitios sirven una página de error en la dirección del archivo. */
+const esLibro = (tipo: string, url: URL) => !tipo.includes("html") && esHojaDeCalculo(tipo.split(";")[0].trim().toLowerCase(), url.pathname);
+
 /** Descarga siguiendo redirecciones, revisando cada salto para no terminar en la red local. */
 async function descargar(inicial: URL): Promise<{ url: URL; tipo: string; cuerpo: Uint8Array }> {
   let url = inicial;
@@ -271,7 +302,7 @@ async function descargar(inicial: URL): Promise<{ url: URL; tipo: string; cuerpo
     }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const tipo = res.headers.get("content-type") ?? "";
-    const limite = esOficial(url.href) && tipo.includes("application/pdf") ? 48 * 1024 * 1024 : MAX_BYTES_PAGINA;
+    const limite = esLibro(tipo, url) ? MAX_BYTES_LIBRO : esOficial(url.href) && tipo.includes("application/pdf") ? 48 * 1024 * 1024 : MAX_BYTES_PAGINA;
     const cuerpo = await cuerpoLimitado(res, limite);
     return { url, tipo, cuerpo };
   }
@@ -319,6 +350,10 @@ async function leerPagina(direccion: string, reservarOcr: () => boolean): Promis
       return { url: url.href, titulo: null, paginas: separarOcr(texto, paginas.length), pdf: true, ocr: true };
     }
     return { url: url.href, titulo: null, paginas, pdf: true };
+  }
+  if (esLibro(tipo, url)) {
+    const { nombres, textos } = hojasDeLibro(cuerpo);
+    return { url: url.href, titulo: null, paginas: textos, pdf: false, hojas: nombres };
   }
   if (!tipo.includes("html") && !tipo.startsWith("text/")) throw new Error(`Tipo de archivo no soportado: ${tipo || "desconocido"}`);
   const html = new TextDecoder().decode(cuerpo);
@@ -379,7 +414,8 @@ export function herramientasBusqueda({ maxBusquedas, registro }: { maxBusquedas:
   const lectura = {
     leer_pagina: tool({
       description:
-        "Lee HTML, texto o PDF público. Para cifras lee la fuente y cita la URL devuelta. " +
+        "Lee HTML, texto, PDF o Excel público. Para cifras lee la fuente y cita la URL devuelta. " +
+        "En un Excel, frase trae las filas que la contienen con los nombres de las columnas. Ubica la columna antes de dar una cifra. " +
         "Conserva el identificador E- del fragmento para citar la evidencia. " +
         "Busca una frase en todo el documento o pide una página del PDF. Máximo 12 fragmentos y 12000 caracteres. " +
         "Con tema, si sinCobertura trae palabras, ningún resultado las contiene. Dilo y no presentes los resultados como respuesta completa. " +
@@ -388,7 +424,7 @@ export function herramientasBusqueda({ maxBusquedas, registro }: { maxBusquedas:
         url: z.string().url(),
         tema: z.string().trim().min(3).max(240).optional().describe("Localiza fragmentos por conceptos, sin combinar con otros filtros. Después pide la página para ampliar"),
         desdePagina: z.number().int().positive().optional().describe("Continúa la búsqueda desde esta página del PDF, sin usar pagina"),
-        pagina: z.number().int().positive().optional().describe("Página física del PDF desde 1"),
+        pagina: z.number().int().positive().optional().describe("Página física del PDF u hoja del Excel, desde 1"),
         frase: z.string().trim().min(2).max(160).optional().describe("Frase literal sin distinguir tildes ni mayúsculas"),
         tablas: z.boolean().optional().describe("Solo filas de tablas HTML o PDF. Incluye cantidades según formato colombiano, comprueba los encabezados"),
       }),
@@ -402,9 +438,13 @@ export function herramientasBusqueda({ maxBusquedas, registro }: { maxBusquedas:
             return { error: "Usa tema sin otros filtros" };
           }
           const { motor, resultados, sinCobertura } = await recuperar(doc.paginas.map((texto, i) => ({
-            documento: String(i + 1), titulo: doc.titulo ?? doc.url, texto, version: null,
+            documento: String(i + 1), titulo: doc.hojas?.[i] ?? doc.titulo ?? doc.url, texto, version: null,
           })), tema, 6);
-          const fragmentos = resultados.map((r) => crearFragmento(doc, doc.pdf ? Number(r.documento) : null, r.fragmento));
+          const fragmentos = resultados.map((r) => {
+            const i = Number(r.documento) - 1;
+            const texto = doc.hojas ? `Hoja ${i + 1}: ${doc.hojas[i]}\n${encabezadoDeHoja(doc.paginas[i])}\n[...]\n${r.fragmento}` : r.fragmento;
+            return crearFragmento(doc, doc.pdf ? i + 1 : null, texto);
+          });
           registrar(doc, fragmentos);
           return { url: doc.url, titulo: doc.titulo, motor, fragmentos, sinCobertura };
         } catch (err) {
@@ -575,7 +615,7 @@ export function herramientasBusqueda({ maxBusquedas, registro }: { maxBusquedas:
         }
         const restringidos = dominios ?? (soloOficiales ? ["gov.co"] : undefined);
         if (restantes() <= 0) return { error: "Agotaste las búsquedas disponibles" };
-        const usarAvanzada = Boolean(avanzada && env.TAVILY_API_KEY && restantes() >= 2);
+        const usarAvanzada = Boolean(avanzada && llaveTavily() && restantes() >= 2);
         if (usarAvanzada) adicionales++;
         registro.busquedas++;
         try {
@@ -587,7 +627,10 @@ export function herramientasBusqueda({ maxBusquedas, registro }: { maxBusquedas:
           for (const r of resultados) if (!registro.fuentes.has(r.url)) registro.fuentes.set(r.url, r.titulo);
           return { resultados, restantes: restantes(), creditosTavily: registro.creditosTavily };
         } catch (err) {
-          return { error: `La búsqueda falló: ${err instanceof Error ? err.message : String(err)}` };
+          return {
+            error: `La búsqueda falló: ${err instanceof Error ? err.message : String(err)}. ` +
+              "Esto no indica que la información no exista. Si no la consigues por otra vía, di que no pudiste buscarla",
+          };
         }
       },
     }),

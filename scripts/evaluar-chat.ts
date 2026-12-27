@@ -36,6 +36,7 @@ import { obtenerContextoConversacionIdea } from "../src/features/ideacion/data/o
 import { responderSobreIdea } from "../src/features/agentes/server/conversar-idea";
 import { documentosCitados, separarAvisoSinConsulta } from "../src/features/expediente/domain/citas-expediente";
 import { ESFUERZOS, type Esfuerzo } from "../src/lib/esfuerzos";
+import { separarAvisoWeb } from "../src/features/agentes/domain/paginas-citadas";
 import { calificar, casosChat, type Calificacion, type PreguntaChat } from "./calificar-respuesta";
 
 const { values, positionals } = parseArgs({
@@ -90,6 +91,8 @@ type Corrida = Calificacion & {
   citasSinConsulta?: string[];
   /** Da cifras que solo recuerda de la memoria del proyecto: la respuesta lleva el aviso. */
   cifrasDeMemoria?: boolean;
+  /** Cita páginas web que no abrió en el turno: la respuesta lleva el aviso. */
+  paginasSinAbrir?: boolean;
   /** En Ideación: contestó, cambió la ficha o pidió rehacer la idea. */
   hecho?: PreguntaChat["debeHacer"];
   error?: string;
@@ -114,7 +117,7 @@ async function main() {
       try {
         const salida = await responder.turno([...p.previos, { de: "equipo", texto: p.pregunta }], p);
         const { medicion } = salida;
-        const { respuesta, conAviso, conAvisoMemoria } = separarAvisoSinConsulta(salida.texto);
+        const { respuesta, conAviso, conAvisoMemoria } = separarAvisoSinConsulta(separarAvisoWeb(salida.texto).respuesta);
         corrida = {
           ...calificar(respuesta, p, salida.hecho, medicion.llamadas.map((l) => l.toolName)),
           hecho: salida.hecho,
@@ -134,6 +137,7 @@ async function main() {
           respuesta,
           citasSinConsulta: conAviso ? documentosCitados(salida.texto.slice(respuesta.length), documentos) : [],
           cifrasDeMemoria: conAvisoMemoria,
+          paginasSinAbrir: separarAvisoWeb(salida.texto).conAvisoWeb,
         };
       } catch (error) {
         corrida = {
@@ -255,6 +259,7 @@ function resumen(corridas: Corrida[]) {
   console.log(`  Tokens de entrada por corrida: ${miles(promedio(corridas.map((c) => c.tokens.entrada)))}`);
   console.log(`  Citan documentos sin consultar el expediente: ${corridas.filter((c) => c.citasSinConsulta?.length).length}`);
   console.log(`  Dan cifras que solo están en la memoria: ${corridas.filter((c) => c.cifrasDeMemoria).length}`);
+  console.log(`  Citan páginas web sin abrirlas: ${corridas.filter((c) => c.paginasSinAbrir).length}`);
   const rechazos = contar(corridas.flatMap((c) => c.llamadas.filter((l) => l.error).map((l) => l.herramienta)));
   console.log(`  Llamadas rechazadas: ${Object.entries(rechazos).map(([h, k]) => `${h} ${k}`).join(", ") || "ninguna"}`);
   const usos = contar(corridas.flatMap((c) => c.llamadas.map((l) => l.herramienta)));

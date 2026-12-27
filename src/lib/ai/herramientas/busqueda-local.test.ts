@@ -50,7 +50,7 @@ describe("buscarEnSearxng", () => {
   it("pide JSON en español de Colombia y recorta a 8 resultados", async () => {
     const fetchFalso = vi.fn(async () =>
       Response.json({
-        results: Array.from({ length: 12 }, (_, i) => ({ url: `https://ejemplo.gov.co/${i}`, title: `R${i}`, content: "x".repeat(600) })),
+        results: Array.from({ length: 12 }, (_, i) => ({ url: `https://ejemplo.gov.co/${i}`, title: `R${i}`, content: "x".repeat(1500) })),
       }),
     );
     vi.stubGlobal("fetch", fetchFalso);
@@ -60,12 +60,34 @@ describe("buscarEnSearxng", () => {
     expect(url.searchParams.get("format")).toBe("json");
     expect(url.searchParams.get("language")).toBe("es-CO");
     expect(resultados).toHaveLength(8);
-    expect(resultados[0]).toEqual({ titulo: "R0", url: "https://ejemplo.gov.co/0", extracto: "x".repeat(400), fecha: null });
+    expect(resultados[0]).toEqual({ titulo: "R0", url: "https://ejemplo.gov.co/0", extracto: "x".repeat(1200), fecha: null });
   });
 
   it("falla con el código HTTP si SearXNG no responde bien", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 403 })));
     await expect(buscarEnSearxng("x", "http://localhost:8890")).rejects.toThrow("HTTP 403");
+  });
+
+  it("falla si no hay resultados y algún motor no respondió", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ results: [], unresponsive_engines: [["duckduckgo", "CAPTCHA"]] })));
+    await expect(buscarEnSearxng("x", "http://localhost:8890")).rejects.toThrow("duckduckgo (CAPTCHA)");
+  });
+
+  it("devuelve la lista vacía si los motores respondieron y no hay nada", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ results: [], unresponsive_engines: [] })));
+    expect(await buscarEnSearxng("x", "http://localhost:8890")).toEqual([]);
+  });
+
+  it("conserva los resultados aunque falte un motor", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ results: [{ url: "https://a.co/1" }], unresponsive_engines: [["yahoo", "HTTP error"]] })));
+    expect(await buscarEnSearxng("x", "http://localhost:8890")).toHaveLength(1);
+  });
+
+  it("filtra el dominio antes de recortar a 8", async () => {
+    const ajenos = Array.from({ length: 10 }, (_, i) => ({ url: `https://tienda.com/${i}` }));
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ results: [...ajenos, { url: "https://www.dane.gov.co/censo" }] })));
+    const resultados = await buscarEnSearxng("censo", "http://localhost:8890", { dominios: ["dane.gov.co"] });
+    expect(resultados.map((r) => r.url)).toEqual(["https://www.dane.gov.co/censo"]);
   });
 });
 
@@ -75,7 +97,7 @@ describe("buscarEnTavily", () => {
   it("busca en Colombia con la llave en el encabezado y normaliza los resultados", async () => {
     const fetchFalso = vi.fn(async () =>
       Response.json({
-        results: [{ url: "https://ejemplo.gov.co/1", title: null, content: "y".repeat(600), published_date: "2026-11-02" }],
+        results: [{ url: "https://ejemplo.gov.co/1", title: null, content: "y".repeat(1500), published_date: "2026-11-02" }],
       }),
     );
     vi.stubGlobal("fetch", fetchFalso);
@@ -85,7 +107,7 @@ describe("buscarEnTavily", () => {
     expect(new Headers(init.headers).get("Authorization")).toBe("Bearer tvly-prueba");
     expect(JSON.parse(String(init.body))).toMatchObject({ query: "calamidad Mocoa", max_results: 8, country: "colombia" });
     expect(resultados).toEqual([
-      { titulo: "https://ejemplo.gov.co/1", url: "https://ejemplo.gov.co/1", extracto: "y".repeat(400), fecha: "2026-11-02" },
+      { titulo: "https://ejemplo.gov.co/1", url: "https://ejemplo.gov.co/1", extracto: "y".repeat(1200), fecha: "2026-11-02" },
     ]);
   });
 

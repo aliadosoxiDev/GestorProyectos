@@ -27,6 +27,7 @@ import { hayEjecutorCodigo } from "@/lib/codigo/ejecutor";
 import type { DocumentoConMetadatos } from "@/features/expediente/server/leer-documento-expediente";
 import { herramientaCodigo, RECORDATORIO_CODIGO, REGLA_CODIGO } from "@/features/expediente/server/herramienta-codigo";
 import { herramientaSimulador, REGLA_SIMULADOR } from "@/features/expediente/server/herramienta-simulador";
+import { avisoPaginasSinAbrir } from "../domain/paginas-citadas";
 import { esperaConfirmacion, vaConTarjeta } from "../domain/propuestas";
 import { ACOMPANAN, contestoYSugirio, respuestaDelTurno } from "@/features/conversaciones/respuesta-turno";
 
@@ -63,7 +64,7 @@ export const REGLAS_COMUNES = `Cómo trabajas:
 - Para lo que exige la norma, consulta la biblioteca: buscarEnReferencia si no sabes dónde está y leerReferencia para leer el numeral. Cita el documento y la página. La biblioteca no es parte del expediente: un soporte no está entregado porque aparezca en una plantilla o un ejemplo.
 - Para precios y honorarios de referencia, usa primero las herramientas locales antes de buscar en internet o decir que no están en la biblioteca: consultar_honorarios para estimar honorarios mensuales a partir de contratos de gobernaciones en SECOP II (por nivel y cargo, con el municipio o departamento), consultar_acuerdo_marco para dotación escolar del Acuerdo Marco Dotaciones Escolares III de Colombia Compra Eficiente, y consultar_precios_unitarios para APU de obra de gobernaciones (como Risaralda).
 - ${REGLA_HONORARIOS}
-- Busca en internet solo lo que no traen el expediente ni la biblioteca (precios de referencia, normas recientes, datos oficiales). Planea búsquedas concretas y bien enfocadas para aprovechar el cupo y los tokens sin repetir consultas ni abrir páginas irrelevantes. Prioriza fuentes oficiales y cita la URL. Lo que sepas de memoria no cuenta como fuente.
+- Busca en internet solo lo que no traen el expediente ni la biblioteca (precios de referencia, normas recientes, datos oficiales). Planea búsquedas concretas y bien enfocadas para aprovechar el cupo y los tokens sin repetir consultas ni abrir páginas irrelevantes. Prioriza fuentes oficiales y cita la URL. Antes de citar una página ábrela con leer_pagina, porque el extracto del buscador no basta, y nunca escribas una URL que no te haya dado una herramienta. Si la página que abriste no trae el dato, abre los otros resultados oficiales antes de contestar. No digas que un dato no existe o no está publicado porque no lo viste: di que no lo encontraste y dónde buscaste. El número de un proyecto de acuerdo, ordenanza, decreto o ley no es el de la norma adoptada: si solo viste el proyecto, dilo y no des su número como el definitivo. Lo que sepas de memoria no cuenta como fuente.
 - Para actualizar o comparar precios usa comparar_precios con fuentes reales y la misma unidad. Explica los atípicos y distingue la estimación de la cotización. Toda otra cifra que sale de una cuenta la haces con calcular, nunca de memoria.
 - Si hay un siguiente paso claro (confirmar lo que propones, elegir entre opciones, lanzar lo que sugieres), llama a sugerirRespuestas con hasta ${MAX_OPCIONES} respuestas que el equipo te puede mandar con un clic. No repitas esos botones como lista en tu respuesta.
 - Armar el presupuesto, preparar los certificados, redactar el documento, aprobar y declarar listo no los haces tú: los propones y quedan como una tarjeta bajo tu respuesta que una persona confirma con un clic. Si te piden aprobar ("apruébalo", "declaralo listo") o hay un siguiente paso claro de esos, usa la herramienta de la propuesta. Si un control no pasa, la herramienta te dice por qué: explícalo y ofrece resolverlo en vez de proponer. Rechazar una evaluación lo hace una persona con el botón del panel.
@@ -389,7 +390,14 @@ export async function responderEnFase({
     // Las cifras que solo recuerda: ni el contexto, ni el chat, ni una herramienta del turno las trae.
     const chat = historial.map((m) => (m.de === "hugo" ? sinCifrasAvisadas(m.texto) : m.texto));
     const avisoMemoria = avisoCifrasDeMemoria(texto, memoria.resumen, [contexto, ...chat], llamadas);
-    for (const nota of [aviso, avisoMemoria]) if (nota) texto = `${texto}\n\n${nota}`;
+    // Con Claude la búsqueda ya trae el contenido de las páginas. Con los demás, solo un extracto: cuenta lo que leyó.
+    const avisoWeb = avisoPaginasSinAbrir(texto, {
+      abiertas: (web.local ? web.local.lecturas : paginas).keys(),
+      llamadas,
+      leido: [contexto, ...historial.filter((m) => m.de !== "hugo").map((m) => m.texto)],
+      anteriores: historial.filter((m) => m.de === "hugo").map((m) => m.texto),
+    });
+    for (const nota of [aviso, avisoMemoria, avisoWeb]) if (nota) texto = `${texto}\n\n${nota}`;
     texto = descargas.conDescargas(texto);
     // Un mensaje en blanco no le sirve al equipo: falla el turno y se reintenta.
     if (!texto) throw new Error(`La respuesta en el hilo de ${fase} llegó sin texto`);

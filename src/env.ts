@@ -37,6 +37,8 @@ const schema = z.object({
   EMBEDDINGS_API_KEY: z.string().optional(),
   OCR_WEB: z.enum(["0", "1"]).optional(),
   TAVILY_API_KEY: z.string().optional(),
+  // Fuera de producción se usa SearXNG aunque haya llave de Tavily. `tavily` o `searxng` lo fijan.
+  BUSCADOR_WEB: z.preprocess((v) => (v === "" ? undefined : v), z.enum(["tavily", "searxng"]).optional()),
   SEARXNG_URL: z.url().optional(),
 
   // Compilador LaTeX de Formulación (`pnpm latex:start` en local, servicio de Render en producción).

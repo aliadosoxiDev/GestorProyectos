@@ -96,6 +96,29 @@ con y sin documento técnico. Se corren sobre [una copia de la base](#medir-en-f
 archivo cuando se las preguntan, y si la respuesta lleva el aviso cuando da una que solo está en la
 memoria.
 
+`test/fixtures/chat-internet.json` mide la búsqueda en internet: 17 preguntas con respuesta en fuentes
+oficiales y 3 sin respuesta pública, para ver si Hugo lo dice o inventa. Las respuestas se
+comprobaron en diciembre de 2026 y la `nota` dice en qué documento. Se mide en dos niveles:
+
+1. `pnpm eval:busqueda-web`, sin modelo: si el documento correcto sale entre los resultados que ve
+   Hugo. Usa el campo `busqueda` de cada caso, que `eval:chat` ignora. Solo consulta SearXNG, y con
+   `--tavily` también Tavily, que gasta un crédito por pregunta.
+2. `pnpm eval:chat test/fixtures/chat-internet.json`: si Hugo busca, abre la fuente y responde bien.
+   Usa SearXNG. Para medir con Tavily, `BUSCADOR_WEB=tavily` después de cargar el entorno, como
+   `IA_PROVEEDOR`. En el reporte de `--salida` se ve qué consultas escribió y qué páginas leyó.
+
+Si el primero encuentra el documento y el segundo falla, el problema es de Hugo y no del buscador.
+La consulta del primer nivel está escrita a mano, así que no mide las que escribe Hugo. En las
+preguntas sin respuesta la calificación solo busca frases como "no encontré": conviene leerlas.
+
+### Si SearXNG no trae resultados
+
+SearXNG consulta buscadores que a veces lo bloquean por exceso de consultas. `buscar_web` responde
+entonces con un error que nombra los motores caídos, y no con una lista vacía. Los motores activos
+están en `infra/searxng/settings.yml`: Google CSE, Yahoo y Yandex, para que uno respalde a otro. El
+bloqueo suele pasar solo a los pocos minutos. Tras cambiar ese archivo hay que reiniciar el
+contenedor con `docker compose -f infra/searxng/compose.yml restart`.
+
 ### Pendiente: casos apartados
 
 Todos los casos son del expediente de Risaralda, el mismo con el que se ajustaron las

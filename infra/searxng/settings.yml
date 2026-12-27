@@ -16,3 +16,17 @@ server:
   limiter: false
   public_instance: false
   image_proxy: false
+
+# Con un solo motor general, un bloqueo por exceso de consultas deja a Hugo sin
+# internet. Google CSE es el que mejor respeta `site:` y `filetype:`. Yahoo y
+# Yandex lo respaldan. DuckDuckGo responde siempre CAPTCHA y solo hace ruido.
+engines:
+  - name: google cse
+    weight: 3
+  - name: yahoo
+    disabled: false
+    weight: 2
+  - name: yandex
+    disabled: false
+  - name: duckduckgo
+    disabled: true

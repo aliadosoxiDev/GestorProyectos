@@ -245,10 +245,11 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   Con `IA_PROVEEDOR=deepinfra` todos los agentes usan DeepSeek V4.1 Flash en DeepInfra
   (`DEEPINFRA_API_KEY`). Claude queda solo para el OCR de PDF escaneados e imágenes
   (`src/lib/ai/ocr.ts`, Haiku, al extraer el texto), y la búsqueda en internet va por
-  Tavily (`TAVILY_API_KEY`). Si falla, usa SearXNG cuando está configurado.
+  Tavily (`TAVILY_API_KEY`). Si falla, usa SearXNG cuando está configurado. Fuera de producción
+  usa SearXNG aunque haya llave, salvo con `BUSCADOR_WEB=tavily`.
 - **Investigación web**. Claude, DeepSeek y el worker con búsqueda pueden consultar
   el catálogo de Datos Abiertos y hasta cinco filas por consulta, y abrir HTML,
-  tablas o PDF por página o frase. En PDF horizontales el lector usa las coordenadas
+  tablas, PDF por página o frase y Excel por hoja o frase. En PDF horizontales el lector usa las coordenadas
   para separar columnas. Con `tablas` muestra hasta 20 filas numéricas por lectura
   con valores en notación colombiana. Es una heurística, conviene revisar encabezados,
   unidades y totales en el original.

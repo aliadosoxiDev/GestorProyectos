@@ -3,7 +3,7 @@ import { datosAbiertos } from "./datos-abiertos";
 import { separarOcr, cuerpoLimitado, herramientasBusqueda, type RegistroBusquedaLocal } from "./busqueda-local";
 import { cifrasSinRespaldo, seleccionar } from "./lectura-web";
 
-vi.mock("@/env", () => ({ env: { TAVILY_API_KEY: "prueba", SEARXNG_URL: "http://localhost:8890" } }));
+vi.mock("@/env", () => ({ env: { NODE_ENV: "production", TAVILY_API_KEY: "prueba", SEARXNG_URL: "http://localhost:8890" } }));
 afterEach(() => vi.unstubAllGlobals());
 
 const opciones = { toolCallId: "1", messages: [], context: {} };

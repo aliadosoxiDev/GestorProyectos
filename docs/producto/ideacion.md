@@ -19,7 +19,7 @@ se pasa a Estructuración.
      territorio es ZOMAC o PDET: eso sale de la tabla oficial. Hasta 8 búsquedas, que se cobran aparte de los tokens.
      Con DeepSeek (`IA_PROVEEDOR=deepinfra`) o el worker local, el modelo busca con las
      herramientas `buscar_web` y `leer_pagina` (`lib/ai/herramientas/busqueda-local.ts`) sobre Tavily
-     (`TAVILY_API_KEY`) o, sin esa llave, el SearXNG local (`pnpm searxng:start`, `SEARXNG_URL`):
+     (`TAVILY_API_KEY`) o, en desarrollo, el SearXNG local (`pnpm searxng:start`, `SEARXNG_URL`, ver `BUSCADOR_WEB` en `.env.example`):
      hasta 8 búsquedas y 16 páginas leídas, y al menos 3 búsquedas antes de poder terminar (sin
      eso Qwen contesta de memoria). Sin ninguno de los dos no hay búsqueda y el ideador
      trabaja con lo demás. El prompt pide `filetype:pdf` para planes de desarrollo, diagnósticos y

@@ -70,6 +70,16 @@ hasta que la lea o el equipo la escriba.
 No detecta cifras abreviadas ("5.723,7 millones") ni las que Hugo calcula con una recordada.
 `pnpm eval:chat` cuenta las corridas que llevan cada aviso (`separarAvisoSinConsulta`).
 
+### Páginas web citadas sin abrir
+
+Con DeepSeek y el worker local, el buscador solo le da a Hugo un extracto de cada página.
+`avisoPaginasSinAbrir` (`src/features/agentes/domain/paginas-citadas.ts`) avisa si la respuesta cita una
+URL que Hugo no abrió con `leer_pagina` en el turno, o que ninguna herramienta le dio. No avisa de las
+que estaban en el contexto, en lo que escribió el equipo, en un mensaje anterior de Hugo sin este
+aviso, ni de las que devolvió otra consulta, como Datos Abiertos. Con Claude cuentan como abiertas
+las páginas de su búsqueda. No detecta una fuente nombrada sin su URL, ni comprueba que la página
+diga lo que Hugo le atribuye.
+
 ## Consulta por tramos
 
 `src/features/expediente/server/herramientas-expediente.ts` ofrece `buscarEnExpediente` y
