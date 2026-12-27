@@ -136,3 +136,4 @@ se crea con su primer documento.
 - [2026-12 Expediente que no cabe en una llamada: priorizar y descartar la referencia](archivo/2026-12-expediente-que-no-cabe.md)
 - [2026-12 Expediente sincronizado desde Google Drive](archivo/2026-12-expediente-desde-google-drive.md)
 - [2026-12 Separar el expediente de la feature `proyectos`](archivo/2026-12-separar-expediente-de-proyectos.md)
+- [2026-12 Búsqueda en internet de Hugo: qué se cambió y qué se midió](archivo/2026-12-busqueda-en-internet.md)

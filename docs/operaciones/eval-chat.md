@@ -110,6 +110,8 @@ comprobaron en diciembre de 2026 y la `nota` dice en qué documento. Se mide en 
 Si el primero encuentra el documento y el segundo falla, el problema es de Hugo y no del buscador.
 La consulta del primer nivel está escrita a mano, así que no mide las que escribe Hugo. En las
 preguntas sin respuesta la calificación solo busca frases como "no encontré": conviene leerlas.
+Los resultados de diciembre de 2026 y lo que falta medir están en
+[el registro de la búsqueda en internet](../archivo/2026-12-busqueda-en-internet.md).
 
 ### Si SearXNG no trae resultados
 
