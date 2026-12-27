@@ -85,6 +85,13 @@ expediente completo porque lo necesitan en el prompt. La ideación lo lee dos ve
 otra al idear. No se tocó para no cambiar cómo se reparte el texto entre documentos. Conviene medir
 de nuevo después del deploy antes de decidir.
 
+**Actualización del 27 de diciembre:** la doble lectura de la ideación ya se había quitado en `04ff90e`.
+Quedaban pasos que descargaban el texto de todo el expediente sin usarlo: cada lote de búsqueda de
+precios del presupuesto, la matriz de riesgos en la modalidad ordinaria, y en la formulación la
+fijación de los insumos y la compilación. Ahora leen solo la ficha o los metadatos. Los pasos que
+redactan sí lo siguen leyendo, porque va en el prompt. Para sacar los archivos del egress de Supabase,
+ver [Archivos en Cloudflare R2](../operaciones/archivos-en-r2.md).
+
 ## Cómo detectarlo otra vez
 
 - En Supabase, el egress por día: el pooler alto indica lecturas de la base y Storage alto indica

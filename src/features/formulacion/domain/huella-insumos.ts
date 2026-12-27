@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { DocumentoExpediente } from "@/db/expediente";
 import type { InsumosFormulacion } from "../data/obtener-insumos-formulacion";
 
 /**
@@ -28,7 +29,11 @@ const sha256 = (valor: unknown) => createHash("sha256").update(JSON.stringify(va
  * extraído, porque el primer paso puede extraerlo y guardarlo sin que el
  * documento cambie.
  */
-export function huellasInsumos(datos: Pick<InsumosFormulacion, "proyecto" | "documentos" | "idea" | "evaluacion" | "presupuesto">): HuellasInsumos {
+export function huellasInsumos(
+  datos: Pick<InsumosFormulacion, "proyecto" | "idea" | "evaluacion" | "presupuesto"> & {
+    documentos: readonly Pick<DocumentoExpediente, "id" | "nombre" | "mimeType" | "storagePath" | "tamanoBytes">[];
+  },
+): HuellasInsumos {
   const p = datos.proyecto;
   return {
     ficha: sha256([

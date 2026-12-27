@@ -14,6 +14,7 @@ import { hoyEnColombia } from "@/features/presupuesto/domain/fecha";
 import { armadoSigue } from "@/features/presupuesto/data/armado-sigue";
 import { marcarFallido } from "@/features/presupuesto/data/marcar-fallido";
 import { obtenerInsumosPresupuesto } from "@/features/presupuesto/data/obtener-insumos-presupuesto";
+import { obtenerProyectoDelPresupuesto } from "@/features/presupuesto/data/obtener-proyecto-del-presupuesto";
 import { obtenerPresupuesto } from "@/features/presupuesto/data/obtener-presupuesto";
 import {
   aplicarPrecios,
@@ -208,10 +209,10 @@ export const armarPresupuestoFn = inngest.createFunction(
     const busquedas = Promise.all(
       lotes.map((lote, i) =>
         step.run(`buscar-precios-${i + 1}`, async () => {
-          const insumos = await obtenerInsumosPresupuesto(proyectoId);
-          if (!insumos) throw new NonRetriableError(`Proyecto ${proyectoId} no existe`);
+          const proyecto = await obtenerProyectoDelPresupuesto(proyectoId);
+          if (!proyecto) throw new NonRetriableError(`Proyecto ${proyectoId} no existe`);
           try {
-            return await vigilada((abortSignal) => buscarPrecios(insumos.proyecto, lote, abortSignal));
+            return await vigilada((abortSignal) => buscarPrecios(proyecto, lote, abortSignal));
           } finally {
             await flushTelemetria();
           }
@@ -258,10 +259,11 @@ export const armarPresupuestoFn = inngest.createFunction(
     // La matriz sustenta el contingente, pero no vale perder el presupuesto por ella: si falla, se dice y se sigue.
     const valoracion = await step
       .run("valorar-riesgos", async () => {
-        const insumos = await obtenerInsumosPresupuesto(proyectoId);
+        // El Anexo 7 es de OXI-R. La modalidad ordinaria no lo pide, y se mira antes de descargar el expediente.
+        const proyecto = await obtenerProyectoDelPresupuesto(proyectoId);
+        if (proyecto && proyecto.modalidad !== "oxi_reconstruccion") return null;
+        const insumos = proyecto && (await obtenerInsumosPresupuesto(proyectoId));
         if (!insumos) throw new NonRetriableError(`Proyecto ${proyectoId} no existe`);
-        // El Anexo 7 es de OXI-R. La modalidad ordinaria no lo pide.
-        if (insumos.proyecto.modalidad !== "oxi_reconstruccion") return null;
         try {
           const { cotizado, cronograma } = await conLoDelEquipo();
           const { propuesta, bases, usage } = await vigilada((abortSignal) =>

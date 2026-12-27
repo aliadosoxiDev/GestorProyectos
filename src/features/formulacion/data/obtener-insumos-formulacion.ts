@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, isNotNull, ne } from "drizzle-orm";
 import { db } from "@/db";
-import { expedienteConTexto } from "@/db/expediente";
+import { expedienteConTexto, expedienteVigente } from "@/db/expediente";
 import { evaluaciones, formulaciones, ideaciones, modelosMga, presupuestos, proyectos, resultadosRequisito, type DatosDocumento } from "@/db/schema";
 import { obtenerParametrosDelModelo } from "./obtener-parametros-del-modelo";
 
@@ -12,14 +12,22 @@ import { obtenerParametrosDelModelo } from "./obtener-parametros-del-modelo";
  * presupuesto y el cronograma de Estructuración, el modelo MGA, lo que pidió la persona y,
  * si se piden ajustes, el documento anterior con su revisión. Devuelve null si la formulación o el proyecto no existen.
  */
-export async function obtenerInsumosFormulacion(formulacionId: string) {
+export const obtenerInsumosFormulacion = (formulacionId: string) => leerInsumos(formulacionId, expedienteConTexto);
+
+/**
+ * Los mismos insumos sin el texto de los documentos, que en un expediente
+ * grande pesa decenas de MB: para comparar versiones, no para redactar.
+ */
+export const obtenerInsumosSinTexto = (formulacionId: string) => leerInsumos(formulacionId, expedienteVigente);
+
+async function leerInsumos<D>(formulacionId: string, leerExpediente: (proyectoId: string) => Promise<D[]>) {
   const formulacion = await db.query.formulaciones.findFirst({ where: eq(formulaciones.id, formulacionId) });
   if (!formulacion) return null;
   const { proyectoId } = formulacion;
 
   const [proyecto, docs, idea, evaluacion, presupuesto, modelo, anterior] = await Promise.all([
     db.query.proyectos.findFirst({ where: eq(proyectos.id, proyectoId) }),
-    expedienteConTexto(proyectoId),
+    leerExpediente(proyectoId),
     db.query.ideaciones.findFirst({
       where: and(eq(ideaciones.proyectoId, proyectoId), eq(ideaciones.estado, "aprobada"), isNotNull(ideaciones.perfil)),
       orderBy: [desc(ideaciones.createdAt)],

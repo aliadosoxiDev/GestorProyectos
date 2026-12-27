@@ -7,7 +7,7 @@ import { avanzarFormulacion } from "@/features/formulacion/data/avanzar-formulac
 import { formulacionSigue } from "@/features/formulacion/data/formulacion-sigue";
 import { guardarFormulacion, type ConsumoFormulacion } from "@/features/formulacion/data/guardar-formulacion";
 import { marcarFormulacionFallida } from "@/features/formulacion/data/marcar-formulacion-fallida";
-import { obtenerInsumosFormulacion } from "@/features/formulacion/data/obtener-insumos-formulacion";
+import { obtenerInsumosFormulacion, obtenerInsumosSinTexto } from "@/features/formulacion/data/obtener-insumos-formulacion";
 import type { SalidaGrupo } from "@/features/formulacion/schemas";
 import { redactarGrupo, RespuestaCortadaError } from "@/features/formulacion/server/agente-formulador";
 import { PROPORCION_REFERENCIA, revisarDocumento } from "@/features/formulacion/server/revisar-documento";
@@ -75,8 +75,8 @@ export const formularDocumentoFn = inngest.createFunction(
     /** Corta la llamada al modelo si el equipo detiene la redacción. */
     const vigilada = <T>(trabajo: (abortSignal: AbortSignal) => Promise<T>) => conDetencion(() => formulacionSigue(formulacionId), trabajo);
 
-    const leerInsumos = async () => {
-      const datos = await obtenerInsumosFormulacion(formulacionId);
+    const leerInsumos = async <T>(leer: (formulacionId: string) => Promise<T | null>): Promise<T> => {
+      const datos = await leer(formulacionId);
       if (!datos) throw new NonRetriableError(`La formulación ${formulacionId} o su proyecto no existen`);
       return datos;
     };
@@ -84,9 +84,9 @@ export const formularDocumentoFn = inngest.createFunction(
     // La versión de los insumos con la que se redacta toda la corrida. Cada paso vuelve a leer la
     // base (las salidas de los pasos deben ser pequeñas), así que si algo cambió se detiene: seguir
     // dejaría capítulos escritos con cifras distintas.
-    const fijadas = await step.run("fijar-insumos", async () => huellasInsumos(await leerInsumos()));
+    const fijadas = await step.run("fijar-insumos", async () => huellasInsumos(await leerInsumos(obtenerInsumosSinTexto)));
     const insumos = async () => {
-      const datos = await leerInsumos();
+      const datos = await leerInsumos(obtenerInsumosFormulacion);
       const cambiados = insumosCambiados(fijadas, huellasInsumos(datos));
       if (cambiados.length > 0) throw new NonRetriableError(mensajeInsumosCambiados(cambiados));
       return datos;
@@ -204,7 +204,7 @@ export const formularDocumentoFn = inngest.createFunction(
       await avanzar({ estado: "compilando" });
       // El documento ya quedó redactado con una sola versión: aquí no se compara. Las vistas y las
       // cifras van con los datos de ahora: si cambiaron desde la validación, `actualizar-documento` lo revalida.
-      const { proyecto, datos } = await leerInsumos();
+      const { proyecto, datos } = await leerInsumos(obtenerInsumosSinTexto);
       try {
         return { pdfPath: await armarPdf({ proyecto, formulacionId, documento: final, datos }), datos };
       } catch (err) {

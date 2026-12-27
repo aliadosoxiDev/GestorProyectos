@@ -1,6 +1,6 @@
 import { NonRetriableError } from "inngest";
 import { guardarRevalidacion } from "@/features/formulacion/data/guardar-revalidacion";
-import { obtenerInsumosFormulacion } from "@/features/formulacion/data/obtener-insumos-formulacion";
+import { obtenerInsumosFormulacion, obtenerInsumosSinTexto } from "@/features/formulacion/data/obtener-insumos-formulacion";
 import { dictamenVigente } from "@/features/formulacion/domain/estados";
 import { huellaDocumento } from "@/features/formulacion/domain/huella-documento";
 import { revisarDocumento } from "@/features/formulacion/server/revisar-documento";
@@ -51,13 +51,15 @@ export const recompilarDocumentoFn = inngest.createFunction(
       await step.run("revalidar", async () => {
         const fila = await obtenerFormulacionConProyecto(formulacionId);
         if (fila?.estado !== "esperando_revision" || !fila.documento || fila.edicionesDocumento !== edicion || dictamenVigente(fila)) return;
-        const datos = await obtenerInsumosFormulacion(formulacionId);
-        if (!datos) return;
+        const sinTexto = await obtenerInsumosSinTexto(formulacionId);
+        if (!sinTexto) return;
         // Deshacer antes de que termine la validación deja el documento igual al del último dictamen.
-        if (fila.validacion?.huella === huellaDocumento(documentoConDatos(fila.documento, datos.datos))) {
+        if (fila.validacion?.huella === huellaDocumento(documentoConDatos(fila.documento, sinTexto.datos))) {
           await guardarRevalidacion({ formulacionId, edicion, validacion: fila.validacion });
           return;
         }
+        const datos = await obtenerInsumosFormulacion(formulacionId);
+        if (!datos) return;
         try {
           const { validacion, ...resultado } = await revisarDocumento(datos, fila.documento, fila.rondas);
           await guardarRevalidacion({ formulacionId, edicion, validacion, ...resultado });
