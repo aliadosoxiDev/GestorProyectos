@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { Suspense } from "react";
+import { Network } from "lucide-react";
 import { cargarProyecto } from "@/features/escritorio/server/cargar-proyecto";
 import { AvisoIdeacion } from "@/features/ideacion/components/aviso-ideacion";
 import { PanelIdea } from "@/features/ideacion/components/panel-idea";
@@ -7,7 +9,8 @@ import { obtenerIdeaAprobada } from "@/features/ideacion/data/obtener-idea-aprob
 import { obtenerUltimaIdeacion } from "@/features/ideacion/data/obtener-ultima-ideacion";
 import { CargaEtapa } from "@/features/proyectos/components/carga-proyecto";
 import { SeccionEtapa } from "@/components/layout/seccion-etapa";
-import { carpetaPorId } from "@/features/proyectos/domain/escritorio";
+import { buttonVariants } from "@/components/ui/button";
+import { carpetaPorId, rutaEscritorio } from "@/features/proyectos/domain/escritorio";
 import { documentosExpediente } from "@/features/expediente/server/documentos-expediente";
 import { obtenerIndice } from "@/features/referencia/server/indice";
 import { requireUser } from "@/lib/auth";
@@ -24,7 +27,19 @@ async function Ficha({ params }: { params: PageProps<"/proyectos/[id]/idea/ficha
   const enIdeacion = proyecto.estado === "ideacion";
 
   return (
-    <SeccionEtapa id="idea" titulo={titulo} descripcion={descripcion}>
+    <SeccionEtapa
+      id="idea"
+      titulo={titulo}
+      descripcion={descripcion}
+      accion={
+        ideacion?.estado === "aprobada" && (
+          <Link href={rutaEscritorio(proyecto.id, "mga", "arboles")} className={buttonVariants({ variant: "outline", size: "sm" })}>
+            <Network aria-hidden="true" />
+            Ver los árboles
+          </Link>
+        )
+      }
+    >
       {enIdeacion && <AvisoIdeacion proyectoId={proyecto.id} listaParaEstructurar={Boolean(aprobada)} hayIdeacion={Boolean(ideacion)} />}
       <PanelIdea
         proyectoId={proyecto.id}

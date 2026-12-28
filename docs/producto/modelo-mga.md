@@ -207,6 +207,24 @@ La carpeta sigue los cuatro módulos de la MGA Web: **Identificación** (con las
 (con los sitios y la cadena de valor), **Evaluación** y **Programación**. Cada una muestra solo las observaciones y las
 cifras por revisar que se corrigen en ella (`features/mga/domain/modulos.ts`).
 
+## Árboles de problemas y de objetivos
+
+La primera pieza de la carpeta (`mga/arboles`) dibuja los dos árboles: efectos o fines arriba, el
+problema o el objetivo general al centro, y causas o medios abajo. Lo indirecto queda más lejos del
+centro. Cada nodo lleva su número, y así la causa dice qué objetivo la atiende y el objetivo, a qué
+causa responde. Se ve desde Ideación, cuando el modelo está armado, y se corrige en su sitio donde lo
+permite `modeloEditableEn`.
+
+- **Lógica**: `features/mga/domain/arboles.ts` numera, relaciona y dice qué falta para completarlos.
+- **Dibujo**: `features/mga/components/dibujo-arbol.tsx` solo conoce niveles y ramas. Con hasta cuatro
+  ramas y 44 rem de ancho, cada una es una columna. Si no, van en una sola columna con la línea a la
+  izquierda.
+- **Fines y medios indirectos**: el modelo no los guarda. Salen del árbol de objetivos del documento
+  técnico y no se editan ahí. Los medios se atan por posición, como en el PDF, y solo si el documento
+  tiene tantos como objetivos el modelo. Sin documento, la pantalla dice que faltan y por qué.
+- **Avisos**: sin modelo, dice de dónde sale. Con el árbol incompleto, nombra lo que falta. Si cambió
+  una fuente después del último armado, lo avisa como los demás módulos.
+
 ## Edición en el panel
 
 Mientras el proyecto está en Estructuración o en Formulación (`modeloEditableEn`), el equipo cambia

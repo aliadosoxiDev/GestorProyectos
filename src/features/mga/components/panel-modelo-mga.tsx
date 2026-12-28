@@ -3,7 +3,6 @@
 import { CheckCircle2, CircleAlert } from "lucide-react";
 import type { SeveridadObservacion } from "@/db/schema/ideaciones";
 import type { IndicadorSeguimientoMga, ModeloMga, NodoArbolMga, ParticipanteMga, ProductoMga, SitioMga } from "@/db/schema/modelos-mga";
-import { formatoFechaCorta } from "@/lib/formato";
 import type { ObservacionModelo } from "../domain/coherencia";
 import type { CostosCadena } from "../domain/costos-cadena";
 import type { VistaModelo } from "../server/obtener-vista-modelo";
@@ -11,7 +10,7 @@ import { DETALLE, SUBTITULO, TARJETA, VACIO } from "./estilos";
 import { PendientesModelo } from "./pendientes-modelo";
 import { vistaDelModulo } from "../domain/modulos";
 import { Alternativas, PreparacionModelo } from "./preparacion-modelo";
-import { BotonArmarModelo } from "./boton-armar-modelo";
+import { CabeceraModelo, SinModelo } from "./cabecera-modelo";
 import {
   AgregarSitio,
   AgregarTexto,
@@ -25,12 +24,6 @@ import {
 } from "./edicion-modelo";
 
 
-const MOTIVOS = {
-  aprobar_formulacion: "Al aprobar el documento técnico",
-  declarar_listo: "Al declararlo listo",
-  radicar: "Al radicarlo",
-  responder_observaciones: "Al responder observaciones de la radicación",
-} as const;
 const INSTRUMENTOS = {
   pnd: "Plan Nacional de Desarrollo",
   departamental: "Plan departamental",
@@ -52,50 +45,14 @@ const ETAPAS = { preinversion: "Preinversión", inversion: "Inversión", operaci
  * armar cuando una fuente cambió.
  */
 export function PanelModeloMga({ modulo, proyectoId, vista, costos, editable }: { modulo: "identificacion" | "preparacion"; proyectoId: string; vista: VistaModelo; costos: CostosCadena | null; editable: boolean }) {
-  const { fila, versiones, desactualizado } = vista;
+  if (!vista.fila) return <SinModelo proyectoId={proyectoId} hayFuentes={vista.hayFuentes} editable={editable} />;
 
-  if (!fila) {
-    return (
-      <div className={`${TARJETA} flex flex-wrap items-center justify-between gap-3`}>
-        <p className="text-sm text-slate-600 dark:text-slate-300">
-          {vista.hayFuentes
-            ? "El modelo todavía no se ha armado. Sale de la idea aprobada, el documento técnico y el presupuesto."
-            : "Se arma solo al aprobar la idea, con lo que haya del documento técnico y del presupuesto."}
-        </p>
-        {editable && vista.hayFuentes && <BotonArmarModelo proyectoId={proyectoId} primeraVez />}
-      </div>
-    );
-  }
-
-  const { modelo } = fila;
+  const { modelo } = vista.fila;
   const { pendientes, coherencia } = vistaDelModulo(vista, modulo);
   return (
     <EdicionModelo soportes={vista.soportes} proyectoId={proyectoId} editable={editable}>
       <div className="space-y-4">
-        <div className={`${TARJETA} flex flex-wrap items-start justify-between gap-3`}>
-          <div className="min-w-0 space-y-1 text-sm text-slate-600 dark:text-slate-300">
-            <p>
-              Versión {fila.version}, actualizada el {formatoFechaCorta(fila.updatedAt)}. Armada con {fuentesTexto(fila.fuentes)}.
-              {editable && " Cambia cualquier texto, vínculo o cifra en su sitio, o pídeselo a Hugo en el chat."}
-            </p>
-            {versiones.length > 0 && (
-              <p className="flex flex-wrap gap-x-3">
-                {versiones.map((v) => (
-                  <span key={v.id}>
-                    Foto {MOTIVOS[v.motivo].toLowerCase()} (versión {v.version}, {formatoFechaCorta(v.creadaEn)})
-                  </span>
-                ))}
-              </p>
-            )}
-            {desactualizado && (
-              <p className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
-                <CircleAlert size={14} className="shrink-0" />
-                La idea, el documento técnico o el presupuesto cambiaron después del último armado.
-              </p>
-            )}
-          </div>
-          {editable && <BotonArmarModelo proyectoId={proyectoId} primeraVez={false} />}
-        </div>
+        <CabeceraModelo proyectoId={proyectoId} vista={vista} editable={editable} />
 
         <PendientesModelo vista={{ ...vista, pendientes }} />
         <Coherencia observaciones={coherencia} />
@@ -117,16 +74,6 @@ export function PanelModeloMga({ modulo, proyectoId, vista, costos, editable }: 
       </div>
     </EdicionModelo>
   );
-}
-
-function fuentesTexto(fuentes: { ideacionId: string | null; formulacionId: string | null; presupuestoVersion: number | null }) {
-  const partes = [
-    fuentes.ideacionId && "la idea aprobada",
-    fuentes.formulacionId && "los árboles del documento técnico",
-    fuentes.presupuestoVersion !== null && "el presupuesto",
-  ].filter((p): p is string => Boolean(p));
-  if (partes.length === 0) return "lo que había";
-  return partes.length === 1 ? partes[0] : `${partes.slice(0, -1).join(", ")} y ${partes.at(-1)}`;
 }
 
 const SEVERIDAD: Record<SeveridadObservacion, { texto: string; color: string }> = {

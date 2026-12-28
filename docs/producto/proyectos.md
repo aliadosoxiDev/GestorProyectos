@@ -54,7 +54,7 @@ cada una con su ruta. Son vistas de los datos: nada se guarda ni se mueve entre 
 |---|---|---|
 | Idea | `idea` | Ficha, elegibilidad y formatos |
 | Expediente | `expediente` | Soportes y carpeta de Drive |
-| MGA | `mga` | Identificación, preparación, evaluación, programación y afectaciones (OxI-R) |
+| MGA | `mga` | Árboles de problemas y objetivos, identificación, preparación, evaluación, programación y afectaciones (OxI-R) |
 | Presupuesto y cronograma | `presupuesto` | Presupuesto y cronograma |
 | Certificados | `certificados` | Paquete de la entidad territorial |
 | Requisitos y revisión | `evaluacion` | Requisitos y revisión del equipo |
@@ -63,7 +63,9 @@ cada una con su ruta. Son vistas de los datos: nada se guarda ni se mueve entre 
 
 Cada carpeta dice en qué va, primero lo que hay que atender y luego lo que está en curso
 (`features/escritorio/`). La de una etapa que no ha llegado se puede abrir y dice qué falta para
-empezar.
+empezar. La de MGA deja de verse vacía en Ideación cuando el modelo ya está armado, porque los
+[árboles](modelo-mga.md#árboles-de-problemas-y-de-objetivos) se pueden leer. Desde Estructuración, a
+igual estado, dice primero lo de los módulos. La ficha de una idea aprobada también lleva a los árboles.
 
 Encima de las carpetas, la entrada muestra **"Hugo está trabajando en"**: la idea, los formatos, los
 certificados, el presupuesto, la evaluación y el documento técnico que estén en marcha, cada uno con

@@ -42,9 +42,10 @@ export const CARPETAS: readonly CarpetaEscritorio[] = [
   {
     id: "mga",
     titulo: "MGA",
-    descripcion: "Los cuatro módulos de la MGA Web, con cada cifra y su respaldo",
+    descripcion: "Los árboles del proyecto y los cuatro módulos de la MGA Web, con cada cifra y su respaldo",
     desde: "ideacion",
     piezas: [
+      { id: "arboles", titulo: "Árboles de problemas y objetivos", descripcion: "Qué causa el problema, qué ocasiona y a qué causa responde cada objetivo." },
       { id: "identificacion", titulo: "Identificación", descripcion: "Problema, participantes, población, objetivos y alternativas de solución." },
       { id: "preparacion", titulo: "Preparación", descripcion: "Localización, cadena de valor, análisis técnico, necesidades, riesgos, operación y beneficios." },
       { id: "evaluacion", titulo: "Evaluación", descripcion: "Flujo económico, indicadores de decisión y sensibilidad." },

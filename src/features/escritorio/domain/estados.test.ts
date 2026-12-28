@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estadoCertificados, estadoControles, estadoDeCarpeta, estadoDocumento, estadoModelo, estadoObservaciones, type EstadoEscritorio } from "./estados";
+import { estadoArboles, estadoCertificados, estadoControles, estadoDeCarpeta, estadoDocumento, estadoModelo, estadoObservaciones, type EstadoEscritorio } from "./estados";
 
 const pieza = (estado: EstadoEscritorio["estado"], detalle: string = estado): EstadoEscritorio => ({ estado, detalle });
 
@@ -12,6 +12,26 @@ describe("estado de una carpeta", () => {
   it("si nada pide atención, dice lo de su pieza principal", () => {
     expect(estadoDeCarpeta([pieza("hecho", "Aprobada"), pieza("pendiente", "Sin decidir")]).detalle).toBe("Aprobada");
     expect(estadoDeCarpeta([pieza("hecho", "Al día"), pieza("hecho", "Otra")]).detalle).toBe("Al día");
+  });
+});
+
+describe("los árboles en la carpeta MGA", () => {
+  const base = { enIdeacion: true, armado: true, hayFuentes: true, desactualizado: false, incompletos: false };
+  const enIdeacion = [pieza("pendiente", "Se revisa en Estructuración"), pieza("pendiente")];
+  const carpeta = (modulos: EstadoEscritorio[], arboles: EstadoEscritorio) => estadoDeCarpeta([...modulos, arboles], arboles);
+
+  it("en Ideación la carpeta deja de verse vacía cuando el modelo está armado", () => {
+    expect(carpeta(enIdeacion, estadoArboles(base))).toEqual({ estado: "hecho", detalle: "Árboles listos para ver" });
+    expect(carpeta(enIdeacion, estadoArboles({ ...base, incompletos: true })).estado).toBe("actual");
+    expect(carpeta(enIdeacion, estadoArboles({ ...base, armado: false, hayFuentes: false }))).toEqual({ estado: "pendiente", detalle: "Se arma al aprobar la idea" });
+  });
+
+  it("después mandan las alertas y los pendientes de los módulos", () => {
+    const incompletos = estadoArboles({ ...base, enIdeacion: false, incompletos: true });
+    const atrasados = estadoArboles({ ...base, enIdeacion: false, desactualizado: true });
+    expect(carpeta([pieza("actual", "4 datos por respaldar")], incompletos).detalle).toBe("4 datos por respaldar");
+    expect(carpeta([pieza("hecho"), pieza("alerta", "1 observación grave")], atrasados).detalle).toBe("1 observación grave");
+    expect(carpeta([pieza("hecho")], estadoArboles({ ...base, enIdeacion: false })).detalle).toBe("Al día");
   });
 });
 

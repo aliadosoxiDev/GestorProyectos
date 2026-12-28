@@ -17,6 +17,19 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 4,
+    fecha: "2026-12-28",
+    cambios: [
+      {
+        tipo: "nuevo",
+        titulo: "Los árboles de problemas y de objetivos, dibujados",
+        texto: "Están en la carpeta MGA desde que apruebas la idea. Muestran qué objetivo atiende cada causa, y en Estructuración y Formulación se corrigen ahí mismo.",
+        lugar: { carpeta: "mga", pieza: "arboles" },
+        destacado: true,
+      },
+    ],
+  },
+  {
     numero: 3,
     fecha: "2026-12-28",
     cambios: [

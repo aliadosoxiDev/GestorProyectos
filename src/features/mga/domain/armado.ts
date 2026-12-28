@@ -72,7 +72,7 @@ function perfilSinCitas(perfil: PerfilIdea): PerfilIdea {
   };
 }
 
-function arbolSinCitas(arbol: ArbolDocumento | null): ArbolDocumento | null {
+export function arbolSinCitas(arbol: ArbolDocumento | null): ArbolDocumento | null {
   if (!arbol) return null;
   const ramas = (rs: ArbolDocumento["causas"]) => rs.map((r) => ({ ...r, texto: sinCitas(r.texto), hijos: r.hijos.map(sinCitas) }));
   return { centro: sinCitas(arbol.centro), causas: ramas(arbol.causas), efectos: ramas(arbol.efectos) };

@@ -9,6 +9,7 @@ import type {
   VistaDocumento,
 } from "@/db/schema";
 import type { Dato, InstrumentoAlineacion, ModeloMga, NodoArbolMga, ParticipanteMga } from "@/db/schema/modelos-mga";
+import { indirectosPorObjetivo } from "@/features/mga/domain/arboles";
 import { fuenteEnTexto } from "@/features/mga/domain/respaldo";
 import { NOMBRE_TIPO_RIESGO } from "@/features/mga/domain/riesgos";
 import { calcularPresupuesto, presupuestoIncompleto } from "@/features/presupuesto/domain/calculo";
@@ -440,8 +441,8 @@ export function arbolObjetivosDelModelo(modelo: ModeloMga, previo: ArbolDocument
   const centro = modelo.identificacion.objetivoGeneral.trim();
   const objetivos = modelo.identificacion.objetivosEspecificos;
   if (!centro || objetivos.length === 0 || !previo || previo.efectos.length === 0) return previo;
-  const mismos = previo.causas.length === objetivos.length;
-  return { centro, efectos: previo.efectos, causas: objetivos.map((o, i) => ({ texto: o.texto, hijos: mismos ? previo.causas[i].hijos : [] })) };
+  const indirectos = indirectosPorObjetivo(objetivos.length, previo);
+  return { centro, efectos: previo.efectos, causas: objetivos.map((o, i) => ({ texto: o.texto, hijos: indirectos[i] })) };
 }
 
 /* -------------------------------------------------------------------------- */

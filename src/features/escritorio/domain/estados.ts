@@ -11,15 +11,15 @@ const PRIORIDAD = ["alerta", "actual"] as const;
 
 /**
  * El estado de una carpeta según lo que tiene adentro: primero lo que hay que
- * atender, luego lo que está en curso. Si nada de eso, lo que dice la primera
- * pieza, que es la principal: una idea aprobada se ve aprobada.
+ * atender, luego lo que está en curso. Entre dos iguales manda la que va antes.
+ * Si nada de eso, lo que dice la pieza principal: una idea aprobada se ve aprobada.
  */
-export function estadoDeCarpeta(piezas: readonly EstadoEscritorio[]): EstadoEscritorio {
+export function estadoDeCarpeta(piezas: readonly EstadoEscritorio[], principal: EstadoEscritorio | undefined = piezas[0]): EstadoEscritorio {
   for (const estado of PRIORIDAD) {
     const pieza = piezas.find((p) => p.estado === estado);
     if (pieza) return pieza;
   }
-  return piezas[0] ?? { estado: "pendiente", detalle: "Sin contenido" };
+  return principal ?? { estado: "pendiente", detalle: "Sin contenido" };
 }
 
 const ELEGIBILIDAD: Record<VeredictoElegibilidad, EstadoEscritorio> = {
@@ -46,6 +46,18 @@ export function estadoModelo(m: {
   if (m.desactualizado) return { estado: "alerta", detalle: "Cambió una de sus fuentes" };
   if (m.pendientes > 0) return { estado: "actual", detalle: cuenta(m.pendientes, "dato por respaldar", "datos por respaldar") };
   return { estado: "hecho", detalle: "Al día" };
+}
+
+/**
+ * Los árboles se leen desde que el modelo está armado, también en Ideación. Lo
+ * que les falta se cuenta ahí mismo como algo en curso, no como alerta: la
+ * alerta la da Identificación, que es donde se revisa.
+ */
+export function estadoArboles(m: { enIdeacion: boolean; armado: boolean; hayFuentes: boolean; desactualizado: boolean; incompletos: boolean }): EstadoEscritorio {
+  if (!m.armado) return estadoModelo({ ...m, observacionesAltas: 0, pendientes: 0 });
+  if (m.desactualizado && !m.enIdeacion) return { estado: "alerta", detalle: "Cambió una de sus fuentes" };
+  if (m.incompletos) return { estado: "actual", detalle: "Árboles por completar" };
+  return { estado: "hecho", detalle: m.enIdeacion ? "Árboles listos para ver" : "Al día" };
 }
 
 export function estadoEvaluacion(faltan: number): EstadoEscritorio {

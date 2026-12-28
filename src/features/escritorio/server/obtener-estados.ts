@@ -7,6 +7,7 @@ import { obtenerAnalisisEconomico } from "@/features/evaluacion-economica/server
 import { pasosDelProyecto } from "@/features/evaluaciones/domain/pasos";
 import { estadoPasoFormatos } from "@/features/formatos/domain/estados";
 import { estadoPasoIdea } from "@/features/ideacion/domain/estados";
+import { faltasDeArboles } from "@/features/mga/domain/arboles";
 import { modeloEditableEn } from "@/features/mga/domain/edicion";
 import { municipiosSustentados } from "@/features/mga/domain/evidencia";
 import { vistaDelModulo } from "@/features/mga/domain/modulos";
@@ -21,6 +22,7 @@ import { obtenerInsumosRadicacion } from "@/features/radicacion/data/obtener-ins
 import { coberturaOxiR } from "@/features/radicacion/domain/cobertura-oxi-r";
 import { revisarRadicacion } from "@/features/radicacion/domain/controles";
 import {
+  estadoArboles,
   estadoCertificados,
   estadoControles,
   estadoDeCarpeta,
@@ -86,6 +88,14 @@ const ESTADOS: Record<IdCarpeta, (proyecto: ProyectoDetalle) => Promise<EstadoEs
             ? { estado: "actual" as const, detalle: "Falta el soporte de los municipios" }
             : { estado: "hecho" as const, detalle: "Sin sitios por acreditar" },
       }),
+      // Va de última para que, a igual estado, la carpeta diga lo de los módulos.
+      arboles: estadoArboles({
+        enIdeacion: proyecto.estado === "ideacion",
+        armado: Boolean(vista.fila),
+        hayFuentes: vista.hayFuentes,
+        desactualizado: vista.desactualizado,
+        incompletos: vista.fila ? faltasDeArboles(vista.fila.modelo).length > 0 : false,
+      }),
     };
   },
   async presupuesto(proyecto) {
@@ -139,7 +149,7 @@ export function obtenerCarpetas(proyecto: ProyectoDetalle): Promise<CarpetaConEs
     CARPETAS.map(async (carpeta) => {
       if (motivoSinEmpezar(carpeta.id, proyecto.estado)) return { ...carpeta, estado: "pendiente" as const, detalle: "Más adelante" };
       const estados = await ESTADOS[carpeta.id](proyecto);
-      return { ...carpeta, ...(esEstado(estados) ? estados : estadoDeCarpeta(Object.values(estados))) };
+      return { ...carpeta, ...(esEstado(estados) ? estados : estadoDeCarpeta(Object.values(estados), carpeta.piezas.map((p) => estados[p.id]).find(Boolean))) };
     }),
   );
 }

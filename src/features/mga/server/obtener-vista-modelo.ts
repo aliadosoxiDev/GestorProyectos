@@ -5,7 +5,7 @@ import { listarVersionesModeloMga } from "../data/listar-versiones-modelo-mga";
 import { obtenerFuentesModelo } from "../data/obtener-fuentes-modelo";
 import { obtenerModeloMga } from "../data/obtener-modelo-mga";
 import { obtenerProductosDnp } from "../data/obtener-productos-dnp";
-import { fuentesCambiaron, fuentesDe, hayFuentes } from "../domain/armado";
+import { arbolSinCitas, fuentesCambiaron, fuentesDe, hayFuentes } from "../domain/armado";
 import { codigosDnp, revisarCoherencia } from "../domain/coherencia";
 
 /**
@@ -31,6 +31,9 @@ export async function obtenerVistaModelo(proyectoId: string) {
     fila,
     versiones,
     hayFuentes: fuentes ? hayFuentes(fuentes) : false,
+    hayDocumento: Boolean(fuentes?.formulacion),
+    /** El del documento técnico: de él salen los fines y los medios indirectos, que el modelo no guarda. */
+    arbolObjetivos: arbolSinCitas(fuentes?.formulacion?.arbolObjetivos ?? null),
     /** Municipios de la ficha, para los sitios. */
     municipios: fuentes?.proyecto.municipios ?? [],
     /** Componentes del presupuesto, para atar un producto al que lo costea. */

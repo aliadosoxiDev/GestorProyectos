@@ -102,9 +102,10 @@ function CampoTexto({
     if (e.key === "Escape") alCancelar();
   };
   return (
-    <span className="flex w-full items-start gap-1">
+    <span className={cn("flex w-full items-start gap-1", multilinea && "flex-wrap justify-end")}>
       {multilinea ? (
-        <textarea autoFocus aria-label={etiqueta} value={texto} rows={2} onChange={(e) => setTexto(e.target.value)} onKeyDown={teclas} className={CAMPO} />
+        // Crece con el texto y deja los botones debajo: un nodo de árbol es largo y su columna, angosta.
+        <textarea autoFocus aria-label={etiqueta} value={texto} rows={2} onChange={(e) => setTexto(e.target.value)} onKeyDown={teclas} className={cn(CAMPO, "field-sizing-content min-h-16")} />
       ) : (
         <input autoFocus aria-label={etiqueta} value={texto} onChange={(e) => setTexto(e.target.value)} onKeyDown={teclas} className={CAMPO} />
       )}
@@ -187,12 +188,14 @@ export function AgregarTexto({
   etiqueta,
   operacion,
   alPasar,
+  multilinea,
 }: {
   etiqueta: string;
   /** Null: lo escrito no sirve y no se guarda nada. */
   operacion: (texto: string) => OperacionEstructural | null;
   /** Solo se ve al pasar el cursor por el elemento que lo contiene (con la clase `group/fila`) o con el foco. */
   alPasar?: boolean;
+  multilinea?: boolean;
 }) {
   const { editable, pendiente, operar } = useOperar();
   const [abierto, setAbierto] = useState(false);
@@ -201,6 +204,7 @@ export function AgregarTexto({
     return (
       <CampoTexto
         inicial=""
+        multilinea={multilinea}
         etiqueta={etiqueta}
         alCancelar={() => setAbierto(false)}
         alGuardar={(texto) => {
