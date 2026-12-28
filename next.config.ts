@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
     { source: "/proyectos/:id/ideacion", destination: "/proyectos/:id/idea", permanent: false },
     { source: "/proyectos/:id/estructuracion", destination: "/proyectos/:id/evaluacion", permanent: false },
     { source: "/proyectos/:id/formulacion", destination: "/proyectos/:id/documento", permanent: false },
+    { source: "/proyectos/:id/mga/modelo", destination: "/proyectos/:id/mga/identificacion", permanent: false },
+    { source: "/proyectos/:id/mga/evaluacion-economica", destination: "/proyectos/:id/mga/evaluacion", permanent: false },
   ],
   turbopack: {
     rules: {

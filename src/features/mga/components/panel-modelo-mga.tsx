@@ -9,7 +9,8 @@ import type { CostosCadena } from "../domain/costos-cadena";
 import type { VistaModelo } from "../server/obtener-vista-modelo";
 import { DETALLE, SUBTITULO, TARJETA, VACIO } from "./estilos";
 import { PendientesModelo } from "./pendientes-modelo";
-import { PreparacionModelo } from "./preparacion-modelo";
+import { vistaDelModulo } from "../domain/modulos";
+import { Alternativas, PreparacionModelo } from "./preparacion-modelo";
 import { BotonArmarModelo } from "./boton-armar-modelo";
 import {
   AgregarSitio,
@@ -44,13 +45,13 @@ const enPesos = (valor: number | null) => (valor === null ? "Por confirmar" : `$
 const ETAPAS = { preinversion: "Preinversión", inversion: "Inversión", operacion: "Operación" } as const;
 
 /**
- * El modelo MGA del proyecto: identificación, sitios, cadena de valor y preparación, cada
- * cifra con su respaldo. Se arma desde la idea aprobada, los árboles del
+ * Un módulo del modelo MGA del proyecto, Identificación o Preparación, cada
+ * cifra con su respaldo y con las observaciones que se corrigen en él. Se arma desde la idea aprobada, los árboles del
  * documento técnico y el presupuesto. Con `editable`, el equipo lo cambia en
  * su sitio (textos, vínculos, códigos, cifras y su respaldo) y lo vuelve a
  * armar cuando una fuente cambió.
  */
-export function PanelModeloMga({ proyectoId, vista, costos, editable }: { proyectoId: string; vista: VistaModelo; costos: CostosCadena | null; editable: boolean }) {
+export function PanelModeloMga({ modulo, proyectoId, vista, costos, editable }: { modulo: "identificacion" | "preparacion"; proyectoId: string; vista: VistaModelo; costos: CostosCadena | null; editable: boolean }) {
   const { fila, versiones, desactualizado } = vista;
 
   if (!fila) {
@@ -67,6 +68,7 @@ export function PanelModeloMga({ proyectoId, vista, costos, editable }: { proyec
   }
 
   const { modelo } = fila;
+  const { pendientes, coherencia } = vistaDelModulo(vista, modulo);
   return (
     <EdicionModelo soportes={vista.soportes} proyectoId={proyectoId} editable={editable}>
       <div className="space-y-4">
@@ -95,13 +97,23 @@ export function PanelModeloMga({ proyectoId, vista, costos, editable }: { proyec
           {editable && <BotonArmarModelo proyectoId={proyectoId} primeraVez={false} />}
         </div>
 
-        <PendientesModelo vista={vista} />
-        <Coherencia observaciones={vista.coherencia} />
-        <Identificacion modelo={modelo} />
-        <Participantes participantes={modelo.identificacion.participantes} />
-        <Sitios modelo={modelo} municipios={vista.municipios} />
-        <CadenaValor modelo={modelo} componentes={vista.componentes} costos={costos} />
-        <PreparacionModelo modelo={modelo} />
+        <PendientesModelo vista={{ ...vista, pendientes }} />
+        <Coherencia observaciones={coherencia} />
+        {modulo === "identificacion" ? (
+          <>
+            <Identificacion modelo={modelo} />
+            <Participantes participantes={modelo.identificacion.participantes} />
+            <div className={TARJETA}>
+              <Alternativas alternativas={modelo.preparacion.alternativas} />
+            </div>
+          </>
+        ) : (
+          <>
+            <Sitios modelo={modelo} municipios={vista.municipios} />
+            <CadenaValor modelo={modelo} componentes={vista.componentes} costos={costos} />
+            <PreparacionModelo modelo={modelo} />
+          </>
+        )}
       </div>
     </EdicionModelo>
   );
@@ -124,12 +136,12 @@ const SEVERIDAD: Record<SeveridadObservacion, { texto: string; color: string }> 
 };
 
 /** Lo que dicen las comprobaciones de coherencia, de la más grave a la más leve. */
-function Coherencia({ observaciones }: { observaciones: ObservacionModelo[] }) {
+export function Coherencia({ observaciones }: { observaciones: ObservacionModelo[] }) {
   if (observaciones.length === 0) {
     return (
       <div className={`${TARJETA} flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300`}>
         <CheckCircle2 size={16} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
-        Coherente: cada causa tiene su objetivo, cada objetivo su producto y la población no se contradice.
+        Sin observaciones de coherencia en este módulo.
       </div>
     );
   }
@@ -273,7 +285,7 @@ function Identificacion({ modelo }: { modelo: ModeloMga }) {
 }
 
 /** Los indicadores del objetivo general o los de gestión, con su meta y su fuente de verificación. */
-function Seguimiento({ titulo, mide, indicadores }: { titulo: string; mide: "objetivo" | "gestion"; indicadores: IndicadorSeguimientoMga[] }) {
+export function Seguimiento({ titulo, mide, indicadores }: { titulo: string; mide: "objetivo" | "gestion"; indicadores: IndicadorSeguimientoMga[] }) {
   return (
     <div className="space-y-1">
       <p className={SUBTITULO}>{titulo}</p>
@@ -523,7 +535,6 @@ function CadenaValor({ modelo, componentes, costos }: { modelo: ModeloMga; compo
           )}
         </div>
       )}
-      <Seguimiento titulo="Indicadores de gestión" mide="gestion" indicadores={modelo.programacion.indicadoresGestion ?? []} />
       <AgregarTexto
         etiqueta="Agregar producto"
         operacion={(nombre) => ({ op: "agregarProducto", nombre, objetivoId: null, codigoDnp: null, unidad: null, sitioIds: [], componenteId: null })}

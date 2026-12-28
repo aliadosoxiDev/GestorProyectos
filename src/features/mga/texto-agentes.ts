@@ -13,7 +13,7 @@ import { NOMBRE_METODO, valorTexto, type ValorMagnitud } from "./domain/operacio
  */
 export function textoModelo(modelo: ModeloMga | null, observaciones: readonly ObservacionModelo[], costos: CostosCadena | null = null): string {
   const cabecera = "=== MODELO MGA ===";
-  if (!modelo) return `${cabecera}\nEl proyecto todavía no tiene modelo MGA. Se arma solo al aprobar la idea, o una persona lo arma desde la sección Modelo MGA.`;
+  if (!modelo) return `${cabecera}\nEl proyecto todavía no tiene modelo MGA. Se arma solo al aprobar la idea, o una persona lo arma desde la carpeta MGA.`;
   const { identificacion: ident, sitios, preparacion } = modelo;
   const lineas: string[] = [cabecera];
 

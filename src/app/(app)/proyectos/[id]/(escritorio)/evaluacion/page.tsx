@@ -6,7 +6,7 @@ import { obtenerPiezas } from "@/features/escritorio/server/obtener-estados";
 import { carpetaPorId, motivoSinEmpezar } from "@/features/proyectos/domain/escritorio";
 import { requireUser } from "@/lib/auth";
 
-export const metadata = { title: "Evaluación" };
+export const metadata = { title: "Requisitos y revisión" };
 
 /** La carpeta de la evaluación: requisitos y decisión del equipo. */
 async function Carpeta({ params }: { params: PageProps<"/proyectos/[id]/evaluacion">["params"] }) {

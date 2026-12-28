@@ -39,7 +39,7 @@ function aniosTexto(serie: { anio: number }[]): string {
 }
 
 /**
- * La preparación del proyecto en la MGA: alternativas, necesidades (oferta,
+ * La preparación del proyecto en la MGA: análisis técnico, necesidades (oferta,
  * demanda y déficit), riesgos, operación y mantenimiento y beneficios. Se
  * editan en su sitio como el resto del modelo, y cada cifra lleva su respaldo.
  */
@@ -48,10 +48,9 @@ export function PreparacionModelo({ modelo }: { modelo: ModeloMga }) {
   return (
     <div className={`${TARJETA} space-y-6`}>
       <div className="space-y-0.5">
-        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Preparación</h3>
-        <p className={DETALLE}>El documento técnico y la plantilla MGA toman de aquí las alternativas, los riesgos, la oferta y la demanda y la operación.</p>
+        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Análisis técnico, necesidades, riesgos y operación</h3>
+        <p className={DETALLE}>El documento técnico y la plantilla MGA toman de aquí los riesgos, la oferta y la demanda y la operación.</p>
       </div>
-      <Alternativas alternativas={preparacion.alternativas} />
       <Tecnico preparacion={preparacion} />
       <Necesidades necesidades={preparacion.necesidades} />
       <Riesgos modelo={modelo} />
@@ -61,7 +60,7 @@ export function PreparacionModelo({ modelo }: { modelo: ModeloMga }) {
   );
 }
 
-function Alternativas({ alternativas }: { alternativas: AlternativaMga[] }) {
+export function Alternativas({ alternativas }: { alternativas: AlternativaMga[] }) {
   return (
     <section className="space-y-2">
       <p className={SUBTITULO}>Alternativas</p>

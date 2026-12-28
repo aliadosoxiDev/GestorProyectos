@@ -48,10 +48,15 @@ export function estadoModelo(m: {
   return { estado: "hecho", detalle: "Al día" };
 }
 
-export function estadoEconomica({ faltan, cuadra }: { faltan: number; cuadra: boolean }): EstadoEscritorio {
+export function estadoEvaluacion(faltan: number): EstadoEscritorio {
   if (faltan > 0) return { estado: "actual", detalle: cuenta(faltan, "dato por definir", "datos por definir") };
-  if (!cuadra) return { estado: "alerta", detalle: "Las fuentes no suman el total" };
   return { estado: "hecho", detalle: "Calculada" };
+}
+
+export function estadoProgramacion({ cuadra, pendientes }: { cuadra: boolean; pendientes: number }): EstadoEscritorio {
+  if (!cuadra) return { estado: "alerta", detalle: "Las fuentes no suman el total" };
+  if (pendientes > 0) return { estado: "actual", detalle: cuenta(pendientes, "dato por respaldar", "datos por respaldar") };
+  return { estado: "hecho", detalle: "Al día" };
 }
 
 export function estadoCertificados(p: {

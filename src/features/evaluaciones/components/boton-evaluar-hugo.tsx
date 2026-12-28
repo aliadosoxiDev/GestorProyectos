@@ -6,7 +6,7 @@ import { ErrorAgente } from "@/components/hugo/agente-hugo";
 import { solicitarEvaluacion } from "@/features/evaluaciones/actions";
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
 
-/** Disparo directo de la evaluación desde la carpeta Evaluación. */
+/** Disparo directo de la evaluación desde la carpeta Requisitos y revisión. */
 export function BotonEvaluarHugo({ proyectoId }: { proyectoId: string }) {
   const espacio = useEspacioProyecto();
   const [pendiente, iniciar] = useTransition();

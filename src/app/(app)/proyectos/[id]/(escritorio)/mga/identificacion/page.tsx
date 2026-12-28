@@ -9,26 +9,26 @@ import { SeccionEtapa } from "@/components/layout/seccion-etapa";
 import { carpetaPorId } from "@/features/proyectos/domain/escritorio";
 import { requireUser } from "@/lib/auth";
 
-export const metadata = { title: "Modelo MGA" };
+export const metadata = { title: "Identificación" };
 
-/** El proyecto como datos, cada cifra con su respaldo. */
-async function Modelo({ params }: { params: PageProps<"/proyectos/[id]/mga/modelo">["params"] }) {
+/** Identificación de la MGA: problema, participantes, población, objetivos y alternativas. */
+async function Identificacion({ params }: { params: PageProps<"/proyectos/[id]/mga/identificacion">["params"] }) {
   await requireUser();
   const proyecto = await cargarProyecto(params);
-  const { titulo, descripcion } = carpetaPorId("mga").piezas.find((p) => p.id === "modelo")!;
+  const { titulo, descripcion } = carpetaPorId("mga").piezas.find((p) => p.id === "identificacion")!;
   const vista = await obtenerVistaModelo(proyecto.id);
   const costos = vista.fila && vista.presupuesto ? costosDeCadena(vista.fila.modelo, vista.presupuesto) : null;
   return (
-    <SeccionEtapa id="modelo-mga" titulo={titulo} descripcion={descripcion}>
-      <PanelModeloMga proyectoId={proyecto.id} vista={vista} costos={costos} editable={modeloEditableEn(proyecto.estado)} />
+    <SeccionEtapa id="identificacion" titulo={titulo} descripcion={descripcion}>
+      <PanelModeloMga modulo="identificacion" proyectoId={proyecto.id} vista={vista} costos={costos} editable={modeloEditableEn(proyecto.estado)} />
     </SeccionEtapa>
   );
 }
 
-export default function PaginaModelo(props: PageProps<"/proyectos/[id]/mga/modelo">) {
+export default function PaginaIdentificacion(props: PageProps<"/proyectos/[id]/mga/identificacion">) {
   return (
     <Suspense fallback={<CargaEtapa />}>
-      <Modelo params={props.params} />
+      <Identificacion params={props.params} />
     </Suspense>
   );
 }

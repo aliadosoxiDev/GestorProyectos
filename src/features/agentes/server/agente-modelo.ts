@@ -110,7 +110,7 @@ export function herramientasModelo({
     const cerrado = motivoProyectoCerrado(contexto.proyecto.estado);
     if (cerrado) return { error: cerrado };
     const modelo = ediciones.modelo(proyectoId) ?? leido;
-    if (!modelo) return { error: "El proyecto todavía no tiene modelo MGA. Pídele al equipo que lo arme con Armar el modelo en la sección Modelo MGA." };
+    if (!modelo) return { error: "El proyecto todavía no tiene modelo MGA. Pídele al equipo que lo arme con Armar el modelo en la carpeta MGA." };
     return { modelo };
   };
 

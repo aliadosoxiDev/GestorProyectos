@@ -318,7 +318,7 @@ function controlModelo({ modelo, proyecto, presupuesto, catalogoDnp }: InsumosRa
       titulo,
       cumple: false,
       detalle: "El proyecto no tiene modelo MGA.",
-      resuelve: "Una persona, con Armar el modelo en la sección Modelo MGA.",
+      resuelve: "Una persona, con Armar el modelo en la carpeta MGA.",
     };
   }
   const altas = revisarCoherencia(modelo, { municipios: municipiosDelProyecto(proyecto), linea: proyecto.lineaInversion, presupuesto: presupuesto?.presupuesto ?? null, catalogo: catalogoDnp }).filter(
@@ -331,7 +331,7 @@ function controlModelo({ modelo, proyecto, presupuesto, catalogoDnp }: InsumosRa
       titulo,
       cumple: false,
       detalle: `El modelo tiene ${n === 1 ? "una observación grave" : `${n} observaciones graves`}. ${altas[0].detalle}${n > 1 ? " Revisa las demás en el modelo." : ""}`,
-      resuelve: "El equipo en la sección Modelo MGA, o Hugo con cambiarModeloMga.",
+      resuelve: "El equipo en la carpeta MGA, o Hugo con cambiarModeloMga.",
       pedido: PEDIDO_COHERENCIA,
     };
   }
@@ -376,7 +376,7 @@ function controlDatos({ modelo, soportes }: InsumosRadicacion): ControlRadicacio
     titulo,
     cumple: false,
     detalle: partes.join(" "),
-    resuelve: "El equipo con Confirmar o Buscar respaldo en la sección Modelo MGA, o Hugo con fijarDatoModelo citando el expediente.",
+    resuelve: "El equipo con Confirmar o Buscar respaldo en la carpeta MGA, o Hugo con fijarDatoModelo citando el expediente.",
     pedido: PEDIDO_RESPALDO,
   };
 }
@@ -393,7 +393,7 @@ export const PEDIDO_EVALUACION = "Revisa la evaluación económica y las fuentes
 function controlEvaluacion({ modelo, presupuesto, parametrosEvaluacion }: InsumosRadicacion): ControlRadicacion {
   const codigo = "evaluacion";
   const titulo = "Evaluación económica y fuentes de financiación";
-  const resuelve = "El equipo en Evaluación económica y programación, junto al modelo MGA, o Hugo con cambiarModeloMga y fijarDatoModelo.";
+  const resuelve = "El equipo en Evaluación y Programación, en la carpeta MGA, o Hugo con cambiarModeloMga y fijarDatoModelo.";
   if (!modelo) return { codigo, titulo, cumple: false, detalle: "Sin modelo MGA no hay evaluación ni fuentes.", resuelve: "Armar el modelo primero." };
   const disponibles = parametrosEvaluacion ?? [];
   const { resultado, financiacion: f } = analizarProyecto({ modelo, presupuesto: presupuesto?.presupuesto ?? null, cronograma: presupuesto?.cronograma ?? null, disponibles });
@@ -435,7 +435,7 @@ function controlEvaluacion({ modelo, presupuesto, parametrosEvaluacion }: Insumo
 function controlAfectaciones({ modelo, presupuesto, soportes }: InsumosRadicacion): ControlRadicacion {
   const codigo = "afectaciones";
   const titulo = "Afectaciones acreditadas y presupuesto distribuido por sitio";
-  const resuelve = "El equipo acredita los daños y distribuye cada partida en Afectaciones OXI-R del modelo MGA.";
+  const resuelve = "El equipo acredita los daños y distribuye cada partida en Afectaciones, en la carpeta MGA.";
   if (!modelo || !presupuesto?.presupuesto) return { codigo, titulo, cumple: false, detalle: "Falta el modelo o el presupuesto para revisar afectaciones.", resuelve };
   const { sinAcreditar, partidas } = coberturaOxiR(modelo, presupuesto.presupuesto, soportes ?? []);
   const pendientes = partidas.filter(p => !p.completa);

@@ -42,11 +42,13 @@ export const CARPETAS: readonly CarpetaEscritorio[] = [
   {
     id: "mga",
     titulo: "MGA",
-    descripcion: "El proyecto como datos y su evaluación económica",
+    descripcion: "Los cuatro módulos de la MGA Web, con cada cifra y su respaldo",
     desde: "ideacion",
     piezas: [
-      { id: "modelo", titulo: "Modelo MGA", descripcion: "Identificación, sitios y cadena de valor, cada cifra con su respaldo." },
-      { id: "evaluacion-economica", titulo: "Evaluación económica", descripcion: "Flujo, indicadores, financiación y regionalización." },
+      { id: "identificacion", titulo: "Identificación", descripcion: "Problema, participantes, población, objetivos y alternativas de solución." },
+      { id: "preparacion", titulo: "Preparación", descripcion: "Localización, cadena de valor, análisis técnico, necesidades, riesgos, operación y beneficios." },
+      { id: "evaluacion", titulo: "Evaluación", descripcion: "Flujo económico, indicadores de decisión y sensibilidad." },
+      { id: "programacion", titulo: "Programación", descripcion: "Indicadores de gestión, fuentes de financiación, metas, focalización y regionalización." },
       { id: "afectaciones", titulo: "Afectaciones", descripcion: "El daño acreditado en cada sitio y las partidas que lo atienden." },
     ],
   },
@@ -67,7 +69,7 @@ export const CARPETAS: readonly CarpetaEscritorio[] = [
   },
   {
     id: "evaluacion",
-    titulo: "Evaluación",
+    titulo: "Requisitos y revisión",
     descripcion: "Los requisitos y la decisión del equipo",
     desde: "estructuracion",
     piezas: [

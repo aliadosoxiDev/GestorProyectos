@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/auth";
 
 export const metadata = { title: "MGA" };
 
-/** La carpeta de la MGA: el modelo, su evaluación económica y las afectaciones. */
+/** La carpeta de la MGA: los cuatro módulos de la MGA Web y las afectaciones. */
 async function Carpeta({ params }: { params: PageProps<"/proyectos/[id]/mga">["params"] }) {
   await requireUser();
   const proyecto = await cargarProyecto(params);

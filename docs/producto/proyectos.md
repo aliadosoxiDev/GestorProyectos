@@ -54,10 +54,10 @@ cada una con su ruta. Son vistas de los datos: nada se guarda ni se mueve entre 
 |---|---|---|
 | Idea | `idea` | Ficha, elegibilidad y formatos |
 | Expediente | `expediente` | Soportes y carpeta de Drive |
-| MGA | `mga` | Modelo, evaluación económica y afectaciones (OxI-R) |
+| MGA | `mga` | Identificación, preparación, evaluación, programación y afectaciones (OxI-R) |
 | Presupuesto y cronograma | `presupuesto` | Presupuesto y cronograma |
 | Certificados | `certificados` | Paquete de la entidad territorial |
-| Evaluación | `evaluacion` | Requisitos y revisión del equipo |
+| Requisitos y revisión | `evaluacion` | Requisitos y revisión del equipo |
 | Documento técnico | `documento` | Documento y PDF |
 | Radicación | `radicacion` | Controles y observaciones |
 

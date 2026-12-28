@@ -8,6 +8,7 @@ import { pasosDelProyecto } from "@/features/evaluaciones/domain/pasos";
 import { estadoPasoFormatos } from "@/features/formatos/domain/estados";
 import { estadoPasoIdea } from "@/features/ideacion/domain/estados";
 import { modeloEditableEn } from "@/features/mga/domain/edicion";
+import { vistaDelModulo } from "@/features/mga/domain/modulos";
 import { obtenerVistaModelo } from "@/features/mga/server/obtener-vista-modelo";
 import { conEstadoVigente } from "@/features/presupuesto/domain/estado";
 import { estadoPasoPresupuesto } from "@/features/presupuesto/domain/paso";
@@ -22,10 +23,11 @@ import {
   estadoControles,
   estadoDeCarpeta,
   estadoDocumento,
-  estadoEconomica,
+  estadoEvaluacion,
   estadoElegibilidad,
   estadoModelo,
   estadoObservaciones,
+  estadoProgramacion,
   type EstadoEscritorio,
 } from "../domain/estados";
 import { obtenerCertificadosPagina, obtenerFormatosPagina, obtenerFormulacionPagina, obtenerIdeacionPagina, obtenerPresupuestoPagina } from "./consultas-pagina";
@@ -50,24 +52,26 @@ const ESTADOS: Record<IdCarpeta, (proyecto: ProyectoDetalle) => Promise<EstadoEs
   async mga(proyecto) {
     const vista = await obtenerVistaModelo(proyecto.id);
     const analisis = await obtenerAnalisisEconomico(vista);
-    const modelo = estadoModelo({
-      enIdeacion: proyecto.estado === "ideacion",
-      armado: Boolean(vista.fila),
-      hayFuentes: vista.hayFuentes,
-      desactualizado: vista.desactualizado,
-      observacionesAltas: vista.coherencia.filter((o) => o.severidad === "alta").length,
-      pendientes: vista.pendientes.length,
-    });
+    const deModulo = (modulo: "identificacion" | "preparacion") => {
+      const { coherencia, pendientes } = vistaDelModulo(vista, modulo);
+      return estadoModelo({
+        enIdeacion: proyecto.estado === "ideacion",
+        armado: Boolean(vista.fila),
+        hayFuentes: vista.hayFuentes,
+        desactualizado: vista.desactualizado,
+        observacionesAltas: coherencia.filter((o) => o.severidad === "alta").length,
+        pendientes: pendientes.length,
+      });
+    };
+    const economica = (estado: (a: NonNullable<typeof analisis>) => EstadoEscritorio): EstadoEscritorio =>
+      !analisis || !modeloEditableEn(proyecto.estado) ? { estado: "pendiente", detalle: analisis ? "Con el presupuesto" : "Necesita el modelo" } : estado(analisis);
     const sinModelo: EstadoEscritorio = { estado: "pendiente", detalle: "Necesita el modelo" };
     const sinAcreditar = vista.fila ? coberturaOxiR(vista.fila.modelo, vista.presupuesto, vista.soportes).sinAcreditar.length : 0;
     return {
-      modelo,
-      "evaluacion-economica": !analisis || !modeloEditableEn(proyecto.estado)
-        ? { estado: "pendiente" as const, detalle: analisis ? "Con el presupuesto" : "Necesita el modelo" }
-        : estadoEconomica({
-            faltan: analisis.resultado.estado === "incompleta" ? analisis.resultado.faltan.length : 0,
-            cuadra: analisis.financiacion.cuadra,
-          }),
+      identificacion: deModulo("identificacion"),
+      preparacion: deModulo("preparacion"),
+      evaluacion: economica((a) => estadoEvaluacion(a.resultado.estado === "incompleta" ? a.resultado.faltan.length : 0)),
+      programacion: economica((a) => estadoProgramacion({ cuadra: a.financiacion.cuadra, pendientes: vistaDelModulo(vista, "programacion").pendientes.length })),
       ...(proyecto.modalidad === "oxi_reconstruccion" && {
         afectaciones: !vista.fila
           ? sinModelo

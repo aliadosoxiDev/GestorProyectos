@@ -3,6 +3,9 @@
 import { CheckCircle2, CircleAlert } from "lucide-react";
 import type { FuenteFinanciacionMga, ModeloMga } from "@/db/schema/modelos-mga";
 import { AgregarTexto, BotonQuitar, CifraModelo, EdicionModelo, SelectorSimple, TextoEditable } from "@/features/mga/components/edicion-modelo";
+import { Coherencia, Seguimiento } from "@/features/mga/components/panel-modelo-mga";
+import { PendientesModelo } from "@/features/mga/components/pendientes-modelo";
+import { vistaDelModulo } from "@/features/mga/domain/modulos";
 import { DETALLE, SUBTITULO, TARJETA, VACIO } from "@/features/mga/components/estilos";
 import { NOMBRE_METODO } from "@/features/mga/domain/operaciones";
 import type { VistaModelo } from "@/features/mga/server/obtener-vista-modelo";
@@ -26,28 +29,38 @@ function leerAnio(texto: string): number | null {
 }
 
 /**
- * La evaluación económica y la programación del proyecto: cómo se evalúa, lo
- * que calcula el código (flujo, indicadores y sensibilidad), las fuentes de
- * financiación contra el total, las metas por vigencia, la focalización y la
- * regionalización. Se edita en su sitio como el resto del modelo MGA.
+ * Los módulos de Evaluación y de Programación de la MGA. Evaluación: cómo se
+ * evalúa y lo que calcula el código (flujo, indicadores y sensibilidad).
+ * Programación: indicadores de gestión, fuentes de financiación contra el
+ * total, metas por vigencia, focalización y regionalización. Se edita en su sitio como el resto del modelo MGA.
  */
-export function PanelEvaluacionEconomica({ vista, analisis, editable }: { vista: VistaModelo; analisis: AnalisisEconomico | null; editable: boolean }) {
+export function PanelEvaluacionEconomica({ modulo, vista, analisis, editable }: { modulo: "evaluacion" | "programacion"; vista: VistaModelo; analisis: AnalisisEconomico | null; editable: boolean }) {
   if (!vista.fila || !analisis) return null;
   const { modelo, proyectoId } = vista.fila;
+  const { pendientes, coherencia } = vistaDelModulo(vista, modulo);
   return (
     <EdicionModelo soportes={vista.soportes} proyectoId={proyectoId} editable={editable}>
-      <div className={`${TARJETA} space-y-6`}>
-        <div className="space-y-0.5">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Evaluación económica y programación</h3>
-          <p className={DETALLE}>El código calcula el flujo, los indicadores y la sensibilidad con el presupuesto, la operación y los beneficios del modelo. Nada se calcula a mano.</p>
+      <div className="space-y-4">
+        <PendientesModelo vista={{ ...vista, pendientes }} />
+        {coherencia.length > 0 && <Coherencia observaciones={coherencia} />}
+        <div className={`${TARJETA} space-y-6`}>
+          {modulo === "evaluacion" ? (
+            <>
+              <p className={DETALLE}>El código calcula el flujo, los indicadores y la sensibilidad con el presupuesto, la operación y los beneficios del modelo. Nada se calcula a mano.</p>
+              <ComoSeEvalua modelo={modelo} analisis={analisis} />
+              <Clasificaciones modelo={modelo} analisis={analisis} />
+              <Resultado analisis={analisis} />
+            </>
+          ) : (
+            <>
+              <Seguimiento titulo="Indicadores de gestión" mide="gestion" indicadores={modelo.programacion.indicadoresGestion ?? []} />
+              <Fuentes modelo={modelo} analisis={analisis} />
+              <MetasPorVigencia modelo={modelo} />
+              <Focalizacion modelo={modelo} />
+              <Regionalizacion analisis={analisis} />
+            </>
+          )}
         </div>
-        <ComoSeEvalua modelo={modelo} analisis={analisis} />
-        <Clasificaciones modelo={modelo} analisis={analisis} />
-        <Resultado analisis={analisis} />
-        <Fuentes modelo={modelo} analisis={analisis} />
-        <MetasPorVigencia modelo={modelo} />
-        <Focalizacion modelo={modelo} />
-        <Regionalizacion analisis={analisis} />
       </div>
     </EdicionModelo>
   );

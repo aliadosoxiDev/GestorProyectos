@@ -10,7 +10,7 @@ describe("accesosDelMensaje", () => {
   it("lleva a lo que cambió y a lo que lanzó, sin repetir", () => {
     expect(accesosDelMensaje({ edicion: [edicion("presupuesto"), edicion("modelo"), edicion("presupuesto")] })).toEqual([
       { carpeta: "presupuesto" },
-      { carpeta: "mga", pieza: "modelo" },
+      { carpeta: "mga" },
     ]);
     expect(accesosDelMensaje({ edicion: [edicion("requisito")], accion: accion("evaluar") })).toEqual([{ carpeta: "evaluacion", pieza: "requisitos" }]);
   });

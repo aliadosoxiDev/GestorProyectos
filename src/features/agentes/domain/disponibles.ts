@@ -86,7 +86,7 @@ export function noDisponibles({ estado, evaluacion, presupuesto, formulacion, co
   if (sinCertificados) agregar(sinCertificados, "prepararCertificados");
 
   if (!conModelo) {
-    agregar("El proyecto no tiene modelo MGA: el equipo lo arma con Armar el modelo en la sección Modelo MGA.", "cambiarModeloMga", "fijarDatoModelo");
+    agregar("El proyecto no tiene modelo MGA: el equipo lo arma con Armar el modelo en la carpeta MGA.", "cambiarModeloMga", "fijarDatoModelo");
   }
   return lista;
 }

@@ -5,7 +5,7 @@ const ARCHIVO = "0b0e7a52-5c1f-4a53-9d0e-0f6f3f1f2a11-carta-alcalde.pdf";
 
 describe("textoPantalla", () => {
   it("nombra la carpeta y la pieza abiertas", () => {
-    expect(textoPantalla({ ruta: "/proyectos/abc/mga/modelo", documento: null })).toContain("Modelo MGA, en la carpeta MGA");
+    expect(textoPantalla({ ruta: "/proyectos/abc/mga/identificacion", documento: null })).toContain("Identificación, en la carpeta MGA");
     expect(textoPantalla({ ruta: "/proyectos/abc/presupuesto", documento: null })).toContain("la carpeta Presupuesto y cronograma");
   });
 

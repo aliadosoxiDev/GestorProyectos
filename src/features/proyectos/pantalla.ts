@@ -17,7 +17,7 @@ export type PantallaProyecto = z.infer<typeof pantallaSchema>;
 
 const ARCHIVO = new RegExp(`^${NOMBRE_ARCHIVO_HUGO}$`);
 
-/** "Modelo MGA, en la carpeta MGA" o "carpeta Expediente". */
+/** "Identificación, en la carpeta MGA" o "carpeta Expediente". */
 function nombreUbicacion({ carpeta, pieza }: UbicacionEscritorio): string {
   const { titulo } = carpetaPorId(carpeta);
   const abierta = piezaPorId(carpeta, pieza);

@@ -669,7 +669,7 @@ function LineaEtapa({
 /** Las que Hugo lanza al guardar su respuesta. Antes de las tarjetas también se lanzaban así el armado y la redacción. */
 const ACCION_LANZADA: Partial<Record<NonNullable<MensajeFase["accion"]>["tipo"], { lanzada: string; lanzando: string; fallida: string }>> = {
   evaluar: {
-    lanzada: "Lancé la evaluación del expediente. El resultado aparece en la carpeta Evaluación al terminar.",
+    lanzada: "Lancé la evaluación del expediente. El resultado aparece en la carpeta Requisitos y revisión al terminar.",
     lanzando: "Lanzando la evaluación del expediente…",
     fallida: "No pude lanzar la evaluación",
   },

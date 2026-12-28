@@ -10,19 +10,19 @@ import { SeccionEtapa } from "@/components/layout/seccion-etapa";
 import { carpetaPorId } from "@/features/proyectos/domain/escritorio";
 import { requireUser } from "@/lib/auth";
 
-export const metadata = { title: "Evaluación económica" };
+export const metadata = { title: "Programación" };
 
-/** El flujo, los indicadores y la financiación que se calculan con el modelo. */
-async function EvaluacionEconomica({ params }: { params: PageProps<"/proyectos/[id]/mga/evaluacion-economica">["params"] }) {
+/** Programación de la MGA: indicadores, financiación, metas, focalización y regionalización. */
+async function Programacion({ params }: { params: PageProps<"/proyectos/[id]/mga/programacion">["params"] }) {
   await requireUser();
   const proyecto = await cargarProyecto(params);
-  const { titulo, descripcion } = carpetaPorId("mga").piezas.find((p) => p.id === "evaluacion-economica")!;
+  const { titulo, descripcion } = carpetaPorId("mga").piezas.find((p) => p.id === "programacion")!;
   const vista = await obtenerVistaModelo(proyecto.id);
   const analisis = await obtenerAnalisisEconomico(vista);
   return (
-    <SeccionEtapa id="evaluacion-economica" titulo={titulo} descripcion={descripcion}>
+    <SeccionEtapa id="programacion" titulo={titulo} descripcion={descripcion}>
       {analisis ? (
-        <PanelEvaluacionEconomica vista={vista} analisis={analisis} editable={modeloEditableEn(proyecto.estado)} />
+        <PanelEvaluacionEconomica modulo="programacion" vista={vista} analisis={analisis} editable={modeloEditableEn(proyecto.estado)} />
       ) : (
         <SinEmpezar motivo="Se calcula con el modelo MGA, que se arma al aprobar la idea." />
       )}
@@ -30,10 +30,10 @@ async function EvaluacionEconomica({ params }: { params: PageProps<"/proyectos/[
   );
 }
 
-export default function PaginaEvaluacionEconomica(props: PageProps<"/proyectos/[id]/mga/evaluacion-economica">) {
+export default function PaginaProgramacion(props: PageProps<"/proyectos/[id]/mga/programacion">) {
   return (
     <Suspense fallback={<CargaEtapa />}>
-      <EvaluacionEconomica params={props.params} />
+      <Programacion params={props.params} />
     </Suspense>
   );
 }

@@ -201,10 +201,16 @@ no cambia a otro valor una cifra confirmada o con fuente: cuenta la diferencia y
 Como un capítulo o un requisito, el cambio se guarda con la respuesta solo si el modelo sigue como
 Hugo lo leyó, sube la versión y se puede deshacer desde el hilo.
 
+## Módulos en la carpeta MGA
+
+La carpeta sigue los cuatro módulos de la MGA Web: **Identificación** (con las alternativas), **Preparación**
+(con los sitios y la cadena de valor), **Evaluación** y **Programación**. Cada una muestra solo las observaciones y las
+cifras por revisar que se corrigen en ella (`features/mga/domain/modulos.ts`).
+
 ## Edición en el panel
 
 Mientras el proyecto está en Estructuración o en Formulación (`modeloEditableEn`), el equipo cambia
-el modelo en su sitio desde la sección **Modelo MGA**
+el modelo en su sitio desde la carpeta **MGA**
 (`features/mga/components/edicion-modelo.tsx`), con las mismas operaciones que usa Hugo:
 
 - Textos (problema, objetivos, causas, efectos, sitios, productos, indicadores, actividades) con el
@@ -331,7 +337,7 @@ La copia inicial tiene 21 insumos, 363 ingresos y beneficios y 17 activos con su
 Cuando cambia la huella del Excel, la biblioteca registra otra versión del piloto con la misma
 tasa y la fecha de detección en Colombia. Cada proyecto mantiene la versión que eligió.
 
-En **Evaluación económica y programación** elige **Piloto MGA general**. Clasifica las partidas,
+En **Evaluación** elige **Piloto MGA general**. Clasifica las partidas,
 los costos transversales, la operación y los beneficios desde los selectores o pídeselo a Hugo.
 Hugo busca en la hoja con `leerModeloMga` y guarda la fila mediante `clasificarRpc`. Al cambiar
 de parámetros se borran las selecciones. El código separa fletes (transporte), IVA y GMF
@@ -347,7 +353,7 @@ al municipio de los sitios de su producto cuando es uno solo. Lo demás queda si
 costos transversales y financieros van aparte porque no hay una regla de reparto, salvo que todo lo
 directo caiga en un mismo municipio.
 
-**Dónde se ve.** En la tarjeta **Evaluación económica y programación**, debajo del modelo, en
+**Dónde se ve.** En **Evaluación** y **Programación**, en la carpeta MGA. Se editan en
 Estructuración y en Formulación. El equipo elige ahí el método, el año 0, el horizonte y los
 parámetros, agrega las fuentes y la focalización con sus cifras y su respaldo, y reparte la meta de
 cada indicador entre las vigencias de las fuentes y el año 0. Hugo la lee en su contexto con lo que
@@ -370,7 +376,7 @@ de piloto el control de evaluación avisa y las fuentes siguen siendo obligatori
 
 ## Dónde se ve
 
-En las páginas de Estructuración y de Formulación, en la sección **Modelo MGA**
+En la carpeta **MGA** del escritorio, en Identificación y Preparación
 (`features/mga/components/panel-modelo-mga.tsx`). Editarlo y volver a armarlo solo está disponible
 mientras el proyecto está en esas etapas. Volver a armar pide confirmación, porque lo agregado a
 mano que no sale de ninguna fuente se pierde.
