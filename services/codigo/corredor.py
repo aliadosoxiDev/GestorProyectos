@@ -4,7 +4,7 @@ Entrada (stdin): {"codigo": "...", "limiteSegundos": 60, "archivos": {"matriz.xl
 Salida (stdout): {"estado": "ok" | "error" | "tiempo", "salida": "...", "error": "...",
                   "archivos": {"resultado.xlsx": "<base64>"}, "omitidos": ["..."]}
 
-Los archivos quedan en expediente/ y lo que el script deje en salida/ vuelve.
+Los archivos quedan en expediente/. De lo que el script deje en salida/ vuelven los Excel, los PDF y los PNG.
 Un Excel cuyas fórmulas no dan los valores guardados no se entrega: se vería bien y cambiaría al abrirlo.
 El aislamiento (sin red, sin privilegios, memoria y procesos) lo pone quien lo abre: `docker run` o la microVM de Vercel.
 """
@@ -13,6 +13,7 @@ import base64
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -23,9 +24,13 @@ import openpyxl
 
 RAIZ = Path("/trabajo")
 MAX_TEXTO = 20_000
-MAX_ARCHIVOS = 3
+MAX_ARCHIVOS = 6
 MAX_BYTES_ARCHIVO = 10 * 1024 * 1024
-ENTORNO = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": "/trabajo", "TMPDIR": "/trabajo", "LC_ALL": "C.UTF-8", "OPENBLAS_NUM_THREADS": "2", "PYTHONWARNINGS": "ignore"}
+MAX_BYTES_TOTAL = 30 * 1024 * 1024
+# Cómo empieza cada tipo que se entrega: la extensión sola no dice qué hay adentro.
+FIRMAS = {".xlsx": b"PK", ".pdf": b"%PDF-", ".png": b"\x89PNG\r\n\x1a\n"}
+ESTILO_GRAFICAS = Path("/app/matplotlib")
+ENTORNO = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": "/trabajo", "TMPDIR": "/trabajo", "LC_ALL": "C.UTF-8", "OPENBLAS_NUM_THREADS": "2", "PYTHONWARNINGS": "ignore", "MPLCONFIGDIR": "/trabajo/.matplotlib"}
 
 
 SIN_MEMORIA = (
@@ -142,11 +147,31 @@ def leer(ruta: Path) -> str:
     return f"{inicio.decode('utf-8', 'replace')}\n[... salida recortada: {tamano} bytes en total ...]\n{fin.decode('utf-8', 'replace')}"
 
 
+def entregables(salida: Path) -> tuple[list[Path], list[str]]:
+    """Lo que se entrega de salida/ y los nombres de lo que no."""
+    buenos, omitidos, total = [], [], 0
+    for ruta in sorted(salida.iterdir()):
+        firma = FIRMAS.get(ruta.suffix.lower())
+        # Un enlace simbólico podría apuntar fuera de salida/: solo archivos de verdad.
+        valido = firma is not None and ruta.is_file() and not ruta.is_symlink() and ruta.stat().st_size <= MAX_BYTES_ARCHIVO
+        if valido:
+            with ruta.open("rb") as f:
+                valido = f.read(len(firma)) == firma
+        if valido and len(buenos) < MAX_ARCHIVOS and total + ruta.stat().st_size <= MAX_BYTES_TOTAL:
+            buenos.append(ruta)
+            total += ruta.stat().st_size
+        else:
+            omitidos.append(ruta.name)
+    return buenos, omitidos
+
+
 def main() -> None:
     solicitud = json.load(sys.stdin)
     entrada, salida = RAIZ / "expediente", RAIZ / "salida"
     entrada.mkdir()
     salida.mkdir()
+    # matplotlib necesita poder escribir en su carpeta.
+    shutil.copytree(ESTILO_GRAFICAS, RAIZ / ".matplotlib")
     for nombre, contenido in solicitud["archivos"].items():
         (entrada / Path(nombre).name).write_bytes(base64.b64decode(contenido))
     (RAIZ / "script.py").write_text(solicitud["codigo"], encoding="utf-8")
@@ -167,10 +192,11 @@ def main() -> None:
             proceso.wait()
             estado = "tiempo"
 
+    buenos, omitidos = entregables(salida)
     if estado == "ok":
-        propios = [r for r in sorted(salida.iterdir()) if r.is_file() and not r.is_symlink() and r.suffix.lower() == ".xlsx" and r.stat().st_size <= MAX_BYTES_ARCHIVO]
+        libros = [r for r in buenos if r.suffix.lower() == ".xlsx"]
         try:
-            problema = revisar_formulas(propios[:MAX_ARCHIVOS]) + revisar_codigos_dane(propios[:MAX_ARCHIVOS])
+            problema = revisar_formulas(libros) + revisar_codigos_dane(libros)
         except Exception:
             problema = "\nEl Excel no se entregó: no se pudo abrir y recalcular para comprobar sus fórmulas. Hazlo más simple y vuelve a correrlo."
         if problema:
@@ -178,14 +204,11 @@ def main() -> None:
             with err.open("ab") as fe:
                 fe.write(problema.encode())
 
-    archivos, omitidos = {}, []
-    for ruta in sorted(salida.iterdir()):
-        # Un enlace simbólico podría apuntar fuera de salida/: solo archivos de verdad.
-        valido = ruta.is_file() and not ruta.is_symlink() and ruta.suffix.lower() == ".xlsx" and ruta.stat().st_size <= MAX_BYTES_ARCHIVO
-        if estado == "ok" and valido and len(archivos) < MAX_ARCHIVOS:
-            archivos[ruta.name] = base64.b64encode(ruta.read_bytes()).decode()
-        else:
-            omitidos.append(ruta.name)
+    archivos = {}
+    if estado == "ok":
+        archivos = {r.name: base64.b64encode(r.read_bytes()).decode() for r in buenos}
+    else:
+        omitidos = [r.name for r in buenos] + omitidos
     json.dump({"estado": estado, "salida": leer(out), "error": leer(err), "archivos": archivos, "omitidos": omitidos[:20]}, sys.stdout)
 
 

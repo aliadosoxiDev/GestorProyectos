@@ -3,11 +3,15 @@
 # ejecución y lo borra al terminar. Las restricciones van en src/lib/codigo/.
 FROM python:3.13-slim-trixie
 
-# Recalcula los Excel antes de entregarlos.
-RUN apt-get update && apt-get install -y --no-install-recommends libreoffice-calc && rm -rf /var/lib/apt/lists/*
+# LibreOffice recalcula los Excel antes de entregarlos. Carlito es la letra de las gráficas.
+RUN apt-get update && apt-get install -y --no-install-recommends libreoffice-calc fonts-crosextra-carlito && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt && rm /tmp/requirements.txt
+
+# El índice de fuentes se arma aquí: en cada ejecución tardaría varios segundos.
+COPY matplotlibrc /app/matplotlib/matplotlibrc
+RUN MPLCONFIGDIR=/app/matplotlib python3 -c "import matplotlib.pyplot" && chmod -R a+rX /app/matplotlib
 
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin hugo
 COPY corredor.py /app/corredor.py

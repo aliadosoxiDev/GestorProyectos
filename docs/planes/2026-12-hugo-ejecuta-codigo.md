@@ -7,8 +7,8 @@ de datos para entrenar modelos desactivado en el equipo de Vercel.
 
 `ejecutarCodigo` (`src/features/expediente/server/herramienta-codigo.ts`) recibe un script de Python y los
 nombres de los archivos. Copia los originales del expediente, y de un PDF o un Word también el texto
-extraído, y devuelve lo que imprime el script o su error para que Hugo lo corrija. Un `.xlsx` que
-el script deje en `salida/` queda como descarga. `calcularTablasExpediente` y `cruzarTablasExpediente`
+extraído, y devuelve lo que imprime el script o su error para que Hugo lo corrija. Un `.xlsx`, `.pdf` o
+`.png` que el script deje en `salida/` queda como descarga. `calcularTablasExpediente` y `cruzarTablasExpediente`
 siguen siendo la primera opción, porque avisan de filas ambiguas o sin pareja.
 
 Está en los hilos de Ideación (antes y después de tener idea) y de Estructuración. La generación de
@@ -138,7 +138,32 @@ El presupuesto es de prueba, ordenado, con 65 ítems y 8 errores puestos a prop�
 encontró los 8 y dio bien los valores en 3 de 3. Sin código lo hizo en 1 de 3: en una no vio un ítem
 mal multiplicado y en otra dio mal el IVA y el total corregidos.
 
+## Gráficas en PDF y PNG, 2026-12-27
+
+A un pedido de «una gráfica en matplotlib, en un PDF» Hugo contestó con un Excel: la imagen no traía
+matplotlib y el corredor solo dejaba salir `.xlsx`. Además, el visor mostraba vacía la hoja con las gráficas.
+
+- La imagen trae matplotlib con un estilo propio (`services/codigo/matplotlibrc`) y la letra Carlito.
+- Salen hasta 6 archivos `.xlsx`, `.pdf` o `.png`, de 10 MB cada uno y 30 MB en total. El corredor comprueba
+  que el contenido sea del tipo que dice la extensión.
+- Una gráfica en PNG puede ir dentro de un documento de `generarDocumento`. Ver
+  [Documentos de Hugo](../producto/documentos-de-hugo.md).
+- El visor dibuja las gráficas de los Excel (`src/lib/documentos/grafico-xlsx.ts`): barras, líneas, áreas,
+  tortas y anillos. De las demás dice que se ven en Excel.
+
+Probado solo con Qwen local, en Ideación y con el expediente de Risaralda. El mismo pedido dio un PDF con sus
+gráficas (58 y 71 segundos). Una ficha con la gráfica adentro salió con dos errores en las primeras pruebas: la fuente montada
+sobre el eje y «Sin concepto: 0» donde eran 67, porque pandas descarta las celdas vacías al agrupar. Con las
+reglas nuevas de `REGLA_CODIGO`, 3 de 3 dieron 159, 54, 26 y 67. Son reglas, no controles: en una prueba Hugo
+mezcló sedes y docentes en una gráfica aunque se le pide no hacerlo.
+
+En producción no funciona hasta publicar la imagen nueva: repetir los pasos 2 a 5 de
+[Cómo se prende en producción](#cómo-se-prende-en-producción) con otra etiqueta. Conviene hacerlo antes de
+desplegar la app, porque las instrucciones de Hugo ya hablan de matplotlib.
+
 ## Pendiente
+
+- Publicar en Vercel la imagen con matplotlib y probar el pedido de gráficas con DeepSeek.
 
 - Medir con otro expediente, con hojas desordenadas y un presupuesto real. Con el modelo local solo se midió un pedido de Excel.
 - Vigilar el consumo de CPU en Vercel el primer mes: Hobby trae 5 horas.

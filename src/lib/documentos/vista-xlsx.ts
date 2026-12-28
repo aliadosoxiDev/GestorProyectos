@@ -17,6 +17,7 @@ import {
   type PresupuestoImagenes,
   type TemaDocx,
 } from "./ooxml";
+import { svgDeGrafico, type LeerRango } from "./grafico-xlsx";
 import { escaparHtml } from "./vista-docx";
 
 /**
@@ -26,7 +27,7 @@ import { escaparHtml } from "./vista-docx";
  * las celdas combinadas. El formato, que SheetJS descarta, se lee del paquete.
  *
  * Es HTML sin scripts, por la CSP del visor: las pestañas y el zoom son botones de opción.
- * No dibuja gráficos ni aplica formato condicional. Los .xls, .xlsb, .ods y CSV
+ * Las gráficas salen en SVG (`grafico-xlsx.ts`). No aplica formato condicional. Los .xls, .xlsb, .ods y CSV
  * salen con la misma cuadrícula, sin colores ni fuentes.
  */
 
@@ -51,7 +52,7 @@ const EMU_POR_PX = 9525;
 
 type Fila = { alto?: number; oculta: boolean; formato?: number };
 type Columna = { desde: number; hasta: number; ancho?: number; oculta: boolean; formato?: number };
-type Imagen = { fila: number; columna: number; x: number; y: number; ancho: number; alto: number; uri: string };
+type Imagen = { fila: number; columna: number; x: number; y: number; ancho: number; alto: number; uri: string; titulo?: string };
 
 type Hoja = {
   nombre: string;
@@ -160,6 +161,8 @@ async function leerImagenes(
   ruta: string,
   presupuesto: PresupuestoImagenes,
   hoja: Hoja,
+  tema: TemaDocx,
+  leerRango: LeerRango,
 ): Promise<Imagen[]> {
   const xml = await zip.file(ruta)?.async("string");
   if (!xml) return [];
@@ -171,9 +174,11 @@ async function leerImagenes(
     const desde = hijo(ancla, "from");
     const id = attr(buscarPrimero(hijo(ancla, "pic"), "blip"), "embed");
     const destino = id ? relaciones.get(id) : undefined;
-    if (!desde || !destino || destino.externa) continue;
-    const uri = await cargarImagenDataUri(zip, destino.destino, presupuesto);
-    if (!uri) continue;
+    const idGrafica = attr(buscarPrimero(hijo(ancla, "graphicFrame"), "chart"), "r:id");
+    const grafica = idGrafica ? relaciones.get(idGrafica) : undefined;
+    if (!desde || !(grafica ?? destino) || (grafica ?? destino)?.externa) continue;
+    let uri = destino ? await cargarImagenDataUri(zip, destino.destino, presupuesto) : null;
+    if (!uri && !grafica) continue;
 
     const fila = numero(desde, "row");
     const columna = numero(desde, "col");
@@ -189,7 +194,22 @@ async function leerImagenes(
       alto = numero(hasta, "rowOff") / EMU_POR_PX - y;
       for (let f = fila; f < Math.min(numero(hasta, "row"), MAX_FILAS); f++) alto += altoDe(hoja, f);
     }
-    if (ancho > 0 && alto > 0) imagenes.push({ fila, columna, x, y, ancho, alto, uri });
+    if (!(ancho > 0 && alto > 0)) continue;
+    if (grafica) {
+      const xmlGrafica = await zip.file(grafica.destino)?.async("string");
+      if (!xmlGrafica) continue;
+      try {
+        const svg = svgDeGrafico(parsearXml(xmlGrafica), { ancho, alto, tema, leerRango });
+        uri = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
+      } catch (err) {
+        console.warn("vista-xlsx: no se pudo dibujar una gráfica:", err);
+        continue;
+      }
+      // Comparten el tope de las imágenes: la página entera no puede pasar de lo que responde una función.
+      if (presupuesto.bytesUsados + uri.length > presupuesto.maxBytesTotales) continue;
+      presupuesto.bytesUsados += uri.length;
+    }
+    if (uri) imagenes.push({ fila, columna, x, y, ancho, alto, uri, ...(grafica && { titulo: "Gráfica" }) });
   }
   return imagenes;
 }
@@ -197,6 +217,22 @@ async function leerImagenes(
 /** `textoPlano` solo reúne texto de párrafos. Las coordenadas del dibujo son texto suelto. */
 const textoPlanoDe = (el: ElementoXml | undefined) =>
   (el?.hijos ?? []).map((n) => (n.tipo === "texto" ? n.valor : "")).join("");
+
+/** Los valores de `Datos!$A$2:$A$9`, también de una hoja oculta: ahí suelen ir los datos de las gráficas. */
+function valoresDeRango(hojas: Record<string, XLSX.WorkSheet>, referencia: string): (string | number | null)[] {
+  const partes = /^(?:'((?:[^']|'')+)'|([^!]+))!(\$?[A-Z]+\$?\d+(?::\$?[A-Z]+\$?\d+)?)$/.exec(referencia.trim());
+  const hoja = partes && hojas[partes[1]?.replaceAll("''", "'") ?? partes[2]];
+  if (!hoja) return [];
+  const { s, e } = XLSX.utils.decode_range(partes[3].replaceAll("$", ""));
+  const valores: (string | number | null)[] = [];
+  for (let r = s.r; r <= Math.min(e.r, s.r + MAX_FILAS); r++) {
+    for (let c = s.c; c <= Math.min(e.c, s.c + MAX_COLUMNAS); c++) {
+      const celda = hoja[XLSX.utils.encode_cell({ r, c })] as XLSX.CellObject | undefined;
+      valores.push(celda?.t === "n" ? Number(celda.v) : celda?.v === undefined ? null : (celda.w ?? String(celda.v)));
+    }
+  }
+  return valores;
+}
 
 function hojaVacia(nombre: string, celdas: XLSX.WorkSheet): Hoja {
   const completa = XLSX.utils.decode_range(celdas["!fullref"] ?? celdas["!ref"] ?? "A1");
@@ -214,7 +250,7 @@ function hojaVacia(nombre: string, celdas: XLSX.WorkSheet): Hoja {
 }
 
 /** Completa las hojas con el formato del paquete. Devuelve la tabla de formatos del libro. */
-async function leerFormatoDelLibro(bytes: Uint8Array, hojas: Hoja[]): Promise<FormatoCelda[]> {
+async function leerFormatoDelLibro(bytes: Uint8Array, hojas: Hoja[], todas: Record<string, XLSX.WorkSheet>): Promise<FormatoCelda[]> {
   const zip = await JSZip.loadAsync(bytes);
   const texto = async (ruta: string) => (await zip.file(ruta)?.async("string")) ?? null;
   const libro = await texto("xl/workbook.xml");
@@ -268,7 +304,7 @@ async function leerFormatoDelLibro(bytes: Uint8Array, hojas: Hoja[]): Promise<Fo
     const dibujo = attr(hijo(raiz, "drawing"), "r:id");
     if (dibujo) {
       const destino = (await leerRelaciones(zip, ruta)).get(dibujo)?.destino;
-      if (destino) hoja.imagenes = await leerImagenes(zip, destino, presupuesto, hoja);
+      if (destino) hoja.imagenes = await leerImagenes(zip, destino, presupuesto, hoja, tema, (referencia) => valoresDeRango(todas, referencia));
     }
   }
   return leerFormatos(estilos, tema);
@@ -439,7 +475,7 @@ function tablaDeHoja(hoja: Hoja, formatos: FormatoCelda[], estilos: HojaDeEstilo
     for (let c = c0; c < columna; c++) x += anchos.get(c) ?? 0;
     for (let f = f0; f < fila; f++) y += altoDe(hoja, f);
     const css = `left:${Math.round(x)}px;top:${Math.round(y)}px;width:${Math.round(i.ancho)}px;height:${Math.round(i.alto)}px`;
-    imagenes.set(destino, `${imagenes.get(destino) ?? ""}<img alt="" src="${i.uri}" style="${css}">`);
+    imagenes.set(destino, `${imagenes.get(destino) ?? ""}<img alt="${i.titulo ?? ""}" src="${i.uri}" style="${css}">`);
   }
 
   /** Columnas vacías a un lado por las que puede seguir un texto que no cabe. */
@@ -717,7 +753,7 @@ async function leerLibro(bytes: Uint8Array, { soloPrimera = false } = {}) {
   // Los .xlsx y .ods son ZIP ("PK"). Los .xls no, y ya vienen con lo que SheetJS sabe leer.
   if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
     try {
-      formatos = await leerFormatoDelLibro(bytes, hojas);
+      formatos = await leerFormatoDelLibro(bytes, hojas, libro.Sheets);
     } catch (err) {
       console.warn("vista-xlsx: se muestra la hoja sin su formato:", err);
     }

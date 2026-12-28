@@ -18,10 +18,10 @@ export type ArchivoVistaPrevia = {
   /** Nombre legible sin el UUID inicial. */
   nombre: string;
   /** Formato del archivo. */
-  formato: "pdf" | "docx" | "xlsx" | "xlsm";
+  formato: "pdf" | "docx" | "xlsx" | "xlsm" | "png";
 };
 
-const ETIQUETA_FORMATO: Record<ArchivoVistaPrevia["formato"], string> = { pdf: "PDF", docx: "Word", xlsx: "Excel", xlsm: "Excel" };
+const ETIQUETA_FORMATO: Record<ArchivoVistaPrevia["formato"], string> = { pdf: "PDF", docx: "Word", xlsx: "Excel", xlsm: "Excel", png: "Imagen" };
 
 const RUTA_HUGO = String.raw`api\/documentos-hugo\/(${CARPETA_ARCHIVO_HUGO})\/(${NOMBRE_ARCHIVO_HUGO})`;
 const PATRON_URL_HUGO = new RegExp(String.raw`(?:^|\/)${RUTA_HUGO}(?=[?#]|$)`, "i");
@@ -29,7 +29,7 @@ const PATRON_ENLACES_HUGO = new RegExp(String.raw`\/${RUTA_HUGO}`, "gi");
 
 function construirArchivo(carpeta: string, archivo: string): ArchivoVistaPrevia {
   const extension = archivo.toLowerCase().split(".").at(-1);
-  const formato = extension === "docx" || extension === "xlsx" || extension === "xlsm" ? extension : "pdf";
+  const formato = extension === "docx" || extension === "xlsx" || extension === "xlsm" || extension === "png" ? extension : "pdf";
   const urlDescarga = `/api/documentos-hugo/${carpeta}/${archivo}`;
   return {
     urlDescarga,
@@ -215,7 +215,8 @@ export function ProveedorVistaPreviaHugo({
 
 /** Un documento de Hugo con su barra para descargarlo, abrirlo aparte o cerrarlo. Quien lo usa decide dónde va. */
 export function PanelVistaPrevia({ archivo, onCerrar, className }: { archivo: ArchivoVistaPrevia; onCerrar: () => void; className?: string }) {
-  const urlVistaActual = archivo.formato === "docx" ? conVersionVista(archivo.urlVista) : archivo.urlVista;
+  // Los PDF y las imágenes se abren tal cual. Los demás los dibuja la app, y ese dibujo cambia entre versiones.
+  const urlVistaActual = archivo.formato === "pdf" || archivo.formato === "png" ? archivo.urlVista : conVersionVista(archivo.urlVista);
   return (
     <aside
       data-vista-previa-hugo=""
@@ -272,12 +273,23 @@ function VisorIframe({ archivo, urlVista }: { archivo: ArchivoVistaPrevia; urlVi
   return (
     <div className={`relative min-h-0 flex-1 ${fondo}`}>
       {cargando && <CargaDocumento etiqueta={`Cargando ${archivo.nombre}`} />}
-      <iframe
-        src={urlVista}
-        title={`Vista previa de ${archivo.nombre}`}
-        onLoad={() => setCargando(false)}
-        className={`h-full w-full border-0 ${fondo}`}
-      />
+      {archivo.formato === "png" ? (
+        // eslint-disable-next-line @next/next/no-img-element -- la ruta redirige a una URL firmada que vence
+        <img
+          src={urlVista}
+          alt={`Gráfica ${archivo.nombre}`}
+          onLoad={() => setCargando(false)}
+          onError={() => setCargando(false)}
+          className="h-full w-full object-contain p-4"
+        />
+      ) : (
+        <iframe
+          src={urlVista}
+          title={`Vista previa de ${archivo.nombre}`}
+          onLoad={() => setCargando(false)}
+          className={`h-full w-full border-0 ${fondo}`}
+        />
+      )}
     </div>
   );
 }

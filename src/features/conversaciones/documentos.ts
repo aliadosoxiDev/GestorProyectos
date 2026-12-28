@@ -32,6 +32,11 @@ export function archivoMencionado(texto: string): string | null {
   return texto.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-[a-z0-9-]{1,80}\.(pdf|docx|xlsx)/)?.[0] ?? null;
 }
 
+/** La gráfica PNG de Hugo que nombra un texto, con su identificador. Va aparte: una imagen no tiene contenido que editar. */
+export function graficaMencionada(texto: string): string | null {
+  return texto.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-[a-z0-9-]{1,80}\.png/)?.[0] ?? null;
+}
+
 /** El nombre sin el UUID que lo hace único. */
 export const nombreVisible = (archivo: string) => archivo.slice(37);
 
@@ -85,6 +90,11 @@ export function descargasDelTurno() {
         enlaces.delete(nombre);
         enlaces.set(nombre, enlaceDocumento(a));
       }
+    },
+    /** Saca una descarga que ya va dentro de otra: la gráfica que quedó en el informe. */
+    quitar(archivo: string) {
+      const nombre = nombreVisible(archivo);
+      if (enlaces.get(nombre)?.includes(archivo)) enlaces.delete(nombre);
     },
     hay: () => enlaces.size > 0,
     /** Los textos en párrafos, con las descargas al final. Si hay descargas, quita los enlaces que Hugo escribió. */

@@ -23,6 +23,10 @@ describe("vista-previa-hugo", () => {
     });
   });
 
+  it("reconoce una gráfica en PNG", () => {
+    expect(archivoDesdeUrlHugo(`/api/documentos-hugo/${PROYECTO}/${UUID}-matricula.png`)).toMatchObject({ nombre: "matricula.png", formato: "png" });
+  });
+
   it("ignora enlaces externos o rutas que no son documentos de Hugo", () => {
     expect(archivoDesdeUrlHugo("https://www.dnp.gov.co/archivo.pdf")).toBeNull();
     expect(archivoDesdeUrlHugo("/api/proyectos/123/documentos/456")).toBeNull();

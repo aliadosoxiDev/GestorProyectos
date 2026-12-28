@@ -353,6 +353,25 @@ describe("documentos del turno", () => {
       expect(guardado.has(`${PROYECTO}/generados/${archivo.replace(/\.docx$/, ".json")}`)).toBe(true);
     });
 
+    it("pone en el Word la gráfica que hizo el código, no la entrega suelta y la conserva al editar otro día", async () => {
+      const grafica = `${PROYECTO}-matricula-rural.png`;
+      guardado.set(`${PROYECTO}/generados/${grafica}`, PNG);
+      const turno = documentosDelTurno({ proyectoId: PROYECTO });
+      turno.agregarDescargas([{ carpeta: PROYECTO, archivo: grafica }]);
+      const secciones = [{ ...contenido.secciones[0], imagen: { nombre: "Matrícula rural.png" } }];
+      const opciones = { toolCallId: "1", messages: [], context: {} };
+      const salida = await turno.generarDocumento.execute!({ ...contenido, secciones, formatos: ["docx"] }, opciones);
+      const { archivo } = archivoHugo.parse((salida as { archivos: unknown[] }).archivos[0]);
+      expect(turno.conDescargas("")).not.toContain(".png");
+
+      const otroDia = documentosDelTurno({ proyectoId: PROYECTO });
+      const editado = await otroDia.editarDocumento.execute!({ archivo, titulo: "Otro título" }, opciones);
+      expect(editado).not.toHaveProperty("error");
+      const nuevo = archivoHugo.parse((editado as { archivos: unknown[] }).archivos[0]);
+      const zip = await JSZip.loadAsync(guardado.get(`${PROYECTO}/generados/${nuevo.archivo}`)!);
+      expect(await zip.file("word/document.xml")!.async("string")).toContain("<pic:pic");
+    });
+
     it("compila el PDF horizontal, con otros colores, el logo elegido y una imagen en la sección", async () => {
       const fetchMock = vi.fn().mockResolvedValue(new Response("pdf", { headers: { "Content-Type": "application/pdf" } }));
       vi.stubGlobal("fetch", fetchMock);

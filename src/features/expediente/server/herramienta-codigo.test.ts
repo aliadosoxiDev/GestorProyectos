@@ -57,6 +57,13 @@ describe("ejecutarCodigo", () => {
     expect(agregarDescargas).toHaveBeenCalledWith([{ carpeta: PROYECTO, archivo: expect.stringMatching(/^[0-9a-f-]{36}-cruce-de-sedes\.xlsx$/) }]);
   });
 
+  it("entrega las gráficas en el formato en que salieron", async () => {
+    const bytes = new Uint8Array([1]);
+    ejecutarPython.mockResolvedValue({ estado: "ok", salida: "listo", error: "", archivos: [{ nombre: "Cifras.PDF", bytes }, { nombre: "Matrícula.png", bytes }], omitidos: [] });
+    expect(await correr([], []).una()).toMatchObject({ descargas: ["cifras.pdf", "matricula.png"] });
+    expect(subirArchivo.mock.calls.map(([, , mime]) => mime)).toEqual(["application/pdf", "image/png"]);
+  });
+
   it("si no hay sandbox, manda a las otras herramientas", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     ejecutarPython.mockRejectedValue(new SandboxNoDisponibleError("sin Docker"));

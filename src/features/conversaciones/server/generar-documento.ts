@@ -10,7 +10,7 @@ import { sinRayas } from "@/lib/texto";
 import { crearUrlDeDescarga, descargarDocumento, subirArchivo } from "@/lib/storage";
 import type { Esfuerzo } from "@/lib/esfuerzos";
 import { listarImagenesExpediente } from "../data/listar-imagenes-expediente";
-import { archivoHugo, archivoMencionado, descargasDelTurno, nombreVisible, rutaArchivo, rutaFuente, type ArchivoHugo } from "../documentos";
+import { archivoHugo, archivoMencionado, descargasDelTurno, graficaMencionada, nombreVisible, rutaArchivo, rutaFuente, type ArchivoHugo } from "../documentos";
 import { pasajesInternos } from "../domain/uso-externo";
 import { herramientaExcel, libroEntrada, MIME_XLSX, type LibroGuardado } from "./generar-excel";
 import {
@@ -93,7 +93,7 @@ const fichaEntrada = z.object({
 });
 
 const imagenEntrada = z.object({
-  nombre: z.string().trim().min(1).max(250).describe("Nombre de una imagen PNG o JPEG del expediente (foto, mapa, plano o gráfico)."),
+  nombre: z.string().trim().min(1).max(250).describe("Nombre de una imagen PNG o JPEG del expediente (foto, mapa o plano) o de una gráfica .png que hiciste con ejecutarCodigo."),
   ancho: z.number().int().min(20).max(100).optional().describe("Porcentaje del ancho de la página. 80 si no se indica."),
   pie: z.string().trim().max(250).optional().describe("Pie de imagen opcional, con la fuente si aplica."),
 });
@@ -490,7 +490,7 @@ async function leerImagen(d: { nombre: string; storagePath: string; tamanoBytes:
  * ninguno, los que se llaman «Logo …». Un nombre que no está devuelve un error
  * con las imágenes que sí hay.
  */
-async function prepararRecursos(doc: FuenteGuardada, destino: Destino): Promise<RecursosDocumento | { error: string }> {
+async function prepararRecursos(doc: FuenteGuardada, destino: Destino, graficas: readonly string[] = []): Promise<RecursosDocumento | { error: string }> {
   const logos: ImagenDocumento[] = [];
   if (doc.membrete?.logoAliados !== false) {
     logos.push(...(await leerLogosInstitucionales()));
@@ -504,13 +504,15 @@ async function prepararRecursos(doc: FuenteGuardada, destino: Destino): Promise<
   }
 
   const disponibles = await listarImagenesExpediente(destino.proyectoId);
-  const faltan = [...(pedidos ?? []), ...deSecciones].filter((n) => !buscarImagen(disponibles, n));
+  const esGrafica = (n: string) => graficaMencionada(n) === n;
+  const faltan = [...(pedidos ?? []), ...deSecciones.filter((n) => !esGrafica(n))].filter((n) => !buscarImagen(disponibles, n));
   if (faltan.length) {
     const hay = disponibles.map((d) => d.nombre).slice(0, 30);
     return {
       error:
         `No encontré en el expediente ${faltan.map((n) => `«${n}»`).join(", ")}. ` +
         (hay.length ? `Imágenes disponibles: ${hay.join(", ")}.` : "El expediente no tiene imágenes PNG ni JPEG.") +
+        (graficas.length ? ` Gráficas de este turno: ${graficas.map(nombreVisible).join(", ")}.` : "") +
         " Si falta, pide al equipo que la suba con Adjuntar al expediente.",
     };
   }
@@ -525,7 +527,11 @@ async function prepararRecursos(doc: FuenteGuardada, destino: Destino): Promise<
 
   const imagenes = new Map<string, ImagenDocumento>();
   for (const nombre of new Set(deSecciones)) {
-    const imagen = await leerImagen(buscarImagen(disponibles, nombre)!);
+    const imagen = await leerImagen(
+      esGrafica(nombre)
+        ? { nombre: nombreVisible(nombre), storagePath: rutaArchivo({ carpeta: destino.proyectoId, archivo: nombre }), tamanoBytes: 0 }
+        : buscarImagen(disponibles, nombre)!,
+    );
     if (typeof imagen === "string") return { error: imagen };
     imagenes.set(nombre, imagen);
   }
@@ -538,6 +544,8 @@ const nombreArchivo = (titulo: string) =>
 /** Los archivos del chat son de quien pregunta. Los de los hilos van con el proyecto. */
 export function documentosDelTurno(destino: Destino) {
   const descargas = descargasDelTurno();
+  /** Las gráficas que hizo ejecutarCodigo en este turno, para ponerlas en un documento por su nombre corto. */
+  const graficas: string[] = [];
   const carpeta = "proyectoId" in destino ? destino.proyectoId : ("personal" as const);
   const usuarioId = "usuarioId" in destino ? destino.usuarioId : undefined;
 
@@ -570,13 +578,24 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
   };
 }
 
+  /** Cambia el nombre corto de una gráfica del turno por el completo, que sirve también para editar el documento otro día. */
+  function conGraficas(doc: FuenteGuardada): FuenteGuardada {
+    const completo = (nombre: string) => {
+      const guardada = graficaMencionada(nombre);
+      if (guardada) return guardada;
+      const corto = `${nombreArchivo(nombre.replace(/\.png$/i, ""))}.png`;
+      return graficas.findLast((g) => nombreVisible(g) === corto) ?? nombre;
+    };
+    return { ...doc, secciones: doc.secciones.map((s) => (s.imagen ? { ...s, imagen: { ...s.imagen, nombre: completo(s.imagen.nombre) } } : s)) };
+  }
+
 /** Arma los formatos pedidos con un mismo nombre, los sube y guarda la fuente para poder cambiarlos. */
   async function producir(docCrudo: FuenteGuardada, formatosPedidos: readonly Formato[], abortSignal?: AbortSignal): Promise<Resultado> {
-    const doc = limpiarDocumento(docCrudo);
+    const doc = conGraficas(limpiarDocumento(docCrudo));
     if (largoContenido(doc) < LARGO_MINIMO_DOCUMENTO) {
       return { archivos: [], error: "El documento no tiene contenido y no se generó. Solo se generan documentos que el equipo pidió, con su texto completo." };
     }
-    const recursos = await prepararRecursos(doc, destino);
+    const recursos = await prepararRecursos(doc, destino, graficas);
     if ("error" in recursos) return { archivos: [], error: recursos.error };
 
     const base = `${crypto.randomUUID()}-${nombreArchivo(doc.titulo)}`;
@@ -622,6 +641,7 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
     const archivos = [...generados, respaldo].filter((a): a is ArchivoHugo => a !== null);
     if (archivos.length) await guardarFuente(archivos[0], { formatos, documento: doc });
     descargas.agregar(archivos);
+    if (archivos.length) for (const s of doc.secciones) if (s.imagen) descargas.quitar(s.imagen.nombre);
     const fallidos = formatos.filter((_, i) => !generados[i]).map((f) => (f === "docx" ? "Word" : "PDF"));
     return {
       archivos,
@@ -659,7 +679,7 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
     if (!archivo) return { error: "No reconozco ese archivo. Usa el nombre que aparece en su enlace de descarga." };
     const guardada = await descargarDocumento(rutaFuente({ carpeta, archivo }, usuarioId)).catch(() => null);
     if (!guardada) {
-      return { error: "Ese documento se generó antes de que guardara su contenido, o es de otro proyecto. Genéralo de nuevo con generarDocumento." };
+      return { error: "Ese documento se generó antes de que guardara su contenido, lo hizo ejecutarCodigo o es de otro proyecto. Genéralo de nuevo con la herramienta que lo hizo." };
     }
     const datos = z
       .object({ formatos: z.array(z.enum(FORMATOS)).min(1), documento: fuenteGuardada })
@@ -734,7 +754,10 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
     herramientas: { generarDocumento, generarExcel, editarDocumento, leerDocumentoGenerado, ...("proyectoId" in destino ? { entregarArchivo } : {}) },
     hayDescargas: descargas.hay,
     /** Para otra herramienta del turno que entrega archivos (ejecutarCodigo). */
-    agregarDescargas: descargas.agregar,
+    agregarDescargas: (archivos: readonly ArchivoHugo[]) => {
+      descargas.agregar(archivos);
+      graficas.push(...archivos.map((a) => a.archivo).filter((a) => a.endsWith(".png")));
+    },
     conDescargas: (texto: string) => descargas.junto([texto]),
   };
 }
