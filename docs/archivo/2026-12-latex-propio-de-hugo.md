@@ -55,9 +55,18 @@ ronda. Lo que se corrigió entre rondas:
 - La Garamond de Debian no trae la ñ en negrita. Va la de CTAN en `services/latex/letras/`.
 - El revisor aprobó un marco de dos lados. Ahora recorre la página por partes.
 
+### Con DeepSeek escribiendo y Claude Haiku mirando
+
+Los tres diseños, dos veces cada uno: los seis salieron con LaTeX, en 41 a 132 segundos, y 2 de sus 24 compilaciones
+fallaron. Con los PDF abiertos, los colores, las letras, los fondos y los marcos eran los pedidos. Quedaron detalles: el pie de una carta
+sobre la línea del marco, que Haiku no vio, y un cronograma con una segunda página casi vacía, que Hugo sí avisó.
+
+El cambio a barras verdes falló al principio: 1 de 2 y después 1 de 5 veces volvió a entregar el PDF gris diciendo que era
+verde, porque la fuente guardada o un mensaje suyo en otro chat lo decían. Desde que `entregarArchivo` mira el PDF, 8 de 8
+salieron verdes, en 24 a 53 segundos. En 4 de esas 8 cambió también el color de la cabecera sin que se lo pidieran.
+
 ## Pendiente
 
-- Medir los diseños a la medida con DeepSeek y con Claude Haiku mirando la página, que es lo que corre en producción.
 - Comprobarlo en producción con un pedido real: al publicarlo solo se verificó el despliegue.
 - Medir con otro expediente.
 - Decidir si va también al chat personal, después de ver cómo lo usa el equipo en los proyectos.

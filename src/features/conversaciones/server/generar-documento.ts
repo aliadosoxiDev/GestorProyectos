@@ -14,8 +14,8 @@ import { archivoHugo, archivoMencionado, descargasDelTurno, graficaMencionada, n
 import { pasajesInternos } from "../domain/uso-externo";
 import { COLOR } from "./figuras-latex";
 import { herramientaExcel, libroEntrada, MIME_XLSX, type LibroGuardado } from "./generar-excel";
-import { BORRADOR, herramientasLatex, latexGuardado, type LatexGuardado } from "./generar-latex";
-import type { ArchivoVisible } from "./ver-documento";
+import { AVISO_FUENTE, BORRADOR, herramientasLatex, latexGuardado, type LatexGuardado } from "./generar-latex";
+import { MAX_PAGINAS_VISIBLES, revisarVisualmente, type ArchivoVisible } from "./ver-documento";
 import { archivosLatex, plantillaLatex, type Diagramacion } from "./plantilla-latex";
 import {
   anchosColumnas,
@@ -610,10 +610,11 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
     }
   }
 
-  async function entregarLatex(latex: LatexGuardado, bytes: Uint8Array): Promise<ArchivoHugo> {
+  async function entregarLatex(latex: LatexGuardado, bytes: Uint8Array, reemplaza: ArchivoHugo | null): Promise<ArchivoHugo> {
     const archivo: ArchivoHugo = { carpeta, archivo: `${crypto.randomUUID()}-${nombreArchivo(latex.titulo)}.pdf` };
     await subirArchivo(rutaArchivo(archivo, usuarioId), bytes, MIME_DOCUMENTO.pdf);
     await guardarFuente(archivo, { latex });
+    if (reemplaza) descargas.quitar(reemplaza.archivo);
     descargas.agregar([archivo]);
     for (const nombre of latex.imagenes ?? []) descargas.quitar(nombre);
     return archivo;
@@ -680,9 +681,10 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
     inputSchema: z.object({ archivo: z.string().trim().min(1).describe("El archivo como aparece en su enlace de descarga.") }),
     execute: async ({ archivo }) => {
       const escrito = archivo === BORRADOR ? leerBorrador() : null;
-      if (escrito) return { latex: escrito };
+      if (escrito) return { latex: escrito, aviso: AVISO_FUENTE };
       const fuente = await leerFuente(archivo);
-      if ("error" in fuente || "libro" in fuente || "latex" in fuente || "codigo" in fuente) return fuente;
+      if ("error" in fuente || "libro" in fuente || "codigo" in fuente) return fuente;
+      if ("latex" in fuente) return { ...fuente, aviso: AVISO_FUENTE };
       const { secciones, ...resto } = fuente.documento;
       return { formatos: fuente.formatos, ...resto, secciones: secciones.map((s, i) => ({ posicion: i + 1, ...s })) };
     },
@@ -723,19 +725,39 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
     },
   });
 
+  /** PDF que ya se devolvieron por no cumplir: si Hugo insiste, es que solo le pidieron el archivo. */
+  const devueltos = new Set<string>();
+
+  /** Lo que un PDF de antes no cumple de lo que se pide ahora, o null. */
+  async function loQueNoCumple(archivo: ArchivoHugo, abortSignal?: AbortSignal): Promise<string | null> {
+    if (!pedido || !archivo.archivo.endsWith(".pdf") || devueltos.has(archivo.archivo)) return null;
+    const bytes = await descargarDocumento(rutaArchivo(archivo, usuarioId)).catch(() => null);
+    const paginas = bytes && (await contarPaginasPdf(bytes).catch(() => null));
+    if (!bytes || !paginas || paginas > MAX_PAGINAS_VISIBLES) return null;
+    const revision = await revisarVisualmente({ bytes, pedido }, abortSignal);
+    const faltan = revision?.pedidos.filter((p) => !p.cumple) ?? [];
+    if (!faltan.length) return null;
+    devueltos.add(archivo.archivo);
+    return faltan.map((p) => `«${p.pedido}» (se ve: ${p.seVe})`).join(", ");
+  }
+
   const entregarArchivo = tool({
     description:
       "Vuelve a entregar un archivo que ya generaste en cualquier chat del proyecto, sin rehacerlo: la descarga sale bajo tu respuesta. " +
-      "Úsala con un nombre de `archivos` de buscarHilos o de un enlace de descarga de este chat.",
+      "No sirve para cambiarlo. Úsala con un nombre de `archivos` de buscarHilos o de un enlace de descarga de este chat.",
     inputSchema: z.object({ archivo: z.string().trim().min(1).describe("El nombre exacto del archivo, con su identificador al comienzo.") }),
-    execute: async ({ archivo }) => {
+    execute: async ({ archivo }, { abortSignal }) => {
       const datos = archivoHugo.safeParse({ carpeta, archivo: archivo.split("/").at(-1) });
       if (!datos.success) return { error: "No reconozco ese archivo. Usa el nombre exacto que devuelve buscarHilos." };
       // La firma falla si el archivo no está: así no se ofrece una descarga inventada.
       const existe = await crearUrlDeDescarga(rutaArchivo(datos.data, usuarioId), nombreVisible(datos.data.archivo)).then(() => true, () => false);
       if (!existe) return { error: "Ese archivo ya no está disponible en el proyecto. Ofrece generarlo de nuevo." };
+      const falta = await loQueNoCumple(datos.data, abortSignal);
+      if (falta) {
+        return { error: `No se entregó: alguien miró ese PDF y no cumple lo que piden ahora: ${falta}. Aunque un mensaje anterior diga que ya estaba, no lo está. Haz el cambio con la herramienta que lo creó. Si solo pidieron el archivo como estaba, vuelve a llamar.` };
+      }
       descargas.agregar([datos.data]);
-      return { ok: true, aviso: "La descarga queda bajo tu respuesta. No escribas el enlace." };
+      return { ok: true, aviso: "Es el mismo archivo de antes, sin ningún cambio: no digas que cambió algo. Si pidieron un cambio, hazlo con la herramienta que lo creó. La descarga queda bajo tu respuesta. No escribas el enlace." };
     },
   });
 

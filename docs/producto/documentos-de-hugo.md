@@ -64,6 +64,9 @@ escribe el LaTeX (`generar-latex.ts`), lo compila, recibe cómo se ve y lo corri
   ninguno de los dos, el PDF sale igual y Hugo sabe que nadie lo miró. Un PDF de más de 25 páginas no se mira.
 - `verDocumento` contesta cómo se ve un archivo del expediente (PDF, PNG o JPEG), para copiar su diseño.
 
+- `entregarArchivo` mira también un PDF de antes contra lo que piden ahora y no lo entrega si no cumple. Hugo había
+  vuelto a dar un PDF gris como verde porque en otro chat decía que ya lo era. Si insiste, sale.
+
 ### Límites
 
 - Corrige hasta cuatro veces y a los cinco fallos de compilación seguidos entrega con `generarDocumento`. No pide más

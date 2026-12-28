@@ -28,6 +28,10 @@ const MIN_ULTIMA_PAGINA = 500;
 /** Lo que espera Hugo una compilación. */
 const ESPERA_MS = 100_000;
 
+/** Va con la fuente al leerla: DeepSeek vio ahí un color que no hacía efecto, creyó que ya estaba y entregó el mismo PDF. */
+export const AVISO_FUENTE =
+  `Esto es lo que se escribió, no cómo se ve. Si el equipo pide algo que ya parece estar aquí, es que no se ve: míralo con verDocumento, quita lo que no hizo efecto y cámbialo con editarLatex de otra forma.`;
+
 /** Con este nombre edita Hugo lo último que escribió en el turno y no salió. */
 export const BORRADOR = "borrador";
 
@@ -53,6 +57,7 @@ Cómo trabajas: escribe, compila, mira y corrige, hasta que quede como lo pidier
 - En "comprobar" pon lo que pidieron en puntos que se puedan ver. Al compilar, alguien mira la página y te devuelve "revision" con lo que se ve y si cumple cada punto. Confía en eso y no en lo que escribiste: solo di que un cambio quedó si la revisión dice que se ve.
 - Si no compila, recibes los errores con archivo y línea. Si sale con avisos, corrígelos en el mismo turno. En los dos casos usa editarLatex sobre "${BORRADOR}" y cambia solo lo que falló, sin volver a escribir todo. Si un camino falla dos veces, cambia de camino.
 - Si un aviso contradice lo que pidió el equipo, manda el equipo. Para revisar un detalle usa verDocumento con "${BORRADOR}".
+- Cambia solo lo que pidieron: si piden las barras verdes, la cabecera, el título y el resto quedan como estaban.
 - Para cambiar un PDF de antes, lee su fuente con leerDocumentoGenerado y usa editarLatex. Del cronograma manda solo los campos que cambian, con todas las actividades si cambia alguna. Las otras dos figuras van completas. Para pasar un documento corriente a diseño completo, reescríbelo con generarLatex.
 - Si algo no quedó, dilo con claridad en tu respuesta, sin inventar la causa: que no compile no quiere decir que falte una letra o un logo.`;
 
@@ -217,7 +222,7 @@ export function herramientasLatex({
   /** Completa los nombres de las gráficas del turno y trae los logos y las imágenes. */
   resolver: (doc: DocumentoLatex) => Promise<{ doc: DocumentoLatex; recursos: RecursosDocumento } | { error: string }>;
   /** Guarda el PDF con su fuente y lo suma a las descargas del turno. */
-  entregar: (fuente: LatexGuardado, bytes: Uint8Array) => Promise<ArchivoHugo>;
+  entregar: (fuente: LatexGuardado, bytes: Uint8Array, reemplaza: ArchivoHugo | null) => Promise<ArchivoHugo>;
   leer: (archivo: string) => Promise<LatexGuardado | { error: string }>;
   /** Un archivo que se puede mirar: generado por Hugo o del expediente. */
   abrir: (archivo: string) => Promise<ArchivoVisible | { error: string }>;
@@ -227,6 +232,8 @@ export function herramientasLatex({
   const inicio = Date.now();
   const lleva = () => Date.now() - inicio;
   let ultimoPdf: Uint8Array | null = null;
+  /** La versión de este turno que se está corrigiendo: la nueva la reemplaza aunque cambie de título. */
+  let anterior: ArchivoHugo | null = null;
   let borrador: LatexGuardado | null = null;
   let entregada: LatexGuardado | null = null;
   let fallidos = 0;
@@ -281,7 +288,8 @@ export function herramientasLatex({
       if (interno) {
         return fallo({ error: `No se entregó: lo puede ver alguien de afuera y ${interno}. Quita o reescribe esos pasajes. Si el equipo debe saberlo, dilo en tu respuesta.` });
       }
-      const archivo = await entregar(completa, bytes);
+      const archivo = await entregar(completa, bytes, anterior);
+      anterior = archivo;
       entregada = completa;
       ultimoPdf = bytes;
       fallidos = 0;
@@ -331,7 +339,10 @@ export function herramientasLatex({
     description:
       "Crea un PDF con LaTeX escrito por ti, con control de todo: página, letra, colores, membrete, portada, figuras y distribución. Para lo que no cabe en generarDocumento o cuando piden un diseño a su gusto. Devuelve cómo se ve la página. No sale en Word.",
     inputSchema: latexGuardado.extend({ comprobar }),
-    execute: ({ comprobar: puntos, ...fuente }, { abortSignal }) => armar(fuente, puntosDe(puntos), abortSignal),
+    execute: ({ comprobar: puntos, ...fuente }, { abortSignal }) => {
+      anterior = null;
+      return armar(fuente, puntosDe(puntos), abortSignal);
+    },
   });
 
   const editarLatex = tool({
@@ -351,6 +362,7 @@ export function herramientasLatex({
       if (yaEntregada && isDeepStrictEqual(revisada.data, latexGuardado.parse(fuente))) {
         return { archivos: [], error: "No cambió nada: el documento quedaría igual y no se generó otro. Revisa el campo que usaste. Si ese cambio no se puede hacer, díselo al equipo." };
       }
+      if (archivo !== BORRADOR) anterior = null;
       return armar(revisada.data, puntosDe(puntos), abortSignal);
     },
   });
