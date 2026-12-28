@@ -3,7 +3,7 @@ import { normalizarNombre } from "./organizar-expediente";
 import type { TablaEnCeldas } from "./tablas";
 
 /** Palabras que un cuadro escribe y otro no: "IE", "SE" o "Sede" no distinguen una sede de otra. */
-const GENERICAS = new Set("sede sd se ie ce institucion educativa centro educativo de del la las los el y".split(" "));
+export const GENERICAS = new Set("sede sd se ie ce institucion educativa centro educativo de del la las los el y".split(" "));
 /** Filas que se listan de cada grupo, y parecidas que se muestran de una fila sin pareja. */
 export const MAX_FILAS_CRUCE = 60;
 const MAX_PARECIDAS = 10;

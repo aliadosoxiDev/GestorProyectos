@@ -3,10 +3,11 @@ import { tool } from "ai";
 import * as XLSX from "xlsx";
 import { z } from "zod";
 import type { DocumentoExpediente } from "@/db/expediente";
-import type { FuenteAnexo, TablaDeDatos } from "@/db/schema";
+import type { FuenteAnexo, FuenteCruce, TablaDeDatos } from "@/db/schema";
 import { columnasSedes, consolidar, sedesEtnicas, type Evidencia } from "../domain/consolidar";
 import { descargarDocumento } from "@/lib/storage";
 import { armarAnexo, claveEncabezado, encabezadosDelLibro, fuenteDeLibro, type Hoja, type TablaAnexo } from "../domain/anexo";
+import { cruzarLibro, hojaCruce, type CruceHecho } from "../domain/cruce-activos";
 import { armarTablaDeDatos, type Fuente, type TablaArmada } from "../domain/tablas";
 import { municipioDeLaFicha } from "../domain/forma";
 
@@ -34,7 +35,7 @@ async function hojasDe(documento: Pick<DocumentoExpediente, "storagePath">): Pro
 export const hojasDelArchivo = (storagePath: string) => hojasDe({ storagePath });
 
 /** El libro de Excel del anexo: título, encabezado con filtro y las filas, con anchos según el contenido. */
-export function libroAnexo(tabla: TablaAnexo, datos = consolidar(tabla, [])): Uint8Array {
+export function libroAnexo(tabla: TablaAnexo, datos = consolidar(tabla, []), cruces: readonly CruceHecho[] = []): Uint8Array {
   const aoa = [[tabla.titulo], [], tabla.columnas, ...tabla.filas];
   const hoja = XLSX.utils.aoa_to_sheet(aoa, { cellDates: true });
   hoja["!cols"] = tabla.columnas.map((c, i) => {
@@ -71,6 +72,11 @@ export function libroAnexo(tabla: TablaAnexo, datos = consolidar(tabla, [])): Ui
     ]);
     hoja["!cols"] = [22, 28, 16, 75, 12].map(wch => ({ wch }));
     XLSX.utils.book_append_sheet(libro, hoja, "Soportes");
+  }
+  if (cruces.length) {
+    const hoja = XLSX.utils.aoa_to_sheet(hojaCruce(tabla, cruces), { cellDates: true });
+    hoja["!cols"] = [22, 28, 50, ...cruces.map(() => 30)].map(wch => ({ wch }));
+    XLSX.utils.book_append_sheet(libro, hoja, "Cruce");
   }
   return XLSX.write(libro, { type: "array", bookType: "xlsx" }) as Uint8Array;
 }
@@ -111,12 +117,63 @@ export async function tablaDelAnexo(fuente: FuenteAnexo, leer: Lector, municipio
   return conMunicipiosDeLaFicha(tabla, municipios);
 }
 
+/** Une con el anexo los libros que Hugo ya probó. El que no cuadre queda por fuera con su aviso. */
+export async function cruzarFuentes(tabla: TablaAnexo, fuentes: readonly FuenteCruce[], leer: Lector) {
+  const hechos: CruceHecho[] = [];
+  const avisos: string[] = [];
+  for (const fuente of fuentes) {
+    const libro = await leer(fuente.documento);
+    const hecho = "error" in libro ? libro : cruzarLibro(tabla, fuente, libro.hojas);
+    if ("error" in hecho) avisos.push(`No se cruzó ${fuente.titulo}. ${hecho.error}`);
+    else hechos.push(hecho);
+  }
+  return { hechos, avisos };
+}
+
+const MAX_CRUCES = 10;
+
+/**
+ * Las herramientas con que Hugo une otros libros con los activos del anexo. Hugo
+ * dice qué columnas y el código cruza y cuenta: solo queda lo que funcionó.
+ */
+export function herramientasCruce(leer: Lector, tabla: TablaAnexo) {
+  const fuentes = new Map<string, FuenteCruce>();
+  const herramientas = {
+    verHojasExcel: verHojasExcel(leer),
+    cruzarConAnexo: tool({
+      description:
+        "Une un dato de un libro del expediente con las filas del anexo y lo cuenta por municipio. Por un código en común o, si no hay, por municipio y nombre. Una llamada por dato. Si la clave no identifica cada fila devuelve el error: corrige las columnas y vuelve a llamarla. Lo que funciona queda en la propuesta. Repetir un título reemplaza el anterior.",
+      inputSchema: z.object({
+        titulo: z.string().trim().min(3).max(60).describe("Nombre corto del dato en español claro, p. ej. Otra intervención, Portátiles asignados."),
+        clase: z.enum(["financiacion", "existente", "entrega", "otro"]).describe("financiacion: la columna nombra otra fuente, contrato u obra (gobernación, regalías, pólizas, cooperación). existente: bienes o servicios que ya tiene. entrega: lo que recibe de este proyecto. otro: lo demás."),
+        documento: z.string().describe("Nombre exacto del libro."),
+        hoja: z.string().nullable().describe("Nombre exacto de la hoja, o null para buscarla."),
+        claveAnexo: z.array(z.string()).min(1).max(3).describe("Títulos EXACTOS de las columnas del anexo que identifican la fila: el código propio, o el municipio y el nombre."),
+        clave: z.array(z.string()).min(1).max(3).describe("Los encabezados EXACTOS equivalentes en el libro, en el mismo orden."),
+        columna: z.string().describe("Encabezado EXACTO de la columna con el dato."),
+      }),
+      execute: async (pedida) => {
+        const libro = await leer(pedida.documento);
+        if ("error" in libro) return libro;
+        const fuente = { ...pedida, documento: libro.documento.nombre };
+        const hecho = cruzarLibro(tabla, fuente, libro.hojas);
+        if ("error" in hecho) return { ...hecho, hojas: encabezadosDelLibro(libro.hojas) };
+        if (!fuentes.has(fuente.titulo) && fuentes.size >= MAX_CRUCES) return { error: `Ya hay ${MAX_CRUCES} cruces. Deja los que sirven para los documentos.` };
+        fuentes.set(fuente.titulo, fuente);
+        return { ok: true, ...hecho.cruce };
+      },
+    }),
+  };
+  return { herramientas, fuentes: () => [...fuentes.values()] };
+}
+
 /** El anexo en Excel con la fuente que Hugo ya probó. */
 export async function anexoDelExpediente(
   fuente: FuenteAnexo,
   leer: Lector,
   leerPdf: () => Promise<Evidencia[]>,
   municipios: readonly string[] = [],
+  fuentesCruce: readonly FuenteCruce[] = [],
 ) {
   const tabla = await tablaDelAnexo(fuente, leer, municipios);
   if ("error" in tabla) return { error: `No se armó el anexo. ${tabla.error}` };
@@ -127,7 +184,9 @@ export async function anexoDelExpediente(
   const sinTexto = pdf.filter(d => !d.legible).length;
   if (sinTexto) avisos.push(`${sinTexto} PDF sin texto para cruzar. Revisa esos soportes manualmente.`);
   if (pdf.length) avisos.push(`${datos.mencionesPdf} de ${pdf.length} PDF mencionan códigos de sede del anexo. Verifica si acreditan la afectación.`);
-  return { bytes: libroAnexo(tabla, datos), filas: tabla.filas.length, etnicas: sedesEtnicas(tabla), avisos, fuentes: datos.fuentes,
+  const { hechos, avisos: deCruces } = await cruzarFuentes(tabla, fuentesCruce, leer);
+  avisos.push(...deCruces);
+  return { columnas: tabla.columnas, cruces: hechos.map(h => h.cruce), bytes: libroAnexo(tabla, datos, hechos), filas: tabla.filas.length, etnicas: sedesEtnicas(tabla), avisos, fuentes: datos.fuentes,
     municipios: municipio >= 0 ? datos.municipios : null, errores: [...tabla.avisos, ...datos.errores] };
 }
 

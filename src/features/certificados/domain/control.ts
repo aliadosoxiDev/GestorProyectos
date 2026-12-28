@@ -1,9 +1,10 @@
-import type { FichaMaestra, RevisionPaquete } from "@/db/schema";
+import type { FichaMaestra, PendienteCertificado, RevisionPaquete } from "@/db/schema";
 import { claveEncabezado } from "./anexo";
 import { CERTIFICADOS_OXI_R } from "./catalogo";
+import { porResolver } from "./pendientes";
 import { faltaIdMga } from "./ficha-maestra";
 
-type Fila = { tipo: string; ambito: string; descartado: boolean; pendientes: string[] };
+type Fila = { tipo: string; ambito: string; descartado: boolean; pendientes: PendienteCertificado[] };
 
 /** Las notas de firma y los campos de la entidad se conservan en los borradores. */
 export function controlEnvio(filas: Fila[], ficha: FichaMaestra | null, vigente: boolean, revision: RevisionPaquete | null) {
@@ -38,6 +39,6 @@ export function controlEnvio(filas: Fila[], ficha: FichaMaestra | null, vigente:
     esperados: esperados.length,
     etnicos: activos.filter(f => f.tipo === "etnico").length,
     cotizaciones: activos.filter(f => f.tipo === "cotizacion").length,
-    pendientes: activos.reduce((n, f) => n + f.pendientes.length, 0),
+    pendientes: activos.reduce((n, f) => n + porResolver(f.pendientes), 0),
   };
 }

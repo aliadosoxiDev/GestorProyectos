@@ -162,6 +162,13 @@ const sinRepetir = (lista: readonly string[]) => lista.filter((p, i) => !p.trim(
  * coma, párrafos y filas de la ficha idénticos una sola vez, y los municipios
  * de las tablas con el nombre de la ficha.
  */
+/** El membrete es solo la entidad: los saltos se unen y el verbo que se cuela al final va en su campo. */
+const membreteEnUnaLinea = (texto: string) =>
+  texto
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[\s,:]*\b(hacen? constar( que)?|certific(a|an|o)( que)?)\s*:?$/i, "");
+
 export function limpiarForma(c: CertificadoRedactado, municipios: readonly string[]): CertificadoRedactado {
   const municipio = municipioDeLaFicha(municipios);
   const numeral = (n: NumeralCertificado): NumeralCertificado => ({
@@ -177,7 +184,7 @@ export function limpiarForma(c: CertificadoRedactado, municipios: readonly strin
     .map((f) => ({ dato: sinRayas(f.dato), detalle: sinRayas(f.detalle) }));
   return {
     ...c,
-    membrete: sinRayas(c.membrete),
+    membrete: membreteEnUnaLinea(sinRayas(c.membrete)),
     titulo: c.titulo === undefined ? undefined : sinRayas(c.titulo),
     lugarYFecha: sinRayas(c.lugarYFecha),
     destinatario: c.destinatario.map(sinRayas),

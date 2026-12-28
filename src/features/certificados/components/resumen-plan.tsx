@@ -9,11 +9,13 @@ import {
   Download,
   FileSpreadsheet,
   FileText,
+  ListChecks,
   Sparkles,
 } from "lucide-react";
 import { DETENIDO_POR_EL_EQUIPO } from "@/lib/detencion";
 import { cn } from "@/lib/utils";
 import type { PlanListado } from "../data/listar-certificados";
+import { CruceDeActivos } from "./cruce-de-activos";
 
 /**
  * Tarjeta del anexo compartido y su sustento: separa el archivo Excel,
@@ -96,7 +98,7 @@ export function ResumenPlan({
       </div>
 
       {/* Barra de controles plegables para Ficha maestra, Análisis de Hugo y Avisos */}
-      {(datosMaestros.length > 0 || plan.resumen || avisosVisibles.length > 0) && (
+      {(datosMaestros.length > 0 || !!plan.fichaMaestra?.cruces?.length || !!plan.fichaMaestra?.pendientes?.length || plan.resumen || avisosVisibles.length > 0) && (
         <div className="divide-y divide-slate-200/70 border-t border-slate-200/70 dark:divide-white/8 dark:border-white/8">
           {/* Análisis de Hugo */}
           {plan.resumen && (
@@ -132,6 +134,28 @@ export function ResumenPlan({
               )}
             </div>
           )}
+
+          {!!plan.fichaMaestra?.pendientes?.length && (
+            <details className="group px-4 py-2.5">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                <span className="flex items-center gap-2">
+                  <ListChecks size={13} className="shrink-0 text-slate-500 dark:text-slate-400" />
+                  Pendientes de todo el proyecto
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-600 dark:bg-white/10 dark:text-slate-300">{plan.fichaMaestra.pendientes.length}</span>
+                </span>
+                <ChevronDown size={15} className="shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180" />
+              </summary>
+              <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                {plan.fichaMaestra.pendientes.map((p) => (
+                  <li key={p} className="break-words [overflow-wrap:anywhere]">
+                    {p}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+
+          {!!plan.fichaMaestra?.cruces?.length && <CruceDeActivos cruces={plan.fichaMaestra.cruces} />}
 
           {/* Ficha maestra y fuentes */}
           {datosMaestros.length > 0 && (

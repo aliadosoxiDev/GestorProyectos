@@ -53,7 +53,18 @@ export const certificadoRedactadoSchema = z.object({
     despuesDeFirma: z.array(numeral).describe("Secciones que van después de la firma, como las especificaciones de una solicitud de cotización. Vacío en un certificado."),
     notaParaLaEntidad: texto("Lo que la entidad debe revisar o conseguir antes de firmar, en un párrafo corto con cifras (menos de 1.800 caracteres). Para la entidad, no para el equipo: sin nombres de herramientas ni de Hugo. Se imprime en un recuadro que se borra."),
   }) satisfies z.ZodType<Omit<CertificadoRedactado, "tablas">>,
-  pendientes: z.array(z.string()).describe("Cada dato entre corchetes o soporte que falta, en una frase corta que dice qué es y quién lo da."),
+  pendientes: z
+    .array(
+      z.object({
+        texto: texto("Qué falta o qué hay que resolver, en una frase corta de menos de 200 caracteres. Para el equipo: sin IDs de tablas, nombres de herramientas ni cómo trabajaste."),
+        clase: z
+          .enum(["contradiccion", "equipo", "entidad", "proyecto"])
+          .describe(
+            "contradiccion: solo si un archivo del expediente dice lo contrario de lo que este documento afirma. Un dato que falta o que hay que confirmar no es contradicción. equipo: lo decide o consigue quien estructura el proyecto. entidad: un dato o soporte que pone o confirma quien firma (nombre, cargo, fecha, acuerdos, servicios de las sedes). proyecto: es de todo el proyecto y no de este documento (presupuesto, contribuyente, conceptos de todas las sedes, otros certificados).",
+          ),
+      }),
+    )
+    .describe("Solo lo que cambia este documento, sin repetir y con lo más importante primero. Junta en uno los datos que pone la misma persona. Si no falta nada, vacío."),
   fuentes: z.array(z.string()).describe("Nombres exactos de los documentos del expediente de donde salió lo que escribiste."),
 });
 
@@ -87,6 +98,14 @@ export const listaPlanSchema = z.object({
 
 /** Lo que Hugo propone para el paquete después de leer el expediente y definir el anexo. */
 export const planCertificadosSchema = listaPlanSchema.extend({
+  pendientes: z
+    .array(
+      z.object({
+        accion: texto("Qué tiene que decidir o conseguir el equipo, empezando por el verbo y en menos de 100 caracteres, p. ej. Conciliar el presupuesto."),
+        motivo: texto("La contradicción o lo que falta, con las cifras y el archivo, en una sola frase de menos de 220 caracteres."),
+      }),
+    )
+    .describe("Máximo 8, lo más importante primero: lo que falta o se contradice en todo el proyecto y afecta a varios documentos (presupuesto sin conciliar, contribuyente u opción sin definir, cifras distintas entre documentos). No van los datos que pone cada firmante, cómo armaste el anexo, lo que no confirmaste en internet ni la otra financiación de las sedes, que se cruza aparte."),
   ficha: fichaMaestra.describe("Los datos comunes a todos los documentos, uno por campo. No la dejes vacía: lo que sepas del proyecto va aquí, no solo en el resumen."),
 });
 

@@ -38,7 +38,7 @@ const redactado = (proyectoId: string, id: string, sufijo: string) => ({
   id,
   documento: archivo(proyectoId, `cert-${sufijo}.docx`),
   contenido,
-  pendientes: ["Número del decreto"],
+  pendientes: [{ texto: "Número del decreto", clase: "entidad" as const }],
   fuentes: ["Seguimiento_UNGRD_Sedes.xlsx"],
   modelo: "claude",
   tokensEntrada: 100,
@@ -134,7 +134,7 @@ describe("paquete de certificados contra Postgres", () => {
     const paquete = await listarCertificados(proyecto.id);
     expect(paquete.certificados.find((c) => c.id === afectacion.id)).toMatchObject({
       estado: "listo",
-      pendientes: ["Número del decreto"],
+      pendientes: [{ texto: "Número del decreto", clase: "entidad" as const }],
       documento: { nombre: "cert-dos.docx" },
     });
     expect(paquete.certificados.find((c) => c.tipo === "unico")).toMatchObject({ estado: "pendiente", indicaciones: "ID MGA 1897046", documento: null });

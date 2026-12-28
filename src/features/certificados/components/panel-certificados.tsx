@@ -28,6 +28,7 @@ import { detenerCertificados } from "../actions";
 import type { CertificadoListado, PaqueteCertificados } from "../data/listar-certificados";
 import { firmaCertificado, nombreCertificado, tipoCertificado, type TipoCertificado } from "../domain/catalogo";
 import { paqueteEnProceso, revisionReciente } from "../domain/estados";
+import { porClase, porResolver } from "../domain/pendientes";
 import { faltaIdMga } from "../domain/ficha-maestra";
 import { ConfirmarPropuesta } from "./confirmar-propuesta";
 import { AgregarCertificado, CompletarMga, PedirCambio, QuitarCertificado, RedactarCertificados } from "./redactar-certificados";
@@ -530,13 +531,20 @@ function FilaCertificado({
           </summary>
           <div className="mt-2 space-y-2 rounded-lg border border-slate-200/70 bg-slate-50/70 p-3 dark:border-white/8 dark:bg-white/[0.02]">
             {c.pendientes.length > 0 && (
-              <ul className="list-disc space-y-1 pl-4 text-xs text-slate-700 dark:text-slate-200">
-                {c.pendientes.map((p) => (
-                  <li key={p} className="break-words [overflow-wrap:anywhere]">
-                    {p}
-                  </li>
+              <div className="space-y-3">
+                {porClase(c.pendientes).map(({ clase, pendientes }) => (
+                  <div key={clase}>
+                    <p className={cn("text-xs font-semibold", clase === "firma" ? "text-rose-700 dark:text-rose-300" : "text-slate-800 dark:text-slate-100")}>{TITULO_CLASE[clase]}</p>
+                    <ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-slate-700 dark:text-slate-200">
+                      {pendientes.map((p) => (
+                        <li key={p.texto} className="break-words [overflow-wrap:anywhere]">
+                          {p.texto}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 ))}
-              </ul>
+              </div>
             )}
             {c.fuentes.length > 0 && (
               <p className="break-words [overflow-wrap:anywhere] text-[11px] text-slate-500 dark:text-slate-400">
@@ -548,6 +556,16 @@ function FilaCertificado({
       )}
     </li>
   );
+}
+
+const TITULO_CLASE = { firma: "Resolver antes de firmar", equipo: "Por revisar con el equipo", entidad: "Lo completa quien firma" } as const;
+
+/** Lo que falta en una frase: lo que impide firmar manda sobre lo demás. */
+function textoBorrador(pendientes: CertificadoListado["pendientes"]) {
+  const firma = pendientes.filter((p) => p.clase === "firma").length;
+  if (firma) return `${firma} por resolver antes de firmar`;
+  const equipo = porResolver(pendientes);
+  return equipo ? `Borrador, ${equipo} por revisar` : "Borrador, lo completa quien firma";
 }
 
 function Estado({ certificado: c }: { certificado: CertificadoListado | null }) {
@@ -614,7 +632,7 @@ function Estado({ certificado: c }: { certificado: CertificadoListado | null }) 
       ) : (
         <span className={cn(pill, "bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300")}>
           <PencilLine size={11} className="shrink-0" />
-          Borrador, {c.pendientes.length === 1 ? "1 pendiente" : `${c.pendientes.length} pendientes`}
+          {textoBorrador(c.pendientes)}
         </span>
       );
   }
@@ -645,7 +663,7 @@ function RevisionDelPaquete({ paquete }: { paquete: PaqueteCertificados }) {
     { nombre: "Alcaldes", valor: `${paquete.control.alcaldes} de ${paquete.control.esperados}`, alerta: false },
     { nombre: "Planes de vida", valor: paquete.control.etnicos, alerta: false },
     { nombre: "Cotizaciones", valor: paquete.control.cotizaciones, alerta: false },
-    { nombre: "Pendientes en Word", valor: paquete.control.pendientes, alerta: paquete.control.pendientes > 0 },
+    { nombre: "Puntos por revisar", valor: paquete.control.pendientes, alerta: paquete.control.pendientes > 0 },
   ];
 
   const hallazgosFiltrados = revision?.hallazgos.filter((h) => !paquete.control.bloqueos.includes(h)) ?? [];

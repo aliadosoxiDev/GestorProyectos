@@ -1,4 +1,4 @@
-import type { CertificadoRedactado, FichaMaestra } from "@/db/schema";
+import type { CertificadoRedactado, FichaMaestra, PendienteCertificado } from "@/db/schema";
 import { claveEncabezado } from "./anexo";
 
 type Fila = { descartado: boolean; estado: string; id: string; versionGeneradaId: string | null; documento: { versionId: string } | null };
@@ -10,18 +10,19 @@ export function claveRevision(filas: Fila[]) {
   return activos.map(c => c.versionGeneradaId).sort().join(",");
 }
 
-export function pendientesDelWord(contenido: CertificadoRedactado, revision: boolean) {
-  const pendientes: string[] = [];
+/** Lo que quien firma termina en el Word, en un solo punto. */
+export function pendientesDelWord(contenido: CertificadoRedactado, revision: boolean): PendienteCertificado[] {
+  const partes: string[] = [];
   const campos = new Set<string>();
   JSON.stringify(contenido, (k, v) => {
     if (k === "tablas") return undefined;
     if (typeof v === "string") for (const [campo] of v.matchAll(/\[[^\[\]]*\]/g)) campos.add(campo);
     return v;
   });
-  if (campos.size) pendientes.push(`Completar los campos resaltados del Word, incluidos ${[...campos].slice(0, 6).join(", ")}.`);
-  if (revision) pendientes.push("La entidad debe completar los nombres y cargos de quienes proyectaron, revisaron y aprobaron.");
-  if (contenido.notaParaLaEntidad?.trim()) pendientes.push("Resolver la nota para la entidad y retirarla antes de firmar.");
-  return pendientes;
+  if (campos.size) partes.push(campos.size === 1 ? "completar el campo resaltado" : `completar los ${campos.size} campos resaltados`);
+  if (revision) partes.push("poner quién proyectó, revisó y aprobó");
+  if (contenido.notaParaLaEntidad?.trim()) partes.push("resolver la nota y retirarla antes de firmar");
+  return partes.length ? [{ texto: `En el Word: ${partes.join(", ")}.`, clase: "entidad" }] : [];
 }
 
 /** Compara identificadores literales sin depender de la lectura del modelo. */

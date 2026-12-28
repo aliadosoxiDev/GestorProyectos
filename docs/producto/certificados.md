@@ -101,7 +101,23 @@ documentos. La lista se confirma en la carpeta y ahí se redactan los Word.
    certificados van siempre. Si la **ficha maestra** llega sin algún dato común o con una fuente que no
    existe, se le pide a Hugo una vez más. Lo que siga faltando se avisa junto a la confirmación. En proyectos departamentales completa los alcaldes que faltan según el anexo. Los que el equipo quitó no vuelven. Si el plan falla, los fijos se
    redactan igual, sin anexo.
-3. La función `redactar-certificados` manda un `certificados/tipo-solicitado` por tipo. La
+3. **Cruce con otros libros** (`server/agente-cruces.ts` y `domain/cruce-activos.ts`), en un paso
+   propio y para cualquier sector. Hugo busca lo que otros libros dicen de cada fila del anexo: otra
+   financiación, lo que entrega el proyecto y lo que ya existe. El código le da qué hojas cruzan
+   (`hojasCruzables`), Hugo dice con `cruzarConAnexo` qué columnas unir y el código une y cuenta por
+   municipio, así que da lo mismo cada vez. La clave es el código propio de cada activo (DANE de la
+   sede, habilitación, matrícula inmobiliaria). Si no hay, el municipio y el nombre: ahí solo cuenta
+   el que es igual y no se repite, y queda por verificar. Si falta la financiación o lo que entrega
+   el proyecto, se le pide una vez más. Para ubicar datos en un libro raro puede usar Python en la
+   sandbox, si hay dónde ejecutarlo.
+   El resultado queda en `fichaMaestra.cruces`, en la hoja Cruce del anexo y a la vista antes de
+   confirmar. Los libros cruzados son fuentes del paquete. Si el paso falla, la propuesta sigue. El
+   aviso distingue no haber encontrado otra financiación de no haberla podido buscar. Donde un
+   documento afirma que no la hay (único, secretaría del sector y alcaldes), el código agrega en
+   cuántos activos se registra otra fuente, con lo que la entidad debe confirmar entre corchetes, y
+   la lista en la nota. Si Hugo termina de leer sin definir el anexo, se le pide aparte una vez,
+   porque sin él no hay cruce.
+4. La función `redactar-certificados` manda un `certificados/tipo-solicitado` por tipo. La
    función `redactar-certificados-tipo` lee **una vez** por tipo (los doce alcaldes comparten la
    lectura) y escribe cada documento en un paso propio, a la vez, con la lectura en caché. Así cada
    paso cabe en el tiempo de la función y escribir doce cuesta poco más que escribir uno. Si un
@@ -109,21 +125,21 @@ documentos. La lista se confirma en la carpeta y ahí se redactan los Word.
    (`detenerCertificados`) cancela el plan y los documentos en cola o en curso, corta la llamada al
    modelo y deja los listos. Cada corrida se reconoce por el momento en que marcó la fila
    (`marcarCertificados`), así que una detenida no guarda sobre la siguiente.
-4. Al leer (`server/agente-certificador.ts`), Hugo busca en el expediente, lee tablas completas,
+5. Al leer (`server/agente-certificador.ts`), Hugo busca en el expediente, lee tablas completas,
    consulta la biblioteca y, con tope de tres, internet. Toda tabla que sale de filas de un Excel la
    arma con `armarTabla` sobre el anexo o sobre otro libro del expediente: filtra, agrupa, cuenta y
    suma en código (`domain/tablas.ts`) y devuelve un ID. En los filtros, `{ambito}` se cambia por el
    municipio o el grupo de cada documento, así que una sola tabla sirve para todos los alcaldes.
-5. Al escribir, Hugo entrega el documento con salida estructurada (`certificadoRedactadoSchema` en
+6. Al escribir, Hugo entrega el documento con salida estructurada (`certificadoRedactadoSchema` en
    `schemas.ts`) y cita las tablas por su ID. El código vuelve a armar cada tabla para el ámbito
    del documento, con sus filas exactas y el total, y lo que no se pudo armar va a lo que falta. Si
    entrega el documento sin cuerpo, el paso falla y se reintenta (`certificadoSinCuerpo`).
-6. El código arma el Word (`server/docx-certificado.ts`): membrete y pie con el ID MGA, recuadro
+7. El código arma el Word (`server/docx-certificado.ts`): membrete y pie con el ID MGA, recuadro
    amarillo con la nota para la entidad, título si es una carta a un proveedor, ficha del proyecto,
    numerales y secciones con sus tablas y viñetas, una firma o dos lado a lado, las secciones que van
    después de la firma (las especificaciones de una cotización) y el renglón de quién proyectó, que
    no va en las cotizaciones. Lo que Hugo dejó entre corchetes sale resaltado en amarillo.
-7. Al terminar se pide la extracción del texto de los documentos nuevos y del anexo, para que el
+8. Al terminar se pide la extracción del texto de los documentos nuevos y del anexo, para que el
    chat y el evaluador los lean.
 
 *Excel del proveedor* (`/api/proyectos/[id]/certificados/[certificadoId]/excel`) sale en cada
@@ -236,6 +252,16 @@ Los problemas del cruce, las tablas que no se pudieron armar, los códigos DANE 
 o duplicados, las matrículas incompletas y las contradicciones de identidad o de cantidades
 detectadas en código son puntos por resolver. Los hallazgos de la lectura de Hugo son avisos
 para el equipo.
+
+## Lo que falta en cada documento
+
+Hugo clasifica cada pendiente por quién lo resuelve (`domain/pendientes.ts`): `firma` si el
+expediente contradice algo que se va a firmar, `equipo` si lo decide quien estructura y `entidad` si
+lo completa quien firma. La etiqueta del documento cuenta primero lo que impide firmar y no cuenta lo
+que llena la entidad. El código corrige la clase de lo que siempre pone quien
+firma, como su nombre y la fecha. Lo que es de todo el proyecto, como un presupuesto sin conciliar, se anota una
+sola vez al preparar la propuesta (`fichaMaestra.pendientes`) y no se repite en cada documento. Los
+documentos de antes guardaron solo el texto y se muestran como puntos por revisar.
 
 ## Autocorrección al redactar
 

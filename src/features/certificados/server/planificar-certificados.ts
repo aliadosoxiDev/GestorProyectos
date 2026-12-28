@@ -1,4 +1,5 @@
 import "server-only";
+import type { CruceActivos } from "@/db/schema";
 import { rutaDocumento, subirArchivo } from "@/lib/storage";
 import { codigosEnPdf } from "../data/codigos-en-pdf";
 import { guardarPlanCertificados } from "../data/guardar-plan-certificados";
@@ -6,8 +7,11 @@ import type { InsumosCertificados } from "../data/obtener-insumos-certificados";
 import { ambitoNormalizado, esDepartamental } from "../domain/catalogo";
 import type { sedesEtnicas } from "../domain/consolidar";
 import { construirFicha } from "../domain/ficha-maestra";
+import { pendientesDelProyecto } from "../domain/pendientes";
 import { completarPropuestas, propuestosValidos } from "../domain/propuestas";
-import { planificarConHugo } from "./agente-planificador";
+import { planificarConHugo, type PlanDeHugo } from "./agente-planificador";
+import type { CrucesEncontrados } from "./agente-cruces";
+import { losActivos, unidadDe } from "../domain/cruce-activos";
 import { anexoDelExpediente, lectorDeLibros } from "./anexo-excel";
 
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -15,21 +19,50 @@ const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.s
 /** El nombre del archivo del anexo, sin caracteres que estorben en la ruta. */
 const nombreAnexo = (titulo: string) => `${titulo.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120) || "Anexo A"}.xlsx`;
 
-/**
- * Hugo prepara el paquete: define el anexo compartido, que queda en el
- * expediente, y suma al paquete los documentos que propone. Devuelve las
- * versiones creadas para extraer su texto.
- */
-export async function planificarCertificados(insumos: InsumosCertificados, { corrida, abortSignal }: { corrida: Date; abortSignal?: AbortSignal }) {
-  const { proyecto, documentos, plan } = insumos;
-  const leerLibro = lectorDeLibros(documentos);
+/** Las fuentes que no son archivos y Hugo puede citar en la ficha maestra. */
+function fuentesInternas(insumos: InsumosCertificados) {
   const internas = ["Ficha del proyecto"];
-  if (plan?.indicaciones) internas.push("Indicaciones del equipo");
+  if (insumos.plan?.indicaciones) internas.push("Indicaciones del equipo");
   if (insumos.idea) internas.push("Idea aprobada");
   if (insumos.presupuesto?.presupuesto) internas.push("Presupuesto armado");
-  const hugo = await planificarConHugo({ insumos, internas, leerLibro, abortSignal });
+  return internas;
+}
+
+/** Hugo lee el expediente, define el anexo compartido y dice qué documentos propone. No guarda nada. */
+export const proponerPaquete = (insumos: InsumosCertificados, abortSignal?: AbortSignal) =>
+  planificarConHugo({ insumos, internas: fuentesInternas(insumos), leerLibro: lectorDeLibros(insumos.documentos), abortSignal });
+
+/** Lo que encontró el paso del cruce. `fallo` si no terminó: la propuesta sigue y lo avisa. */
+export type CrucesDelPlan = CrucesEncontrados & { fallo?: boolean };
+
+/** Lo que no quedó comprobado. No encontrar otra financiación no es lo mismo que no haber podido buscarla. */
+export function avisosDelCruce({ fallo, sinClave }: Pick<CrucesDelPlan, "fallo" | "sinClave">, hechos: readonly Pick<CruceActivos, "fuente" | "por" | "unidad" | "activos" | "sinFila" | "dudosos">[], cuales: string): string[] {
+  if (sinClave) return [`No se pudo comprobar si hay otra financiación: el anexo no trae un código ni un nombre propio para identificar ${cuales} en otros libros. Revísalo a mano antes de firmar.`];
+  if (fallo) return ["No se terminó el cruce con los demás libros, así que no se comprobó si hay otra financiación. Prepara otra propuesta para repetirlo o revísalo a mano."];
+  const financiacion = hechos.filter((c) => c.fuente.clase === "financiacion");
+  if (financiacion.length) {
+    // Por nombre, no aparecer puede ser solo que el otro libro lo escribe distinto.
+    return financiacion.flatMap((c) => {
+      const sinComprobar = c.sinFila + c.dudosos;
+      if (c.por === "codigo" || !sinComprobar) return [];
+      return [`Otra financiación: ${sinComprobar} de ${c.activos} ${c.unidad.varios} no se pudieron ubicar por su nombre en ${c.fuente.documento}. Revísalos a mano.`];
+    });
+  }
+  return [`Ningún libro cruzado dice si ${cuales} tienen otra financiación. Eso no prueba que no la haya: confírmalo con la entidad antes de firmar.`];
+}
+
+/**
+ * Deja lista la propuesta: arma el anexo con los cruces, que queda en el
+ * expediente, y suma al paquete los documentos que propuso Hugo. Devuelve las
+ * versiones creadas para extraer su texto.
+ */
+export async function guardarPropuesta(insumos: InsumosCertificados, { hugo, cruces, corrida }: { hugo: PlanDeHugo; cruces: CrucesDelPlan; corrida: Date }) {
+  const { proyecto, documentos } = insumos;
+  const leerLibro = lectorDeLibros(documentos);
+  const internas = fuentesInternas(insumos);
 
   const avisos: string[] = [];
+  let hechos: CruceActivos[] = [];
   const departamental = esDepartamental(proyecto);
   const errores: string[] = [];
   let municipios = proyecto.municipios;
@@ -40,12 +73,14 @@ export async function planificarCertificados(insumos: InsumosCertificados, { cor
   if (!hugo.anexo) {
     avisos.push("El anexo no se armó: Hugo no encontró en el expediente un libro de Excel con una fila por activo o sede.");
   } else {
-    const armado = await anexoDelExpediente(hugo.anexo, leerLibro, () => codigosEnPdf(documentos), proyecto.municipios);
+    const armado = await anexoDelExpediente(hugo.anexo, leerLibro, () => codigosEnPdf(documentos), proyecto.municipios, cruces.fuentes);
     if (!armado.bytes) {
       avisos.push(armado.error);
     } else {
       filasAnexo = armado.filas;
       etnicas = armado.etnicas;
+      hechos = armado.cruces;
+      avisos.push(...avisosDelCruce(cruces, hechos, losActivos(unidadDe(armado.columnas))));
       fuentesPdf = armado.fuentes;
       errores.push(...armado.errores);
       if (armado.municipios) municipios = armado.municipios;
@@ -58,7 +93,7 @@ export async function planificarCertificados(insumos: InsumosCertificados, { cor
     }
   }
 
-  const delAnexo = archivo && hugo.anexo ? [hugo.anexo.documento, ...(hugo.anexo.complemento ? [hugo.anexo.complemento.documento] : [])] : [];
+  const delAnexo = archivo && hugo.anexo ? [hugo.anexo.documento, ...(hugo.anexo.complemento ? [hugo.anexo.complemento.documento] : []), ...hechos.map((c) => c.fuente.documento)] : [];
   const ficha = construirFicha(hugo.ficha, documentos, internas, filasAnexo, delAnexo);
   avisos.push(...ficha.avisos);
   if (!archivo) errores.push("Falta el anexo de sedes o activos.");
@@ -76,6 +111,8 @@ export async function planificarCertificados(insumos: InsumosCertificados, { cor
   avisos.push(...completas.avisos);
   ficha.fichaMaestra.fuentes = [...new Set([...(ficha.fichaMaestra.fuentes ?? []), ...fuentesPdf])].sort();
   ficha.fichaMaestra.control = { municipios, errores, departamental };
+  ficha.fichaMaestra.cruces = hechos;
+  ficha.fichaMaestra.pendientes = pendientesDelProyecto(hugo.pendientes);
   ficha.fichaMaestra.huellaInterna = insumos.huellaInterna;
   ficha.fichaMaestra.seleccion = { propuestas: completas.propuestas };
   return guardarPlanCertificados({
@@ -87,7 +124,7 @@ export async function planificarCertificados(insumos: InsumosCertificados, { cor
     resumen: hugo.resumen,
     avisos,
     modelo: hugo.modelo,
-    tokensEntrada: hugo.usage.entrada,
-    tokensSalida: hugo.usage.salida,
+    tokensEntrada: hugo.usage.entrada + cruces.usage.entrada,
+    tokensSalida: hugo.usage.salida + cruces.usage.salida,
   });
 }

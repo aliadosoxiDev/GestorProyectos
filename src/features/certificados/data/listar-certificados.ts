@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { certificados, documentos, planesCertificados } from "@/db/schema";
 import { contextoCertificados } from "./contexto-certificados";
 import { controlEnvio } from "../domain/control";
+import { conClase } from "../domain/pendientes";
 import { claveRevision } from "../domain/revision";
 import { conIdDelProyecto, vigenciaFicha } from "../domain/ficha-maestra";
 
@@ -35,7 +36,7 @@ export async function listarCertificados(proyectoId: string) {
     db.select({ id: documentos.id, version: documentos.versionActualId }).from(documentos)
       .where(and(eq(documentos.proyectoId, proyectoId), isNull(documentos.eliminadoEn))),
   ]);
-  const lista = filas.map(({ documento, ...c }) => ({ ...c, documento: vigente(documento) }));
+  const lista = filas.map(({ documento, ...c }) => ({ ...c, pendientes: conClase(c.pendientes), documento: vigente(documento) }));
   const salidas = new Set(filas.map(c => c.documentoId));
   const versiones = archivos.flatMap(d => d.version && !salidas.has(d.id) && d.id !== plan?.anexoDocumentoId ? [d.version] : []);
   const anexo = plan?.estado === "listo" && plan.tieneAnexo ? vigente(plan.anexo) : null;

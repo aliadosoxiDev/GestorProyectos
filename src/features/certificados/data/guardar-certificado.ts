@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { certificados, type CertificadoRedactado } from "@/db/schema";
+import { certificados, type CertificadoRedactado, type PendienteCertificado } from "@/db/schema";
 import { certificadosEnCorrida } from "./corrida-sigue";
 import { registrarEnExpediente, type Archivo } from "./registrar-en-expediente";
 
@@ -22,7 +22,7 @@ export async function guardarCertificado({
   /** La corrida que lo redactó (ver `marcarCertificados`): si la detuvieron, no se guarda. */
   corrida?: Date;
   contenido: CertificadoRedactado;
-  pendientes: string[];
+  pendientes: PendienteCertificado[];
   fuentes: string[];
   modelo: string;
   tokensEntrada: number;

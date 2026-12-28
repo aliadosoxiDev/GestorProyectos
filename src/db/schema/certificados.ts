@@ -15,7 +15,63 @@ export type DatoMaestro = {
 
 export type PropuestaCertificado = { tipo: string; ambito: string; motivo: string };
 
+/** De dónde sale un dato de cada sede, predio o activo del anexo que está en otro libro del expediente. */
+export type FuenteCruce = {
+  /** Cómo se llama el dato, p. ej. "Otra intervención". */
+  titulo: string;
+  /**
+   * `financiacion`: otra fuente u obra en ese activo. `existente`: bienes que ya
+   * tiene. `entrega`: lo que recibe de este proyecto.
+   */
+  clase: "financiacion" | "existente" | "entrega" | "otro";
+  documento: string;
+  hoja: string | null;
+  /** Títulos de las columnas del anexo que identifican la fila: un código, o el municipio y el nombre. */
+  claveAnexo: string[];
+  /** Los encabezados equivalentes en ese libro, en el mismo orden. */
+  clave: string[];
+  /** Encabezado del dato. */
+  columna: string;
+};
+
+/** Cómo se llama cada fila del anexo: sede, predio, tramo o activo. */
+export type UnidadAnexo = { uno: string; varios: string; femenino: boolean };
+
+/** Lo que dio un cruce, contado por el código. Las filas se vuelven a leer del libro al redactar. */
+export type CruceActivos = {
+  fuente: FuenteCruce;
+  /** Por código es seguro. Por nombre hay que comprobar que sea el mismo activo. */
+  por: "codigo" | "nombre";
+  unidad: UnidadAnexo;
+  /** Filas del anexo. */
+  activos: number;
+  /** Las que tienen el dato. "0", "no" o vacío no cuentan. */
+  conDato: number;
+  /** Las que no están en ese libro. */
+  sinFila: number;
+  /** Las que no se cruzaron porque su nombre se repite. */
+  dudosos: number;
+  /** Filas de ese libro que no son del anexo. */
+  ajenas: number;
+  /** Null si el dato no es una cifra. */
+  suma: number | null;
+  /** Los valores más repetidos, si no es una cifra. */
+  valores: { valor: string; activos: number }[];
+  porMunicipio: { municipio: string; activos: number; conDato: number; suma: number | null }[];
+};
+
+/**
+ * Lo que falta en un documento, según quién lo resuelve. `firma`: algo que el
+ * expediente contradice o no sostiene y no se debe firmar así. `equipo`: lo
+ * decide o consigue quien estructura. `entidad`: lo completa quien firma.
+ */
+export type PendienteCertificado = { texto: string; clase: "firma" | "equipo" | "entidad" };
+
 export type FichaMaestra = {
+  /** Lo que falta o se contradice en todo el proyecto. Va una vez, no en cada documento. */
+  pendientes?: string[];
+  /** Lo que otros libros dicen de los activos del anexo. Falta en las propuestas de antes. */
+  cruces?: CruceActivos[];
   huellaInterna?: string;
   seleccion?: {
     propuestas: PropuestaCertificado[];
@@ -213,7 +269,7 @@ export const certificados = pgTable(
     versionGeneradaId: uuid("version_generada_id"),
     contenido: jsonb("contenido").$type<CertificadoRedactado>(),
     /** Lo que quedó entre corchetes o la entidad debe conseguir. Vacío: el certificado quedó completo. */
-    pendientes: jsonb("pendientes").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    pendientes: jsonb("pendientes").$type<(string | PendienteCertificado)[]>().notNull().default(sql`'[]'::jsonb`),
     /** Documentos del expediente que Hugo leyó para redactarlo. */
     fuentes: jsonb("fuentes").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
     error: text("error"),

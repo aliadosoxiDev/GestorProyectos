@@ -6,7 +6,8 @@ import { marcarPlanCertificados } from "@/features/certificados/data/marcar-plan
 import { obtenerInsumosCertificados } from "@/features/certificados/data/obtener-insumos-certificados";
 import { tipoCertificado } from "@/features/certificados/domain/catalogo";
 import { PaqueteDesactualizadoError } from "@/features/certificados/domain/ficha-maestra";
-import { planificarCertificados } from "@/features/certificados/server/planificar-certificados";
+import { buscarCruces } from "@/features/certificados/server/agente-cruces";
+import { guardarPropuesta, proponerPaquete, type CrucesDelPlan } from "@/features/certificados/server/planificar-certificados";
 import type { LecturaCertificado } from "@/features/certificados/server/agente-certificador";
 import { escribirYGuardarCertificado, leerTipoCertificado } from "@/features/certificados/server/redactar-certificado";
 import { revisarPaquete } from "@/features/certificados/server/revisar-paquete";
@@ -21,7 +22,7 @@ const mensajeDe = (err: unknown) => (err instanceof Error ? err.message : String
  * El paquete de certificados que firma la entidad territorial, redactado por
  * Hugo con el expediente sin depender de la etapa. Con `planificar`, Hugo
  * primero define el anexo compartido y propone los documentos que dependen
- * del expediente. Después cada tipo se redacta en su propia función, a la vez:
+ * del expediente. En otro paso une con el anexo lo que dicen los demás libros. Después cada tipo se redacta en su propia función, a la vez:
  * si uno falla no tumba a los demás.
  */
 export const redactarCertificadosFn = inngest.createFunction(
@@ -36,21 +37,48 @@ export const redactarCertificadosFn = inngest.createFunction(
     const { proyectoId, planificar } = event.data;
 
     if (planificar) {
-      const plan = await step
-        .run("planificar", async () => {
+      const insumosDelPlan = async () => {
+        const insumos = await obtenerInsumosCertificados({ proyectoId });
+        if (!insumos) throw new NonRetriableError(`El proyecto ${proyectoId} no existe`);
+        return insumos;
+      };
+      const preparar = async () => {
+        const { hugo, marca } = await step.run("planificar", async () => {
           const corrida = await marcarPlanCertificados({ proyectoId, estado: "redactando" });
           if (!corrida) throw new NonRetriableError("La preparación del paquete se detuvo");
-          const insumos = await obtenerInsumosCertificados({ proyectoId });
-          if (!insumos) throw new NonRetriableError(`El proyecto ${proyectoId} no existe`);
+          const insumos = await insumosDelPlan();
           try {
-            return await conDetencion(
+            const hugo = await conDetencion(
               () => planSigue({ proyectoId, corrida }),
-              (abortSignal) => planificarCertificados(insumos, { corrida, abortSignal }),
+              (abortSignal) => proponerPaquete(insumos, abortSignal),
             );
+            return { hugo, marca: corrida };
           } finally {
             await flushTelemetria();
           }
-        })
+        });
+        const corrida = new Date(marca);
+        const { anexo } = hugo;
+        const sinCruces: CrucesDelPlan = { fuentes: [], usage: { entrada: 0, salida: 0 } };
+        // Un paso aparte, con su propio tiempo: si no termina, la propuesta sale sin el cruce y lo avisa.
+        const cruces: CrucesDelPlan = anexo
+          ? await step
+              .run("cruzar-anexo", async () => {
+                const insumos = await insumosDelPlan();
+                try {
+                  return await conDetencion(
+                    () => planSigue({ proyectoId, corrida }),
+                    (abortSignal) => buscarCruces({ insumos, anexo, abortSignal }),
+                  );
+                } finally {
+                  await flushTelemetria();
+                }
+              })
+              .catch(() => ({ ...sinCruces, fallo: true }))
+          : sinCruces;
+        return step.run("guardar-propuesta", async () => guardarPropuesta(await insumosDelPlan(), { hugo, cruces, corrida }));
+      };
+      const plan = await preparar()
         // La redacción espera la aprobación de la ficha y de los documentos.
         .catch(async (err: unknown) => {
           await step.run("plan-fallido", () => marcarPlanCertificados({ proyectoId, estado: "fallido", error: mensajeDe(err) }));

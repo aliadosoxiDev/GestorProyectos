@@ -37,6 +37,11 @@ describe("errores de forma del documento", () => {
     expect(erroresDeForma(c)).toEqual(['El numeral "1. Financiación exclusiva por Obras por Impuestos" no tiene texto. Escribe su contenido completo.']);
   });
 
+  it("deja el membrete en una línea y sin el verbo que se cuela al final", () => {
+    const c = certificado({ membrete: "LA SECRETARÍA DE PLANEACIÓN DE PUEBLO RICO\nY LA AUTORIDAD ÉTNICA\nHACEN CONSTAR QUE:" });
+    expect(limpiarForma(c, []).membrete).toBe("LA SECRETARÍA DE PLANEACIÓN DE PUEBLO RICO Y LA AUTORIDAD ÉTNICA");
+  });
+
   it("encuentra el documento metido en el membrete ", () => {
     const c = certificado({ membrete: `GOBERNACIÓN DE RISARALDA ${"texto ".repeat(60)}` });
     const errores = erroresDeForma(c).join("\n");

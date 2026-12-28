@@ -6,7 +6,9 @@ import type { InsumosCertificados } from "../data/obtener-insumos-certificados";
 import { certificadosDelProyecto, nombreCertificado, type TipoCertificado } from "../domain/catalogo";
 import { escribirCertificado, leerParaCertificado, reescribirNota, type LecturaCertificado } from "./agente-certificador";
 import type { Pedido } from "../domain/pedidos";
-import { armadorDeTablas, lectorDeLibros, tablaDelAnexo } from "./anexo-excel";
+import { pendientesDelDocumento } from "../domain/pendientes";
+import { certificaFinanciacion, esDeOtrasFuentes, niegaOtrasFuentes, notaDeOtrasFuentes, otrasFuentes, pendienteDeOtrasFuentes, ponerOtrasFuentes, textoCruces, textoOtrasFuentes } from "../domain/cruce-activos";
+import { armadorDeTablas, cruzarFuentes, lectorDeLibros, tablaDelAnexo } from "./anexo-excel";
 import { sinTablaDePrecios, tablaDePrecios, TEXTO_SIN_PRESUPUESTO, valoresPorLlenar } from "../domain/precios";
 import { fijasSinPoner, notaDeRestricciones, ponerTablasFijas, sedesConRestriccion, tablasDeMas, tablasFijas, textoFijas } from "../domain/tablas-fijas";
 import { campoIdentidad, pendientesDelWord } from "../domain/revision";
@@ -37,10 +39,18 @@ async function datosDeCodigo(insumos: InsumosCertificados, tipo: TipoCertificado
   const codigos = new Set(anexo && !("error" in anexo) ? anexo.filas.flat().map((v) => String(v ?? "").trim()).filter((v) => /^\d{12}$/.test(v)) : []);
   if (tipo.id === "precios") {
     const presupuesto = insumos.presupuesto?.presupuesto;
-    return { fijas: presupuesto?.componentes.length ? [tablaDePrecios(presupuesto)] : [], restricciones: null, codigos };
+    return { fijas: presupuesto?.componentes.length ? [tablaDePrecios(presupuesto)] : [], restricciones: null, codigos, otras: null };
   }
-  if (!anexo || "error" in anexo) return { fijas: [], restricciones: null, codigos };
-  return { codigos, fijas: tablasFijas(tipo.id, anexo), restricciones: CON_RESTRICCIONES.has(tipo.id) ? sedesConRestriccion(anexo, tipo.alcance === "municipio" ? ambito : "") : null };
+  if (!anexo || "error" in anexo) return { fijas: [], restricciones: null, codigos, otras: null };
+  const financiacion = (insumos.plan?.fichaMaestra?.cruces ?? []).map((c) => c.fuente).filter((f) => f.clase === "financiacion");
+  let otras = null;
+  if (certificaFinanciacion(tipo.id) && financiacion.length) {
+    const { hechos, avisos } = await cruzarFuentes(anexo, financiacion, leerLibro);
+    // El plan ya hizo este cruce con los mismos archivos: si hoy no sale, no se firma como si no hubiera nada.
+    if (avisos.length) throw new Error(avisos.join(" "));
+    otras = otrasFuentes(anexo, hechos, tipo.alcance === "municipio" ? ambito : "");
+  }
+  return { codigos, otras, fijas: tablasFijas(tipo.id, anexo), restricciones: CON_RESTRICCIONES.has(tipo.id) ? sedesConRestriccion(anexo, tipo.alcance === "municipio" ? ambito : "") : null };
 }
 
 /** Lo que se le dice a Hugo de esas tablas. */
@@ -54,7 +64,11 @@ export async function leerTipoCertificado({ insumos, tipo, abortSignal }: { insu
   const leerLibro = lectorDeLibros(insumos.documentos);
   // La lista de sedes de un alcalde cambia con el municipio: va al pedir cada documento, no en la lectura común.
   const { fijas } = await datosDeCodigo(insumos, tipo, "", leerLibro);
-  return leerParaCertificado({ insumos, tipo, pedidos, otros, leerLibro, fijas: textoDeCodigo(tipo, { fijas, restricciones: null }), abortSignal });
+  const cruces = insumos.plan?.fichaMaestra?.cruces ?? [];
+  const cruzado = tipo.alcance === "municipio" && cruces.length
+    ? `=== CRUCE CON OTROS LIBROS ===\nEl código ya unió con el anexo ${cruces.map((c) => c.fuente.titulo).join(", ")}. No repitas esos cruces: al pedirte cada documento van las cifras de su municipio.`
+    : textoCruces(cruces, "");
+  return leerParaCertificado({ insumos, tipo, pedidos, otros, leerLibro, fijas: [textoDeCodigo(tipo, { fijas, restricciones: null }), cruzado].filter(Boolean).join("\n\n"), abortSignal });
 }
 
 /**
@@ -117,8 +131,8 @@ export async function componerCertificado({ insumos, tipo, id, lectura: leido, a
   const leerLibro = lectorDeLibros(documentos);
   const armar = armadorDeTablas(leerLibro, insumos.plan?.anexo ?? null, proyecto.municipios);
   const municipal = tipo.alcance === "municipio" && !!pedido.ambito;
-  const { fijas, restricciones, codigos } = await datosDeCodigo(insumos, tipo, pedido.ambito, leerLibro);
-  const deCodigo = textoDeCodigo(tipo, { fijas, restricciones });
+  const { fijas, restricciones, codigos, otras } = await datosDeCodigo(insumos, tipo, pedido.ambito, leerLibro);
+  const deCodigo = [textoDeCodigo(tipo, { fijas, restricciones }), textoCruces(insumos.plan?.fichaMaestra?.cruces ?? [], municipal ? pedido.ambito : ""), textoOtrasFuentes(tipo.id, otras)].filter(Boolean).join("\n\n");
   const preciosPorLlenar = tipo.id === "precios" && !fijas.length;
   const conTablasDe = async (entregado: CertificadoRedactado): Promise<CertificadoRedactado> => {
     const enOrden = seccionesEnSuLugar(entregado, tipo.firma === "estructurador");
@@ -160,7 +174,7 @@ export async function componerCertificado({ insumos, tipo, id, lectura: leido, a
       return [];
     }
   };
-  const deForma = async (c: CertificadoRedactado) => [...erroresDeForma(c), ...tablasDeMas(c.numerales, fijas, tipo.id), ...sinConfirmar(c, tipo.id, proyecto.municipios.length), ...(tipo.id === "etnico" ? poblacionSinLlenar(c) : []), ...cifrasPorMunicipio(c, municipios), ...codigosAjenos(c, territorio), ...codigosDesconocidos(c, codigos), ...(tipo.id === "cotizacion" && !tieneCuadroDeCotizacion(c) ? [SIN_CUADRO] : []), ...(await normasSinFuente(c))];
+  const deForma = async (c: CertificadoRedactado) => [...erroresDeForma(c), ...tablasDeMas(c.numerales, fijas, tipo.id), ...niegaOtrasFuentes(c.numerales, tipo.id, otras), ...sinConfirmar(c, tipo.id, proyecto.municipios.length), ...(tipo.id === "etnico" ? poblacionSinLlenar(c) : []), ...cifrasPorMunicipio(c, municipios), ...codigosAjenos(c, territorio), ...codigosDesconocidos(c, codigos), ...(tipo.id === "cotizacion" && !tieneCuadroDeCotizacion(c) ? [SIN_CUADRO] : []), ...(await normasSinFuente(c))];
   const deEstructura = (c: CertificadoRedactado) => [...erroresDeEstructura(c, tipo), ...fijasSinPoner(c.numerales, fijas), ...(preciosPorLlenar ? sinTablaDePrecios(c) : [])];
   const estructura = deEstructura(contenido);
   const errores = [...estructura, ...(await deForma(contenido)), ...(documento ? erroresDelDocumento({ ...documento, nombre: nombreCertificado(tipo, pedido.ambito), contenido }) : [])];
@@ -187,7 +201,7 @@ export async function componerCertificado({ insumos, tipo, id, lectura: leido, a
   if (documento) contenido = corregirDocumento({ ...documento, contenido });
   if (errorDeNota(contenido.notaParaLaEntidad)) {
     try {
-      const { nota, usage } = await reescribirNota({ insumos, nota: contenido.notaParaLaEntidad, pendientes: hugo.pendientes, abortSignal });
+      const { nota, usage } = await reescribirNota({ insumos, nota: contenido.notaParaLaEntidad, pendientes: hugo.pendientes.filter((p) => p.clase !== "proyecto").map((p) => p.texto), abortSignal });
       hugo = { ...hugo, usage: { entrada: hugo.usage.entrada + usage.entrada, salida: hugo.usage.salida + usage.salida } };
       if (nota) contenido = limpiarForma({ ...contenido, notaParaLaEntidad: nota }, proyecto.municipios);
     } catch (err) {
@@ -195,16 +209,27 @@ export async function componerCertificado({ insumos, tipo, id, lectura: leido, a
       console.error("certificados: no se pudo reescribir la nota, queda la que entregó Hugo:", err);
     }
   }
-  const nota = errorDeNota(contenido.notaParaLaEntidad);
-  // Lo que siguió mal después de corregir queda a la vista del equipo.
-  const sinCorregir = [...(await deForma(contenido)), ...(nota ? [nota] : [])];
+  // Lo que siguió mal después de corregir queda a la vista del equipo. El largo de la nota no cambia lo que se firma.
+  const sinCorregir = await deForma(contenido);
   const erroresTablas = contenido.erroresTablas ?? [];
   if (restricciones) contenido = { ...contenido, notaParaLaEntidad: `${contenido.notaParaLaEntidad.trim()}\n${notaDeRestricciones(restricciones)}`.trim() };
 
+  // El modelo a veces pone el de la gobernación, que es la entidad del proyecto, o el título del documento.
+  if (tipo.firma === "alcalde" && pedido.ambito) contenido = { ...contenido, membrete: `[Membrete de la Alcaldía de ${pedido.ambito}]` };
+  if (otras?.lista.length) {
+    contenido = { ...contenido, numerales: ponerOtrasFuentes(contenido.numerales, tipo.id, otras), notaParaLaEntidad: `${contenido.notaParaLaEntidad.trim()}\n${notaDeOtrasFuentes(otras)}`.trim() };
+  }
+
   const estructurador = tipo.firma === "estructurador";
-  const pendientes = [...hugo.pendientes, ...erroresTablas, ...sinCorregir, ...pendientesDelWord(contenido, !estructurador)];
+  const deLogos: string[] = [];
   // Una cotización la firma quien estructura el proyecto: lleva sus logos, no el membrete de la entidad.
-  const logos = estructurador ? await logosDelEstructurador(documentos, pendientes) : [];
+  const logos = estructurador ? await logosDelEstructurador(documentos, deLogos) : [];
+  const pendientes = pendientesDelDocumento([
+    ...(otras?.lista.length ? [{ texto: pendienteDeOtrasFuentes(otras), clase: "firma" as const }] : []),
+    ...(otras?.lista.length ? hugo.pendientes.filter((p) => !esDeOtrasFuentes(p.texto)) : hugo.pendientes),
+    ...[...erroresTablas, ...sinCorregir, ...deLogos].map((texto) => ({ texto, clase: "equipo" as const })),
+    ...pendientesDelWord(contenido, !estructurador),
+  ], insumos.plan?.fichaMaestra?.pendientes);
   const bytes = await docxCertificado(contenido, pieDePagina(contenido.ficha, proyecto.nombre), { revision: !estructurador, logos });
   return { nombre: `${nombreCertificado(tipo, pedido.ambito)}.docx`, bytes, contenido, pendientes, hugo };
 }

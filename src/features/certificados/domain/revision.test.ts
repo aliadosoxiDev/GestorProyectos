@@ -71,7 +71,7 @@ describe("ficha maestra y revisión cruzada", () => {
   });
 
   it("detecta campos del Word y del pie de revisión aunque Hugo no los declare", () => {
-    expect(pendientesDelWord(documento("[código]").contenido, true)).toHaveLength(2);
+    expect(pendientesDelWord(documento("[código]").contenido, true)).toEqual([{ texto: "En el Word: completar el campo resaltado, poner quién proyectó, revisó y aprobó.", clase: "entidad" }]);
     expect(pendientesDelWord(documento("123").contenido, false)).toEqual([]);
   });
 

@@ -47,7 +47,8 @@ export function herramientaCodigo({
 }: {
   proyectoId: string;
   documentos: readonly DocumentoConMetadatos[];
-  agregarDescargas: (archivos: readonly ArchivoHugo[]) => void;
+  /** Sin él, los archivos que deje el código no se guardan: solo cuenta lo que imprime. */
+  agregarDescargas?: (archivos: readonly ArchivoHugo[]) => void;
 }) {
   const expediente = expedienteBuscable(documentos);
   const descargados = new Map<string, Promise<Uint8Array>>();
@@ -67,7 +68,7 @@ export function herramientaCodigo({
       "Tiene pandas, numpy, openpyxl, python-calamine, pyxlsb, xlsxwriter, python-docx y pdfplumber. " +
       "Los archivos pedidos quedan en expediente/ con su nombre exacto. De un PDF o un Word queda además el texto extraído, en la misma ruta más .txt. " +
       "Cada ejecución empieza de cero: vuelve a leer los archivos y no conserva variables. Usa print para ver resultados. " +
-      "Un .xlsx guardado en salida/ se entrega al equipo como descarga: hazlo solo si lo pidió.",
+      (agregarDescargas ? "Un .xlsx guardado en salida/ se entrega al equipo como descarga: hazlo solo si lo pidió." : "Solo cuenta lo que imprime: los archivos que guarde se pierden."),
     inputSchema: z.object({
       proposito: z.string().trim().min(3).max(160).describe("Qué calcula, en una frase corta para el equipo, por ejemplo: cruce de sedes, matrícula y equipos."),
       archivos: z.array(z.string().trim().min(2).max(250)).max(MAX_ARCHIVOS).describe("Nombres exactos del inventario. Vacío si el código no lee archivos."),
@@ -112,13 +113,13 @@ export function herramientaCodigo({
         const r = await ejecutarPython({ codigo, archivos: copias.flat() }, abortSignal);
 
         const generados = await Promise.all(
-          r.archivos.map(async ({ nombre, bytes }) => {
+          (agregarDescargas ? r.archivos : []).map(async ({ nombre, bytes }) => {
             const archivo: ArchivoHugo = { carpeta: proyectoId, archivo: `${crypto.randomUUID()}-${nombreSalida(nombre)}.xlsx` };
             await subirArchivo(rutaArchivo(archivo), bytes, MIME_XLSX);
             return { nombre, archivo };
           }),
         );
-        agregarDescargas(generados.map((g) => g.archivo));
+        agregarDescargas?.(generados.map((g) => g.archivo));
 
         const leidos = rutas.map(({ doc, nombre }) => ({ documento: doc.nombre, ruta: `expediente/${nombre}` }));
         if (r.estado !== "ok") {
