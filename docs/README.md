@@ -77,6 +77,7 @@ se crea con su primer documento.
 - [Archivos en Cloudflare R2: configurar el bucket y pasar los de Supabase](operaciones/archivos-en-r2.md)
 - [Google Drive: cuenta de servicio para leer las carpetas del expediente](operaciones/google-drive.md)
 - [Medir a Hugo en los hilos del proyecto con preguntas de respuesta conocida](operaciones/eval-chat.md)
+- [Cuando Hugo no responde: saldo de DeepInfra y worker local](operaciones/hugo-no-responde.md)
 
 ### Decisiones
 
@@ -135,6 +136,7 @@ se crea con su primer documento.
 
 ### Archivo
 
+- [2026-12 LaTeX propio de Hugo: qué se midió antes de publicarlo](archivo/2026-12-latex-propio-de-hugo.md)
 - [2026-12 Investigación, evidencias y precios en Hugo](archivo/2026-12-investigacion-y-precios.md)
 - [2026-12 Expediente que no cabe en una llamada: priorizar y descartar la referencia](archivo/2026-12-expediente-que-no-cabe.md)
 - [2026-12 Expediente sincronizado desde Google Drive](archivo/2026-12-expediente-desde-google-drive.md)

@@ -38,6 +38,8 @@ por HTTP. La compilación no corre dentro de Next.js ni en funciones de Vercel.
   (`tablahugo`), figuras con fuente y árboles (`\arbolproblemas`, `\arbolobjetivos`, que se
   reducen solos a `\linewidth` cuando tienen muchas ramas en paralelo). La presentación vive en la
   clase y el contenido llega por secciones.
+- **Despliegue**: Render lo construye desde `render.yaml` y lo actualiza con cada push que cambie
+  `services/latex`. En el plan gratuito se duerme y tarda cerca de un minuto en responder la primera solicitud.
 - **Piloto**: `pnpm latex:start` levanta el servicio en `http://localhost:8891`,
   `pnpm latex:piloto` compila `services/latex/ejemplo/` y `pnpm latex:seguridad` corre las pruebas de
   regresión contra el servicio.
@@ -89,9 +91,5 @@ saliendo de datos. Ver [Documentos de Hugo](../producto/documentos-de-hugo.md#la
 
 - Imágenes en el documento (mapas, fotos del expediente): la clase tiene `\figura`, pero el agente
   todavía no las usa.
-- El despliegue en Render. La configuración está en `render.yaml` (Blueprint, en la raíz del repo):
-  falta crear el servicio desde ese archivo y copiar su URL y su `LATEX_TOKEN` a Vercel
-  (`LATEX_URL` y `LATEX_TOKEN`). En el plan gratuito el servicio se duerme y tarda cerca de un
-  minuto en responder la primera solicitud.
 - La identidad visual definitiva (fuente y colores de Sara). La clase usa Lato y la paleta de la
   app.

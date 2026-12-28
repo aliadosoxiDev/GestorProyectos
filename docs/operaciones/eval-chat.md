@@ -93,7 +93,8 @@ llamadas que una herramienta rechazó.
 con y sin documento técnico. Se corren sobre [una copia de la base](#medir-en-formulación).
 
 `test/fixtures/chat-latex-risaralda.json` mide si Hugo escribe LaTeX solo cuando el diseño lo pide. La
-calificación solo mira la herramienta: los PDF hay que abrirlos.
+calificación solo mira la herramienta: los PDF hay que abrirlos. Si la respuesta lleva un aviso, el
+reporte la guarda sin sus enlaces de descarga: que falten ahí no quiere decir que no salió el archivo.
 
 `test/fixtures/chat-memoria-risaralda.json` mide las cifras que Hugo ya conoce de otros chats: si abre el
 archivo cuando se las preguntan, y si la respuesta lleva el aviso cuando da una que solo está en la

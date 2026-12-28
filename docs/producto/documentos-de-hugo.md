@@ -54,37 +54,10 @@ el membrete y el pie (`plantilla-latex.ts`, la misma de `generarDocumento`). Sol
   (`src/lib/documentos/solapes-pdf.ts`) y de una última página casi vacía. Corrige hasta dos veces por turno.
 - Si el modelo manda todas las barras duplicadas, `corregirBarras` las deshace antes de compilar.
 
-### Medición del 2026-12-28
-
-Con Qwen local, en Estructuración y con el expediente de Risaralda: los cuatro diseños de
-`test/fixtures/chat-latex-risaralda.json`, dos veces cada uno, y cada PDF abierto a mano.
-
-| | Figuras escritas por Hugo | Figuras con datos | Más `corregirBarras` |
-|---|---|---|---|
-| Salieron con LaTeX | 4 de 4 | 7 de 8 | 8 de 8 |
-| Compilaron a la primera | 2 de 4 | 3 de 8 | 7 de 8 |
-
-La primera columna es una sola ronda. Que compilara no bastaba: el Gantt salió sin meses, el organigrama con rótulos
-montados y la matriz con riesgos en otra celda que la de su lista. La carta, probada tres veces, salió siempre con
-`generarDocumento`.
-
-Lo que sigue pasando:
-
-- Un plegable de la última ronda salió con «,enhanced,breakable» impreso en cada columna: un corchete mal
-  cerrado que compila. Ningún control lo detecta.
-- El organigrama se dibuja bien, pero quién le responde a quién lo decide Hugo y cambió entre corridas: arriba
-  puso unas veces a la Gobernación y otras al contribuyente. El equipo tiene que revisarlo.
-
-Con DeepSeek V4.1 Flash en DeepInfra, el modelo de producción, los 8 diseños salieron con LaTeX y 6 compilaron a la
-primera, en 16 a 63 segundos. Las 2 cartas salieron con `generarDocumento`. Las cuadrículas coincidieron con sus
-listas. Al abrir los PDF se corrigieron dos cosas, probadas después con los mismos datos:
-
-- En un organigrama, un recuadro alto tapaba la línea del vecino y un proveedor parecía depender de la Gobernación.
-  Ahora los recuadros de un nivel tienen el mismo alto.
-- DeepSeek escribió un enlace con solo el nombre del archivo, que no abre. `sinEnlacesDocumento` también lo quita.
-
-También con DeepSeek cambió quién va arriba en el organigrama. Falta medir con otro expediente y decidir si va también
-al chat personal.
+Hugo no ve la página. Compila y no se detecta un corchete mal cerrado que imprime opciones de LaTeX como texto, ni
+una tabla cortada entre dos páginas. En el organigrama, quién le responde a quién lo decide Hugo y cambia entre un
+pedido y otro. Hay que revisar el PDF antes de enviarlo. Las mediciones están en
+[el registro del LaTeX propio](../archivo/2026-12-latex-propio-de-hugo.md).
 
 ## Una página
 
