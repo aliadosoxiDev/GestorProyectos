@@ -141,7 +141,13 @@ y se comparó cada resultado con su MGA. Los resultados están en [Pruebas de Hu
 - **Componente omitido.** Si Hugo no pone una sede entera y tampoco la anota en su lista, solo se nota si el
   AIU no cuadra.
 - **Decidir con el equipo** si se compra todo a un proveedor cuando cada oferta trae todos los equipos. Hoy se
-  escoge la más barata por ítem.
+  escoge por ítem: el promedio en educación y justicia si hay tres, y la más barata en lo demás.
+- **Confirmar con Paula cómo se promedia.** Los estudios de mercado de Medio Atrato no siguen una sola regla: en
+  equipos Colombia Compra entra en el promedio y en conectividad no, y ahí se promedian solo dos ofertas. El
+  código exige tres proveedores y deja a Colombia Compra solo como tope. En dos portátiles el promedio supera ese
+  tope con cualquiera de las dos cuentas.
+- **Columnas vacías de un cuadro en PDF.** El texto extraído las pierde y Hugo puede darle a un proveedor el precio del
+  de al lado. El código lo nota solo si una cifra es el promedio de las otras.
 - **Formación repetida en Córdoba.** Se quita si el desglose de la oferta lo prueba. Si Hugo solo anota la del ITM
   ($1.058.400.000), queda sumada y con aviso: la decide el equipo.
 - **Últimos cambios de repetidos.** Se comprobaron sobre respuestas guardadas y falta correrlos con el modelo.

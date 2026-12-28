@@ -43,6 +43,7 @@ export const partidaSchema = z.object({
   cotizaciones: z
     .array(z.object({ id, proveedor: texto, valorUnitario: valor.positive(), aplicaIva: z.boolean(), cumple: z.boolean(), motivo: texto.nullable(), referencia: texto }))
     .optional(),
+  topeAcuerdo: z.object({ valorUnitario: valor.positive(), aplicaIva: z.boolean(), referencia: texto }).optional(),
 });
 
 export const componenteSchema = z.object({ id, nombre: texto, partidas: z.array(partidaSchema) });

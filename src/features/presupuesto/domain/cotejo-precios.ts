@@ -1,6 +1,7 @@
 import type { PartidaPresupuesto, Presupuesto } from "@/db/schema";
 import { TARIFA_IVA } from "./calculo";
 import { citaDelExpediente } from "./cita-expediente";
+import { esColombiaCompra, esPromedio } from "./cotizaciones";
 import { pesos } from "./pesos";
 import type { PropuestaPresupuesto } from "./propuesta";
 import type { ParRepetido } from "./repetidos";
@@ -69,8 +70,13 @@ function cotejar(precio: Precio, cantidad: number | null, lineas: string[]): Pre
 function cotejarImpreso({ valorUnitario: valor, iva }: Precio, cantidad: number | null, lineas: string[]): Precio & { comprobado: boolean } {
   const todas = lineas.flatMap((texto) => cifrasDe(texto).map((n) => ({ n, texto })));
   const buscar = (v: number, margen = 1) => todas.find((c) => Math.abs(c.n - v) <= margen);
-  // Lo dice el renglón del precio: "$ 534.250.000 INCLUIDO IVA (19%)".
-  const conPalabras = (c: { texto: string }) => (IVA_INCLUIDO.test(c.texto) ? "incluido" : iva);
+  // Lo dice el renglón del precio: "$ 534.250.000 INCLUIDO IVA (19%)". O sus cifras: un cuadro trae el valor, su IVA y la suma.
+  const conPalabras = (c: { n: number; texto: string }): Iva => {
+    if (IVA_INCLUIDO.test(c.texto)) return "incluido";
+    const fila = cifrasDe(c.texto);
+    const trae = (v: number) => fila.some((n) => Math.abs(n - v) <= 1);
+    return iva === "incluido" && trae(c.n * TARIFA_IVA) && trae(c.n * FACTOR) ? "aparte" : iva;
+  };
 
   const impreso = buscar(valor);
   if (impreso) return { valorUnitario: valor, iva: conPalabras(impreso), comprobado: true };
@@ -110,13 +116,14 @@ export function cotejarPrecios(propuesta: PropuestaPresupuesto, textos: Textos):
           const lineas = lineasCitadas(q.referencia, textos);
           return lineas ? { ...q, ...cotejar(q, p.cantidad, lineas) } : { ...q, comprobado: true };
         });
-        const hayComprobada = cotizaciones.some((q) => q.comprobado && q.alcance === "completo");
+        const hayComprobada = cotizaciones.some((q) => q.comprobado && q.alcance === "completo" && !esColombiaCompra(q.proveedor));
         return {
           ...p,
           referenciaPrecio,
           ...(propio && { valorUnitario: propio.valorUnitario, iva: propio.iva }),
           cotizaciones: cotizaciones.map(({ comprobado, ...q }) =>
-            !comprobado && hayComprobada && q.alcance === "completo"
+            // Un tope sin comprobar daría una alerta falsa.
+            !comprobado && (hayComprobada || esColombiaCompra(q.proveedor)) && q.alcance === "completo"
               ? { ...q, alcance: "parcial" as const, diferencia: SIN_COMPROBAR }
               : q,
           ),
@@ -141,7 +148,7 @@ export function preciosSinComprobar(propuesta: PropuestaPresupuesto, textos: Tex
     c.partidas.filter((p) => {
       if (p.llevaAiu) return false;
       // Con cotizaciones, el precio sale de las completas.
-      const completas = p.cotizaciones.filter((q) => q.alcance === "completo");
+      const completas = p.cotizaciones.filter((q) => q.alcance === "completo" && !esColombiaCompra(q.proveedor));
       if (completas.length > 0) return !completas.some((q) => comprobado(q, q.referencia, p.cantidad));
       return p.valorUnitario !== null && !comprobado({ valorUnitario: p.valorUnitario, iva: p.iva }, p.referenciaPrecio, p.cantidad);
     }).map((p) => p.concepto),
@@ -169,7 +176,12 @@ export function paquetesConSusPartes(presupuesto: Presupuesto, textos: Textos): 
     const parciales = new Set(
       (p.cotizaciones ?? []).filter((q) => !q.cumple && q.motivo !== SIN_COMPROBAR).flatMap((q) => citados(q.referencia)).filter((n) => !delPaquete.includes(n)),
     );
-    const partes = partidas.filter((x) => x !== p && citados(x.fuentePrecio!.referencia).some((n) => parciales.has(n)));
+    const partes = partidas.filter((x) => {
+      if (x === p) return false;
+      const suyos = citados(x.fuentePrecio!.referencia);
+      // Un promedio cita a varios proveedores: que uno sea parcial del paquete no lo hace su parte.
+      return esPromedio(x) ? suyos.length > 0 && suyos.every((n) => parciales.has(n)) : suyos.some((n) => parciales.has(n));
+    });
     return partes.length >= 2 ? [{ paquete: p.concepto.split(",")[0], partes: partes.map((x) => x.concepto.split(",")[0]) }] : [];
   });
 }

@@ -61,6 +61,8 @@ export type PartidaPresupuesto = {
   proveedor?: string;
   /** Las demás cotizaciones del ítem que trae el expediente, para que el equipo pueda cambiar de proveedor. */
   cotizaciones?: CotizacionPartida[];
+  /** El precio de Colombia Compra que trae el estudio de mercado del expediente. Es un tope, no una oferta: el ministerio no acepta un valor mayor. */
+  topeAcuerdo?: Pick<CotizacionPartida, "valorUnitario" | "aplicaIva" | "referencia">;
 };
 
 /** Una cotización de un ítem que no es la que se usa. El valor va sin IVA, como el del ítem. */

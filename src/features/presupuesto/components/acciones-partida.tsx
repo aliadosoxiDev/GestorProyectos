@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { editarPresupuesto } from "../actions";
 import type { EdicionCifra } from "../domain/edicion";
 import type { CotizacionPartida } from "@/db/schema";
+import { esPromedio } from "../domain/cotizaciones";
 import { pesos } from "../domain/pesos";
 
 /** Manda un cambio al servidor y guarda el error si falla. */
@@ -61,8 +62,8 @@ export function OtrasCotizaciones({ proyectoId, partidaId, proveedor, cotizacion
   return (
     <details className="mt-1 text-xs text-slate-500 dark:text-slate-400">
       <summary className="cursor-pointer">
-        {proveedor && `Cotizó ${proveedor}. `}
-        {cotizaciones.length === 1 ? "Hay otra cotización" : `Hay ${cotizaciones.length} cotizaciones más`}
+        {proveedor && (esPromedio({ proveedor }) ? `${proveedor}. ` : `Cotizó ${proveedor}. `)}
+        {esPromedio({ proveedor }) ? "Ver cada una" : cotizaciones.length === 1 ? "Hay otra cotización" : `Hay ${cotizaciones.length} cotizaciones más`}
       </summary>
       <ul className="mt-1.5 space-y-2">
         {cotizaciones.map((c) => (

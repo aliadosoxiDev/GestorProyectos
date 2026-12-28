@@ -114,6 +114,17 @@ describe("alertasPresupuesto", () => {
     expect(alertas[0].mensaje).toContain("12 %");
   });
 
+  it("avisa si un precio supera el de Colombia Compra, comparando con IVA", () => {
+    const con = (tope: { valorUnitario: number; aplicaIva: boolean }) => {
+      const [c, ...otros] = presupuesto.componentes;
+      const [p, ...resto] = c.partidas;
+      const nueva = { ...p, valorUnitario: 2_000_000, aplicaIva: true, topeAcuerdo: { ...tope, referencia: "Estudio.xlsx" } };
+      return alertasPresupuesto(datos({ presupuesto: { ...presupuesto, componentes: [{ ...c, partidas: [nueva, ...resto] }, ...otros] }, costoEstimado: null })).filter((a) => a.codigo === "supera_acuerdo_marco");
+    };
+    expect(con({ valorUnitario: 2_100_000, aplicaIva: false })).toMatchObject([{ severidad: "alta" }]);
+    expect(con({ valorUnitario: 2_000_000, aplicaIva: true })).toEqual([]);
+  });
+
   it("en Fiducia exige gerencia, interventoría y encargo fiduciario", () => {
     const minimo = { ...presupuesto, gerencia: null, interventoria: null, encargoFiduciario: null };
     expect(codigos(datos({ presupuesto: minimo, costoEstimado: null }))).toEqual(["falta_gerencia", "falta_interventoria", "falta_fiducia"]);

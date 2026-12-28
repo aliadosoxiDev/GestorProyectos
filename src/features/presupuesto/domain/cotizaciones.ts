@@ -6,16 +6,26 @@ import { pesos } from "./pesos";
 
 /**
  * Cuando el expediente trae varias cotizaciones de un ítem, Hugo dice cuáles
- * hay y si cumplen, y el código usa la más barata que cumple. Las demás
- * quedan en el ítem para que el equipo cambie de proveedor. Decidirlo aquí
- * evita que el mismo expediente dé un presupuesto distinto en cada corrida.
+ * hay y si cumplen, y el código pone el precio: en educación y justicia, el
+ * promedio si cumplen al menos tres proveedores, y en lo demás la más barata.
+ * Las otras quedan en el ítem para que el equipo cambie. Decidirlo aquí evita
+ * que el mismo expediente dé un presupuesto distinto en cada corrida.
  */
 
 /** Líneas donde el Anexo 1 pide el promedio de al menos tres cotizaciones por ítem. */
 const LINEAS_CON_PROMEDIO: ReadonlySet<LineaInversion> = new Set<LineaInversion>(["educacion", "justicia"]);
 
+const MINIMO_PARA_PROMEDIAR = 3;
+
+/** El estudio de mercado trae a Colombia Compra como una columna más, y Hugo la anota como proveedor. */
+export const esColombiaCompra = (proveedor: string) => /^(?:(?:precio|valor|tope)\s+(?:de\s+|del\s+)?)?(?:colombia compra|acuerdo marco|cce\b)/i.test(proveedor.trim());
+
+const PROMEDIO = /^Promedio de \d+ cotizaciones/;
+/** Si el precio del ítem es el promedio de sus cotizaciones y no el de un proveedor. */
+export const esPromedio = (p: Pick<PartidaPresupuesto, "proveedor">) => PROMEDIO.test(p.proveedor ?? "");
+
 /** Lo que cuesta de verdad una unidad: dos ofertas solo se comparan con su IVA. */
-const conIva = (c: Pick<CotizacionPartida, "valorUnitario" | "aplicaIva">) => c.valorUnitario * (c.aplicaIva ? 1 + TARIFA_IVA : 1);
+export const conIva = (c: Pick<CotizacionPartida, "valorUnitario" | "aplicaIva">) => c.valorUnitario * (c.aplicaIva ? 1 + TARIFA_IVA : 1);
 
 /** El precio que lleva el ítem, como cotización. Null si no salió de un documento. */
 function cotizacionActual(p: PartidaPresupuesto, id: string): CotizacionPartida | null {
@@ -85,17 +95,89 @@ export function corregirIvaDeCotizaciones(presupuesto: Presupuesto, textos: Para
   };
 }
 
-/** Pone en cada ítem la cotización más barata que cumple y deja las demás anotadas. */
+/** La oferta más barata de cada proveedor: dos versiones de la misma empresa no son dos cotizaciones. */
+function unaPorProveedor(cotizaciones: readonly CotizacionPartida[]): CotizacionPartida[] {
+  const porProveedor = new Map<string, CotizacionPartida>();
+  for (const c of cotizaciones) {
+    const clave = c.proveedor.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().replace(/ (s a s|sas|s a|sa|ltda)$/, "");
+    const otra = porProveedor.get(clave);
+    if (!otra || conIva(c) < conIva(otra)) porProveedor.set(clave, c);
+  }
+  return [...porProveedor.values()];
+}
+
+/**
+ * Si al leer un cuadro comparativo se corrieron las columnas. Pasa cuando
+ * Colombia Compra no trae precio para un ítem: Hugo le pone el de al lado, y
+ * el del último proveedor resulta ser el promedio del cuadro. Se nota porque
+ * una cifra es el promedio exacto de las otras.
+ */
+function esColumnaCorrida(tope: CotizacionPartida, ofertas: readonly CotizacionPartida[]): boolean {
+  const esMedia = (c: CotizacionPartida, otras: readonly CotizacionPartida[]) =>
+    otras.length >= 2 && Math.abs(c.valorUnitario - otras.reduce((s, o) => s + o.valorUnitario, 0) / otras.length) <= 1;
+  return esMedia(tope, ofertas) || ofertas.some((o) => esMedia(o, [tope, ...ofertas.filter((x) => x !== o)]));
+}
+
+/** El promedio, sin IVA. Si unas ofertas lo cobran y otras no, se promedia lo que cuestan con él. */
+function promediar(cotizaciones: readonly CotizacionPartida[], llevaAiu: boolean): Pick<PartidaPresupuesto, "valorUnitario" | "aplicaIva"> {
+  const media = (valores: number[]) => valores.reduce((s, v) => s + v, 0) / valores.length;
+  const centavos = (v: number) => Math.round(v * 100) / 100;
+  const pagan = cotizaciones.filter((c) => c.aplicaIva).length;
+  if (llevaAiu || pagan === 0 || pagan === cotizaciones.length) {
+    return { valorUnitario: centavos(media(cotizaciones.map((c) => c.valorUnitario))), aplicaIva: pagan > 0 && !llevaAiu };
+  }
+  return { valorUnitario: centavos(media(cotizaciones.map(conIva)) / (1 + TARIFA_IVA)), aplicaIva: true };
+}
+
+/** Pone en cada ítem el promedio o la cotización más barata que cumple, según la línea, y deja las demás anotadas. */
 export function elegirCotizaciones(presupuesto: Presupuesto, linea: LineaInversion | null): { presupuesto: Presupuesto; observaciones: string[] } {
   const observaciones: string[] = [];
-  const elegir = (p: PartidaPresupuesto): PartidaPresupuesto => {
-    const lista = p.cotizaciones ?? [];
+  const promedia = !!linea && LINEAS_CON_PROMEDIO.has(linea);
+  const elegir = (original: PartidaPresupuesto): PartidaPresupuesto => {
+    const todas = original.cotizaciones ?? [];
+    if (todas.length === 0) return original;
+    const nombre = original.concepto.split(",")[0];
+    const topes = todas.filter((c) => esColombiaCompra(c.proveedor));
+    // También con las que no cumplen: la cifra corrida puede venir de una de ellas.
+    const reales = todas.filter((c) => !esColombiaCompra(c.proveedor));
+    const corridos = topes.filter((t) => t.cumple && (esColumnaCorrida(t, reales) || esColumnaCorrida(t, reales.filter((c) => c.cumple))));
+    if (corridos.length > 0) {
+      observaciones.push(`El precio de Colombia Compra de "${nombre}" no se tomó como tope: sale igual al promedio, o una oferta es el promedio de las otras. Hugo pudo leer otra columna del cuadro comparativo. Revisa los precios de ese ítem.`);
+    }
+    const comparables = topes.filter((c) => c.cumple && !corridos.includes(c));
+    const tope = comparables.length ? comparables.reduce((a, b) => (conIva(b) < conIva(a) ? b : a)) : null;
+    if (topes.length > corridos.length && !tope) {
+      const motivo = topes.find((c) => !c.cumple)?.motivo?.replace(/\.+$/, "");
+      observaciones.push(`El precio de Colombia Compra de "${nombre}" no se tomó como tope${motivo ? `: ${motivo}` : ""}. Revísalo.`);
+    }
+    // Si el expediente solo trae el precio de Colombia Compra, ese es la referencia que hay.
+    const ofertas = todas.filter((c) => !esColombiaCompra(c.proveedor));
+    const lista = ofertas.length || original.valorUnitario !== null || !tope ? ofertas : [tope];
+    const p: PartidaPresupuesto = {
+      ...original,
+      cotizaciones: lista.length > 0 ? lista : undefined,
+      ...(tope && { topeAcuerdo: { valorUnitario: tope.valorUnitario, aplicaIva: tope.aplicaIva, referencia: tope.referencia } }),
+    };
     if (lista.length === 0) return p;
     const cumplen = lista.filter((c) => c.cumple);
-    const nombre = p.concepto.split(",")[0];
     if (cumplen.length === 0) {
       if (p.valorUnitario === null) observaciones.push(`Ninguna cotización de "${nombre}" cubre lo que pide el proyecto. Revísalas en el ítem y elige una, o pide otra.`);
       return p;
+    }
+    const proveedores = unaPorProveedor(cumplen);
+    if (promedia && proveedores.length >= MINIMO_PARA_PROMEDIAR) {
+      const promedio = promediar(proveedores, !!p.llevaAiu);
+      const titulo = `Promedio de ${proveedores.length} cotizaciones`;
+      const fuera = lista.filter((c) => !c.cumple).map((c) => `${c.proveedor}${c.motivo ? ` (${c.motivo.replace(/\.+$/, "")})` : ""}`);
+      observaciones.push(
+        `"${nombre}" va con el promedio de ${proveedores.length} cotizaciones, como pide el Anexo 1 de esta línea: ${pesos(proveedores.reduce((s, c) => s + conIva(c), 0) / proveedores.length)} con impuestos. Son ${proveedores.map((c) => `${c.proveedor}, ${pesos(conIva(c))}`).join(". ")}.${fuera.length ? ` No entran porque no cumplen: ${fuera.join(", ")}.` : ""} Puedes elegir una en el ítem.`,
+      );
+      return {
+        ...p,
+        ...promedio,
+        proveedor: titulo,
+        fuentePrecio: { origen: "expediente", referencia: `${titulo}: ${[...new Set(proveedores.map((c) => c.referencia.replace(/\.+$/, "")))].join(". ")}`, fecha: null },
+      };
     }
     // Con precios iguales queda la primera, para que el resultado no cambie entre corridas.
     const elegida = cumplen.reduce((a, b) => (conIva(b) < conIva(a) ? b : a));
@@ -103,12 +185,7 @@ export function elegirCotizaciones(presupuesto: Presupuesto, linea: LineaInversi
     if (otras.length > 0) {
       const detalle = otras.map((c) => `${c.proveedor}, ${pesos(conIva(c))}${c.cumple ? "" : ` (no cumple${c.motivo ? `: ${c.motivo.replace(/\.+$/, "")}` : ""})`}`).join(". ");
       const razon = cumplen.length > 1 ? "la más barata que cumple" : "la única que cumple";
-      const promedio =
-        linea && LINEAS_CON_PROMEDIO.has(linea)
-          ? cumplen.length >= 3
-            ? ` El Anexo 1 de esta línea pide el promedio de las cotizaciones, que da ${pesos(cumplen.reduce((s, c) => s + conIva(c), 0) / cumplen.length)}. Confirma cuál va.`
-            : " El Anexo 1 de esta línea pide el promedio de al menos tres cotizaciones comparables y no las hay."
-          : "";
+      const promedio = promedia ? " El Anexo 1 de esta línea pide el promedio de al menos tres cotizaciones comparables y no las hay." : "";
       observaciones.push(`"${nombre}" va con la cotización de ${elegida.proveedor}, ${razon}: ${pesos(conIva(elegida))} con impuestos. También están: ${detalle}. Puedes cambiarla en el ítem.${promedio}`);
     }
     return {

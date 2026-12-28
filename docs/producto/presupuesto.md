@@ -30,15 +30,25 @@ puso en la lista. Si no hay ningún ítem, el armado falla y se conserva el pres
 
 Hugo anota todas las cotizaciones del ítem y dice si su alcance es completo o parcial. Es parcial solo la que
 no trae un bien, un programa o un servicio que pide el ítem. La completa **cumple**. Una oferta vencida o de otra marca se usa igual, y se dice que hay que
-renovarla. El código (`features/presupuesto/domain/cotizaciones.ts`) usa **la más barata que cumple**,
-comparando los valores con su IVA. Las demás quedan en el ítem, con su documento y con lo que les falta.
+renovarla. El precio lo pone el código (`features/presupuesto/domain/cotizaciones.ts`), comparando los valores
+con su IVA:
+
+- **Educación y justicia:** el **promedio** si cumplen al menos tres proveedores distintos, porque el Anexo 1
+  pide el estudio de mercado así. Con menos, va la más barata que cumple y la observación lo dice.
+- **Las demás líneas:** la más barata que cumple.
+
+Las demás quedan en el ítem, con su documento y con lo que les falta.
 
 - En la tabla, el equipo abre las otras cotizaciones y elige **Usar esta**. El precio queda como del equipo
   y Hugo no lo cambia al volver a armar.
 - Si ninguna cumple, el código no escoge y lo dice.
-- **Educación y justicia:** el Anexo 1 pide un estudio de mercado con el promedio de al menos tres
-  cotizaciones por ítem. El presupuesto lleva igual la más barata, y la observación dice cuánto da el
-  promedio o que no hay tres comparables. El equipo decide cuál va.
+- Si el precio es el promedio, el ítem muestra todas las cotizaciones. Al elegir una, el promedio queda en la
+  lista para poder volver a él.
+- **Tope de Colombia Compra:** si el estudio de mercado del expediente trae ese precio, no cuenta como oferta. Queda
+  en `topeAcuerdo` y el presupuesto da una alerta alta cuando el precio del ítem lo supera, también si lo escribió el
+  equipo. Si una cifra del cuadro sale igual al promedio de las otras, Hugo pudo leer la columna de al lado: el tope no se
+  usa y se avisa. Si ningún documento lo trae, no hay con qué comparar y no se avisa. El catálogo que Hugo tiene cargado solo
+  cubre [dotaciones escolares](../referencia/precios-acuerdos-marco.md), y tampoco se usa aquí como tope.
 
 ## Lo que se coteja con el documento
 
@@ -48,6 +58,7 @@ comparando los valores con su IVA. Las demás quedan en el ítem, con su documen
 - Si Hugo no cita el documento y solo uno trae esa cifra, pone ese. Si no se sabe, se lo vuelve a pedir en el
   mismo segundo intento de los ítems que faltan.
 - Si el renglón dice que el IVA va incluido, eso manda sobre lo que diga Hugo.
+- Si el renglón trae el valor, su 19 % y la suma, el IVA va aparte aunque Hugo diga que va incluido.
 - Una cotización cuyo precio no aparece no le gana a una que sí. Queda en la lista con esa nota.
 - Si el valor es el total de la fila, saca el unitario. La fila lo prueba: trae la cantidad y un unitario que, por
   ella y por los años, da ese total.

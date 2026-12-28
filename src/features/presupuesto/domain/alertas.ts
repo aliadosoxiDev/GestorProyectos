@@ -4,6 +4,7 @@ import { aiuIncompleto, calcularPresupuesto, equipoIncompleto, TOPE_CONTINGENTE,
 import { cifrasEstimadas } from "./estimados";
 import { finDe, mesesDe, resumenCronograma, SEMANAS_EN_PLANTILLA } from "./cronograma";
 import { pesos, porcentaje } from "./pesos";
+import { conIva } from "./cotizaciones";
 import { leerRangoCosto } from "./rango-costo";
 import { resultadoContingente } from "./riesgos";
 
@@ -19,6 +20,7 @@ export type CodigoAlerta =
   | "sin_componentes"
   | "componente_vacio"
   | "precio_distinto"
+  | "supera_acuerdo_marco"
   | "cifra_en_cero"
   | "sin_precio"
   | "sin_cantidad"
@@ -175,6 +177,15 @@ function alertasPartidas({ presupuesto, fase }: DatosAlertas): AlertaPresupuesto
           codigo: "precio_sin_soporte",
           severidad: "media",
           mensaje: `El precio de "${p.concepto}" lo calculó Hugo. En factibilidad necesita una cotización o el certificado de precios unitarios.`,
+          ...ids,
+        });
+      }
+      // Un peso de holgura por el redondeo del IVA.
+      if (p.topeAcuerdo && p.valorUnitario !== null && !p.llevaAiu && conIva({ valorUnitario: p.valorUnitario, aplicaIva: p.aplicaIva }) > conIva(p.topeAcuerdo) + 1) {
+        alertas.push({
+          codigo: "supera_acuerdo_marco",
+          severidad: "alta",
+          mensaje: `El precio de "${p.concepto}" es ${pesos(conIva({ valorUnitario: p.valorUnitario, aplicaIva: p.aplicaIva }))} con impuestos y supera el de Colombia Compra, ${pesos(conIva(p.topeAcuerdo))}. El ministerio no acepta un valor mayor.`,
           ...ids,
         });
       }

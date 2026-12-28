@@ -91,12 +91,20 @@ it("avisa cuando el paquete va con las partes de quienes solo cotizaron una part
   expect(hallados(item("Motoniveladora", "AZ.pdf", [cotizacion("AZ.pdf", false)]), sueltos[0], item("Excavadora", "AZ.pdf"))).toEqual([]);
 });
 
+it("un cuadro que trae el valor, su IVA y la suma dice que el IVA va aparte", () => {
+  const texto = "Tab 10.1 37 SAMSUNG $ 1.874.565 $ 356.167 $ 2.230.732 $ 82.537.097";
+  const [q] = cotejadas([{ nombre: "Estudio.pdf", texto }], 37, { valorUnitario: 1_874_565, iva: "incluido" });
+  expect(q).toMatchObject({ valorUnitario: 1_874_565, iva: "aparte" });
+  const [suma] = cotejadas([{ nombre: "Estudio.pdf", texto }], 37, { valorUnitario: 2_230_732, iva: "incluido" });
+  expect(suma.iva).toBe("incluido");
+});
+
 it("nombra el ítem cuyo precio no está en el documento", () => {
   const con = (valorUnitario: number, cotizaciones: object[] = []) =>
     ({ componentes: [{ id: null, nombre: "C", partidas: [{ concepto: "Ambiente", llevaAiu: false, valorUnitario, iva: "incluido", referenciaPrecio: "Aulas.pdf", cantidad: 378, cotizaciones }] }] }) as unknown as PropuestaPresupuesto;
   expect(preciosSinComprobar(con(16_247_517), AULAS)).toEqual(["Ambiente"]);
   expect(preciosSinComprobar(con(19_274_567), AULAS)).toEqual([]);
-  expect(preciosSinComprobar(con(1, [{ valorUnitario: 19_274_567, iva: "incluido", alcance: "completo", referencia: "Aulas.pdf" }]), AULAS)).toEqual([]);
+  expect(preciosSinComprobar(con(1, [{ proveedor: "Aulas", valorUnitario: 19_274_567, iva: "incluido", alcance: "completo", referencia: "Aulas.pdf" }]), AULAS)).toEqual([]);
   // Un documento sin texto no se puede cotejar.
   expect(preciosSinComprobar(con(16_247_517), [{ nombre: "Aulas.pdf", texto: null as unknown as string }])).toEqual([]);
 });

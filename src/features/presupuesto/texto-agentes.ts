@@ -111,6 +111,7 @@ export function textoPresupuesto(datos: DatosPresupuestoAgentes): string {
         `   ${k + 1}.${j + 1} ${p.concepto}. ${cantidad} ${precio}${flete}. ` +
           `Total ${total(componente.partidas[j].total, partidaIncompleta(p))}. Precio: ${origenCifra(p.fuentePrecio)}. Cantidad: ${origenCifra(p.fuenteCantidad)}.`,
         ...(p.cotizaciones ?? []).map((q) => `      Otra cotización: ${q.proveedor}, ${pesos(q.valorUnitario)} ${q.aplicaIva ? "más IVA" : "sin IVA"}. ${q.cumple ? "Cumple" : `No cumple${q.motivo ? `: ${q.motivo}` : ""}`}. Está en ${q.referencia}.`),
+        ...(p.topeAcuerdo ? [`      Tope de Colombia Compra: ${pesos(p.topeAcuerdo.valorUnitario)} ${p.topeAcuerdo.aplicaIva ? "más IVA" : "sin IVA"}. Está en ${p.topeAcuerdo.referencia}.`] : []),
       );
     });
   });

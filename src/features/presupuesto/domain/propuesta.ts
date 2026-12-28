@@ -75,7 +75,7 @@ const partidaPropuestaSchema = z.object({
   cotizaciones: z
     .array(
       z.object({
-        proveedor: z.string().describe("Empresa que cotiza."),
+        proveedor: z.string().describe("Empresa que cotiza. Para el precio de Colombia Compra o del acuerdo marco escribe Colombia Compra Eficiente."),
         valorUnitario: z.number().describe("Valor unitario por la misma unidad del ítem, tal como lo trae la cotización, sin quitarle ni sumarle IVA."),
         iva: ivaDelPrecio,
         diferencia: z
@@ -90,7 +90,7 @@ const partidaPropuestaSchema = z.object({
         referencia: z.string().describe("Nombre exacto del documento del expediente con su página."),
       }),
     )
-    .describe("Si el expediente trae dos o más cotizaciones de este ítem, todas, también la que pusiste en valorUnitario. Lista vacía si hay una sola o ninguna."),
+    .describe("Si el expediente trae dos o más cotizaciones de este ítem, todas, también la que pusiste en valorUnitario. También el precio de Colombia Compra del ítem si un documento lo trae, aunque haya una sola cotización. Lista vacía si solo hay una o ninguna."),
   precioIncluyeEntrega: z.boolean().describe("true si la cotización de donde sale el precio ya incluye el transporte o la entrega en el sitio."),
   flete: z.number().describe("Flete del ítem completo en pesos, no por unidad. 0 si el precio ya incluye la entrega o si nadie lo cotiza."),
 });
