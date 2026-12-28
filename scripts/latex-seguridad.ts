@@ -12,7 +12,7 @@ import { inflateSync } from "node:zlib";
 const url = process.env.LATEX_URL ?? "http://localhost:8891";
 const token = process.env.LATEX_TOKEN ?? "solo-local-gestor-proyectos-latex";
 
-type Resultado = { estado: number; contenido: Buffer };
+type Resultado = { estado: number; contenido: Buffer; avisos: string | null };
 
 async function compilar(tex: string): Promise<Resultado> {
   const respuesta = await fetch(`${url}/compilar`, {
@@ -20,7 +20,7 @@ async function compilar(tex: string): Promise<Resultado> {
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
     body: JSON.stringify({ principal: "documento.tex", archivos: { "documento.tex": tex } }),
   });
-  return { estado: respuesta.status, contenido: Buffer.from(await respuesta.arrayBuffer()) };
+  return { estado: respuesta.status, contenido: Buffer.from(await respuesta.arrayBuffer()), avisos: respuesta.headers.get("x-latex-avisos") };
 }
 
 /** El PDF (o el JSON de error) con sus streams descomprimidos, como texto. */
@@ -57,6 +57,23 @@ const pruebas: { nombre: string; correr: () => Promise<string | null> }[] = [
       return texto.includes("LATEX_TOKEN") || texto.includes(token) ? "el token aparece en la respuesta" : null;
     },
   })),
+  {
+    nombre: "compila de a un documento: no hay otro trabajo que leer por /proc",
+    correr: async () => {
+      // Gasta un par de segundos para que las dos solicitudes se crucen.
+      const lento = String.raw`\documentclass{article}\begin{document}
+\newcount\n\loop\advance\n1 \ifnum\n<60000000 \repeat x\end{document}`;
+      const estados = (await Promise.all([compilar(lento), compilar(lento)])).map((r) => r.estado).sort();
+      return estados.join() === "200,503" ? null : `respondió ${estados.join(" y ")} en lugar de 200 y 503`;
+    },
+  },
+  {
+    nombre: "avisa lo que compila pero se sale del margen",
+    correr: async () => {
+      const { avisos } = await compilar(String.raw`\documentclass{article}\begin{document}\noindent\rule{30cm}{1pt}\end{document}`);
+      return avisos?.includes("del ancho") ? null : `avisos: ${avisos}`;
+    },
+  },
   {
     nombre: "las comillas rectas no son atajos de babel",
     correr: async () => {

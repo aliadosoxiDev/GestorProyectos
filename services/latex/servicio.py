@@ -9,9 +9,10 @@ POST /compilar
   {"formato": "pdf", "principal": "documento.tex",
    "archivos": {"documento.tex": "...", "secciones/01.tex": "...", "img/mapa.png": "<base64>"}}
   200 PDF o DOCX | 422 {"errores": [...], "log": "..."}
+  Con el PDF, X-Latex-Avisos trae en JSON lo que se ve mal aunque compile.
 
-Los .tex y .bib van como texto, las imágenes en base64. Si ya hay
-LATEX_CONCURRENCIA compilaciones en curso responde 503 con Retry-After.
+Los .tex y .bib van como texto, las imágenes en base64. Compila un documento a la
+vez: si ya hay uno en curso responde 503 con Retry-After.
 """
 
 import base64
@@ -44,8 +45,10 @@ MAX_ARCHIVOS = 200
 # Tope de lo que puede escribir TeX en la carpeta del trabajo (PDF, log, auxiliares).
 # openout_any=p impide escribir fuera, pero no limita cuánto se escribe dentro.
 MAX_SALIDA_BYTES = int(os.environ.get("LATEX_MAX_SALIDA_MB", "200")) * 1024 * 1024
-# Cada XeLaTeX con forest ocupa cientos de MB: más trabajos a la vez agotan la memoria.
-CONCURRENCIA = threading.BoundedSemaphore(int(os.environ.get("LATEX_CONCURRENCIA", "2")))
+# Un solo trabajo a la vez, y no es por memoria: todos corren con el mismo usuario y
+# xdvipdfmx lee /proc/<pid>/cwd, así que un documento podía copiar el que se
+# compilaba al lado (pnpm latex:seguridad lo comprueba). Quien llama reintenta.
+CONCURRENCIA = threading.BoundedSemaphore(1)
 
 # Rutas relativas simples: sin `..`, sin rutas absolutas y sin archivos ocultos
 # (latexmk ignora además cualquier latexmkrc con -norc).
@@ -55,6 +58,11 @@ DE_TEXTO = (".tex", ".bib")
 # Con -file-line-error: "./secciones/02.tex:12: ..." o "/usr/.../hugo.cls:180: ..."
 ERROR_CON_LINEA = re.compile(r"^(?:\./)?([^\s:]+\.(?:tex|cls|sty|bib|def|clo|cfg)):(\d+): (.+)$")
 ERROR_SUELTO = re.compile(r"^! (.+)$")
+
+# Lo que compila pero se ve mal: texto que se sale del margen o de la página y letras que la fuente no tiene.
+DESBORDE = re.compile(r"^Overfull \\([hv])box \((\d+(?:\.\d+)?)pt too (?:wide|high)\)(?:.*?at lines? (\d+))?")
+SIN_LETRA = re.compile(r"^Missing character: There is no (\S+)")
+MIN_DESBORDE_PT = 5
 
 # Entorno de TeX: fijo y sin nada del servidor (ni LATEX_TOKEN). openin_any y
 # openout_any solo frenan a XeTeX: xdvipdfmx lee cualquier ruta absoluta con
@@ -117,7 +125,7 @@ async def compilar(request: Request) -> Response:
     # Sin cupo se rechaza antes de recibir el cuerpo: quien llama (Inngest) reintenta
     # más tarde y no acumulamos decenas de MB en RAM mientras XeLaTeX compila.
     if not CONCURRENCIA.acquire(blocking=False):
-        raise HTTPException(status_code=503, detail="Compilador ocupado", headers={"Retry-After": "15"})
+        raise HTTPException(status_code=503, detail="Compilador ocupado", headers={"Retry-After": "3"})
     try:
         cuerpo = await _leer_cuerpo(request)
         try:
@@ -175,7 +183,8 @@ def _compilar(solicitud: Solicitud) -> Response:
         log = log_archivo.read_text(encoding="utf-8", errors="replace") if log_archivo.exists() else salida
 
         if terminado == "ok" and pdf.exists():
-            return Response(content=pdf.read_bytes(), media_type="application/pdf")
+            # json.dumps escapa lo que no es ASCII: cabe en un encabezado HTTP.
+            return Response(content=pdf.read_bytes(), media_type="application/pdf", headers={"X-Latex-Avisos": json.dumps(_avisos(log))})
 
         errores = _errores(log)
         if terminado == "tiempo":
@@ -274,6 +283,27 @@ def _tamano(raiz: Path) -> int:
         except FileNotFoundError:
             pass
     return total
+
+
+def _avisos(log: str) -> list[str]:
+    """Problemas de presentación de un documento que sí compiló. Sin repetir y como mucho 10."""
+    avisos: list[str] = []
+    for linea in log.splitlines():
+        if desborde := DESBORDE.match(linea):
+            eje, puntos, numero = desborde.groups()
+            if float(puntos) < MIN_DESBORDE_PT:
+                continue
+            donde = f" cerca de la línea {numero}" if numero else ""
+            aviso = f"El contenido se sale {puntos} pt {'del ancho' if eje == 'h' else 'del alto'}{donde}"
+        elif letra := SIN_LETRA.match(linea):
+            aviso = f"La fuente no tiene el carácter {letra.group(1)} y sale en blanco"
+        else:
+            continue
+        if aviso not in avisos:
+            avisos.append(aviso)
+        if len(avisos) == 10:
+            break
+    return avisos
 
 
 def _errores(log: str) -> list[dict[str, object]]:

@@ -1,4 +1,5 @@
 import "server-only";
+import { setTimeout } from "node:timers/promises";
 import { env } from "@/env";
 
 /** Un error del log de LaTeX como lo devuelve el servicio (`services/latex/servicio.py`). */
@@ -24,12 +25,21 @@ export class CompiladorNoConfiguradoError extends Error {}
 /** Lo que espera el servicio antes de cortar: su límite de compilación es de 90 s y en Render puede estar dormido. */
 const ESPERA_MS = 180_000;
 
+/** Cada cuánto se vuelve a intentar mientras el servicio compila otro documento: lo hace de a uno. */
+const ESPERA_OCUPADO_MS = 3_000;
+
 /**
- * Compila con el servicio LaTeX y devuelve el PDF. Un 503 (servicio ocupado)
- * o una caída de red lanzan un error común para que Inngest reintente.
+ * Compila con el servicio LaTeX y devuelve el PDF. Si está ocupado espera su
+ * turno. Una caída de red lanza un error común para que Inngest reintente.
  */
-export function compilarPdf(archivos: Record<string, string>, principal = "documento.tex", cancelar?: AbortSignal) {
-  return compilar(archivos, principal, "pdf", cancelar);
+export async function compilarPdf(archivos: Record<string, string>, principal = "documento.tex", cancelar?: AbortSignal) {
+  return (await compilar(archivos, principal, "pdf", cancelar)).bytes;
+}
+
+/** Como `compilarPdf`, con lo que se ve mal aunque compile: texto que se sale del margen, letras que faltan. */
+export async function compilarPdfConAvisos(archivos: Record<string, string>, cancelar?: AbortSignal) {
+  const { bytes, avisos } = await compilar(archivos, "documento.tex", "pdf", cancelar);
+  return { bytes, avisos };
 }
 
 export const MIME_DOCUMENTO = {
@@ -38,8 +48,8 @@ export const MIME_DOCUMENTO = {
 };
 
 /** Si quien pidió el documento cancela, `cancelar` corta la espera además del límite de tiempo. */
-export function convertirDocumento(fuente: string, formato: keyof typeof MIME_DOCUMENTO, cancelar?: AbortSignal) {
-  return compilar({ "documento.tex": fuente }, "documento.tex", formato, cancelar);
+export async function convertirDocumento(fuente: string, formato: keyof typeof MIME_DOCUMENTO, cancelar?: AbortSignal) {
+  return (await compilar({ "documento.tex": fuente }, "documento.tex", formato, cancelar)).bytes;
 }
 
 /** Cada cuánto se vuelve a despertar el servicio. En Render se duerme a los 15 minutos sin uso. */
@@ -69,15 +79,25 @@ async function compilar(
     throw new CompiladorNoConfiguradoError("Falta LATEX_URL o LATEX_TOKEN: no hay con qué armar el documento (en local, pnpm latex:start)");
   }
 
-  let respuesta: Response;
-  try {
-    respuesta = await fetch(`${env.LATEX_URL}/compilar`, {
+  const limite = AbortSignal.timeout(ESPERA_MS);
+  const signal = cancelar ? AbortSignal.any([cancelar, limite]) : limite;
+  const pedir = () =>
+    fetch(`${env.LATEX_URL}/compilar`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.LATEX_TOKEN}` },
       body: JSON.stringify({ principal, archivos, formato }),
-      signal: cancelar ? AbortSignal.any([cancelar, AbortSignal.timeout(ESPERA_MS)]) : AbortSignal.timeout(ESPERA_MS),
+      signal,
       cache: "no-store",
     });
+
+  let respuesta: Response;
+  try {
+    respuesta = await pedir();
+    while (respuesta.status === 503) {
+      await respuesta.body?.cancel();
+      await setTimeout(ESPERA_OCUPADO_MS, undefined, { signal });
+      respuesta = await pedir();
+    }
   } catch (err) {
     throw new Error(`El compilador LaTeX no responde en ${env.LATEX_URL}: ${err instanceof Error ? err.message : err}`);
   }
@@ -87,11 +107,21 @@ async function compilar(
     if (respuesta.headers.get("content-type")?.split(";")[0] !== MIME_DOCUMENTO[formato]) {
       throw new Error("El compilador devolvió un formato inesperado");
     }
-    return new Uint8Array(await respuesta.arrayBuffer());
+    return { bytes: new Uint8Array(await respuesta.arrayBuffer()), avisos: leerAvisos(respuesta.headers.get("x-latex-avisos")) };
   }
   if (respuesta.status === 422) {
     const cuerpo = (await respuesta.json().catch(() => ({}))) as { errores?: ErrorLatex[] };
     throw new DocumentoNoCompilaError(cuerpo.errores ?? []);
   }
   throw new Error(`El compilador LaTeX respondió ${respuesta.status}: ${(await respuesta.text()).slice(0, 300)}`);
+}
+
+/** Una versión anterior del servicio no manda avisos. */
+function leerAvisos(encabezado: string | null): string[] {
+  try {
+    const avisos: unknown = JSON.parse(encabezado ?? "[]");
+    return Array.isArray(avisos) ? avisos.filter((a) => typeof a === "string") : [];
+  } catch {
+    return [];
+  }
 }

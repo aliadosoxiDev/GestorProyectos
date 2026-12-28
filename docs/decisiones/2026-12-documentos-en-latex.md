@@ -61,8 +61,10 @@ por HTTP. La compilación no corre dentro de Next.js ni en funciones de Vercel.
   25 MB de archivos decodificados por solicitud (36 MB de cuerpo HTTP crudo, cortado por stream).
 - TeX puede escribir como mucho `LATEX_MAX_SALIDA_MB` (200 por defecto) en la carpeta del trabajo.
   Si se pasa, se mata igual que por tiempo.
-- Como mucho `LATEX_CONCURRENCIA` compilaciones a la vez (2 por defecto). Las demás reciben `503`
-  con `Retry-After` antes de leer el cuerpo, y la función de Inngest reintenta.
+- Una sola compilación a la vez. Las demás reciben `503` con `Retry-After` antes de leer el cuerpo,
+  y la app espera su turno (`src/lib/documentos/compilador-latex.ts`). Hasta el 2026-12-28 eran dos, y se
+  comprobó que un documento podía copiar en su PDF el `.tex` del otro: corren con el mismo usuario
+  y `xdvipdfmx` lee `/proc/<pid>/cwd`. No subir el número sin darle a cada trabajo su propio usuario.
 - El texto de la BD que va dentro del documento pasa por `escaparLatex` (en línea: datos del
   proyecto, celdas, ramas de los árboles) o `escaparLatexParrafos` (bloques de varios párrafos) en
   `src/lib/latex.ts`.
