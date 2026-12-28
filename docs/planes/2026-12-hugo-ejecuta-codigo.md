@@ -157,13 +157,14 @@ sobre el eje y «Sin concepto: 0» donde eran 67, porque pandas descarta las cel
 reglas nuevas de `REGLA_CODIGO`, 3 de 3 dieron 159, 54, 26 y 67. Son reglas, no controles: en una prueba Hugo
 mezcló sedes y docentes en una gráfica aunque se le pide no hacerlo.
 
-En producción no funciona hasta publicar la imagen nueva: repetir los pasos 2 a 5 de
-[Cómo se prende en producción](#cómo-se-prende-en-producción) con otra etiqueta. Conviene hacerlo antes de
-desplegar la app, porque las instrucciones de Hugo ya hablan de matplotlib.
+La imagen está publicada como `gestor-codigo:v2` y pasó los 16 casos contra Vercel el 2026-12-27:
+`gestor-codigo@sha256:19c0004a7b9b4978279e26e55f568dbbd925c04c973709f3d0011ead969ece52`. Producción la usa cuando
+`CODIGO_VERCEL_IMAGEN` tenga ese digest y se vuelva a desplegar. Va antes o junto con la app, porque las
+instrucciones de Hugo ya hablan de matplotlib.
 
 ## Pendiente
 
-- Publicar en Vercel la imagen con matplotlib y probar el pedido de gráficas con DeepSeek.
+- Poner en producción la imagen con matplotlib y probar el pedido de gráficas con DeepSeek.
 
 - Medir con otro expediente, con hojas desordenadas y un presupuesto real. Con el modelo local solo se midió un pedido de Excel.
 - Vigilar el consumo de CPU en Vercel el primer mes: Hobby trae 5 horas.
