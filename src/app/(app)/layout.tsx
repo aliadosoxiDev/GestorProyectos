@@ -24,7 +24,9 @@ import { NOVEDADES } from "@/features/novedades/novedades";
 import { colorDe } from "@/features/proyectos/domain/colores";
 import { ListaProyectosSidebar } from "@/features/proyectos/components/lista-proyectos-sidebar";
 import { listarProyectos } from "@/features/proyectos/data/listar-proyectos";
+import { listarProyectosRecientes } from "@/features/proyectos/data/listar-proyectos-recientes";
 import { requireUser } from "@/lib/auth";
+import { formatoDiaCorto } from "@/lib/formato";
 
 const MAX_RECIENTES = 15;
 
@@ -47,14 +49,15 @@ async function ProyectosSidebar() {
 
 async function UsuarioActual() {
   const usuario = await requireUser();
-  return <MenuCuenta nombre={usuario.nombre} email={usuario.email} />;
+  return <MenuCuenta nombre={usuario.nombre} email={usuario.email} ultimaNovedad={formatoDiaCorto(new Date(NOVEDADES[0].fecha))} />;
 }
 
 /** Al entrar, lo nuevo que la persona no ha visto. Fuera del sidebar, que en móvil no se monta hasta abrirlo. */
 async function Novedades() {
   const usuario = await requireUser();
   const sinVer = publicacionesSinVer(NOVEDADES, await obtenerUltimaVista(usuario.id));
-  return sinVer.length > 0 && <AvisoNovedades publicaciones={sinVer} />;
+  if (sinVer.length === 0) return null;
+  return <AvisoNovedades publicaciones={sinVer} proyectos={await listarProyectosRecientes(MAX_RECIENTES)} />;
 }
 
 export default function AppLayout({ children }: LayoutProps<"/">) {

@@ -1,21 +1,29 @@
 import { Suspense } from "react";
 import { FoldText } from "@/components/ui/fold-text";
 import { Lineas, PanelCarga } from "@/components/ui/skeleton";
-import { ListaNovedades } from "@/features/novedades/components/lista-novedades";
+import { HistorialNovedades } from "@/features/novedades/components/historial-novedades";
 import { NOVEDADES } from "@/features/novedades/novedades";
+import { listarProyectosRecientes } from "@/features/proyectos/data/listar-proyectos-recientes";
 import { requireUser } from "@/lib/auth";
+
+export const metadata = { title: "Novedades" };
+
+/** Los que se ofrecen para abrir un cambio. El resto se busca en Proyectos. */
+const MAX_PROYECTOS = 15;
 
 async function Historial() {
   await requireUser();
-  return <ListaNovedades publicaciones={NOVEDADES} />;
+  return <HistorialNovedades publicaciones={NOVEDADES} proyectos={await listarProyectosRecientes(MAX_PROYECTOS)} />;
 }
 
 function Cargando() {
   return (
     <div role="status">
       <span className="sr-only">Cargando novedades</span>
-      <PanelCarga className="rounded-xl px-4 py-3.5">
-        <Lineas anchos={["40%", "85%", "70%"]} />
+      <PanelCarga className="space-y-6 rounded-xl px-4 py-5 sm:px-5">
+        {[0, 1, 2].map((i) => (
+          <Lineas key={i} anchos={["40%", "85%", "70%"]} />
+        ))}
       </PanelCarga>
     </div>
   );

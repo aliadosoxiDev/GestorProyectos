@@ -32,8 +32,9 @@ function inicialesDe(nombre: string, email: string): string {
 /**
  * Pie del sidebar con la cuenta de la persona y un menú contextual de
  * preferencias (incluyendo selector de tema Sistema / Claro / Oscuro) y salida.
+ * `ultimaNovedad` es el día de la última publicación, para saber sin entrar si hay algo reciente.
  */
-export function MenuCuenta({ nombre, email }: { nombre: string; email: string }) {
+export function MenuCuenta({ nombre, email, ultimaNovedad }: { nombre: string; email: string; ultimaNovedad: string }) {
   const { state, isMobile, setOpenMobile } = useSidebar();
   const { tema, cambiarTema } = useTema();
   const formularioSalida = useRef<HTMLFormElement>(null);
@@ -94,6 +95,10 @@ export function MenuCuenta({ nombre, email }: { nombre: string; email: string })
       >
         <SparklesIcon />
         Novedades
+        <span className="ml-auto text-xs text-muted-foreground">
+          <span className="sr-only">última del </span>
+          {ultimaNovedad}
+        </span>
       </DropdownMenuItem>
       <DropdownMenuSeparator />
       <DropdownMenuItem

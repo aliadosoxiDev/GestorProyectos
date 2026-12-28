@@ -8,6 +8,9 @@ import type { Publicacion } from "./domain/publicaciones";
  * arriba todavía no se ha desplegado, suma el cambio a esa. Una ya desplegada se
  * puede corregir, pero lo que se le agregue no le avisa a quien ya la cerró.
  *
+ * Destaca hasta tres por publicación: lo que cambia una tarea de todos los días
+ * o mueve algo de sitio. Con `lugar`, el cambio trae un enlace a donde se usa.
+ *
  * Cómo escribir: qué puede hacer ahora la persona y dónde lo encuentra, sin
  * nombres de código. Lo que no se nota al usar la app no va aquí.
  * Ver docs/producto/novedades.md.
@@ -21,36 +24,46 @@ export const NOVEDADES: readonly Publicacion[] = [
         tipo: "nuevo",
         titulo: "Hugo entrega gráficas en PDF y PNG",
         texto: "Pídele una gráfica en el chat y descárgala, o pídele que la incluya en una ficha o un informe con su explicación debajo.",
+        lugar: "proyecto",
       },
       {
         tipo: "nuevo",
         titulo: "Un Excel para que el proveedor cotice",
-        texto: "En Certificados, cada solicitud de cotización lista trae un Excel junto al Word, con las celdas por llenar en amarillo y los totales con fórmula.",
+        texto: "Está junto al Word de cada solicitud lista en Certificados, con las celdas por llenar en amarillo y los totales con fórmula.",
+        lugar: { carpeta: "certificados" },
+        destacado: true,
       },
       {
         tipo: "nuevo",
         titulo: "Cambios en un solo certificado",
-        texto: "Escribe el cambio que necesitas y Hugo rehace ese documento sin preparar otra vez el paquete. También puede redactar solo los que faltan.",
+        texto: "Escribe qué cambiar y Hugo rehace ese documento, no todo el paquete. También puede redactar solo los que faltan.",
+        lugar: { carpeta: "certificados" },
+        destacado: true,
       },
       {
         tipo: "nuevo",
         titulo: "Cambiar el nombre de una idea aprobada",
         texto: "Pídeselo a Hugo mientras el proyecto siga en Ideación. La idea sigue aprobada y el cambio se puede deshacer.",
+        lugar: "proyecto",
       },
       {
         tipo: "mejora",
         titulo: "La carpeta MGA sigue los módulos de la MGA Web",
-        texto: "Ahora está dividida en Identificación, Preparación, Evaluación y Programación. La carpeta que se llamaba Evaluación pasó a ser Requisitos y revisión.",
+        texto: "Ahora tiene Identificación, Preparación, Evaluación y Programación. La carpeta que se llamaba Evaluación ahora es Requisitos y revisión.",
+        lugar: { carpeta: "mga" },
+        destacado: true,
       },
       {
         tipo: "mejora",
         titulo: "ID MGA y BPIN por separado",
         texto: "Son dos campos distintos en los datos del proyecto. Los certificados usan el ID MGA.",
+        lugar: "proyecto",
       },
       {
         tipo: "mejora",
         titulo: "Hugo no repite los formatos que ya están",
         texto: "Reconoce los que subiste a mano o desde Drive y los muestra aparte. Si quieres, puede llenarlos de todos modos.",
+        lugar: { carpeta: "idea", pieza: "formatos" },
       },
       {
         tipo: "nuevo",
@@ -67,16 +80,20 @@ export const NOVEDADES: readonly Publicacion[] = [
         tipo: "nuevo",
         titulo: "Certificados desde el chat",
         texto: "Hugo propone el paquete de certificados en cualquier etapa, también en Ideación, y lo empieza cuando lo confirmas.",
+        lugar: "proyecto",
+        destacado: true,
       },
       {
         tipo: "nuevo",
         titulo: "Aviso en cifras sin confirmar",
         texto: "Si Hugo da una cifra que solo recuerda de otro chat y no la volvió a leer, la respuesta lo avisa.",
+        lugar: "proyecto",
       },
       {
         tipo: "arreglo",
         titulo: "Certificados incompletos",
         texto: "Un certificado al que le falta una parte ya no aparece como listo. Hugo lo corrige o avisa que falló.",
+        lugar: { carpeta: "certificados" },
       },
     ],
   },
@@ -88,26 +105,33 @@ export const NOVEDADES: readonly Publicacion[] = [
         tipo: "nuevo",
         titulo: "Drive más claro en el expediente",
         texto: "La tarjeta de la carpeta muestra qué puede leer Hugo, qué falta por leer y qué requiere atención. También puedes dar acceso a la carpeta desde ahí.",
+        lugar: { carpeta: "expediente" },
+        destacado: true,
       },
       {
         tipo: "nuevo",
         titulo: "Archivos sueltos de Drive",
         texto: "Puedes elegir archivos sin vincular toda la carpeta. Se copian una sola vez y no se sincronizan.",
+        lugar: { carpeta: "expediente" },
       },
       {
         tipo: "nuevo",
         titulo: "Detener a Hugo",
         texto: "El escritorio del proyecto lista lo que Hugo tiene en marcha y cada trabajo se puede detener.",
+        lugar: "proyecto",
+        destacado: true,
       },
       {
         tipo: "nuevo",
         titulo: "Fichas, informes y Excel desde el chat",
         texto: "Hugo entrega el documento en la misma respuesta y dice qué supuso para armarlo.",
+        lugar: "proyecto",
       },
       {
         tipo: "arreglo",
         titulo: "Documentos repetidos al vincular Drive",
         texto: "Lo que ya habías subido a mano se enlaza con el archivo de Drive en vez de copiarse otra vez.",
+        lugar: { carpeta: "expediente" },
       },
     ],
   },

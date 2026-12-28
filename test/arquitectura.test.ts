@@ -117,8 +117,9 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // presupuesto. Aparte de mga porque mga no puede depender de presupuesto.
   "evaluacion-economica": ["mga", "presupuesto"],
   // Lo nuevo de la app, contado al equipo al entrar: los textos van en el código y la
-  // base guarda hasta dónde vio cada persona. No conoce ninguna otra feature.
-  novedades: [],
+  // base guarda hasta dónde vio cada persona. El enlace de cada cambio usa las
+  // carpetas del escritorio y los proyectos recientes.
+  novedades: ["proyectos"],
   // El escritorio del proyecto: en qué va cada carpeta, con las reglas de la
   // feature dueña de su contenido. No escribe por su cuenta: para detener un
   // trabajo de Hugo usa la acción de su feature. Ninguna feature depende de esta:
