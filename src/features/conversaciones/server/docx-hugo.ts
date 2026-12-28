@@ -19,9 +19,9 @@ const COLOR_PIE = "808080";
 const COLOR_NOTA = "FFF2CC";
 const COLOR_BORDE = "A6A6A6";
 
-/** Colores de Aliados Oxi: el azul noche, su tinte claro para líneas y gris neutro para encabezados de tabla. */
-export const COLOR_PRINCIPAL = "072A40";
-export const COLOR_SUAVE = "D9E2F3";
+/** Colores por defecto: títulos en negro, gris claro para líneas y gris neutro para encabezados de tabla. */
+export const COLOR_PRINCIPAL = "000000";
+export const COLOR_SUAVE = "D9D9D9";
 export const COLOR_TABLA = "E5E7EB";
 
 /** Lo que dice el membrete a la derecha si Hugo no lo cambia. */

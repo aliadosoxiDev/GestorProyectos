@@ -3,7 +3,6 @@ import JSZip from "jszip";
 import { escaparXml } from "@/lib/documentos/xml";
 import { sinRayas } from "@/lib/texto";
 import { calcularHoja, letraColumna, type CeldaCalculo, type TipoColumna } from "../domain/hoja-calculo";
-import { COLOR_PRINCIPAL } from "./docx-hugo";
 
 /**
  * Arma un Excel (.xlsx) en OOXML directo: SheetJS Community no guarda estilos.
@@ -33,6 +32,7 @@ export type HojaExcel = {
 
 export type LibroHugo = { titulo: string; subtitulo?: string; hojas: readonly HojaExcel[]; fuentes?: readonly string[] };
 
+const COLOR_AZUL_NOCHE = "072A40";
 const COLOR_LLENAR = "FFF2CC";
 const COLOR_TOTAL = "E5E7EB";
 /** Un número con decimales tiene su propio formato: uno solo para los dos dejaría la coma colgando en los enteros. */
@@ -69,8 +69,8 @@ function estilosXml(): string {
   return (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
     '<numFmts count="2"><numFmt numFmtId="164" formatCode="&quot;$&quot;\\ #,##0"/><numFmt numFmtId="165" formatCode="0.0%"/></numFmts>' +
-    `<fonts count="5">${fuente("", 10)}${fuente("<b/>", 14, `FF${COLOR_PRINCIPAL}`)}${fuente("", 10, "FF64748B")}${fuente("<b/>", 10, "FFFFFFFF")}${fuente("<b/>", 10)}</fonts>` +
-    `<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${relleno(COLOR_PRINCIPAL)}${relleno(COLOR_LLENAR)}${relleno(COLOR_TOTAL)}</fills>` +
+    `<fonts count="5">${fuente("", 10)}${fuente("<b/>", 14, `FF${COLOR_AZUL_NOCHE}`)}${fuente("", 10, "FF64748B")}${fuente("<b/>", 10, "FFFFFFFF")}${fuente("<b/>", 10)}</fonts>` +
+    `<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${relleno(COLOR_AZUL_NOCHE)}${relleno(COLOR_LLENAR)}${relleno(COLOR_TOTAL)}</fills>` +
     `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>${["left", "right", "top", "bottom"].map(lado).join("")}<diagonal/></border></borders>` +
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
     `<cellXfs count="${xfs.length}">${xfs.join("")}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`

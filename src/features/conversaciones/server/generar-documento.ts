@@ -138,7 +138,7 @@ const COLOR = /^#?[0-9A-Fa-f]{6}$/;
 const disenoEntrada = {
   membrete: membreteEntrada.optional().describe("Membrete opcional: nombre, lema y logos de la derecha y la izquierda."),
   orientacion: z.enum(["vertical", "horizontal"]).optional().describe("Horizontal para tablas anchas o cronogramas. Vertical si no se indica."),
-  color: z.string().regex(COLOR).optional().describe("Color principal en hexadecimal (títulos, membrete y viñetas). El azul noche de Aliados si no se indica."),
+  color: z.string().regex(COLOR).optional().describe("Color principal en hexadecimal (títulos, membrete y viñetas). Negro si no se indica. El azul noche de Aliados es 072A40."),
   colorTabla: z.string().regex(COLOR).optional().describe("Color de fondo de las cabeceras de las tablas en hexadecimal. Gris claro si no se indica."),
   piePagina: z.string().trim().max(120).optional().describe("Texto del pie de página a la izquierda. El título si no se indica."),
 };

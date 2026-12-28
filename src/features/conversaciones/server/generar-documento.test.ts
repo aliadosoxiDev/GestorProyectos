@@ -70,7 +70,7 @@ describe("documentos del turno", () => {
     expect(fuente).toContain("\\includegraphics[height=1.35cm,width=4cm,keepaspectratio]{aliados.png}");
     expect(fuente).toContain("\\includegraphics[height=1.35cm,width=4cm,keepaspectratio]{smp.png}");
     expect(fuente).toContain("\\definecolor{hugotabla}{HTML}{E5E7EB}");
-    expect(fuente).toContain("\\definecolor{hugotablatext}{HTML}{072A40}");
+    expect(fuente).toContain("\\definecolor{hugotablatext}{HTML}{000000}");
     expect(fuente).toContain("ALIADOS OXI");
     expect(fuente).toContain("\\textbf{Estado actual:} 75\\% ejecutado.");
     expect(fuente).toContain("\\textbackslash{}input\\{otro\\}");

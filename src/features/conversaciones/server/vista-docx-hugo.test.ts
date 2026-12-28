@@ -58,7 +58,7 @@ describe("vista-docx con documentos de Hugo", () => {
     // Recuadro amarillo de nota para revisión y colores institucionales.
     expect(html).toContain("background-color:#FFF2CC");
     expect(html).toContain("Nota para revisión.");
-    expect(html).toContain("color:#072A40");
+    expect(html).toContain("color:#000000");
     expect(html).toContain("background-color:#E5E7EB");
     expect(html).toContain("text-align:center");
 
