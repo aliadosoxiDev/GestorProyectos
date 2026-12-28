@@ -28,7 +28,7 @@ it("consolida menciones únicas y no convierte una mención en prueba de habitab
 
 it("permite pendientes de firma y bloquea la omisión de los doce alcaldes", () => {
   const municipios = Array.from({ length: 12 }, (_, i) => "Municipio " + i);
-  const ficha = { datos: [], versiones: [], filasAnexo: 306, seleccion: { propuestas: [], aprobadas: [], exclusiones: "Solo aplican los fijos y los alcaldes." }, control: { municipios, departamental: true, errores: [] } };
+  const ficha = { datos: [{ campo: "ID MGA", valor: "1897046", fuente: "MGA.pdf", ubicacion: "", versionId: null }], versiones: [], filasAnexo: 306, seleccion: { propuestas: [], aprobadas: [], exclusiones: "Solo aplican los fijos y los alcaldes." }, control: { municipios, departamental: true, errores: [] } };
   const revision = { clave: "v", hallazgos: [], error: false };
   const fijos = ["afectacion", "planeacion", "precios", "unico"].map(tipo => ({ tipo, ambito: "", pendientes: ["Completar firma"], descartado: false }));
   const alcaldes = municipios.map(ambito => ({ tipo: "alcalde", ambito, pendientes: [], descartado: false }));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CertificadoRedactado } from "@/db/schema";
-import { camposFaltantes, completarFicha, construirFicha, vigenciaFicha } from "./ficha-maestra";
+import { camposFaltantes, completarFicha, conIdDelProyecto, construirFicha, vigenciaFicha } from "./ficha-maestra";
 import { claveRevision, pendientesDelWord, revisarIdentidad } from "./revision";
 
 const dato = { campo: "ID MGA", valor: "123", fuente: "MGA.pdf", ubicacion: "Página 2" } as const;
@@ -84,9 +84,11 @@ describe("ficha maestra y revisión cruzada", () => {
 });
 
 it("exige la identidad confirmada en las fichas sin imponerla a los documentos sin ficha", () => {
-  const ficha = { datos: [], versiones: [], filasAnexo: 1, seleccion: { propuestas: [], aprobadas: [] } };
+  const ficha = { datos: [{ ...dato, versionId: "v1" }], versiones: [], filasAnexo: 1, seleccion: { propuestas: [], aprobadas: [] } };
   const docs = ["alcalde", "etnico", "cotizacion"].map(tipo => ({ ...documento("[ID]"), tipo }));
   expect(revisarIdentidad(ficha, docs)).toHaveLength(2);
+  // Si el equipo confirmó sin ID MGA, no se le reprocha a cada documento.
+  expect(revisarIdentidad({ ...ficha, datos: [] }, docs).filter(a => a.includes("ID MGA"))).toEqual([]);
 });
 
 it("reconoce las dos etiquetas MGA de los certificados departamentales y municipales", () => {
@@ -109,4 +111,12 @@ it("reconoce la identificación MGA entre paréntesis", () => {
   const doc = documento("123");
   doc.contenido.ficha[0].dato = "Identificación (ID MGA)";
   expect(revisarIdentidad({ ...fichaMaestra, seleccion: { propuestas: [], aprobadas: [] } }, [doc]).filter(a => a.includes("ID MGA"))).toEqual([]);
+});
+
+it("usa el código de la ficha del proyecto si Hugo no entregó el ID MGA con fuente", () => {
+  const { fichaMaestra } = construirFicha([{ ...dato, fuente: "> OMITIDO" }], [soporte], [], null);
+  expect(conIdDelProyecto(fichaMaestra, "1897046").datos).toMatchObject([{ campo: "ID MGA", valor: "1897046", fuente: "Ficha del proyecto" }]);
+  expect(conIdDelProyecto(fichaMaestra, null).datos).toEqual([]);
+  const conId = construirFicha([dato], [soporte], [], null).fichaMaestra;
+  expect(conIdDelProyecto(conId, "1897046")).toBe(conId);
 });

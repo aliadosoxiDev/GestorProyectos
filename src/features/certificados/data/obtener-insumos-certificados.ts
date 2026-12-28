@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { expedienteConMetadatos } from "@/db/expediente";
 import { certificados, planesCertificados } from "@/db/schema";
 import { contextoCertificados } from "./contexto-certificados";
-import { PaqueteDesactualizadoError, vigenciaFicha } from "../domain/ficha-maestra";
+import { conIdDelProyecto, PaqueteDesactualizadoError, vigenciaFicha } from "../domain/ficha-maestra";
 
 /**
  * Lo que Hugo usa para el paquete: el proyecto, el expediente con los
@@ -36,6 +36,7 @@ export async function obtenerInsumosCertificados({ proyectoId, ids = [] }: { pro
     plan.fichaMaestra = null;
     plan.resumen = null;
   }
+  if (plan?.fichaMaestra) plan.fichaMaestra = conIdDelProyecto(plan.fichaMaestra, contexto.proyecto.bpin);
   const versionAnexo = (plan?.anexo && expediente.find(d => d.id === plan.anexoDocumentoId)?.versionId) || null;
   if (ids.length && plan?.fichaMaestra && ((plan.fichaMaestra.huellaInterna && plan.fichaMaestra.huellaInterna !== contexto.huellaInterna) || vigenciaFicha(plan.fichaMaestra, documentos.map(d => d.versionId), versionAnexo).desactualizado)) {
     throw new PaqueteDesactualizadoError();

@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { FileSignature, MessageSquareText, Plus, RotateCcw, Undo2, X } from "lucide-react";
 import { GlideSelect } from "@/components/ui/glide-select";
 import { cn } from "@/lib/utils";
-import { agregarCertificado, quitarCertificado, redactarCertificados, rehacerCertificado } from "../actions";
+import { agregarCertificado, completarMga, quitarCertificado, redactarCertificados, rehacerCertificado } from "../actions";
 import type { Alcance } from "../domain/catalogo";
 
 const BOTON_SECUNDARIO =
@@ -114,23 +114,135 @@ function useAccion() {
   return { pendiente, error, correr };
 }
 
-/** Vuelve a redactar un documento del paquete con las indicaciones que ya tenía. */
-export function RehacerCertificado({ proyectoId, certificadoId }: { proyectoId: string; certificadoId: string }) {
+const CAMPO_CAMBIO =
+  "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs leading-relaxed text-slate-800 shadow-2xs outline-none placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 dark:border-white/10 dark:bg-slate-900/70 dark:text-slate-100 dark:focus:ring-blue-500/20";
+
+/**
+ * Le pide a Hugo un cambio en un documento y lo vuelve a redactar. El cambio se
+ * suma a lo que ya se le había pedido, y puede ir en todo el paquete. Sin
+ * texto, solo lo rehace.
+ */
+export function PedirCambio({
+  proyectoId,
+  certificadoId,
+  indicaciones,
+  editadoAMano,
+}: {
+  proyectoId: string;
+  certificadoId: string;
+  indicaciones: string | null;
+  editadoAMano: boolean;
+}) {
   const { pendiente, error, correr } = useAccion();
-  return (
-    <span className="inline-flex flex-col items-end">
-      <button
-        type="button"
-        onClick={() => correr(() => rehacerCertificado({ proyectoId, certificadoId }))}
-        disabled={pendiente}
-        title="Volver a redactar este documento"
-        className={BOTON_CHICO}
-      >
-        <RotateCcw size={12} />
-        {pendiente ? "Enviando…" : "Rehacer"}
+  const [abierto, setAbierto] = useState(false);
+  const [cambio, setCambio] = useState("");
+  const [todos, setTodos] = useState(false);
+  const texto = cambio.trim();
+  const enTodos = todos && texto.length > 0;
+
+  if (!abierto) {
+    return (
+      <button type="button" onClick={() => setAbierto(true)} className={BOTON_CHICO}>
+        <MessageSquareText size={12} />
+        Pedir un cambio
       </button>
-      {error && <span className="mt-1 text-xs text-rose-700 dark:text-rose-300">{error}</span>}
-    </span>
+    );
+  }
+
+  return (
+    <form
+      className="space-y-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-white/10 dark:bg-white/[0.03]"
+      onSubmit={(e) => {
+        e.preventDefault();
+        correr(
+          () => rehacerCertificado({ proyectoId, certificadoId, cambio: texto || undefined, todos: enTodos }),
+          () => {
+            setAbierto(false);
+            setCambio("");
+            setTodos(false);
+          },
+        );
+      }}
+    >
+      <label className="block space-y-1.5">
+        <span className="text-xs font-medium text-slate-700 dark:text-slate-200">Qué debe cambiar Hugo</span>
+        <textarea
+          autoFocus
+          value={cambio}
+          onChange={(e) => setCambio(e.target.value)}
+          rows={2}
+          maxLength={2000}
+          placeholder="Por ejemplo: lo firma el gobernador encargado, con el decreto de encargo."
+          className={CAMPO_CAMBIO}
+        />
+      </label>
+      {indicaciones && (
+        <p className="whitespace-pre-line break-words [overflow-wrap:anywhere] text-[11px] text-slate-500 dark:text-slate-400">
+          Ya tiene en cuenta: {indicaciones}
+        </p>
+      )}
+      <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-700 dark:text-slate-200">
+        <input type="checkbox" checked={todos} onChange={(e) => setTodos(e.target.checked)} className="size-3.5 cursor-pointer accent-blue-600" />
+        Aplicarlo a todos los documentos del paquete
+      </label>
+      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+        {enTodos ? "Hugo vuelve a redactar todos los documentos." : "Hugo vuelve a redactar el documento completo."}{" "}
+        {editadoAMano && !enTodos ? "Este Word lo cambió alguien a mano, y esos cambios no pasan al nuevo. " : ""}
+        El Word de ahora queda como versión anterior en el expediente.
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" disabled={pendiente || (todos && !texto)} className={BOTON_CHICO}>
+          <RotateCcw size={12} />
+          {pendiente ? "Enviando…" : enTodos ? "Rehacer todos" : texto ? "Rehacer con el cambio" : "Rehacer sin cambios"}
+        </button>
+        <button
+          type="button"
+          onClick={() => setAbierto(false)}
+          className="cursor-pointer text-xs text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+        >
+          Cancelar
+        </button>
+      </div>
+      {error && <p role="alert" className="text-xs text-rose-700 dark:text-rose-300">{error}</p>}
+    </form>
+  );
+}
+
+/** Pide el ID MGA que faltaba al confirmar y rehace los documentos con él. */
+export function CompletarMga({ proyectoId }: { proyectoId: string }) {
+  const { pendiente, error, correr } = useAccion();
+  const [mga, setMga] = useState("");
+  return (
+    <form
+      className="space-y-2 rounded-2xl border border-amber-200/80 bg-amber-50/60 px-4 py-3 dark:border-amber-400/20 dark:bg-amber-500/10"
+      onSubmit={(e) => {
+        e.preventDefault();
+        correr(() => completarMga({ proyectoId, mga }));
+      }}
+    >
+      <div className="flex flex-wrap items-center gap-3">
+        <label htmlFor="completar-mga" className="text-xs font-semibold text-amber-900 dark:text-amber-200">
+          Falta el ID MGA
+        </label>
+        <input
+          id="completar-mga"
+          value={mga}
+          onChange={(e) => setMga(e.target.value)}
+          required
+          inputMode="numeric"
+          pattern="[0-9]{1,20}"
+          placeholder="Ej. 1897046"
+          className="w-36 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs tabular-nums text-slate-800 outline-none focus:border-blue-400 dark:border-white/15 dark:bg-slate-900 dark:text-slate-100"
+        />
+        <button type="submit" disabled={pendiente || !mga.trim()} className={BOTON_CHICO}>
+          {pendiente ? "Enviando…" : "Guardar y rehacer"}
+        </button>
+      </div>
+      <p className="text-xs text-amber-900/90 dark:text-amber-200/90">
+        Los documentos lo llevan por llenar. Al guardarlo, Hugo los vuelve a redactar todos. Los Word de ahora quedan como versión anterior.
+      </p>
+      {error && <p role="alert" className="text-xs text-rose-700 dark:text-rose-300">{error}</p>}
+    </form>
   );
 }
 

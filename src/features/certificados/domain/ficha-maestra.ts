@@ -18,6 +18,27 @@ type Documento = { nombre: string; versionId: string };
 /** Un texto todo entre corchetes ("[ID MGA, por confirmar]") dice que falta el dato: no es un valor. */
 const tieneValor = (valor: string) => valor.trim() !== "" && !/^\[[^\]]*\]$/.test(valor.trim());
 
+/** Pone en la ficha un dato que confirmó el equipo. Si ya estaba con ese valor, conserva su fuente. Vacío: lo quita. */
+export function conDatoDelEquipo(datos: FichaMaestra["datos"], campo: "Nombre del proyecto" | "ID MGA", valor: string, ubicacion: string): FichaMaestra["datos"] {
+  const demas = datos.filter((d) => d.campo !== campo);
+  if (!valor) return demas;
+  return [...demas, datos.find((d) => d.campo === campo && d.valor === valor) ?? { campo, valor, fuente: "Equipo del proyecto", ubicacion, versionId: null }];
+}
+
+/**
+ * El código que ya tiene la ficha del proyecto es el ID MGA del paquete si Hugo
+ * no entregó uno con fuente. Se aplica al leer, así que vale también para las
+ * propuestas de antes.
+ */
+export function conIdDelProyecto(ficha: FichaMaestra, bpin: string | null): FichaMaestra {
+  const id = bpin?.trim() ?? "";
+  if (!/^\d{1,20}$/.test(id) || ficha.datos.some((d) => d.campo === "ID MGA")) return ficha;
+  return { ...ficha, datos: [...ficha.datos, { campo: "ID MGA", valor: id, fuente: "Ficha del proyecto", ubicacion: "Código BPIN", versionId: null }] };
+}
+
+/** Si el equipo confirmó el paquete sin el ID MGA: los documentos lo llevan por llenar. */
+export const faltaIdMga = (ficha: FichaMaestra | null | undefined) => !!ficha?.seleccion?.aprobadas && !ficha.datos.some((d) => d.campo === "ID MGA");
+
 /** Los campos comunes que la ficha no trae con una fuente comprobada. */
 export const camposFaltantes = (datos: readonly { campo: string }[]) => camposMaestros.filter((c) => !datos.some((d) => d.campo === c));
 

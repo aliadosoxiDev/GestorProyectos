@@ -102,6 +102,13 @@ describe("autocorrección de un documento antes del Word", () => {
     expect(corregido.numerales).toEqual([]);
   });
 
+  it("deja el renglón del ID MGA por llenar si el equipo confirmó sin él", () => {
+    const sinId = { ...ficha, datos: ficha.datos.filter((d) => d.campo !== "ID MGA") };
+    const corregido = corregirDocumento({ ficha: sinId, tipo: afectacion, ambito: "", contenido: certificado({}), sedes: null });
+    expect(corregido.ficha).toContainEqual({ dato: "Código ID MGA", detalle: "[código ID MGA]" });
+    expect(erroresDelDocumento({ ficha: sinId, tipo: afectacion, ambito: "", nombre: "Afectación", contenido: corregido, sedes: null })).toEqual([]);
+  });
+
   it("numera el numeral nuevo como los demás", () => {
     expect(tituloSiguiente([numeral({ titulo: "3. Servicios" })], "SEDES")).toBe("4. SEDES");
     expect(tituloSiguiente([numeral({ titulo: "Servicios" })], "SEDES")).toBe("SEDES");

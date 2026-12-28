@@ -42,7 +42,8 @@ export function revisarIdentidad(ficha: FichaMaestra, documentos: { tipo?: strin
     const valores = new Map<string, string[]>();
     for (const d of documentos) {
       const campos = (d.contenido.ficha ?? []).filter(f => campoIdentidad(f.dato) === campo);
-      if (ficha.seleccion?.aprobadas && d.tipo !== "etnico" && d.tipo !== "cotizacion" &&
+      // Sin ID MGA confirmado no hay qué exigirle a cada documento: lo dice una vez el control del paquete.
+      if (ficha.seleccion?.aprobadas && (esperado || campo !== "ID MGA") && d.tipo !== "etnico" && d.tipo !== "cotizacion" &&
           !campos.some(f => f.detalle.trim() && !f.detalle.includes("["))) {
         avisos.push(`${d.nombre}. Falta ${campo} en la ficha del documento.`);
       }

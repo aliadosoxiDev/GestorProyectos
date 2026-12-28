@@ -3,6 +3,7 @@ import { claveEncabezado } from "./anexo";
 import type { TipoCertificado } from "./catalogo";
 import { columnaDane } from "./consolidar";
 import { CANTIDAD, cruzarConAnexo } from "./cruce";
+import { faltaIdMga } from "./ficha-maestra";
 import { campoIdentidad, claveIdentidad, revisarIdentidad } from "./revision";
 
 /**
@@ -109,8 +110,10 @@ export function corregirDocumento({ ficha, tipo, ambito, contenido, sedes }: Omi
     const nuevas: typeof filas = [];
     for (const [campo, etiqueta] of [["Nombre del proyecto", "Nombre del proyecto"], ["ID MGA", "Código ID MGA"]] as const) {
       const valor = ficha.datos.find((d) => d.campo === campo)?.valor;
-      if (!valor) continue;
       const i = filas.findIndex((f) => campoIdentidad(f.dato) === campo);
+      // El equipo confirmó sin ID MGA: el renglón va resaltado para llenarlo, no se omite.
+      if (!valor && i < 0 && campo === "ID MGA" && faltaIdMga(ficha)) nuevas.push({ dato: etiqueta, detalle: "[código ID MGA]" });
+      if (!valor) continue;
       if (i >= 0) filas[i] = { ...filas[i], detalle: valor };
       else nuevas.push({ dato: etiqueta, detalle: valor });
     }

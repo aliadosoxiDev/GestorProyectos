@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, type ReactNode } from "react";
-import { CheckCircle2, Compass, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { GlideSelect } from "@/components/ui/glide-select";
 import type { Modalidad } from "@/db/schema";
 import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
@@ -12,6 +12,12 @@ const OPCIONES_MODALIDAD = MODALIDADES.map((m) => ({
   label: MODALIDADES_PROYECTO[m].nombre,
 }));
 
+const ENLACE =
+  "cursor-pointer text-xs font-semibold text-blue-700 hover:underline disabled:cursor-not-allowed disabled:opacity-50 dark:text-blue-300";
+const ENLACE_SUAVE =
+  "cursor-pointer text-xs font-medium text-slate-500 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-400 dark:hover:text-slate-200";
+
+/** La modalidad en una línea: se confirma o se cambia sin quitarle el sitio a los certificados. */
 export function ModalidadCertificados({
   proyectoId,
   modalidad,
@@ -26,6 +32,7 @@ export function ModalidadCertificados({
   children: ReactNode;
 }) {
   const [elegida, elegir] = useState(modalidad);
+  const [editando, editar] = useState(false);
   const [error, mostrarError] = useState<string | null>(null);
   const [pendiente, iniciar] = useTransition();
   const cambio = elegida !== modalidad;
@@ -42,16 +49,16 @@ export function ModalidadCertificados({
     });
   }
 
+  const bloqueado = activo || pendiente;
+  const eligiendo = editando || !modalidad;
+
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-slate-200/80 bg-white/90 px-4 py-3.5 shadow-2xs dark:border-white/10 dark:bg-white/[0.02]">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 dark:bg-white/8 dark:text-slate-300">
-              <Compass size={16} />
-            </div>
-            <label className="text-sm font-semibold text-slate-800 dark:text-slate-100" htmlFor="modalidad-certificados">
-              Modalidad del proyecto
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+        {eligiendo ? (
+          <>
+            <label className="text-slate-500 dark:text-slate-400" htmlFor="modalidad-certificados">
+              Modalidad
             </label>
             <GlideSelect
               id="modalidad-certificados"
@@ -59,54 +66,61 @@ export function ModalidadCertificados({
               placeholder="Elige la modalidad"
               menuWidth={320}
               className="max-w-full"
-              disabled={activo || pendiente}
+              disabled={bloqueado}
               value={elegida ?? ""}
               onChange={(value) => {
                 elegir(MODALIDADES.find((m) => m === value) ?? null);
                 mostrarError(null);
               }}
             />
-            {elegida && elegida !== registrada && (
-              <button
-                type="button"
-                disabled={activo || pendiente}
-                onClick={guardar}
-                className="boton-marca cursor-pointer px-4 py-2 text-xs font-semibold transition-transform hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {pendiente ? "Guardando…" : cambio ? "Guardar modalidad" : "Confirmar modalidad"}
+            {cambio && (
+              <button type="button" disabled={bloqueado} onClick={guardar} className={ENLACE}>
+                {pendiente ? "Guardando…" : "Guardar"}
               </button>
             )}
-          </div>
-
-          {!cambio && registrada && (
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
-              <CheckCircle2 size={12} className="text-emerald-600 dark:text-emerald-400" />
-              Guardada
-            </span>
-          )}
-          {!cambio && !registrada && modalidad && (
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
-              <Sparkles size={12} className="text-blue-600 dark:text-blue-400" />
-              Sugerida por Hugo
-            </span>
-          )}
-        </div>
-
-        <p role="status" className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-          {cambio
-            ? "Guarda la modalidad para aplicarla al proyecto sin cambiar de etapa."
-            : registrada
-              ? "Modalidad guardada. Podrás revisarla al pasar a Estructuración."
-              : modalidad
-                ? "Hugo sugiere esta modalidad según la idea. Puedes usarla para preparar los certificados o confirmarla en el proyecto."
-                : null}
-        </p>
-        {error && (
-          <p role="alert" className="mt-1.5 text-xs font-medium text-rose-600 dark:text-rose-400">
-            {error}
-          </p>
+            {modalidad && (
+              <button
+                type="button"
+                disabled={pendiente}
+                onClick={() => {
+                  elegir(modalidad);
+                  editar(false);
+                  mostrarError(null);
+                }}
+                className={ENLACE_SUAVE}
+              >
+                Cancelar
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            <p className="min-w-0 break-words text-slate-500 dark:text-slate-400">
+              Modalidad{" "}
+              <span className="font-medium text-slate-800 dark:text-slate-100">{MODALIDADES_PROYECTO[modalidad].nombre}</span>
+            </p>
+            {!registrada && (
+              <>
+                <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                  <Sparkles size={12} className="text-blue-600 dark:text-blue-400" />
+                  Sugerida por Hugo
+                </span>
+                <button type="button" disabled={bloqueado} onClick={guardar} className={ENLACE}>
+                  {pendiente ? "Guardando…" : "Confirmar"}
+                </button>
+              </>
+            )}
+            <button type="button" disabled={bloqueado} onClick={() => editar(true)} className={ENLACE_SUAVE}>
+              Cambiar
+            </button>
+          </>
         )}
       </div>
+      {error && (
+        <p role="alert" className="text-xs font-medium text-rose-600 dark:text-rose-400">
+          {error}
+        </p>
+      )}
       {!cambio && children}
     </div>
   );

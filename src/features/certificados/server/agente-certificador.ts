@@ -1,4 +1,5 @@
 import "server-only";
+import { indicacionesDe, type Pedido } from "../domain/pedidos";
 import { propagateAttributes } from "@langfuse/tracing";
 import { generateText, isStepCount, Output, streamText, type ModelMessage, type ToolSet } from "ai";
 import { catalogoDe } from "@/features/catalogos/clasificacion";
@@ -73,9 +74,6 @@ export async function contextoProyecto(insumos: InsumosCertificados) {
     .join("\n\n");
 }
 
-/** Un documento que se pide: su ámbito, por qué va y lo que pidió el equipo. */
-export type Pedido = { ambito: string; motivo: string | null; indicaciones: string | null };
-
 /** El documento que Hugo redacta, con los ámbitos que lleva. */
 function textoTipo(insumos: InsumosCertificados, tipo: TipoCertificado, pedidos: readonly Pedido[], otros: readonly TipoCertificado[]) {
   const { proyecto } = insumos;
@@ -87,7 +85,7 @@ function textoTipo(insumos: InsumosCertificados, tipo: TipoCertificado, pedidos:
       : `Lo firma: ${quienFirma(tipo, proyecto)}`,
     `Lo que exige la norma: ${tipo.requisito}`,
     `Cómo se redacta:\n${tipo.guia}`,
-    ...new Set(pedidos.flatMap((p) => (p.indicaciones ? [`Indicaciones del equipo para este documento: ${p.indicaciones}`] : []))),
+    ...indicacionesDe(tipo, pedidos),
     otros.length ? `Los otros documentos del paquete, para no repetir lo que va en ellos: ${otros.map((o) => o.nombre).join(", ")}.` : "",
     `Fecha de hoy: ${hoy()}. La fecha de expedición la pone la entidad.`,
   ]
@@ -187,7 +185,7 @@ export const tablasArmadas = (tablas: LecturaCertificado["tablas"]) =>
 
 function pedidoDocumento(tipo: TipoCertificado, pedido: Pedido, tablas: LecturaCertificado["tablas"], fijas: string) {
   const cual = tipo.alcance === "proyecto" ? "el documento" : `${nombreCertificado(tipo, pedido.ambito)} (ámbito: ${pedido.ambito})`;
-  return `Terminaste de leer. Entrega ${cual} completo con lo que encontraste. Usa solo lo que leíste en esta conversación, en el contexto o en las indicaciones: lo demás va entre corchetes y en pendientes. Las cifras son las que devolvieron armarTabla, calcularTablasExpediente o calcular${tipo.alcance === "proyecto" ? "" : `, para ${pedido.ambito}`}. ${tipo.id === "precios" ? "" : `Las tablas que armaste van por su ID en tablaDeDatos${Object.keys(tablas).length ? `, y son estas: ${tablasArmadas(tablas)}` : ""}. `}${tipo.numerales ? `El documento lleva estos numerales, en este orden y con su número en el título: ${tipo.numerales.map((n, i) => `${i + 1}. ${n}`).join(", ")}. ` : ""}Cada numeral lleva su texto completo: un documento sin cuerpo no sirve. En fuentes van los nombres exactos de los documentos del expediente que usaste.${fijas ? `\n\n${fijas}` : ""}`;
+  return `Terminaste de leer. Entrega ${cual} completo con lo que encontraste. Usa solo lo que leíste en esta conversación, en el contexto o en las indicaciones: lo demás va entre corchetes y en pendientes. Las cifras son las que devolvieron armarTabla, calcularTablasExpediente o calcular${tipo.alcance === "proyecto" ? "" : `, para ${pedido.ambito}`}. ${tipo.id === "precios" ? "" : `Las tablas que armaste van por su ID en tablaDeDatos${Object.keys(tablas).length ? `, y son estas: ${tablasArmadas(tablas)}` : ""}. `}${tipo.numerales ? `El documento lleva estos numerales, en este orden y con su número en el título: ${tipo.numerales.map((n, i) => `${i + 1}. ${n}`).join(", ")}. ` : ""}Cada numeral lleva su texto completo: un documento sin cuerpo no sirve. En fuentes van los nombres exactos de los documentos del expediente que usaste.${pedido.indicaciones ? `\n\nCumple lo que el equipo pidió para este documento. Si dos indicaciones se contradicen, vale la última:\n${pedido.indicaciones}` : ""}${fijas ? `\n\n${fijas}` : ""}`;
 }
 
 export type CertificadoDeHugo = SalidaCertificado & { modelo: string; usage: Uso };

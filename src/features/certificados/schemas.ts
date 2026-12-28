@@ -72,7 +72,7 @@ export const fichaMaestraSchema = z.object({ ficha: fichaMaestra });
 /** El resumen y los documentos propuestos. Se piden aparte si la primera entrega los trajo en blanco. */
 export const listaPlanSchema = z.object({
   resumen: texto(
-    "Para el equipo, en dos a cuatro frases con cifras: qué es el anexo (cuántas filas, de qué libro), qué documentos propones y por qué, y lo que falta en el expediente para el paquete.",
+    "Para el equipo, en dos a cuatro frases con cifras: qué es el anexo (cuántas filas, de qué libro), qué documentos propones y por qué, y lo que falta en el expediente para el paquete. Lo lee el equipo: no nombres herramientas ni funciones, ni cuentes cómo trabajaste.",
   ),
   propuestos: z
     .array(
@@ -102,6 +102,16 @@ export const certificadoDelProyectoSchema = z.object({
   certificadoId: z.uuid(),
 });
 
+/** Rehacer un documento, con el cambio que pide el equipo si lo hay. `todos` lo aplica al paquete completo. */
+export const rehacerCertificadoSchema = certificadoDelProyectoSchema
+  .extend({ cambio: z.string().trim().max(2000).optional(), todos: z.boolean().optional() })
+  .refine((e) => !e.todos || !!e.cambio, "Escribe el cambio que va en todos los documentos.");
+
+export const completarMgaSchema = z.object({
+  proyectoId: z.uuid(),
+  mga: z.string().trim().regex(/^\d{1,20}$/, "Escribe el ID MGA en cifras."),
+});
+
 export const agregarCertificadoSchema = z.object({
   proyectoId: z.uuid(),
   tipo: z.enum(["sectorial", "alcalde", "etnico", "cotizacion"]),
@@ -113,7 +123,8 @@ export const aprobacionSchema = z.object({
   proyectoId: z.uuid(),
   version: z.uuid(),
   nombre: z.string().trim().min(3).max(2000).regex(/^[^\[\]]+$/),
-  mga: z.string().trim().regex(/^\d{1,20}$/, "Escribe el ID MGA en cifras."),
+  /** Vacío si el proyecto todavía no lo tiene: se redacta igual y queda como punto por resolver. */
+  mga: z.string().trim().regex(/^\d{0,20}$/, "Escribe el ID MGA en cifras."),
   sectorial: ambitos,
   etnico: ambitos,
   cotizacion: ambitos,

@@ -1,6 +1,7 @@
 import type { FichaMaestra, RevisionPaquete } from "@/db/schema";
 import { claveEncabezado } from "./anexo";
 import { CERTIFICADOS_OXI_R } from "./catalogo";
+import { faltaIdMga } from "./ficha-maestra";
 
 type Fila = { tipo: string; ambito: string; descartado: boolean; pendientes: string[] };
 
@@ -19,6 +20,7 @@ export function controlEnvio(filas: Fila[], ficha: FichaMaestra | null, vigente:
   const seleccion = ficha?.seleccion;
   if (control && !seleccion) bloqueos.add("Prepara una nueva propuesta para confirmar los documentos y los datos MGA.");
   if (seleccion && !seleccion.aprobadas) bloqueos.add("Confirma la ficha y los documentos del paquete.");
+  if (faltaIdMga(ficha)) bloqueos.add("Falta el ID MGA del proyecto. Los documentos lo llevan por llenar.");
   for (const esperado of seleccion?.aprobadas ?? []) {
     if (esperado.tipo === "alcalde") continue;
     if (!activos.some(f => f.tipo === esperado.tipo && f.ambito === esperado.ambito)) {

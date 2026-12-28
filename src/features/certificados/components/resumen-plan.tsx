@@ -35,10 +35,14 @@ export function ResumenPlan({
 
   if (plan.estado === "pendiente" || plan.estado === "redactando") return null;
 
+  const tieneId = plan.fichaMaestra?.datos.some((d) => d.campo === "ID MGA");
   const avisosVisibles = plan.avisos.filter(
     (a) =>
+      // El ID ya se resolvió con la ficha del proyecto o lo puso el equipo.
+      !(tieneId && /\bID MGA\b/.test(a)) &&
+      (
       !plan.fichaMaestra?.seleccion?.aprobadas ||
-      !/^Falta sustentar el dato de la ficha maestra “(Nombre del proyecto|ID MGA)”/.test(a),
+      !/^Falta sustentar el dato de la ficha maestra “(Nombre del proyecto|ID MGA)”/.test(a)),
   );
   const datosMaestros = plan.fichaMaestra?.datos ?? [];
   const filasAnexo = plan.fichaMaestra?.filasAnexo ?? null;
@@ -102,13 +106,13 @@ export function ResumenPlan({
                   <Sparkles size={13} className="shrink-0 text-blue-600 dark:text-blue-400" />
                   <span>Resumen del análisis de Hugo</span>
                 </div>
-                {(resumenLargo || porConfirmar) && (
+                {(resumenLargo || !porConfirmar) && (
                   <button
                     type="button"
                     onClick={() => setResumenAbierto((v) => !v)}
                     className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-blue-700 transition-colors hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-500/15"
                   >
-                    {resumenAbierto ? "Ver menos" : "Leer completo"}
+                    {resumenAbierto ? "Ver menos" : porConfirmar ? "Leer completo" : "Ver"}
                     <ChevronDown
                       size={13}
                       className={cn("transition-transform duration-200", resumenAbierto && "rotate-180")}
@@ -116,14 +120,16 @@ export function ResumenPlan({
                   </button>
                 )}
               </div>
-              <p
-                className={cn(
-                  "mt-1.5 min-w-0 break-words [overflow-wrap:anywhere] text-xs leading-relaxed text-slate-600 dark:text-slate-300",
-                  !resumenAbierto && (resumenLargo || porConfirmar) && "line-clamp-3",
-                )}
-              >
-                {plan.resumen}
-              </p>
+              {(porConfirmar || resumenAbierto) && (
+                <p
+                  className={cn(
+                    "mt-1.5 min-w-0 break-words [overflow-wrap:anywhere] text-xs leading-relaxed text-slate-600 dark:text-slate-300",
+                    !resumenAbierto && resumenLargo && "line-clamp-3",
+                  )}
+                >
+                  {plan.resumen}
+                </p>
+              )}
             </div>
           )}
 

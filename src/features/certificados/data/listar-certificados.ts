@@ -5,7 +5,7 @@ import { certificados, documentos, planesCertificados } from "@/db/schema";
 import { contextoCertificados } from "./contexto-certificados";
 import { controlEnvio } from "../domain/control";
 import { claveRevision } from "../domain/revision";
-import { vigenciaFicha } from "../domain/ficha-maestra";
+import { conIdDelProyecto, vigenciaFicha } from "../domain/ficha-maestra";
 
 const columnasDocumento = {
   columns: { id: true, nombre: true, versionActualId: true, eliminadoEn: true },
@@ -41,7 +41,9 @@ export async function listarCertificados(proyectoId: string) {
   const anexo = plan?.estado === "listo" && plan.tieneAnexo ? vigente(plan.anexo) : null;
   const vigencia = plan?.fichaMaestra ? vigenciaFicha(plan.fichaMaestra, versiones, anexo?.versionId ?? null) : null;
   const huella = plan?.fichaMaestra?.huellaInterna;
-  const desactualizado = !!vigencia?.desactualizado || (!!huella && huella !== (await contextoCertificados(proyectoId))?.huellaInterna);
+  const contexto = huella ? await contextoCertificados(proyectoId) : null;
+  const desactualizado = !!vigencia?.desactualizado || (!!huella && huella !== contexto?.huellaInterna);
+  if (plan?.fichaMaestra && contexto) plan.fichaMaestra = conIdDelProyecto(plan.fichaMaestra, contexto.proyecto.bpin);
   const seleccion = plan?.fichaMaestra?.seleccion;
   const clave = seleccion && !seleccion.aprobadas ? null : claveRevision(lista);
   const revision = !desactualizado && plan?.revision?.clave === clave ? plan.revision : null;

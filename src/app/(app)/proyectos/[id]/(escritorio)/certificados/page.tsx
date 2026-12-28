@@ -34,7 +34,7 @@ async function Certificados({ params }: { params: PageProps<"/proyectos/[id]/cer
     <SeccionEtapa
       id="certificados"
       titulo="Certificados de la entidad territorial"
-      descripcion="Los que firman la gobernación, sus secretarías, los alcaldes y las autoridades étnicas para radicar ante la ART, con el anexo y las solicitudes de cotización. Hugo los redacta con el expediente, sin importar la etapa, y los deja en él."
+      descripcion="Lo que firma la entidad para radicar ante la ART. Hugo lo redacta con el expediente y lo deja en él."
     >
       <AvisoVariosDepartamentos proyecto={proyecto} que="Los certificados cubren" />
       {proyecto.enIdeacion ? (

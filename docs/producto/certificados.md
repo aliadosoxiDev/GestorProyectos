@@ -156,8 +156,22 @@ firmada, porque puede pasar del límite de una respuesta.
 
 El equipo ajusta el paquete en la página: *Quitar* saca del paquete un documento que Hugo propuso
 (su Word se queda en el expediente), *Devolver* lo regresa y *Agregar* suma uno para un municipio de
-la ficha, una secretaría o un grupo, que Hugo redacta de inmediato. *Rehacer* vuelve a redactar uno
-solo con la lectura de su tipo.
+la ficha, una secretaría o un grupo, que Hugo redacta de inmediato.
+
+*Pedir un cambio* vuelve a redactar un documento con lo que el equipo escriba ("firma el gobernador
+encargado"), sin preparar otra propuesta. El cambio se suma a las indicaciones de ese documento y, si se
+contradicen, vale la última. Con *Aplicarlo a todos los documentos del paquete* se suma también a las del
+plan y se rehacen todos (`encolarPaquete`). Sin texto, solo lo rehace. Hugo redacta el documento
+completo, no retoca el Word: lo que alguien haya editado a mano queda en la versión anterior. Los
+cambios de un solo documento se pierden al confirmar otra propuesta. Los de todo el paquete quedan en
+las indicaciones con que se prepara.
+
+## Qué se confirma
+
+La lista de documentos y el nombre oficial. El motivo solo se pide si se quita algo que Hugo propuso.
+El ID MGA sale de los soportes y, si Hugo no lo entregó con una fuente válida, del código guardado en la
+ficha del proyecto (`conIdDelProyecto`). Si tampoco está ahí, puede ir vacío: los documentos lo llevan por llenar, el control lo muestra una vez como punto
+por resolver y la carpeta deja escribirlo después, con lo que se rehacen todos (`completarMga`).
 
 ## Dónde queda
 
@@ -186,13 +200,12 @@ Cada Word se presenta como borrador. Los pendientes incluyen los campos entre co
 el renglón de revisión de la entidad y la nota que se debe retirar antes de firmar, cuando aplican.
 El plan guarda en `fichaMaestra.fuentes` las versiones que sostienen la ficha (los archivos
 citados en sus datos) y el anexo (los libros de donde se copió). Si una de ellas cambia o se
-quita, o cambia el Excel del anexo, el paquete queda desactualizado: *Rehacer* y *Agregar* se
+quita, o cambia el Excel del anexo, el paquete queda desactualizado: *Pedir un cambio* y *Agregar* se
 bloquean y los documentos en curso fallan sin reintentar (`PaqueteDesactualizadoError`) hasta
 volver a redactar todo. Lo demás que se sube o cambia en el expediente no bloquea. La página
-cuenta esos archivos y *Rehacer* los lee, pero no entran en la ficha hasta volver a planificar
-(`vigenciaFicha` en `domain/ficha-maestra.ts`). Al cambiar indicaciones, la ficha del proyecto o
-el presupuesto interno también conviene volver a redactar todo, ya que el control de versiones
-solo cubre archivos.
+cuenta esos archivos y Hugo los lee al rehacer un documento, pero no entran en la ficha hasta volver a planificar
+(`vigenciaFicha` en `domain/ficha-maestra.ts`). La ficha del proyecto, la idea aprobada y el presupuesto
+también cuentan: si cambian, hay que preparar otra propuesta (`huellaInterna`).
 
 Cuando terminan los tipos de documento, o al quitar o devolver uno, Inngest recibe
 `certificados/revision-solicitada`. La función `revisar-certificados` compara únicamente el conjunto

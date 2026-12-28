@@ -80,7 +80,7 @@ export function completarPropuestas({
   if (!admiteHonorariosDeReferencia(tipologia)) {
     for (const { ambito, patron } of SERVICIOS) {
       if (lista.some((p) => p.tipo === "cotizacion" && patron.test(p.ambito))) continue;
-      lista.push({ tipo: "cotizacion", ambito, motivo: "La presta una firma y su costo se sustenta con cotizaciones. Si el expediente ya las trae, desmárcala." });
+      lista.push({ tipo: "cotizacion", ambito, motivo: "La presta una firma y su costo se sustenta con cotizaciones. Si el expediente ya las trae, quítala." });
     }
   }
   return { propuestas: lista, avisos };

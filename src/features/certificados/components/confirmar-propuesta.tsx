@@ -97,7 +97,6 @@ export function ConfirmarPropuesta({
 
   const [nombre, setNombre] = useState(() => valor("Nombre del proyecto"));
   const [mga, setMga] = useState(() => valor("ID MGA"));
-  const [verificado, setVerificado] = useState(false);
   const [exclusiones, setExclusiones] = useState("");
   const [notaOpcionalAbierta, setNotaOpcionalAbierta] = useState(false);
 
@@ -203,10 +202,7 @@ export function ConfirmarPropuesta({
   const excluidosPropuestos = (Object.keys(grupos) as TipoGrupo[]).flatMap((tipo) =>
     itemsPorGrupo[tipo].filter((i) => i.propuesto && !i.seleccionado).map((i) => i.ambito),
   );
-  const gruposVacios = (Object.keys(grupos) as TipoGrupo[]).filter(
-    (tipo) => seleccionadosDe(tipo).length === 0,
-  );
-  const requiereJustificacion = excluidosPropuestos.length > 0 || gruposVacios.length > 0;
+  const requiereJustificacion = excluidosPropuestos.length > 0;
 
   const totalSeleccionados =
     FIJOS.length +
@@ -243,16 +239,12 @@ export function ConfirmarPropuesta({
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200/70 pb-4 dark:border-white/8">
         <div className="min-w-0">
           <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-            Confirma la ficha y los documentos del paquete
+            Van estos {totalSeleccionados} documentos
           </h3>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-            Verifica los datos MGA y marca o desmarca los documentos que Hugo redactará en Word.
+            Revisa las sedes del anexo, ajusta la lista si hace falta y confirma.
           </p>
         </div>
-        <span className="inline-flex shrink-0 items-center gap-1.5 tabular-nums text-xs font-medium text-slate-600 dark:text-slate-300">
-          <FileCheck2 size={13} className="text-blue-600 dark:text-blue-400" />
-          {totalSeleccionados} documentos seleccionados
-        </span>
       </div>
 
       {faltan.length > 0 && (
@@ -267,44 +259,7 @@ export function ConfirmarPropuesta({
         </div>
       )}
 
-      {/* Paso 1: Datos oficiales MGA */}
-      <section className="space-y-3">
-        <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-          Identificación oficial en la MGA
-        </h4>
-        <div className="grid gap-3.5 sm:grid-cols-[1fr_11rem]">
-          <label className="block min-w-0">
-            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-              Nombre oficial del proyecto en la MGA
-            </span>
-            <textarea
-              className={INPUT_CLASE}
-              name="nombre"
-              required
-              minLength={3}
-              maxLength={2000}
-              rows={2}
-              value={nombre}
-              onChange={(e) => setNombre(e.target.value)}
-            />
-          </label>
-          <label className="block min-w-0">
-            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">ID MGA</span>
-            <input
-              className={cn(INPUT_CLASE, "font-mono tabular-nums")}
-              name="mga"
-              required
-              inputMode="numeric"
-              pattern="[0-9]{1,20}"
-              placeholder="Ej. 1897046"
-              value={mga}
-              onChange={(e) => setMga(e.target.value)}
-            />
-          </label>
-        </div>
-      </section>
-
-      {/* Paso 2: Documentos incluidos automáticamente (Fijos + Alcaldes) */}
+      {/* Documentos incluidos automáticamente (Fijos + Alcaldes) */}
       <section className="grid gap-3 md:grid-cols-2">
         <div className="min-w-0 rounded-xl border border-slate-200/70 bg-slate-50/70 p-3.5 dark:border-white/8 dark:bg-white/[0.025]">
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
@@ -351,7 +306,7 @@ export function ConfirmarPropuesta({
         )}
       </section>
 
-      {/* Paso 3: Grupos seleccionables con checkbox y selector */}
+      {/* Grupos seleccionables con checkbox y selector */}
       <section className="space-y-4">
         {(Object.keys(grupos) as TipoGrupo[]).map((tipo) => (
           <SelectorGrupo
@@ -366,7 +321,48 @@ export function ConfirmarPropuesta({
         ))}
       </section>
 
-      {/* Justificación de exclusiones (requerida solo si se excluyó algo o un grupo quedó vacío) */}
+      {/* Datos oficiales de la MGA */}
+      <section className="space-y-3">
+        <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+          Identificación oficial en la MGA
+        </h4>
+        <div className="grid gap-3.5 sm:grid-cols-[1fr_11rem]">
+          <label className="block min-w-0">
+            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+              Nombre oficial del proyecto en la MGA
+            </span>
+            <textarea
+              className={INPUT_CLASE}
+              name="nombre"
+              required
+              minLength={3}
+              maxLength={2000}
+              rows={2}
+              value={nombre}
+              onChange={(e) => setNombre(e.target.value)}
+            />
+          </label>
+          <label className="block min-w-0">
+            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">ID MGA</span>
+            <input
+              className={cn(INPUT_CLASE, "font-mono tabular-nums")}
+              name="mga"
+              inputMode="numeric"
+              pattern="[0-9]{1,20}"
+              placeholder="Ej. 1897046"
+              value={mga}
+              onChange={(e) => setMga(e.target.value)}
+            />
+          </label>
+        </div>
+        {!mga.trim() && (
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Si todavía no hay ID MGA, déjalo vacío. Hugo redacta igual y lo puedes agregar después.
+          </p>
+        )}
+      </section>
+
+      {/* Justificación de exclusiones (solo si se quitó algo que Hugo propuso) */}
       {requiereJustificacion ? (
         <div className="rounded-xl border border-amber-200/80 bg-amber-50/50 p-4 dark:border-amber-400/20 dark:bg-amber-500/[0.06]">
           <label className="block">
@@ -374,13 +370,10 @@ export function ConfirmarPropuesta({
               <AlertTriangle size={15} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
               <div className="min-w-0">
                 <span className="text-xs font-semibold text-amber-900 dark:text-amber-200">
-                  Explica por qué excluyes documentos o qué grupos no aplican
+                  Cuenta por qué no van estos documentos
                 </span>
                 <p className="mt-0.5 break-words text-xs text-amber-800/90 dark:text-amber-200/80">
-                  {excluidosPropuestos.length > 0 &&
-                    `Desmarcaste: ${excluidosPropuestos.join(", ")}. `}
-                  {gruposVacios.length > 0 &&
-                    `Sin selección en: ${gruposVacios.map((g) => grupos[g].toLowerCase()).join(", ")}.`}
+                  {`Quitaste: ${excluidosPropuestos.join(", ")}.`}
                 </p>
               </div>
             </div>
@@ -431,19 +424,6 @@ export function ConfirmarPropuesta({
 
       {/* Confirmación y envío */}
       <div className="space-y-3 border-t border-slate-200/70 pt-4 dark:border-white/8">
-        <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-3 transition-colors hover:bg-slate-100/70 dark:border-white/10 dark:bg-white/[0.03] dark:hover:bg-white/[0.05]">
-          <input
-            type="checkbox"
-            required
-            checked={verificado}
-            onChange={(e) => setVerificado(e.target.checked)}
-            className="mt-0.5 size-4 shrink-0 cursor-pointer rounded border-slate-300 accent-blue-600"
-          />
-          <span className="text-xs font-medium leading-relaxed text-slate-700 dark:text-slate-200">
-            Verifiqué los datos MGA, las sedes del anexo y los documentos seleccionados para este proyecto.
-          </span>
-        </label>
-
         {error && (
           <p
             role="alert"
@@ -511,18 +491,20 @@ function SelectorGrupo({
           <div className="flex flex-wrap items-center gap-2">
             <Icono size={15} className="shrink-0 text-slate-600 dark:text-slate-300" />
             <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{meta.titulo}</h4>
-            <span
-              className={cn(
-                "rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
-                seleccionados > 0
-                  ? "bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300"
-                  : "bg-slate-200/80 text-slate-600 dark:bg-white/10 dark:text-slate-400",
-              )}
-            >
-              {seleccionados} de {items.length}
-            </span>
+            {items.length > 0 && (
+              <span
+                className={cn(
+                  "rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
+                  seleccionados > 0
+                    ? "bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300"
+                    : "bg-slate-200/80 text-slate-600 dark:bg-white/10 dark:text-slate-400",
+                )}
+              >
+                {seleccionados} de {items.length}
+              </span>
+            )}
           </div>
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{meta.ayuda}</p>
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{items.length > 0 ? meta.ayuda : "Hugo no propuso ninguno con lo que hay en el expediente."}</p>
         </div>
 
         {/* Selector de municipio (sin escribir) para étnicos, o botón + Agregar para otros grupos */}
@@ -597,7 +579,7 @@ function SelectorGrupo({
       )}
 
       {/* Lista de tarjetas con checkbox */}
-      {items.length > 0 ? (
+      {items.length > 0 && (
         <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
           {items.map((item) => (
             <TarjetaOpcion
@@ -608,10 +590,6 @@ function SelectorGrupo({
             />
           ))}
         </div>
-      ) : (
-        <p className="mt-3 rounded-xl border border-dashed border-slate-200/90 bg-white/60 px-3.5 py-3 text-xs text-slate-500 dark:border-white/10 dark:bg-white/[0.02] dark:text-slate-400">
-          Hugo no propuso documentos en este grupo con la información actual del expediente.
-        </p>
       )}
     </div>
   );

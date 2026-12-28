@@ -2,6 +2,7 @@ import type { FichaMaestra, PropuestaCertificado } from "@/db/schema";
 import type { Aprobacion } from "../schemas";
 import { claveEncabezado } from "./anexo";
 import { ambitoNormalizado, CERTIFICADOS_OXI_R } from "./catalogo";
+import { conDatoDelEquipo } from "./ficha-maestra";
 
 export const grupos = { sectorial: "Secretarías", etnico: "Planes de vida o etnodesarrollo", cotizacion: "Solicitudes de cotización" } as const;
 
@@ -26,19 +27,16 @@ export function seleccionarDocumentos(ficha: FichaMaestra, entrada: Aprobacion) 
       const propuesta = propuestas.find(p => p.tipo === tipo && claveEncabezado(p.ambito) === clave);
       aprobadas.push(propuesta ?? { tipo, ambito, motivo: "Lo incluyó el equipo al aprobar el paquete." });
     }
-    if ((!vistos.size || propuestas.some(p => p.tipo === tipo && !vistos.has(claveEncabezado(p.ambito)))) && !entrada.exclusiones) {
-      throw new Error(`Explica las exclusiones de ${grupos[tipo].toLowerCase()} o por qué no aplican.`);
+    // Un grupo en el que Hugo no propuso nada no se explica: no hay nada excluido.
+    if (propuestas.some(p => p.tipo === tipo && !vistos.has(claveEncabezado(p.ambito))) && !entrada.exclusiones) {
+      throw new Error(`Explica las exclusiones de ${grupos[tipo].toLowerCase()}.`);
     }
   }
   if (control.departamental && municipios.some(m => !aprobadas.some(p => p.tipo === "alcalde" && claveEncabezado(p.ambito) === claveEncabezado(m)))) {
     throw new Error("Faltan alcaldes en la propuesta. Vuelve a preparar el anexo.");
   }
-  const identidad = [["Nombre del proyecto", entrada.nombre], ["ID MGA", entrada.mga]];
-  const datos = ficha.datos.filter(d => !identidad.some(([campo]) => campo === d.campo));
-  for (const [campo, valor] of identidad) {
-    datos.push(ficha.datos.find(d => d.campo === campo && d.valor === valor) ??
-      { campo, valor, fuente: "Equipo del proyecto", ubicacion: "Confirmación previa a la redacción", versionId: null });
-  }
+  const confirmado = "Confirmación previa a la redacción";
+  const datos = conDatoDelEquipo(conDatoDelEquipo(ficha.datos, "Nombre del proyecto", entrada.nombre, confirmado), "ID MGA", entrada.mga, confirmado);
   return {
     fichaMaestra: { ...ficha, datos, seleccion: { propuestas, aprobadas, exclusiones: entrada.exclusiones } },
     filas: [...filas, ...aprobadas],

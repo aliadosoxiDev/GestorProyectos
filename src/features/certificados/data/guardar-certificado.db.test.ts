@@ -16,6 +16,7 @@ import { certificadosSiguen, planSigue } from "./corrida-sigue";
 import { descartarCertificado } from "./descartar-certificado";
 import { detenerPaquete } from "./detener-paquete";
 import { encolarCertificado } from "./encolar-certificado";
+import { encolarPaquete } from "./encolar-paquete";
 import { guardarCertificado } from "./guardar-certificado";
 import { guardarPlanCertificados } from "./guardar-plan-certificados";
 import { listarCertificados } from "./listar-certificados";
@@ -266,7 +267,7 @@ it("lee códigos completos en el PDF indicado y bloquea el ZIP al retirar esa fu
   await prepararCertificados({ proyectoId, fijos: ["afectacion", "planeacion", "precios", "unico"], indicaciones: null });
   await guardarPlanCertificados({
     ...plan(proyectoId, "control"),
-    fichaMaestra: { datos: [], versiones: [fuente.versionId], fuentes: [fuente.versionId], filasAnexo: 1,
+    fichaMaestra: { datos: [{ campo: "ID MGA", valor: "123", fuente: "MGA.pdf", ubicacion: "", versionId: null }], versiones: [fuente.versionId], fuentes: [fuente.versionId], filasAnexo: 1,
       seleccion: { propuestas: [], aprobadas: [], exclusiones: "No aplican otros documentos." }, control: { municipios: [], departamental: false, errores: [] } },
   });
   for (const { id, tipo } of await listarPorRedactar(proyectoId)) await guardarCertificado(redactado(proyectoId, id, tipo));
@@ -295,4 +296,46 @@ it("espera la confirmación, encola una sola vez y detecta cambios internos sin 
   await db.update(proyectos).set({ nombre: "Proyecto cambiado" }).where(eq(proyectos.id, proyectoId));
   expect((await listarCertificados(proyectoId)).desactualizado).toBe(true);
   await expect(obtenerInsumosCertificados({ proyectoId, ids: [ids[0].id] })).rejects.toThrow(PaqueteDesactualizadoError);
+});
+
+it("suma el cambio a un documento o a todo el paquete sin tocar los quitados ni otra propuesta", async () => {
+  const { id: proyectoId } = await crearProyecto({ estado: "expediente" });
+  await prepararCertificados({ proyectoId, fijos: FIJOS, indicaciones: "Firma la gobernadora" });
+  await agregarPropuestos({ proyectoId, filas: [{ tipo: "alcalde", ambito: "Balboa", motivo: "9 sedes." }], indicaciones: null });
+  await guardarPlanCertificados(plan(proyectoId, "cambio"));
+  const leer = async () => {
+    const paquete = await listarCertificados(proyectoId);
+    return { plan: paquete.plan!, de: (tipo: string) => paquete.certificados.find((c) => c.tipo === tipo)! };
+  };
+  const antes = await leer();
+  await descartarCertificado({ proyectoId, id: antes.de("alcalde").id, descartado: true, tipos: PROPUESTOS });
+
+  await encolarCertificado({ proyectoId, id: antes.de("unico").id, cambio: "Firma el encargado" });
+  expect((await leer()).de("unico").indicaciones).toBe("Firma la gobernadora\nFirma el encargado");
+  expect((await leer()).de("afectacion").indicaciones).toBe("Firma la gobernadora");
+
+  const filas = await encolarPaquete({ proyectoId, actualizado: antes.plan.updatedAt, cambio: "Usa el decreto 12" });
+  expect(filas).toHaveLength(2);
+  const despues = await leer();
+  expect(despues.plan.indicaciones).toBe("Firma la gobernadora\nUsa el decreto 12");
+  expect(despues.de("unico").indicaciones).toBe("Firma la gobernadora\nFirma el encargado\nUsa el decreto 12");
+  expect(despues.de("alcalde")).toMatchObject({ descartado: true, indicaciones: null });
+
+  await expect(encolarPaquete({ proyectoId, actualizado: antes.plan.updatedAt, cambio: "Tarde" })).rejects.toThrow(/cambió/);
+  // El plan que se acaba de leer sirve para el siguiente cambio: la fecha no pierde precisión.
+  await expect(encolarPaquete({ proyectoId, actualizado: despues.plan.updatedAt, fichaMaestra: { ...despues.plan.fichaMaestra!, filasAnexo: 7 } })).resolves.toHaveLength(2);
+  expect((await leer()).plan.fichaMaestra?.filasAnexo).toBe(7);
+});
+
+it("toma el ID MGA de la ficha del proyecto en la página y al redactar", async () => {
+  const { id: proyectoId } = await crearProyecto({ estado: "expediente" });
+  await db.update(proyectos).set({ bpin: "1897046" }).where(eq(proyectos.id, proyectoId));
+  await prepararCertificados({ proyectoId, fijos: [], indicaciones: null, soloPlan: true });
+  const { huellaInterna } = (await obtenerInsumosCertificados({ proyectoId }))!;
+  await guardarPlanCertificados({ ...plan(proyectoId, "id"), fichaMaestra: { datos: [], versiones: [], filasAnexo: 1, huellaInterna, seleccion: { propuestas: [], aprobadas: [] } } });
+  const id = [expect.objectContaining({ campo: "ID MGA", valor: "1897046" })];
+  const paquete = await listarCertificados(proyectoId);
+  expect(paquete.plan?.fichaMaestra?.datos).toEqual(id);
+  expect(paquete.control.bloqueos.join()).not.toMatch(/ID MGA/);
+  expect((await obtenerInsumosCertificados({ proyectoId }))?.plan?.fichaMaestra?.datos).toEqual(id);
 });

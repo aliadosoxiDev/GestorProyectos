@@ -12,14 +12,16 @@ import { agregarCertificado as agregarAlPaquete } from "./data/agregar-certifica
 import { descartarCertificado } from "./data/descartar-certificado";
 import { detenerPaquete } from "./data/detener-paquete";
 import { encolarCertificado } from "./data/encolar-certificado";
+import { encolarPaquete } from "./data/encolar-paquete";
 import { listarCertificados } from "./data/listar-certificados";
 import { obtenerProyectoCertificados } from "./data/obtener-proyecto-certificados";
 import { aprobarPlan } from "./data/aprobar-plan";
 import { seleccionarDocumentos } from "./domain/seleccion";
 import { ambitoNormalizado, certificadosDelProyecto } from "./domain/catalogo";
 import { paqueteEnProceso } from "./domain/estados";
+import { conDatoDelEquipo, faltaIdMga } from "./domain/ficha-maestra";
 import { lanzarPropuestaCertificados } from "./server/lanzar-certificados";
-import { aprobacionSchema, type Aprobacion, agregarCertificadoSchema, certificadoDelProyectoSchema, redactarCertificadosSchema } from "./schemas";
+import { aprobacionSchema, type Aprobacion, agregarCertificadoSchema, certificadoDelProyectoSchema, completarMgaSchema, redactarCertificadosSchema, rehacerCertificadoSchema } from "./schemas";
 
 const cambioModalidad = z.object({
   proyectoId: z.uuid(),
@@ -95,16 +97,44 @@ async function paqueteEditable(proyectoId: string) {
   return datos;
 }
 
-/** Vuelve a redactar un documento del paquete con las indicaciones que ya tenía. */
-export async function rehacerCertificado(input: { proyectoId: string; certificadoId: string }) {
-  await requireUser();
-  const { proyectoId, certificadoId } = certificadoDelProyectoSchema.parse(input);
-  const { paquete } = await paqueteEditable(proyectoId);
-  if (paquete.desactualizado) throw new Error("Cambiaron los datos o las fuentes del proyecto. Prepara otra propuesta.");
+/** El paquete confirmado y vigente, que es el único que se puede rehacer. */
+async function paqueteVigente(proyectoId: string) {
+  const datos = await paqueteEditable(proyectoId);
+  if (datos.paquete.desactualizado) throw new Error("Cambiaron los datos o las fuentes del proyecto. Prepara otra propuesta.");
+  return datos;
+}
 
-  const fila = await encolarCertificado({ proyectoId, id: certificadoId });
-  if (!fila) throw new Error("Ese documento no está en el paquete");
-  await inngest.send(certificadosSolicitados.create({ proyectoId, planificar: false, ids: [fila.id] }));
+/**
+ * Vuelve a redactar un documento del paquete, con el cambio que pida el equipo.
+ * Si el cambio va en todos, se rehace el paquete sin pasar por otra propuesta.
+ */
+export async function rehacerCertificado(input: z.infer<typeof rehacerCertificadoSchema>) {
+  await requireUser();
+  const { proyectoId, certificadoId, cambio, todos } = rehacerCertificadoSchema.parse(input);
+  const { paquete } = await paqueteVigente(proyectoId);
+
+  let ids: string[];
+  if (todos && cambio) {
+    if (!paquete.plan) throw new Error("Prepara la propuesta antes de cambiar todos los documentos.");
+    ids = (await encolarPaquete({ proyectoId, actualizado: paquete.plan.updatedAt, cambio })).map((f) => f.id);
+  } else {
+    const fila = await encolarCertificado({ proyectoId, id: certificadoId, cambio });
+    if (!fila) throw new Error("Ese documento no está en el paquete");
+    ids = [fila.id];
+  }
+  await inngest.send(certificadosSolicitados.create({ proyectoId, planificar: false, ids }));
+  refresh();
+}
+
+/** Pone el ID MGA que faltaba al confirmar el paquete y rehace los documentos con él. */
+export async function completarMga(input: z.infer<typeof completarMgaSchema>) {
+  await requireUser();
+  const { proyectoId, mga } = completarMgaSchema.parse(input);
+  const { plan } = (await paqueteVigente(proyectoId)).paquete;
+  if (!plan?.fichaMaestra || !faltaIdMga(plan.fichaMaestra)) throw new Error("El paquete ya tiene ID MGA. Actualiza la página.");
+  const fichaMaestra = { ...plan.fichaMaestra, datos: conDatoDelEquipo(plan.fichaMaestra.datos, "ID MGA", mga, "Lo agregó el equipo después de confirmar") };
+  const filas = await encolarPaquete({ proyectoId, actualizado: plan.updatedAt, fichaMaestra });
+  await inngest.send(certificadosSolicitados.create({ proyectoId, planificar: false, ids: filas.map((f) => f.id) }));
   refresh();
 }
 

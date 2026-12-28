@@ -2,7 +2,6 @@ import {
   AlertCircle,
   AlertTriangle,
   Building2,
-  Check,
   CheckCircle2,
   ChevronDown,
   CircleDashed,
@@ -29,8 +28,9 @@ import { detenerCertificados } from "../actions";
 import type { CertificadoListado, PaqueteCertificados } from "../data/listar-certificados";
 import { firmaCertificado, nombreCertificado, tipoCertificado, type TipoCertificado } from "../domain/catalogo";
 import { paqueteEnProceso, revisionReciente } from "../domain/estados";
+import { faltaIdMga } from "../domain/ficha-maestra";
 import { ConfirmarPropuesta } from "./confirmar-propuesta";
-import { AgregarCertificado, QuitarCertificado, RedactarCertificados, RehacerCertificado } from "./redactar-certificados";
+import { AgregarCertificado, CompletarMga, PedirCambio, QuitarCertificado, RedactarCertificados } from "./redactar-certificados";
 import { ResumenPlan } from "./resumen-plan";
 
 const LINK_DESCARGA =
@@ -100,11 +100,10 @@ export function PanelCertificados({
   const porConfirmar = !!(seleccion && !seleccion.aprobadas);
   const ninguno = certificados.length === 0 && !plan;
 
-  const pasoActual = porConfirmar ? 2 : plan?.estado === "listo" && !porConfirmar ? 3 : 1;
-
   const fijos = tipos.filter((t) => !t.propuesto);
   const propuestos = tipos.filter((t) => t.propuesto);
-  const hayPropuestos = certificados.some((c) => propuestos.some((t) => t.id === c.tipo));
+  const sinPaquete = certificados.length === 0 && plan?.estado !== "listo";
+  const puedeCambiar = !activo && !porConfirmar && !paquete.desactualizado;
 
   const etiqueta =
     activo && planificando
@@ -139,9 +138,9 @@ export function PanelCertificados({
             {!activo && (
               <p className="max-w-2xl text-xs leading-relaxed text-slate-600 dark:text-slate-300">
                 {porConfirmar
-                  ? "Revisa el anexo, verifica los datos MGA y confirma qué documentos redactará Hugo."
-                  : ninguno
-                    ? "Hugo arma el anexo de sedes o activos, propone qué documentos requiere el expediente y espera tu confirmación antes de redactar los Word."
+                  ? "Hugo ya leyó el expediente. Revisa el anexo y la lista, y confirma para que redacte."
+                  : sinPaquete
+                    ? "Hugo lee el expediente, arma el anexo de sedes o activos y te dice qué documentos van. Redacta cuando le des el visto bueno."
                     : `${listos} de ${activos.length} documentos listos en el expediente. Revisa los pendientes de cada uno antes de enviarlos a la entidad.`}
               </p>
             )}
@@ -182,9 +181,6 @@ export function PanelCertificados({
           )}
         </div>
 
-        {/* Barra de progreso del flujo en 3 pasos */}
-        <BarraPasos pasoActual={pasoActual} activo={activo} />
-
         {/* Estado en vivo cuando Hugo trabaja */}
         {activo && (
           <div className="rounded-2xl border border-blue-200/70 bg-blue-50/50 px-4 py-3.5 dark:border-blue-400/20 dark:bg-blue-500/[0.08]">
@@ -218,9 +214,14 @@ export function PanelCertificados({
             municipiosProyecto={municipios}
             desactualizado={paquete.desactualizado}
           />
+        ) : sinPaquete ? (
+          <QueLleva fijos={fijos} propuestos={propuestos} />
         ) : (
           <>
-            {plan?.estado === "listo" && <RevisionDelPaquete paquete={paquete} />}
+            {puedeCambiar && faltaIdMga(plan?.fichaMaestra) && <CompletarMga proyectoId={proyectoId} />}
+
+            {/* Mientras Hugo redacta, lo que falta por terminar no es un problema que resolver. */}
+            {plan?.estado === "listo" && !activo && <RevisionDelPaquete paquete={paquete} />}
 
             {seleccion?.exclusiones && (
               <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 text-xs text-slate-700 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300">
@@ -248,47 +249,13 @@ export function PanelCertificados({
                     tipo={tipo}
                     certificado={activos.find((c) => c.tipo === tipo.id) ?? null}
                     activo={activo}
+                    puedeCambiar={puedeCambiar}
                   />
                 ))}
               </ul>
             </section>
 
             {/* Documentos propuestos según el expediente */}
-            {!hayPropuestos && plan?.estado !== "listo" ? (
-              <section className="space-y-3 pt-1">
-                <div className="flex items-center justify-between gap-2 px-0.5">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                    Documentos según el expediente
-                  </h3>
-                  <span className="text-[11px] text-slate-400 dark:text-slate-500">
-                    Hugo decide cuáles aplican al leer los soportes
-                  </span>
-                </div>
-                <div className="grid gap-2.5 sm:grid-cols-2">
-                  {propuestos.map((tipo) => {
-                    const Icono = ICONO_GRUPO[tipo.id] ?? Building2;
-                    return (
-                      <div
-                        key={tipo.id}
-                        className="flex items-start gap-3 rounded-xl border border-dashed border-slate-200/90 bg-slate-50/40 p-3.5 dark:border-white/10 dark:bg-white/[0.015]"
-                      >
-                        <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white text-slate-400 shadow-2xs ring-1 ring-slate-200/70 dark:bg-white/5 dark:text-slate-500 dark:ring-white/10">
-                          <Icono size={15} />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                            {tipo.plural ?? tipo.nombre}
-                          </p>
-                          <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                            Se proponen automáticamente al preparar el anexo.
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
-            ) : (
               <div className="space-y-4 pt-1">
                 {propuestos.map((tipo) => (
                   <GrupoPropuesto
@@ -299,10 +266,10 @@ export function PanelCertificados({
                     municipios={municipios}
                     planListo={plan?.estado === "listo"}
                     activo={activo}
+                    puedeCambiar={puedeCambiar}
                   />
                 ))}
               </div>
-            )}
           </>
         )}
       </div>
@@ -310,43 +277,32 @@ export function PanelCertificados({
   );
 }
 
-function BarraPasos({ pasoActual, activo }: { pasoActual: 1 | 2 | 3; activo: boolean }) {
-  const pasos = [
-    { numero: 1, etiqueta: "Anexo y propuesta" },
-    { numero: 2, etiqueta: "Confirmar paquete" },
-    { numero: 3, etiqueta: "Redactar y revisar" },
-  ] as const;
-
+/**
+ * Lo que lleva el paquete, antes de que Hugo lo prepare: los que van siempre y
+ * los que dependen del expediente, con quién los firma. Es solo lectura: el
+ * anexo va primero, porque de él salen las sedes y las cifras de todos.
+ */
+function QueLleva({ fijos, propuestos }: { fijos: readonly TipoCertificado[]; propuestos: readonly TipoCertificado[] }) {
+  const grupos = [
+    { titulo: "Van siempre", tipos: fijos },
+    { titulo: "Según lo que haya en el expediente", tipos: propuestos },
+  ];
   return (
-    <ol className="grid grid-cols-3 gap-2 rounded-xl border border-slate-200/70 bg-slate-50/70 p-2 dark:border-white/8 dark:bg-white/[0.025]">
-      {pasos.map((paso) => {
-        const completado = paso.numero < pasoActual;
-        const actual = paso.numero === pasoActual;
-        return (
-          <li
-            key={paso.numero}
-            className={cn(
-              "flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs transition-colors",
-              actual && "bg-white font-semibold text-slate-900 shadow-2xs ring-1 ring-slate-200/80 dark:bg-white/10 dark:text-slate-100 dark:ring-white/15",
-              completado && "font-medium text-emerald-700 dark:text-emerald-300",
-              !actual && !completado && "text-slate-400 dark:text-slate-500",
-            )}
-          >
-            <span
-              className={cn(
-                "flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums",
-                completado && "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300",
-                actual && "bg-blue-600 text-white",
-                !actual && !completado && "bg-slate-200/80 text-slate-500 dark:bg-white/10 dark:text-slate-400",
-              )}
-            >
-              {completado ? <Check size={11} strokeWidth={2.75} /> : actual && activo ? <Loader2 size={11} className="animate-spin" /> : paso.numero}
-            </span>
-            <span className="truncate">{paso.etiqueta}</span>
-          </li>
-        );
-      })}
-    </ol>
+    <div className="grid gap-x-8 gap-y-5 border-t border-slate-200/70 pt-5 md:grid-cols-2 dark:border-white/8">
+      {grupos.map((g) => (
+        <section key={g.titulo} className="min-w-0">
+          <h3 className="text-xs font-medium text-slate-500 dark:text-slate-400">{g.titulo}</h3>
+          <ul className="mt-2.5 space-y-2.5">
+            {g.tipos.map((t) => (
+              <li key={t.id} className="min-w-0">
+                <p className="break-words text-sm font-medium text-slate-800 dark:text-slate-100">{t.propuesto ? (t.plural ?? t.nombre) : t.nombre}</p>
+                <p className="mt-0.5 break-words text-xs text-slate-500 dark:text-slate-400">{firmaCertificado(t)}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 }
 
@@ -424,6 +380,7 @@ function GrupoPropuesto({
   municipios,
   planListo,
   activo,
+  puedeCambiar,
 }: {
   proyectoId: string;
   tipo: TipoCertificado;
@@ -431,6 +388,7 @@ function GrupoPropuesto({
   municipios: readonly string[];
   planListo: boolean;
   activo: boolean;
+  puedeCambiar: boolean;
 }) {
   const activos = filas.filter((c) => !c.descartado);
   const quitados = filas.filter((c) => c.descartado);
@@ -458,7 +416,7 @@ function GrupoPropuesto({
       {activos.length > 0 ? (
         <ul className="space-y-2">
           {activos.map((c) => (
-            <FilaCertificado key={c.id} proyectoId={proyectoId} tipo={tipo} certificado={c} activo={activo} />
+            <FilaCertificado key={c.id} proyectoId={proyectoId} tipo={tipo} certificado={c} activo={activo} puedeCambiar={puedeCambiar} />
           ))}
         </ul>
       ) : (
@@ -495,11 +453,13 @@ function FilaCertificado({
   tipo,
   certificado: c,
   activo,
+  puedeCambiar,
 }: {
   proyectoId: string;
   tipo: TipoCertificado;
   certificado: CertificadoListado | null;
   activo: boolean;
+  puedeCambiar: boolean;
 }) {
   const redactando = c?.estado === "redactando";
   return (
@@ -539,16 +499,31 @@ function FilaCertificado({
               Excel del proveedor
             </a>
           )}
-          {c && !activo && <RehacerCertificado proyectoId={proyectoId} certificadoId={c.id} />}
           {c && !activo && tipo.propuesto && <QuitarCertificado proyectoId={proyectoId} certificadoId={c.id} quitar />}
         </div>
       </div>
-      <p className="min-w-0 break-words [overflow-wrap:anywhere] pl-9 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-        {firmaCertificado(tipo)}
-        {c?.motivo && tipo.propuesto && <span className="ml-1 text-slate-600 dark:text-slate-300">{c.motivo}</span>}
-      </p>
+      <p className="min-w-0 break-words pl-7 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{firmaCertificado(tipo)}</p>
+      {c?.motivo && tipo.propuesto && (
+        <details className="group pl-7">
+          <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 [&::-webkit-details-marker]:hidden">
+            <span>Por qué va</span>
+            <ChevronDown size={13} className="shrink-0 transition-transform group-open:rotate-180" aria-hidden />
+          </summary>
+          <p className="mt-1.5 break-words [overflow-wrap:anywhere] text-xs leading-relaxed text-slate-600 dark:text-slate-300">{c.motivo}</p>
+        </details>
+      )}
+      {c && puedeCambiar && (
+        <div className="pl-7">
+          <PedirCambio
+            proyectoId={proyectoId}
+            certificadoId={c.id}
+            indicaciones={c.indicaciones}
+            editadoAMano={c.estado === "listo" && !!c.documento && c.documento.versionId !== c.versionGeneradaId}
+          />
+        </div>
+      )}
       {c?.estado === "listo" && (c.pendientes.length > 0 || c.fuentes.length > 0) && (
-        <details className="group pl-9">
+        <details className="group pl-7">
           <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-xs font-medium text-blue-700 hover:underline dark:text-blue-300 [&::-webkit-details-marker]:hidden">
             <span>{c.pendientes.length > 0 ? "Ver lo que falta y de dónde salió" : "Ver de dónde salió"}</span>
             <ChevronDown size={13} className="shrink-0 transition-transform group-open:rotate-180" aria-hidden />
