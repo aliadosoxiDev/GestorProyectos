@@ -21,12 +21,20 @@ conector está apagado y rechaza todas las llamadas.
 2. Nombre `Hugo` y dirección `https://<dominio>/api/mcp`.
 3. En la autenticación, elige usar un cliente OAuth propio y pega el id del cliente. El secreto va vacío.
 4. Al conectar, entra con su cuenta del Gestor y pulsa **Permitir**.
+5. En los permisos del conector, deja que «Guardar una nota en el proyecto» pida aprobación. Es la única
+   herramienta que escribe.
+6. Para comprobarlo, pregunta «¿qué proyectos tengo?».
 
 En un plan Team o Enterprise de Claude, quien administra agrega el conector una vez y cada persona
 solo lo conecta. El plan gratuito admite un solo conector propio.
 
 El contenido de los expedientes pasa a la cuenta de Claude de cada persona. Antes de conectarla,
 revisa en su configuración de privacidad si sus conversaciones se usan para entrenar modelos.
+
+## Al cambiar las herramientas
+
+Si una herramienta nueva no aparece en Claude, desconecta y vuelve a conectar. Quien ya estaba conectado
+no vuelve a ver la pantalla de permiso: si el cambio le da a Claude más alcance, avísale.
 
 ## Quitar el acceso
 
@@ -51,5 +59,6 @@ Si después de cambiar `.env.local` la página se recarga sin parar, reinicia `p
 | Síntoma | Causa probable |
 |---|---|
 | «Este enlace venció o no es válido» en `/conectar` | Pasaron unos minutos, o el id del cliente no está en `MCP_CLIENTES` |
+| Claude no logra conectar | El nombre `MCP_CLIENTES` quedó en el campo del id y el id en el del secreto. En Claude va solo el id |
 | Claude conecta y cada llamada da 401 | El id de `MCP_CLIENTES` no es el del cliente que usa Claude |
 | «Hugo no pudo hacer esta consulta» | El error completo está en los logs de Vercel, con el prefijo `mcp:` |

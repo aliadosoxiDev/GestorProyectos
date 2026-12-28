@@ -90,6 +90,7 @@ se crea con su primer documento.
 - [2026-12 Comprobaciones por requisito y tipología del proyecto](decisiones/2026-12-comprobaciones-por-requisito.md)
 - [2026-12 Los documentos de formulación se escriben en LaTeX y se compilan en un servicio aparte](decisiones/2026-12-documentos-en-latex.md)
 - [2026-12 Un solo agente que conversa y flujos fijos, sin orquestador de subagentes](decisiones/2026-12-un-agente-con-flujos-durables.md)
+- [2026-12 Hugo se usa desde Claude por MCP, y desde ahí solo se escriben notas](decisiones/2026-12-claude-por-mcp.md)
 
 ### Planes
 

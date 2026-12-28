@@ -5,7 +5,8 @@ conversa y razona, y el Gestor le da los datos. El modelo de Hugo no interviene,
 no gasta en DeepInfra ni en Anthropic, salvo el OCR de un documento que todavía no tenga texto.
 
 Solo lee, salvo por las notas. Lo que cambia un proyecto o lanza un flujo se sigue haciendo en la app. Para
-activarlo, ver [la guía](../operaciones/conector-claude.md).
+activarlo, ver [la guía](../operaciones/conector-claude.md). El porqué está en
+[la decisión](../decisiones/2026-12-claude-por-mcp.md).
 
 ## Las piezas
 
