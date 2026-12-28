@@ -1,8 +1,9 @@
 import { eq } from "drizzle-orm";
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
-import { hilos, mensajesFase } from "@/db/schema";
+import { hilos, ideaciones, mensajesFase } from "@/db/schema";
 import { crearProyecto, crearUsuario } from "@test/db/fixtures";
+import { perfilBase } from "@test/fixtures/perfil-idea";
 
 const quien = vi.hoisted(() => ({ usuarioId: "" }));
 vi.mock("./autenticar", () => ({ autenticar: async () => ({ token: "t", clientId: "c", scopes: [], extra: quien }) }));
@@ -42,4 +43,43 @@ it("guarda por MCP una nota a nombre de quien conectó Claude", async () => {
   const mensajes = await db.select().from(mensajesFase).where(eq(mensajesFase.hiloId, chats[0].id));
   expect(mensajes.find((m) => m.de === "hugo")?.texto).toContain("306 sedes");
   expect(mensajes.find((m) => m.de === "equipo")?.autor).toBe(quien.usuarioId);
+});
+
+describe("leerIdea", () => {
+  const leer = async (proyecto: string) => {
+    const { result } = await llamar("tools/call", { name: "leerIdea", arguments: { proyecto } });
+    expect(result.isError).toBeFalsy();
+    return result.content[0].text as string;
+  };
+
+  it("sin idea propuesta lo dice y trae la ficha", async () => {
+    const { nombre } = await crearProyecto({ nombre: "Proyecto sin idea", estado: "ideacion" });
+    const texto = await leer(nombre);
+    expect(texto).toContain("todavía no tiene una idea propuesta");
+    expect(texto).toContain("=== FICHA DEL PROYECTO ===");
+  });
+
+  it("trae la última versión propuesta aunque se esté rehaciendo, y avisa de la aprobada", async () => {
+    const { id: proyectoId, nombre } = await crearProyecto({ nombre: "Proyecto con versiones", estado: "ideacion" });
+    const hace = (min: number) => new Date(Date.now() - min * 60_000);
+    await db.insert(ideaciones).values([
+      { proyectoId, estado: "aprobada", perfil: { ...perfilBase, nombre: "Versión aprobada", problema: "Problema viejo" }, createdAt: hace(30) },
+      {
+        proyectoId,
+        estado: "esperando_revision",
+        perfil: { ...perfilBase, problema: "Problema de ahora" },
+        perfilValidado: { ...perfilBase, problema: "Problema que se validó" },
+        validacion: { pasa: true, resumen: "Bien.", observaciones: [] },
+        createdAt: hace(20),
+      },
+      { proyectoId, estado: "ideando", createdAt: hace(1) },
+    ]);
+    const texto = await leer(nombre);
+    expect(texto).toContain("Problema de ahora");
+    expect(texto).not.toContain("Problema viejo");
+    expect(texto).toContain("en revisión, todavía sin aprobar");
+    expect(texto).toContain("Lo de abajo es la versión anterior");
+    expect(texto).toContain('versión anterior aprobada, "Versión aprobada"');
+    expect(texto).toContain('antes decía "Problema que se validó"');
+  });
 });

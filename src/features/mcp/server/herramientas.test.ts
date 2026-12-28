@@ -8,6 +8,7 @@ vi.mock("@/features/chat/data/buscar-proyectos-por-referencia", () => ({ buscarP
 
 const { expedienteConMetadatos } = await import("@/db/expediente");
 const { herramientasMcp } = await import("./herramientas");
+const { porTramos, TRAMO } = await import("./herramienta-mcp");
 const { comoTexto, MAX_CARACTERES, responderHerramienta } = await import("./servidor");
 
 const herramienta = (nombre: string) => herramientasMcp().find((h) => h.nombre === nombre)!;
@@ -22,9 +23,12 @@ describe("herramientasMcp", () => {
   // La lista completa va aquí a propósito: agregar una herramienta que cambie algo es una decisión, no un descuido.
   it("expone solo estas herramientas, y solo guardarNota escribe", () => {
     expect(herramientasMcp().map((h) => h.nombre)).toEqual([
-      "verCartera", "consultarProyecto", "queFalta", "leerPresupuesto", "leerModeloMga", "verExpediente",
+      "verCartera", "consultarProyecto", "queFalta", "leerIdea", "leerEvaluacion", "leerDocumentoTecnico", "leerCertificados", "leerFormatos", "leerRadicacion",
+      "leerChats", "buscarEnChats", "leerMemoria", "verDrive", "verHistorial", "leerVersion",
+      "leerPresupuesto", "leerModeloMga", "verExpediente",
       "buscarEnExpediente", "leerDocumentoExpediente", "leerTablasExpediente", "calcularTablasExpediente", "cruzarTablasExpediente",
       "guardarNota",
+      "verRequisitos", "leerCriterios", "leerMisChatsDeInicio",
       "verIndiceBiblioteca", "buscarEnReferencia", "leerReferencia",
       "consultar_precios_unitarios", "consultar_acuerdo_marco", "consultar_honorarios",
     ]);
@@ -52,6 +56,21 @@ describe("herramientasMcp", () => {
   it("dice que no hay proyecto en vez de fallar", async () => {
     buscarProyectosPorReferencia.mockResolvedValue([]);
     expect(await herramienta("queFalta").ejecutar({ proyecto: "Nada" }, "persona-1")).toHaveProperty("error");
+  });
+});
+
+describe("porTramos", () => {
+  const largo = "a".repeat(TRAMO) + "b".repeat(10);
+  const leer = porTramos({ ...herramienta("verCartera"), ejecutar: async () => largo });
+
+  it("entrega el texto entero en tramos que caben en una respuesta", async () => {
+    const primero = (await leer.ejecutar({}, "persona-1")) as string;
+    expect(primero).toContain(`sigue con desde=${TRAMO}`);
+    expect(comoTexto(primero)).toBe(primero);
+    const ultimo = (await leer.ejecutar({ desde: TRAMO }, "persona-1")) as string;
+    expect(ultimo).toContain("Es el final");
+    expect(ultimo.endsWith("b".repeat(10))).toBe(true);
+    expect(await leer.ejecutar({ desde: largo.length }, "persona-1")).toHaveProperty("error");
   });
 });
 

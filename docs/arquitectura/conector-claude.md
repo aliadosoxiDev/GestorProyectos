@@ -13,7 +13,7 @@ activarlo, ver [la guía](../operaciones/conector-claude.md). El porqué está e
 | Pieza | Dónde |
 |---|---|
 | Servidor MCP (Streamable HTTP, sin estado) | `src/app/api/mcp/route.ts` y `src/features/mcp/server/servidor.ts` |
-| Qué herramientas expone | `src/features/mcp/server/herramientas.ts` |
+| Qué herramientas expone | `src/features/mcp/server/herramientas.ts` y `src/features/mcp/server/herramientas-lectura.ts` |
 | Validación del token | `src/features/mcp/server/autenticar.ts` |
 | Descubrimiento de OAuth | `src/app/api/mcp/recurso/route.ts`, publicado en `/.well-known/` por `next.config.ts` |
 | Pantalla de permiso | `src/app/conectar/page.tsx` |
@@ -39,12 +39,25 @@ Casi todas son las de Hugo, con su misma descripción y su mismo código. Las qu
 reciben además `proyecto`: el BPIN, el ID MGA o el nombre. Si coincide con varios, Claude recibe los
 candidatos para preguntar.
 
-- **Proyectos:** `verCartera`, `consultarProyecto`, `queFalta`, `leerPresupuesto`, `leerModeloMga`.
+- **Proyectos:** `verCartera`, `consultarProyecto`, `queFalta`.
+- **Cada carpeta del escritorio:** `leerIdea` (la última versión propuesta, aprobada o no, y la
+  elegibilidad), `leerEvaluacion`, `leerPresupuesto`, `leerModeloMga`, `leerDocumentoTecnico`,
+  `leerCertificados`, `leerFormatos`, `leerRadicacion`.
+- **Lo que se habló:** `leerChats`, `buscarEnChats`, `leerMemoria`, `leerMisChatsDeInicio`.
+- **Lo de antes:** `verHistorial` y `leerVersion`, con los archivos reemplazados o quitados del expediente.
+- **Drive:** `verDrive`. Muestra la última copia y, a diferencia de `revisarDrive`, no lanza otra.
 - **Expediente:** `verExpediente`, `buscarEnExpediente`, `leerDocumentoExpediente`,
   `leerTablasExpediente`, `calcularTablasExpediente`, `cruzarTablasExpediente`.
-- **Biblioteca:** `verIndiceBiblioteca`, `buscarEnReferencia`, `leerReferencia`.
+- **Biblioteca y catálogos:** `verIndiceBiblioteca`, `buscarEnReferencia`, `leerReferencia`,
+  `verRequisitos`, `leerCriterios`.
 - **Notas:** `guardarNota`.
 - **Precios:** `consultar_precios_unitarios`, `consultar_acuerdo_marco`, `consultar_honorarios`.
+
+Claude puede leer todo lo que guarda un proyecto. **Al agregar una carpeta o un dato nuevo a la app**,
+agrega también cómo se lee aquí. Queda por fuera lo que no es del proyecto: los accesos, el consumo de
+tokens y los chats personales de otra persona, que en la app tampoco se ven.
+
+Las lecturas largas llegan por tramos de 120.000 caracteres y dicen con qué `desde` seguir.
 
 Al cambiar la descripción de una herramienta de Hugo cambia también lo que lee Claude. La lista
 exacta está fija en `src/features/mcp/server/herramientas.test.ts`: agregar otra que escriba es una
@@ -69,6 +82,7 @@ modelo MGA ni el expediente.
 
 - Claude espera 240 segundos y recibe unos 150.000 caracteres por llamada. El conector corta en
   140.000 y lo avisa. Claude Code corta por su cuenta en 25.000 tokens.
+- De un plano, una foto o un escaneo Claude lee el texto extraído, no la imagen.
 - Los archivos adjuntos en Claude no llegan al conector. Los documentos entran por Drive o por la app.
 - Lo que se redacta en Claude no queda en el proyecto hasta guardarlo como nota.
 - Una nota no es un soporte: no entra al expediente ni a la evaluación.

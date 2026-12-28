@@ -23,7 +23,7 @@ export const NOVEDADES: readonly Publicacion[] = [
       {
         tipo: "nuevo",
         titulo: "Consulta tus proyectos desde Claude",
-        texto: "Conecta a Hugo en tu cuenta de Claude y pregúntale por los proyectos, el expediente, la normativa y los precios. Si algo te sirve, pídele que lo guarde y queda como un chat del proyecto para todo el equipo. Confirma cada cifra en el documento que cite. Pídele a Daniel los datos para conectarte.",
+        texto: "Conecta a Hugo en tu cuenta de Claude y pregúntale por todo lo de un proyecto: la idea, el expediente, la evaluación, el presupuesto, los certificados, el documento técnico, la radicación y los chats. También por la normativa y los precios. Si algo te sirve, pídele que lo guarde y queda como un chat del proyecto para todo el equipo. Confirma cada cifra en el documento que cite. Pídele a Daniel los datos para conectarte.",
         destacado: true,
       },
     ],

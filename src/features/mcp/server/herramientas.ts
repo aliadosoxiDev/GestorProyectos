@@ -5,7 +5,6 @@ import { expedienteConMetadatos } from "@/db/expediente";
 import { obtenerContextoFase } from "@/features/agentes/data/obtener-contexto-fase";
 import { textoPresupuestoFase } from "@/features/agentes/server/agente-estructuracion";
 import { seccionModelo } from "@/features/agentes/server/agente-modelo";
-import { buscarProyectosPorReferencia } from "@/features/chat/data/buscar-proyectos-por-referencia";
 import { obtenerCartera } from "@/features/chat/data/obtener-cartera";
 import { herramientasCartera, textoCartera } from "@/features/chat/server/cartera";
 import { textoInventario } from "@/features/expediente/domain/inventario";
@@ -16,39 +15,8 @@ import { indiceParaPrompt } from "@/features/referencia/server/consulta-referenc
 import { obtenerIndice } from "@/features/referencia/server/indice";
 import { MAX_CONTENIDO_NOTA } from "../nota";
 import { guardarNotaDeClaude } from "./guardar-nota-claude";
-
-export type HerramientaMcp = {
-  nombre: string;
-  /** Cómo la ve la persona en Claude. */
-  titulo: string;
-  descripcion: string;
-  esquema: z.ZodObject;
-  /** Consulta un servicio de afuera (SECOP II). */
-  externa?: boolean;
-  /** Guarda algo en el proyecto. Sin esto, solo lee. */
-  escribe?: boolean;
-  /** `usuarioId` es quien conectó Claude: queda como autor de lo que guarde. */
-  ejecutar: (entrada: Record<string, unknown>, usuarioId: string) => Promise<unknown>;
-};
-
-const CAMPO_PROYECTO = {
-  proyecto: z.string().trim().min(1).max(500).describe("El código BPIN o el ID MGA del proyecto, o su nombre, tal como salen en verCartera."),
-};
-
-type Elegido = { id: string; nombre: string } | { error: string; candidatos?: unknown[] };
-
-/** El proyecto que nombró Claude. Si la referencia es ambigua, los candidatos para que pregunte. */
-async function elegirProyecto(referencia: string): Promise<Elegido> {
-  const [unico, ...otros] = await buscarProyectosPorReferencia(referencia);
-  if (!unico) return { error: "No hay un proyecto con ese código o nombre. Búscalo con verCartera." };
-  if (otros.length > 0) {
-    return {
-      error: "Esa referencia coincide con varios proyectos. Pregunta a cuál se refiere o usa su código.",
-      candidatos: [unico, ...otros].map(({ nombre, bpin, idMga, entidad }) => ({ nombre, bpin, idMga, entidad })),
-    };
-  }
-  return { id: unico.id, nombre: unico.nombre };
-}
+import { DESAPARECIO, deProyecto, porTramos, type HerramientaMcp } from "./herramienta-mcp";
+import { lecturasDelProyecto, lecturasGenerales } from "./herramientas-lectura";
 
 /** Una herramienta de Hugo por fuera de un turno: no recibe mensajes ni contexto. */
 async function correr(herramienta: Tool | undefined, entrada: unknown): Promise<unknown> {
@@ -73,21 +41,6 @@ function directas(herramientas: ToolSet, titulos: Record<string, string>, extern
   }));
 }
 
-/** Una consulta sobre un proyecto, que se resuelve por su nombre o código en cada llamada. */
-function deProyecto(
-  datos: Pick<HerramientaMcp, "nombre" | "titulo" | "descripcion" | "escribe"> & { esquema?: z.ZodObject },
-  ejecutar: (proyectoId: string, entrada: Record<string, unknown>, usuarioId: string) => Promise<unknown>,
-): HerramientaMcp {
-  return {
-    ...datos,
-    esquema: z.object({ ...CAMPO_PROYECTO, ...datos.esquema?.shape }),
-    ejecutar: async ({ proyecto, ...entrada }, usuarioId) => {
-      const elegido = await elegirProyecto(proyecto as string);
-      return "error" in elegido ? elegido : ejecutar(elegido.id, entrada, usuarioId);
-    },
-  };
-}
-
 const TITULOS_EXPEDIENTE = {
   buscarEnExpediente: "Buscar en el expediente",
   leerDocumentoExpediente: "Leer un documento del expediente",
@@ -110,11 +63,9 @@ function delExpediente(): HerramientaMcp[] {
   );
 }
 
-const DESAPARECIO = { error: "El proyecto ya no existe." };
-
 /**
  * Lo que Claude puede usar: las herramientas de lectura de Hugo, con el
- * proyecto como parámetro, y guardarNota, la única que escribe. Ninguna cambia
+ * proyecto como parámetro, lo que se ve en cada carpeta del escritorio, y guardarNota, la única que escribe. Ninguna cambia
  * la ficha, el presupuesto, el modelo o los documentos, ni lanza un flujo.
  */
 export function herramientasMcp(): HerramientaMcp[] {
@@ -134,7 +85,8 @@ export function herramientasMcp(): HerramientaMcp[] {
       { nombre: "queFalta", titulo: "Ver qué le falta a un proyecto", descripcion: herramientaQueFalta("").queFalta.description as string },
       (proyectoId) => correr(herramientaQueFalta(proyectoId).queFalta, {}),
     ),
-    deProyecto(
+    ...lecturasDelProyecto(),
+    porTramos(deProyecto(
       {
         nombre: "leerPresupuesto",
         titulo: "Leer el presupuesto y el cronograma",
@@ -144,8 +96,8 @@ export function herramientasMcp(): HerramientaMcp[] {
         const contexto = await obtenerContextoFase(proyectoId);
         return contexto ? textoPresupuestoFase(contexto) : DESAPARECIO;
       },
-    ),
-    deProyecto(
+    )),
+    porTramos(deProyecto(
       {
         nombre: "leerModeloMga",
         titulo: "Leer el modelo MGA",
@@ -155,17 +107,20 @@ export function herramientasMcp(): HerramientaMcp[] {
       },
       async (proyectoId) => {
         const contexto = await obtenerContextoFase(proyectoId);
-        return contexto ? seccionModelo(contexto) : DESAPARECIO;
+        if (!contexto) return DESAPARECIO;
+        const modelo = contexto.modelo?.modelo;
+        const sismo = modelo && { soporteTerritorio: modelo.soporteTerritorio ?? null, sitios: modelo.sitios };
+        return `${await seccionModelo(contexto)}${sismo ? `\n\n=== SITIOS Y AFECTACIONES, COMPLETOS ===\n${JSON.stringify(sismo)}` : ""}`;
       },
-    ),
-    deProyecto(
+    )),
+    porTramos(deProyecto(
       {
         nombre: "verExpediente",
         titulo: "Ver los documentos del expediente",
         descripcion: "El inventario del expediente de un proyecto, por categoría y con el resumen de cada documento. Úsalo para saber qué hay y cómo se llama antes de leer o buscar.",
       },
       async (proyectoId) => textoInventario(await expedienteConMetadatos(proyectoId)),
-    ),
+    )),
     ...delExpediente(),
     deProyecto(
       {
@@ -183,6 +138,7 @@ export function herramientasMcp(): HerramientaMcp[] {
       },
       (proyectoId, entrada, usuarioId) => guardarNotaDeClaude({ proyectoId, usuarioId, titulo: entrada.titulo as string, contenido: entrada.contenido as string }),
     ),
+    ...lecturasGenerales(),
     {
       nombre: "verIndiceBiblioteca",
       titulo: "Ver el índice de la biblioteca",
