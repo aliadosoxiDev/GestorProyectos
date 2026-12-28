@@ -20,6 +20,11 @@ export function paqueteEnProceso(
   return (plan !== null && enCurso(plan, ahora)) || certificadosEnProceso(certificados.filter((c) => !c.descartado), ahora);
 }
 
+/** Si al documento le falta redacción: nunca terminó, se detuvo, falló o su Word ya no está en el expediente. */
+export function sinTerminar(c: Pick<Certificado, "estado"> & { documento: unknown }) {
+  return c.estado !== "listo" || !c.documento;
+}
+
 /** Evita refrescar indefinidamente si la cola de revisión está detenida. */
 export function revisionReciente(certificados: Pick<Certificado, "updatedAt">[], ahora = Date.now()) {
   return certificados.some(c => ahora - c.updatedAt.getTime() < VIGENCIA_MS);

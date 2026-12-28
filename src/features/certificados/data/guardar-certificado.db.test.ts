@@ -16,6 +16,7 @@ import { certificadosSiguen, planSigue } from "./corrida-sigue";
 import { descartarCertificado } from "./descartar-certificado";
 import { detenerPaquete } from "./detener-paquete";
 import { encolarCertificado } from "./encolar-certificado";
+import { encolarCertificados } from "./encolar-certificados";
 import { encolarPaquete } from "./encolar-paquete";
 import { guardarCertificado } from "./guardar-certificado";
 import { guardarIdMga } from "./guardar-id-mga";
@@ -109,6 +110,9 @@ describe("paquete de certificados contra Postgres", () => {
     await agregarPropuestos({ proyectoId: proyecto.id, filas: [{ tipo: "alcalde", ambito: "Balboa", motivo: "9 sedes." }], indicaciones: null });
     expect((await listarPorRedactar(proyecto.id)).map((f) => f.id)).not.toContain(balboa.id);
     expect(await encolarCertificado({ proyectoId: proyecto.id, id: balboa.id })).toBeNull();
+    // Por categoría tampoco entra el quitado, ni nada de otro proyecto.
+    expect(await encolarCertificados({ proyectoId: proyecto.id, ids: [balboa.id, unico.id] })).toEqual([{ id: unico.id }]);
+    expect(await encolarCertificados({ proyectoId: crypto.randomUUID(), ids: [unico.id] })).toEqual([]);
 
     // Si el equipo lo agrega, vuelve y queda en cola.
     const devuelto = await agregarCertificado({ proyectoId: proyecto.id, tipo: "alcalde", ambito: "Balboa", indicaciones: null });

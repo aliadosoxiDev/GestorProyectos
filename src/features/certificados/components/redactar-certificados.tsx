@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { FileSignature, MessageSquareText, Plus, RotateCcw, Undo2, X } from "lucide-react";
 import { GlideSelect } from "@/components/ui/glide-select";
 import { cn } from "@/lib/utils";
-import { agregarCertificado, completarMga, quitarCertificado, redactarCertificados, rehacerCertificado } from "../actions";
+import { agregarCertificado, completarMga, quitarCertificado, redactarCertificados, redactarFaltantes, rehacerCertificado } from "../actions";
 import type { Alcance } from "../domain/catalogo";
 
 const BOTON_SECUNDARIO =
@@ -205,6 +205,47 @@ export function PedirCambio({
       </div>
       {error && <p role="alert" className="text-xs text-rose-700 dark:text-rose-300">{error}</p>}
     </form>
+  );
+}
+
+/** Redacta un solo documento que quedó sin terminar, sin pedirle cambios a Hugo. */
+export function RedactarUno({ proyectoId, certificadoId }: { proyectoId: string; certificadoId: string }) {
+  const { pendiente, error, correr } = useAccion();
+  return (
+    <span className="inline-flex flex-col items-end">
+      <button
+        type="button"
+        onClick={() => correr(() => rehacerCertificado({ proyectoId, certificadoId }))}
+        disabled={pendiente}
+        title="Hugo redacta solo este documento"
+        className={BOTON_CHICO}
+      >
+        <FileSignature size={12} />
+        {pendiente ? "Enviando…" : "Redactar"}
+      </button>
+      {error && <span role="alert" className="mt-1 text-xs text-rose-700 dark:text-rose-300">{error}</span>}
+    </span>
+  );
+}
+
+/** Redacta de una vez lo que falta de una categoría, sin rehacer lo que ya está listo. */
+export function RedactarFaltantes({ proyectoId, tipos, faltan }: { proyectoId: string; tipos: string[]; faltan: number }) {
+  const { pendiente, error, correr } = useAccion();
+  if (faltan === 0) return null;
+  return (
+    <span className="inline-flex flex-col items-end">
+      <button
+        type="button"
+        onClick={() => correr(() => redactarFaltantes({ proyectoId, tipos }))}
+        disabled={pendiente}
+        title="Hugo redacta los documentos sin terminar de esta categoría. Los que ya están listos no cambian."
+        className={BOTON_CHICO}
+      >
+        <FileSignature size={12} />
+        {pendiente ? "Enviando…" : faltan === 1 ? "Redactar el que falta" : `Redactar los ${faltan} que faltan`}
+      </button>
+      {error && <span role="alert" className="mt-1 text-xs text-rose-700 dark:text-rose-300">{error}</span>}
+    </span>
   );
 }
 

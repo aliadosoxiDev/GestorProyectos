@@ -13,16 +13,17 @@ import { agregarCertificado as agregarAlPaquete } from "./data/agregar-certifica
 import { descartarCertificado } from "./data/descartar-certificado";
 import { detenerPaquete } from "./data/detener-paquete";
 import { encolarCertificado } from "./data/encolar-certificado";
+import { encolarCertificados } from "./data/encolar-certificados";
 import { encolarPaquete } from "./data/encolar-paquete";
 import { listarCertificados } from "./data/listar-certificados";
 import { obtenerProyectoCertificados } from "./data/obtener-proyecto-certificados";
 import { aprobarPlan } from "./data/aprobar-plan";
 import { seleccionarDocumentos } from "./domain/seleccion";
 import { ambitoNormalizado, certificadosDelProyecto } from "./domain/catalogo";
-import { paqueteEnProceso } from "./domain/estados";
+import { paqueteEnProceso, sinTerminar } from "./domain/estados";
 import { conDatoDelEquipo, faltaIdMga } from "./domain/ficha-maestra";
 import { lanzarPropuestaCertificados } from "./server/lanzar-certificados";
-import { aprobacionSchema, type Aprobacion, agregarCertificadoSchema, certificadoDelProyectoSchema, completarMgaSchema, redactarCertificadosSchema, rehacerCertificadoSchema } from "./schemas";
+import { aprobacionSchema, type Aprobacion, agregarCertificadoSchema, certificadoDelProyectoSchema, completarMgaSchema, redactarCertificadosSchema, redactarFaltantesSchema, rehacerCertificadoSchema } from "./schemas";
 
 const cambioModalidad = z.object({
   proyectoId: z.uuid(),
@@ -126,6 +127,18 @@ export async function rehacerCertificado(input: z.infer<typeof rehacerCertificad
     ids = [fila.id];
   }
   await inngest.send(certificadosSolicitados.create({ proyectoId, planificar: false, ids }));
+  refresh();
+}
+
+/** Redacta los documentos sin terminar de una categoría. Los que ya están listos no cambian. */
+export async function redactarFaltantes(input: z.infer<typeof redactarFaltantesSchema>) {
+  await requireUser();
+  const { proyectoId, tipos } = redactarFaltantesSchema.parse(input);
+  const { paquete } = await paqueteVigente(proyectoId);
+  const faltan = paquete.certificados.filter((c) => !c.descartado && tipos.includes(c.tipo) && sinTerminar(c));
+  const filas = await encolarCertificados({ proyectoId, ids: faltan.map((c) => c.id) });
+  if (filas.length === 0) throw new Error("No quedan documentos por redactar en esta categoría.");
+  await inngest.send(certificadosSolicitados.create({ proyectoId, planificar: false, ids: filas.map((f) => f.id) }));
   refresh();
 }
 

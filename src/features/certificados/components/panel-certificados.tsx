@@ -27,11 +27,11 @@ import { cn } from "@/lib/utils";
 import { detenerCertificados } from "../actions";
 import type { CertificadoListado, PaqueteCertificados } from "../data/listar-certificados";
 import { firmaCertificado, nombreCertificado, tipoCertificado, type TipoCertificado } from "../domain/catalogo";
-import { paqueteEnProceso, revisionReciente } from "../domain/estados";
+import { paqueteEnProceso, revisionReciente, sinTerminar } from "../domain/estados";
 import { porClase, porResolver } from "../domain/pendientes";
 import { faltaIdMga } from "../domain/ficha-maestra";
 import { ConfirmarPropuesta } from "./confirmar-propuesta";
-import { AgregarCertificado, CompletarMga, PedirCambio, QuitarCertificado, RedactarCertificados } from "./redactar-certificados";
+import { AgregarCertificado, CompletarMga, PedirCambio, QuitarCertificado, RedactarCertificados, RedactarFaltantes, RedactarUno } from "./redactar-certificados";
 import { ResumenPlan } from "./resumen-plan";
 
 const LINK_DESCARGA =
@@ -233,7 +233,7 @@ export function PanelCertificados({
 
             {/* Documentos base del paquete */}
             <section className="space-y-3 pt-1">
-              <div className="flex items-center gap-2 px-0.5">
+              <div className="flex flex-wrap items-center gap-2 px-0.5">
                 <ShieldCheck size={15} className="shrink-0 text-slate-500 dark:text-slate-400" />
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                   Documentos base del paquete
@@ -241,6 +241,15 @@ export function PanelCertificados({
                 <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-slate-600 dark:bg-white/10 dark:text-slate-300">
                   {fijos.length}
                 </span>
+                {puedeCambiar && (
+                  <div className="ml-auto">
+                    <RedactarFaltantes
+                      proyectoId={proyectoId}
+                      tipos={fijos.map((t) => t.id)}
+                      faltan={activos.filter((c) => fijos.some((t) => t.id === c.tipo) && sinTerminar(c)).length}
+                    />
+                  </div>
+                )}
               </div>
               <ul className="grid gap-2.5 md:grid-cols-2">
                 {fijos.map((tipo) => (
@@ -411,7 +420,12 @@ function GrupoPropuesto({
             </span>
           )}
         </div>
-        {!activo && <AgregarCertificado proyectoId={proyectoId} tipo={tipo.id} alcance={tipo.alcance} opciones={opciones} />}
+        {!activo && (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {puedeCambiar && <RedactarFaltantes proyectoId={proyectoId} tipos={[tipo.id]} faltan={activos.filter(sinTerminar).length} />}
+            <AgregarCertificado proyectoId={proyectoId} tipo={tipo.id} alcance={tipo.alcance} opciones={opciones} />
+          </div>
+        )}
       </div>
 
       {activos.length > 0 ? (
@@ -500,6 +514,7 @@ function FilaCertificado({
               Excel del proveedor
             </a>
           )}
+          {c && puedeCambiar && sinTerminar(c) && <RedactarUno proyectoId={proyectoId} certificadoId={c.id} />}
           {c && !activo && tipo.propuesto && <QuitarCertificado proyectoId={proyectoId} certificadoId={c.id} quitar />}
         </div>
       </div>

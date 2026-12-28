@@ -126,6 +126,12 @@ export const rehacerCertificadoSchema = certificadoDelProyectoSchema
   .extend({ cambio: z.string().trim().max(2000).optional(), todos: z.boolean().optional() })
   .refine((e) => !e.todos || !!e.cambio, "Escribe el cambio que va en todos los documentos.");
 
+/** Redactar lo que falta de una o varias categorías del paquete. */
+export const redactarFaltantesSchema = z.object({
+  proyectoId: z.uuid(),
+  tipos: z.array(z.string().min(1).max(40)).min(1).max(20),
+});
+
 export const completarMgaSchema = z.object({
   proyectoId: z.uuid(),
   mga: z.string().trim().regex(/^\d{1,20}$/, "Escribe el ID MGA en cifras."),
