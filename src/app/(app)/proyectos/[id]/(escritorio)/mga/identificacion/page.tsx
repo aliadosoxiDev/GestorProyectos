@@ -1,4 +1,7 @@
+import Link from "next/link";
 import { Suspense } from "react";
+import { Network } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
 import { cargarProyecto } from "@/features/escritorio/server/cargar-proyecto";
 import { PanelModeloMga } from "@/features/mga/components/panel-modelo-mga";
 import { modeloEditableEn } from "@/features/mga/domain/edicion";
@@ -6,7 +9,7 @@ import { obtenerVistaModelo } from "@/features/mga/server/obtener-vista-modelo";
 import { costosDeCadena } from "@/features/presupuesto/domain/costos-cadena";
 import { CargaEtapa } from "@/features/proyectos/components/carga-proyecto";
 import { SeccionEtapa } from "@/components/layout/seccion-etapa";
-import { carpetaPorId } from "@/features/proyectos/domain/escritorio";
+import { carpetaPorId, rutaEscritorio } from "@/features/proyectos/domain/escritorio";
 import { requireUser } from "@/lib/auth";
 
 export const metadata = { title: "Identificación" };
@@ -19,7 +22,17 @@ async function Identificacion({ params }: { params: PageProps<"/proyectos/[id]/m
   const vista = await obtenerVistaModelo(proyecto.id);
   const costos = vista.fila && vista.presupuesto ? costosDeCadena(vista.fila.modelo, vista.presupuesto) : null;
   return (
-    <SeccionEtapa id="identificacion" titulo={titulo} descripcion={descripcion}>
+    <SeccionEtapa
+      id="identificacion"
+      titulo={titulo}
+      descripcion={descripcion}
+      accion={
+        <Link href={rutaEscritorio(proyecto.id, "mga", "arboles")} className={buttonVariants({ variant: "outline", size: "sm" })}>
+          <Network aria-hidden="true" />
+          Ver los árboles
+        </Link>
+      }
+    >
       <PanelModeloMga modulo="identificacion" proyectoId={proyecto.id} vista={vista} costos={costos} editable={modeloEditableEn(proyecto.estado)} />
     </SeccionEtapa>
   );

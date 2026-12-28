@@ -434,15 +434,15 @@ export function arbolProblemasDelModelo(modelo: ModeloMga): ArbolDocumento | nul
 /**
  * El árbol de objetivos con el objetivo general y los objetivos específicos
  * del modelo como centro y medios directos. Los fines y los medios indirectos
- * son los del formulador (`previo`): los indirectos se conservan cuando hay
- * tantos medios como antes. Sin fines no hay árbol que dibujar: queda el previo.
+ * son los del formulador (`previo`): los indirectos siguen a su objetivo
+ * (`indirectosPorObjetivo`). Sin fines no hay árbol que dibujar: queda el previo.
  */
 export function arbolObjetivosDelModelo(modelo: ModeloMga, previo: ArbolDocumento | null): ArbolDocumento | null {
   const centro = modelo.identificacion.objetivoGeneral.trim();
   const objetivos = modelo.identificacion.objetivosEspecificos;
   if (!centro || objetivos.length === 0 || !previo || previo.efectos.length === 0) return previo;
-  const indirectos = indirectosPorObjetivo(objetivos.length, previo);
-  return { centro, efectos: previo.efectos, causas: objetivos.map((o, i) => ({ texto: o.texto, hijos: indirectos[i] })) };
+  const { porObjetivo } = indirectosPorObjetivo(objetivos.map((o) => o.texto), previo);
+  return { centro, efectos: previo.efectos, causas: objetivos.map((o, i) => ({ texto: o.texto, hijos: porObjetivo[i] })) };
 }
 
 /* -------------------------------------------------------------------------- */

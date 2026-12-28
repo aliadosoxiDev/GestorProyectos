@@ -66,7 +66,11 @@ function ArbolProblemas({ arbol }: { arbol: ArbolesMga["problemas"] }) {
             c,
             "causas",
             c.objetivos.length > 0 ? (
-              <Relacion>{c.objetivos.length === 1 ? `La atiende el objetivo ${c.objetivos[0].numero}` : `La atienden los objetivos ${enumerar(c.objetivos.map((o) => o.numero))}`}</Relacion>
+              c.objetivos.map((o) => (
+                <Relacion key={o.id} nodo={o}>
+                  La atiende el objetivo {o.numero}
+                </Relacion>
+              ))
             ) : (
               <Relacion falta>Ningún objetivo la atiende</Relacion>
             ),
@@ -112,9 +116,10 @@ function ArbolObjetivos({ arbol, causas, hayDocumento }: { arbol: ArbolesMga["ob
             id: o.id,
             directa: (
               <Nodo
+                id={o.id}
                 etiqueta={`Objetivo específico ${o.numero}`}
-                quitar={<BotonQuitar id={o.id} que={`el objetivo "${o.texto}"`} aviso="Sus productos quedan sin objetivo." />}
-                pie={<CausasAtendidas objetivoId={o.id} causas={o.causas} opciones={opciones} />}
+                quitar={<BotonQuitar id={o.id} que={`el objetivo ${o.numero}`} aviso="Sus productos quedan sin objetivo." />}
+                pie={<CausasAtendidas objetivo={o} causas={o.causas} opciones={opciones} />}
               >
                 <TextoEditable texto={o.texto} vacio="Sin texto" etiqueta={`el objetivo ${o.numero}`} multilinea operacion={(texto) => ({ op: "cambiarObjetivo", id: o.id, texto })} />
               </Nodo>
@@ -137,7 +142,7 @@ function ArbolObjetivos({ arbol, causas, hayDocumento }: { arbol: ArbolesMga["ob
 function notaDelDocumento({ medios, indirectosSinUbicar }: ArbolesMga["objetivos"], hayDocumento: boolean): string {
   if (!hayDocumento) return "Los medios indirectos también salen del documento técnico. Aparecerán aquí, junto con los fines, cuando Hugo lo redacte en Formulación.";
   if (indirectosSinUbicar) {
-    return "El documento técnico trae medios indirectos, pero para otra cantidad de objetivos específicos. No se muestran porque no se sabe a cuál pertenece cada uno.";
+    return "El documento técnico trae medios indirectos de objetivos que ya no están en el modelo. Esos no se muestran, porque no se sabe a cuál pertenecen.";
   }
   const origen = "Los fines y los medios indirectos salen del documento técnico, por eso aquí no se editan.";
   return medios.some((m) => m.hijos.length > 0) ? origen : `${origen} El de este proyecto no trae medios indirectos.`;
@@ -152,10 +157,11 @@ function ramaDelModelo(rama: RamaDibujo & { id: string | null }, arbol: "causas"
     const id = n.id;
     return (
       <Nodo
+        id={id}
         indirecto={indirecto}
         etiqueta={`${tipo} ${n.numero}`}
         pie={indirecto ? undefined : pie}
-        quitar={id && <BotonQuitar id={id} que={`${que}, "${n.texto}"`} aviso={!indirecto && rama.hijos.length > 0 ? `Se lleva ${esCausa ? "sus indirectas" : "sus indirectos"}.` : undefined} />}
+        quitar={id && <BotonQuitar id={id} que={que} aviso={!indirecto && rama.hijos.length > 0 ? `Se lleva ${esCausa ? "sus indirectas" : "sus indirectos"}.` : undefined} />}
       >
         {id ? <TextoEditable texto={n.texto} vacio="Sin texto" etiqueta={que} multilinea operacion={(texto) => ({ op: "cambiarNodo", id, texto })} /> : n.texto}
       </Nodo>
@@ -167,7 +173,6 @@ function ramaDelModelo(rama: RamaDibujo & { id: string | null }, arbol: "causas"
     indirectas: rama.hijos.map((h) => ({ id: h.id ?? h.numero, nodo: nodo(h, true) })),
     agregar: (
       <AgregarTexto
-        alPasar
         multilinea
         etiqueta={esCausa ? "Agregar causa indirecta" : "Agregar efecto indirecto"}
         operacion={(texto) => ({ op: "agregarNodo", arbol, texto, padreId: rama.id })}
@@ -177,7 +182,7 @@ function ramaDelModelo(rama: RamaDibujo & { id: string | null }, arbol: "causas"
 }
 
 /** A qué causas responde un objetivo, con el comienzo de cada una para no tener que subir a buscarla. */
-function CausasAtendidas({ objetivoId, causas, opciones }: { objetivoId: string; causas: NodoDibujo[]; opciones: { id: string; texto: string }[] }) {
+function CausasAtendidas({ objetivo, causas, opciones }: { objetivo: NodoDibujo & { id: string }; causas: NodoDibujo[]; opciones: { id: string; texto: string }[] }) {
   const { editable } = use(ContextoEdicion);
   return (
     <>
@@ -186,7 +191,7 @@ function CausasAtendidas({ objetivoId, causas, opciones }: { objetivoId: string;
       ) : (
         causas.map((c) => (
           <div key={c.id}>
-            <Relacion>Atiende la causa {c.numero}</Relacion>
+            <Relacion nodo={c}>Atiende la causa {c.numero}</Relacion>
             <p className="mt-0.5 line-clamp-2 text-xs text-slate-500 dark:text-slate-400">{c.texto}</p>
           </div>
         ))
@@ -194,11 +199,11 @@ function CausasAtendidas({ objetivoId, causas, opciones }: { objetivoId: string;
       {editable && (
         <div className="text-xs text-blue-700 dark:text-blue-300">
           <EditorVinculos
-            etiqueta="Causas directas que atiende"
+            etiqueta={`Causas directas que atiende el objetivo ${objetivo.numero}`}
             multiple
             opciones={opciones}
             seleccion={causas.flatMap((c) => c.id ?? [])}
-            operacion={(causaIds) => ({ op: "cambiarObjetivo", id: objetivoId, causaIds })}
+            operacion={(causaIds) => ({ op: "cambiarObjetivo", id: objetivo.id, causaIds })}
             resumen={causas.length > 0 ? "Cambiar causas" : "Vincular causas"}
           />
         </div>
@@ -207,7 +212,10 @@ function CausasAtendidas({ objetivoId, causas, opciones }: { objetivoId: string;
   );
 }
 
-function Relacion({ falta, children }: { falta?: boolean; children: ReactNode }) {
+const ancla = (id: string) => `nodo-${id}`;
+
+/** Un vínculo entre los dos árboles. Con `nodo`, lleva a él, que queda resaltado y con el foco. */
+function Relacion({ falta, nodo, children }: { falta?: boolean; nodo?: NodoDibujo; children: ReactNode }) {
   return (
     <p className={cn("flex items-start gap-1.5 text-xs font-medium", falta ? "text-amber-700 dark:text-amber-400" : "text-slate-700 dark:text-slate-200")}>
       {falta ? (
@@ -215,16 +223,24 @@ function Relacion({ falta, children }: { falta?: boolean; children: ReactNode })
       ) : (
         <span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 rounded-full bg-emerald-600 dark:bg-emerald-400" />
       )}
-      <span className="min-w-0">{children}</span>
+      {nodo?.id ? (
+        <a href={`#${ancla(nodo.id)}`} className="min-w-0 underline decoration-slate-300 underline-offset-2 hover:text-blue-700 dark:decoration-slate-600 dark:hover:text-blue-300">
+          {children}
+        </a>
+      ) : (
+        <span className="min-w-0">{children}</span>
+      )}
     </p>
   );
 }
 
-function Nodo({ etiqueta, indirecto, quitar, pie, children }: { etiqueta: string; indirecto?: boolean; quitar?: ReactNode; pie?: ReactNode; children: ReactNode }) {
+function Nodo({ id, etiqueta, indirecto, quitar, pie, children }: { id?: string | null; etiqueta: string; indirecto?: boolean; quitar?: ReactNode; pie?: ReactNode; children: ReactNode }) {
   return (
     <div
+      id={id ? ancla(id) : undefined}
+      tabIndex={id ? -1 : undefined}
       className={cn(
-        "relative rounded-xl border border-slate-200 p-3 text-[13px] leading-relaxed break-words hyphens-auto text-slate-800 dark:border-white/10 dark:text-slate-200",
+        "relative scroll-mt-[calc(var(--tope-secciones,0px)+var(--alto-seccion,0px)+0.75rem)] rounded-xl border border-slate-200 p-3 text-sm leading-relaxed break-words text-slate-800 outline-none target:ring-2 target:ring-blue-500 dark:border-white/10 dark:text-slate-200 dark:target:ring-blue-400",
         indirecto ? "bg-slate-50 dark:bg-[#0e131e]" : "bg-white shadow-sm dark:bg-[#121824]",
       )}
     >

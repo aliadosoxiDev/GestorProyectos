@@ -53,11 +53,22 @@ describe("arbolesDelModelo", () => {
     expect(objetivos.medios[1].hijos).toEqual([{ id: null, numero: "2.1", texto: "Contratar operarios" }]);
   });
 
-  it("no ubica los medios indirectos si el documento tiene otra cantidad de objetivos", () => {
+  it("avisa si el documento trae medios indirectos de un objetivo que no está en el modelo", () => {
     const { objetivos } = arbolesDelModelo(modeloConRamas(), documento([["Contratar operarios"]]));
     expect(objetivos.medios.flatMap((m) => m.hijos)).toEqual([]);
     expect(objetivos.indirectosSinUbicar).toBe(true);
     expect(objetivos.fines).toHaveLength(1);
+  });
+
+  it("los medios indirectos siguen a su objetivo aunque se quite uno y se agregue otro", () => {
+    const doc = documento([["Del quitado"], ["De maquinaria"], ["De la vía"]]);
+    doc.causas[1].texto = "DOTAR de maquinária [1, p. 74]";
+    doc.causas[2].texto = "Mantener la vía";
+    const modelo = modeloConRamas();
+    modelo.identificacion.objetivosEspecificos.push({ id: "o3", texto: "Capacitar a la junta", causaIds: [] });
+    const { medios, indirectosSinUbicar } = arbolesDelModelo(modelo, doc).objetivos;
+    expect(medios.map((m) => m.hijos.map((h) => h.texto))).toEqual([["De maquinaria"], ["De la vía"], []]);
+    expect(indirectosSinUbicar).toBe(true);
   });
 });
 
@@ -71,6 +82,12 @@ describe("faltasDeArboles", () => {
     modelo.identificacion.efectos = [];
     modelo.identificacion.objetivosEspecificos.pop();
     expect(faltasDeArboles(modelo)).toEqual(["los efectos", "un objetivo para la causa 1"]);
+  });
+
+  it("nombra el objetivo que no dice qué causa atiende", () => {
+    const modelo = modeloConRamas();
+    modelo.identificacion.objetivosEspecificos[0].causaIds = [];
+    expect(faltasDeArboles(modelo)).toEqual(["la causa que atiende el objetivo 1"]);
   });
 
   it("sin objetivos lo dice una vez, no por cada causa", () => {

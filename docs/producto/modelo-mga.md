@@ -211,17 +211,17 @@ cifras por revisar que se corrigen en ella (`features/mga/domain/modulos.ts`).
 
 La primera pieza de la carpeta (`mga/arboles`) dibuja los dos árboles: efectos o fines arriba, el
 problema o el objetivo general al centro, y causas o medios abajo. Lo indirecto queda más lejos del
-centro. Cada nodo lleva su número, y así la causa dice qué objetivo la atiende y el objetivo, a qué
-causa responde. Se ve desde Ideación, cuando el modelo está armado, y se corrige en su sitio donde lo
+centro. Cada nodo lleva su número: la causa dice qué objetivo la atiende, el objetivo a qué causa
+responde, y cada uno enlaza al otro. Se ve desde Ideación, cuando el modelo está armado, y se corrige en su sitio donde lo
 permite `modeloEditableEn`.
 
 - **Lógica**: `features/mga/domain/arboles.ts` numera, relaciona y dice qué falta para completarlos.
-- **Dibujo**: `features/mga/components/dibujo-arbol.tsx` solo conoce niveles y ramas. Con hasta cuatro
-  ramas y 44 rem de ancho, cada una es una columna. Si no, van en una sola columna con la línea a la
-  izquierda.
+- **Dibujo**: `features/mga/components/dibujo-arbol.tsx` solo conoce niveles y ramas. Desde 44 rem de
+  ancho, hasta tres ramas son una columna cada una y desde cuatro van de a dos, con la línea al centro.
+  En menos ancho van en una sola columna, con la línea a la izquierda.
 - **Fines y medios indirectos**: el modelo no los guarda. Salen del árbol de objetivos del documento
-  técnico y no se editan ahí. Los medios se atan por posición, como en el PDF, y solo si el documento
-  tiene tantos como objetivos el modelo. Sin documento, la pantalla dice que faltan y por qué.
+  técnico y no se editan ahí. Los medios indirectos siguen a su objetivo por el texto y, si cambió de
+  redacción, por la posición (`indirectosPorObjetivo`, la misma regla del PDF). Sin documento, la pantalla dice que faltan y por qué.
 - **Avisos**: sin modelo, dice de dónde sale. Con el árbol incompleto, nombra lo que falta. Si cambió
   una fuente después del último armado, lo avisa como los demás módulos.
 
@@ -394,9 +394,9 @@ de piloto el control de evaluación avisa y las fuentes siguen siendo obligatori
 
 ## Dónde se ve
 
-En la carpeta **MGA** del escritorio, en Identificación y Preparación
-(`features/mga/components/panel-modelo-mga.tsx`). Editarlo y volver a armarlo solo está disponible
-mientras el proyecto está en esas etapas. Volver a armar pide confirmación, porque lo agregado a
+En la carpeta **MGA** del escritorio, en Árboles (`features/mga/components/panel-arboles.tsx`) y en
+Identificación y Preparación (`features/mga/components/panel-modelo-mga.tsx`). Editarlo y volver a
+armarlo solo está disponible en Estructuración y en Formulación. Volver a armar pide confirmación, porque lo agregado a
 mano que no sale de ninguna fuente se pierde.
 
 ## Evidencia automática
