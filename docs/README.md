@@ -45,6 +45,7 @@ se crea con su primer documento.
 
 - [Los agentes: Hugo conversa y los flujos trabajan](arquitectura/agentes.md)
 - [El expediente en el contexto del modelo](arquitectura/expediente-en-el-contexto.md)
+- [Conector de Claude: leer el Gestor desde Claude por MCP](arquitectura/conector-claude.md)
 - [Biblioteca de referencia: anexos de la ART y modelos de la firma en la base](arquitectura/biblioteca-de-referencia.md)
 
 ### Producto
@@ -77,6 +78,7 @@ se crea con su primer documento.
 - [Archivos en Cloudflare R2: configurar el bucket y pasar los de Supabase](operaciones/archivos-en-r2.md)
 - [Google Drive: cuenta de servicio para leer las carpetas del expediente](operaciones/google-drive.md)
 - [Medir a Hugo en los hilos del proyecto con preguntas de respuesta conocida](operaciones/eval-chat.md)
+- [Conector de Claude: activarlo y conectar a una persona](operaciones/conector-claude.md)
 - [Cuando Hugo no responde: saldo de DeepInfra y worker local](operaciones/hugo-no-responde.md)
 
 ### Decisiones

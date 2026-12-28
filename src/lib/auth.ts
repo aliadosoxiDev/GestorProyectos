@@ -42,6 +42,8 @@ export const requireUser = cache(async (): Promise<Usuario> => {
   const claims = data?.claims;
 
   if (error || !claims?.sub) redirect("/login");
+  // El token que recibe un cliente OAuth (Claude) solo sirve en el conector, de lectura. No abre la app.
+  if (claims.client_id) redirect("/login");
   const acceso = await accesoDeCorreo(claims.email);
   if (!acceso.autorizado) redirect("/login?error=no_autorizado");
 

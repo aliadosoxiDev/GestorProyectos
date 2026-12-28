@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { accesoDeCorreo } from "@/lib/auth";
+import { destinoInterno } from "@/lib/destino-interno";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -9,9 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
   const code = searchParams.get("code");
-  const next = searchParams.get("next") ?? "/";
-  // Evita redirecciones abiertas: solo rutas internas.
-  const destino = next.startsWith("/") && !next.startsWith("//") ? next : "/";
+  const destino = destinoInterno(searchParams.get("next"));
 
   if (code) {
     const supabase = await createClient();

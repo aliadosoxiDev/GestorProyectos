@@ -32,9 +32,11 @@ export function BotonGoogle() {
   async function entrar() {
     setCargando(true);
     const supabase = createClient();
+    const siguiente = new URLSearchParams(window.location.search).get("siguiente");
+    const vuelta = siguiente ? `?next=${encodeURIComponent(siguiente)}` : "";
     await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: `${window.location.origin}/auth/callback` },
+      options: { redirectTo: `${window.location.origin}/auth/callback${vuelta}` },
     });
   }
 

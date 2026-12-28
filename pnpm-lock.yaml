@@ -208,6 +208,9 @@ importers:
       '@langfuse/tracing':
         specifier: ^6.1.1
         version: 6.1.1(@opentelemetry/api@1.9.1)
+      '@modelcontextprotocol/server':
+        specifier: ^2.4.0
+        version: 2.4.0
       '@opentelemetry/core':
         specifier: ^2.12.1
         version: 2.12.1(@opentelemetry/api@1.9.1)

@@ -36,6 +36,8 @@ export async function proxy(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";
+    // Quien llega desde Claude sin sesión vuelve a la autorización después de entrar.
+    if (pathname === "/conectar") url.searchParams.set("siguiente", `${pathname}${request.nextUrl.search}`);
     return NextResponse.redirect(url);
   }
 

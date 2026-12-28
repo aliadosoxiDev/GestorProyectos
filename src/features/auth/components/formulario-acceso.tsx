@@ -17,10 +17,12 @@ type Props = {
   campos: readonly Campo[];
   boton: string;
   enviando: string;
+  /** Campos ocultos que viajan con el formulario. */
+  children?: React.ReactNode;
 };
 
 /** Formulario de acceso: campos, errores por campo y mensaje general. */
-export function FormularioAcceso({ accion, campos, boton, enviando }: Props) {
+export function FormularioAcceso({ accion, campos, boton, enviando, children }: Props) {
   const [estado, despachar, pendiente] = useActionState(accion, null);
   const [visibles, setVisibles] = useState<Record<string, boolean>>({});
 
@@ -34,6 +36,7 @@ export function FormularioAcceso({ accion, campos, boton, enviando }: Props) {
 
   return (
     <form action={despachar} className="space-y-3.5">
+      {children}
       {campos.map((c) => {
         const esClave = c.type === "password";
         const mostrar = esClave && visibles[c.name];

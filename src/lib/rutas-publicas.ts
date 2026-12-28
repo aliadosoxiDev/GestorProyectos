@@ -13,6 +13,10 @@ const PREFIJOS_PUBLICOS = [
   "/login",
   // Callback de OAuth y recuperación, canje de invitaciones y cierre de sesión.
   "/auth",
+  // Conector de Claude: valida el token de cada llamada y responde 401, no una redirección.
+  "/api/mcp",
+  // Documentos de descubrimiento de OAuth. Hoy solo el del conector.
+  "/.well-known",
 ];
 
 export function esRutaPublica(pathname: string): boolean {

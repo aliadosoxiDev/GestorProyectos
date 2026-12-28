@@ -56,6 +56,13 @@ enable_signup = false
 minimum_password_length = 8
 enable_anonymous_sign_ins = false
 
+# Servidor OAuth para el conector de Claude (docs/operaciones/conector-claude.md). Los clientes se
+# registran a mano: el registro dinámico queda cerrado.
+[auth.oauth_server]
+enabled = true
+authorization_url_path = "/conectar"
+allow_dynamic_registration = false
+
 [auth.email]
 enabled = true
 double_confirm_changes = true

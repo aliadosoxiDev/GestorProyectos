@@ -1,0 +1,57 @@
+# Conector de Claude: leer el Gestor desde Claude por MCP
+
+El equipo puede consultar los proyectos desde Claude (web, escritorio, celular o Claude Code). Claude
+conversa y razona, y el Gestor le da los datos. El modelo de Hugo no interviene, así que una consulta
+no gasta en DeepInfra ni en Anthropic, salvo el OCR de un documento que todavía no tenga texto.
+
+Es de solo lectura. Lo que cambia un proyecto o lanza un flujo se sigue haciendo en la app. Para
+activarlo, ver [la guía](../operaciones/conector-claude.md).
+
+## Las piezas
+
+| Pieza | Dónde |
+|---|---|
+| Servidor MCP (Streamable HTTP, sin estado) | `src/app/api/mcp/route.ts` y `src/features/mcp/server/servidor.ts` |
+| Qué herramientas expone | `src/features/mcp/server/herramientas.ts` |
+| Validación del token | `src/features/mcp/server/autenticar.ts` |
+| Descubrimiento de OAuth | `src/app/api/mcp/recurso/route.ts`, publicado en `/.well-known/` por `next.config.ts` |
+| Pantalla de permiso | `src/app/conectar/page.tsx` |
+
+## Cómo entra una persona
+
+1. Claude llama a `/api/mcp` sin token. La respuesta 401 le dice dónde está el descubrimiento.
+2. El descubrimiento apunta a Supabase Auth, que es el servidor OAuth.
+3. Supabase manda a `/conectar`. Sin sesión, la persona pasa antes por el login y vuelve.
+4. Al permitir, Claude recibe un token de una hora y otro para renovarlo.
+
+En cada llamada se comprueba la firma, que el token sea de un cliente de `MCP_CLIENTES` y que la
+conexión siga viva. Una conexión revocada deja de servir en la llamada siguiente. La sesión normal de
+la app no sirve en el conector, y el token del conector no abre la app (`requireUser`).
+
+Ese token también lo acepta la Data API de Supabase, donde solo lo frena el RLS. Hoy ninguna tabla
+tiene políticas y no lee nada. **Al agregar una política de RLS**, hay que excluir los tokens que
+traen `client_id`.
+
+## Las herramientas
+
+Casi todas son las de Hugo, con su misma descripción y su mismo código. Las que son de un proyecto
+reciben además `proyecto`: el BPIN, el ID MGA o el nombre. Si coincide con varios, Claude recibe los
+candidatos para preguntar.
+
+- **Proyectos:** `verCartera`, `consultarProyecto`, `queFalta`, `leerPresupuesto`, `leerModeloMga`.
+- **Expediente:** `verExpediente`, `buscarEnExpediente`, `leerDocumentoExpediente`,
+  `leerTablasExpediente`, `calcularTablasExpediente`, `cruzarTablasExpediente`.
+- **Biblioteca:** `verIndiceBiblioteca`, `buscarEnReferencia`, `leerReferencia`.
+- **Precios:** `consultar_precios_unitarios`, `consultar_acuerdo_marco`, `consultar_honorarios`.
+
+Al cambiar la descripción de una herramienta de Hugo cambia también lo que lee Claude. La lista
+exacta está fija en `src/features/mcp/server/herramientas.test.ts`: agregar una que escriba es una
+decisión. La marca `destructiveHint` de MCP solo informa. No garantiza que Claude pida confirmación,
+así que una acción que cueste o comprometa debe confirmarse en la app.
+
+## Límites
+
+- Claude espera 240 segundos y recibe unos 150.000 caracteres por llamada. El conector corta en
+  140.000 y lo avisa. Claude Code corta por su cuenta en 25.000 tokens.
+- Los archivos adjuntos en Claude no llegan al conector. Los documentos entran por Drive o por la app.
+- Lo que se redacta en Claude no queda en el proyecto.

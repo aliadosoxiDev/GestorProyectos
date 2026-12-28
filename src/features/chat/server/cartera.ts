@@ -111,14 +111,8 @@ function lineaDeProyecto(p: ProyectoCartera, hoy: Date): string {
   ].join("\n");
 }
 
-/**
- * El primer mensaje del chat de cartera: el índice de la biblioteca y después
- * el resumen de la cartera, cada uno con su punto de caché. El índice va
- * primero porque cambia menos: solo cuando alguien sube, edita o retira un
- * archivo de la biblioteca, mientras que el resumen cambia con la fecha y con
- * cualquier proyecto. Así sigue en caché aunque cambie el resumen.
- */
-export function prepararCartera(proyectos: ProyectoCartera[], indice: IndiceReferencia, hoy = new Date()): ModelMessage {
+/** El resumen de todos los proyectos. Lo leen el chat de cartera y el conector de Claude. */
+export function textoCartera(proyectos: ProyectoCartera[], hoy = new Date()): string {
   const visibles = proyectos.slice(0, MAX_PROYECTOS_CARTERA);
   const recorte =
     proyectos.length > MAX_PROYECTOS_CARTERA
@@ -128,7 +122,17 @@ export function prepararCartera(proyectos: ProyectoCartera[], indice: IndiceRefe
     visibles.length === 0
       ? "[Todavía no hay proyectos registrados.]"
       : `Proyectos (${visibles.length}), el actualizado más recientemente primero:\n${visibles.map((p) => lineaDeProyecto(p, hoy)).join("\n")}${recorte}`;
+  return `Fecha de hoy: ${fecha(hoy)}.\n\n=== CARTERA DE PROYECTOS ===\n${resumen}`;
+}
 
+/**
+ * El primer mensaje del chat de cartera: el índice de la biblioteca y después
+ * el resumen de la cartera, cada uno con su punto de caché. El índice va
+ * primero porque cambia menos: solo cuando alguien sube, edita o retira un
+ * archivo de la biblioteca, mientras que el resumen cambia con la fecha y con
+ * cualquier proyecto. Así sigue en caché aunque cambie el resumen.
+ */
+export function prepararCartera(proyectos: ProyectoCartera[], indice: IndiceReferencia, hoy = new Date()): ModelMessage {
   return {
     role: "user",
     content: [
@@ -139,7 +143,7 @@ export function prepararCartera(proyectos: ProyectoCartera[], indice: IndiceRefe
       },
       {
         type: "text",
-        text: `Fecha de hoy: ${fecha(hoy)}.\n\n=== CARTERA DE PROYECTOS ===\n${resumen}`,
+        text: textoCartera(proyectos, hoy),
         providerOptions: CACHE,
       },
     ],

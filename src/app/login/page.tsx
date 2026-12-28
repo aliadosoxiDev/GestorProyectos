@@ -23,6 +23,12 @@ async function MensajeError({ searchParams }: { searchParams: PageProps<"/login"
   );
 }
 
+/** A dónde volver después de entrar. La acción revisa que sea una ruta interna. */
+async function CampoSiguiente({ searchParams }: { searchParams: PageProps<"/login">["searchParams"] }) {
+  const { siguiente } = await searchParams;
+  return typeof siguiente === "string" ? <input type="hidden" name="siguiente" value={siguiente} /> : null;
+}
+
 export default function LoginPage(props: PageProps<"/login">) {
   return (
     <TarjetaAcceso
@@ -59,7 +65,11 @@ export default function LoginPage(props: PageProps<"/login">) {
             placeholder: "Tu contraseña",
           },
         ]}
-      />
+      >
+        <Suspense>
+          <CampoSiguiente searchParams={props.searchParams} />
+        </Suspense>
+      </FormularioAcceso>
       <div className="flex flex-col items-center gap-y-1.5 pt-1 text-xs sm:text-sm">
         <Link href="/login/recuperar" className="text-slate-500 transition-colors hover:text-slate-800 hover:underline dark:text-slate-400 dark:hover:text-slate-200">
           ¿Olvidaste tu contraseña?

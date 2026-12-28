@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { destinoInterno } from "@/lib/destino-interno";
 import { createClient } from "@/lib/supabase/server";
 import { aceptarInvitacionSchema, entrarSchema, nuevaContrasenaSchema, recuperarSchema /* , registroSchema */ } from "./schemas";
 import type { EstadoAcceso } from "./types";
@@ -51,7 +52,7 @@ export async function entrar(_prev: EstadoAcceso, formData: FormData): Promise<E
   const { error } = await supabase.auth.signInWithPassword({ email: correo, password: contrasena });
   if (error) return { mensaje: mensajeDeError(error.code) };
 
-  redirect("/");
+  redirect(destinoInterno(formData.get("siguiente")));
 }
 
 /* Registro público deshabilitado (app interna). Para reactivarlo, restaurar `registroSchema` arriba y descomentar esta acción.

@@ -32,6 +32,10 @@ const schema = z.object({
   // R2 usa siempre `auto`.
   S3_REGION: z.preprocess((v) => (v === "" ? undefined : v), z.string().default("auto")),
 
+  // Conector de Claude: ids de los clientes OAuth de Supabase que pueden usar /api/mcp, separados por
+  // coma (ver docs/operaciones/conector-claude.md). Sin ninguno, el conector está apagado.
+  MCP_CLIENTES: z.string().default(""),
+
   // Quiénes editan los datos de referencia (catálogo de requisitos y biblioteca). Sin lista, fuera de producción todos.
   ADMIN_EMAILS: z.string().default(""),
 
@@ -138,5 +142,6 @@ export const env = {
     S3_ENDPOINT && S3_BUCKET && S3_ACCESS_KEY_ID && S3_SECRET_ACCESS_KEY
       ? { endpoint: S3_ENDPOINT, region: S3_REGION, bucket: S3_BUCKET, accessKeyId: S3_ACCESS_KEY_ID, secretAccessKey: S3_SECRET_ACCESS_KEY }
       : null,
+  mcpClientes: lista(parsed.data.MCP_CLIENTES),
   adminEmails: lista(parsed.data.ADMIN_EMAILS),
 };

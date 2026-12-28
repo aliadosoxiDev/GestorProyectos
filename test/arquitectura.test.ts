@@ -116,6 +116,9 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // sensibilidad, financiación y regionalización, calculados con el modelo y el
   // presupuesto. Aparte de mga porque mga no puede depender de presupuesto.
   "evaluacion-economica": ["mga", "presupuesto"],
+  // Conector de Claude: expone por MCP las herramientas de lectura de Hugo que ya
+  // tienen estas features. No agrega reglas ni escribe. Ninguna depende de esta.
+  mcp: ["agentes", "chat", "expediente", "radicacion", "referencia"],
   // Lo nuevo de la app, contado al equipo al entrar: los textos van en el código y la
   // base guarda hasta dónde vio cada persona. El enlace de cada cambio usa las
   // carpetas del escritorio y los proyectos recientes.
@@ -146,6 +149,9 @@ const RUTAS_SIN_SESION: ReadonlySet<string> = new Set([
   "src/app/auth/confirm/route.ts",
   "src/app/auth/signout/route.ts",
   "src/app/api/inngest/route.ts",
+  // El conector de Claude valida el token OAuth de cada llamada (features/mcp/server/autenticar.ts).
+  "src/app/api/mcp/route.ts",
+  "src/app/api/mcp/recurso/route.ts",
 ]);
 const METODOS_HTTP = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]);
 

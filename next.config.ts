@@ -17,6 +17,8 @@ const nextConfig: NextConfig = {
     { source: "/proyectos/:id/mga/modelo", destination: "/proyectos/:id/mga/identificacion", permanent: false },
     { source: "/proyectos/:id/mga/evaluacion-economica", destination: "/proyectos/:id/mga/evaluacion", permanent: false },
   ],
+  // El descubrimiento de OAuth del conector de Claude va en una ruta fija, con la del servidor MCP al final.
+  rewrites: async () => [{ source: "/.well-known/oauth-protected-resource/api/mcp", destination: "/api/mcp/recurso" }],
   turbopack: {
     rules: {
       "*.css": {
