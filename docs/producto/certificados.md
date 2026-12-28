@@ -126,11 +126,31 @@ documentos. La lista se confirma en la carpeta y ahí se redactan los Word.
 7. Al terminar se pide la extracción del texto de los documentos nuevos y del anexo, para que el
    chat y el evaluador los lean.
 
+*Excel del proveedor* (`/api/proyectos/[id]/certificados/[certificadoId]/excel`) sale en cada
+solicitud de cotización lista. No lo escribe Hugo ni queda en el expediente: `libroCotizacion`
+(`domain/libro-cotizacion.ts`) lo arma al descargarlo con las tablas de la solicitud, así que las que
+se redactaron antes también lo tienen. Si alguien reemplaza el Word, el Excel deja de ofrecerse,
+porque ya no coincidiría con él. Lleva estas hojas:
+
+- **Cotización**: el cuadro de la solicitud rehecho con las mismas columnas siempre. En amarillo van
+  marca y modelo, tecnología, valor sin IVA y porcentaje de IVA. Los totales son fórmulas, y las filas
+  de IVA o total que Hugo haya escrito se quitan.
+- **Flete por municipio**: si el cuadro trae una fila de transporte. El proveedor pasa su total a mano.
+- **Ficha técnica**: cada mínimo, con lo que ofrece el proveedor y si cumple.
+- **Sedes**: una sola relación con una columna de cantidad por ítem. Sin detalle por sede, van los
+  cuadros por municipio.
+- **Datos de la oferta**: NIT, vigencia, forma de pago, tiempo de entrega y garantía.
+
+Una cantidad que quedó entre corchetes sale igual en el Excel, y el equipo la completa antes de
+enviarlo. Si Hugo cita una relación de sedes recortada a unos municipios y armó también la completa,
+el código pone la completa (`tablaSinRecortar`).
+
 *Paquete en zip* (`/api/proyectos/[id]/certificados/paquete`) baja el paquete como se envía a la
 entidad: un número por tipo en el orden del catálogo, contando solo los que tienen Word. Un tipo
 con un documento va en la raíz y uno con varios en su carpeta con subnúmeros
 (`6. Certificados de los alcaldes/6.01 Certificado del alcalde de Apía.docx`). Los de proyecto
-dicen quién firma entre paréntesis y el anexo va en la raíz. El orden sale de `rutasDelPaquete` en
+dicen quién firma entre paréntesis, cada cotización lleva al lado el Excel del proveedor y el anexo va
+en la raíz. El orden sale de `rutasDelPaquete` en
 `domain/paquete.ts`. El zip se sube a la carpeta de generados del proyecto y se descarga con una URL
 firmada, porque puede pasar del límite de una respuesta.
 

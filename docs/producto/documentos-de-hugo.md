@@ -17,7 +17,7 @@ una carta y un acta, y cómo se redactan.
 - Al empezar cada turno la app despierta el compilador (`despertarCompilador`), que en Render se
   duerme y tarda entre 20 y 60 segundos en volver.
 - Los términos de referencia para cotizar salen del chat como copia de trabajo: la carta y el Excel
-  que llena el proveedor. La versión del expediente la redacta [Certificados](certificados.md).
+  que llena el proveedor. La versión del expediente, con su Excel, sale de [Certificados](certificados.md).
 
 ## Herramientas
 

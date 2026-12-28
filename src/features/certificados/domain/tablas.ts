@@ -67,6 +67,23 @@ export function sinMunicipioDelAmbito(spec: TablaDeDatos): TablaDeDatos {
 /** Una tabla de puras cifras o celdas por llenar no dice de qué es cada fila: el modelo la armó sin la columna que las nombra. */
 export const sinNombres = ({ filas }: TablaCertificado) => filas.length > 1 && filas.every((f) => f.every((v) => /^[\d.,\s[\]$]*$/.test(v)));
 
+const esMunicipio = (columna: string) => /^municipio\b/.test(claveEncabezado(columna));
+
+/**
+ * La tabla completa en vez de una igual que Hugo armó solo para algunos
+ * municipios mientras leía: en una solicitud de cotización de 139 sedes citó
+ * la de 5 municipios y al proveedor le faltaban 95. Si citó varias partes, las
+ * partes se quedan.
+ */
+export function tablaSinRecortar(id: string, tablas: Readonly<Record<string, TablaDeDatos>>, citadas: readonly string[]): string {
+  const forma = (t: TablaDeDatos) => JSON.stringify([t.origen, t.agruparPor, t.columnas.map((c) => [c.titulo, c.tipo, c.columna, c.valores]), t.filtro.filter((f) => !esMunicipio(f.columna))]);
+  const spec = tablas[id];
+  if (!spec?.filtro.some((f) => esMunicipio(f.columna))) return id;
+  const iguales = Object.keys(tablas).filter((k) => k !== id && forma(tablas[k]) === forma(spec));
+  if (iguales.some((k) => citadas.includes(k))) return id;
+  return iguales.find((k) => !tablas[k].filtro.some((f) => esMunicipio(f.columna))) ?? id;
+}
+
 export type TablaArmada = TablaCertificado & { filasDeDatos: number };
 
 /**

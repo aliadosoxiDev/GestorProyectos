@@ -148,6 +148,10 @@ y se comparó cada resultado con su MGA. Los resultados están en [Pruebas de Hu
   tope con cualquiera de las dos cuentas.
 - **Columnas vacías de un cuadro en PDF.** El texto extraído las pierde y Hugo puede darle a un proveedor el precio del
   de al lado. El código lo nota solo si una cifra es el promedio de las otras.
+- **Excel del proveedor.** Ya sale de cada solicitud de cotización, ver [Certificados](../producto/certificados.md).
+  Falta que Sara y Paula lo prueben con proveedores y abrirlo en Excel. Por decidir: si el total del flete por
+  municipio pasa solo al cuadro, hoy lo pasa el proveedor a mano. Una solicitud redactada antes con la relación de
+  sedes recortada sigue así hasta usar *Rehacer*.
 - **Formación repetida en Córdoba.** Se quita si el desglose de la oferta lo prueba. Si Hugo solo anota la del ITM
   ($1.058.400.000), queda sumada y con aviso: la decide el equipo.
 - **Últimos cambios de repetidos.** Se comprobaron sobre respuestas guardadas y falta correrlos con el modelo.

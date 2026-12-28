@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ColumnaTablaDeDatos, TablaDeDatos } from "@/db/schema";
-import { sinNombres, alMunicipioDelDocumento, sinMunicipioDelAmbito, armarTablaDeDatos, cifra, type Fuente } from "./tablas";
+import { sinNombres, alMunicipioDelDocumento, sinMunicipioDelAmbito, armarTablaDeDatos, cifra, tablaSinRecortar, type Fuente } from "./tablas";
 
 const anexo: Fuente = {
   columnas: ["No.", "Municipio", "Institución educativa", "Código DANE sede", "Sede", "Zona", "Matrícula", "Habitabilidad"],
@@ -130,4 +130,20 @@ it("una cotización lleva las sedes de todos los municipios", () => {
   });
   const sinFiltro = { ...spec, filtro: [] };
   expect(sinMunicipioDelAmbito(sinFiltro)).toBe(sinFiltro);
+});
+
+it("cambia una relación recortada a unos municipios por la completa, salvo que se citen varias partes", () => {
+  const tabla = (municipios: string[]): TablaDeDatos => ({
+    origen: { documento: "Portatiles.xlsx", hoja: null },
+    filtro: municipios.length ? [{ columna: "MUNICIPIO", valores: municipios }] : [],
+    agruparPor: [],
+    ordenarPor: [],
+    columnas: [{ titulo: "Sede", tipo: "valor", columna: "SEDE", valores: null }],
+    total: false,
+  });
+  const tablas = { T1: tabla([]), T2: tabla(["GUATICA"]), T3: tabla(["APIA"]) };
+  expect(tablaSinRecortar("T2", tablas, ["T2"])).toBe("T1");
+  expect(tablaSinRecortar("T2", tablas, ["T2", "T3"])).toBe("T2");
+  expect(tablaSinRecortar("T1", tablas, ["T1"])).toBe("T1");
+  expect(tablaSinRecortar("T2", { T2: tablas.T2 }, ["T2"])).toBe("T2");
 });

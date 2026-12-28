@@ -1,10 +1,11 @@
+import type { LibroCotizacion } from "./libro-cotizacion";
 import { CERTIFICADOS_OXI_R, nombreCertificado, type TipoCertificado } from "./catalogo";
 
-/** Un archivo del paquete en el expediente: su tipo, su ámbito y dónde está guardado. */
-export type ArchivoDelPaquete = { tipo: string; ambito: string; creado: Date; storagePath: string };
+/** Un archivo del paquete en el expediente: su tipo, su ámbito y dónde está guardado. Una cotización trae además el Excel del proveedor. */
+export type ArchivoDelPaquete = { tipo: string; ambito: string; creado: Date; storagePath: string; libro?: LibroCotizacion | null };
 
-/** Dónde va cada archivo dentro del zip y de dónde se lee. */
-export type EntradaDelPaquete = { ruta: string; storagePath: string };
+/** Dónde va cada archivo dentro del zip y de dónde sale: se lee del expediente o, si es el Excel de una cotización, se arma. */
+export type EntradaDelPaquete = { ruta: string } & ({ storagePath: string } | { libro: LibroCotizacion });
 
 const comparar = new Intl.Collator("es", { numeric: true, sensitivity: "base" }).compare;
 
@@ -31,7 +32,7 @@ function firmante(tipo: TipoCertificado, departamental: boolean) {
  * Educación"). Uno con varios va en su carpeta, con subnúmeros del mismo
  * ancho ("6.01 Certificado del alcalde de Apía"). Los de municipio o
  * secretaría van por orden alfabético y las cotizaciones en el orden en que
- * se propusieron. El anexo va en la raíz con su nombre.
+ * se propusieron, cada una con el Excel del proveedor al lado. El anexo va en la raíz con su nombre.
  */
 export function rutasDelPaquete(
   archivos: readonly ArchivoDelPaquete[],
@@ -46,15 +47,19 @@ export function rutasDelPaquete(
       .sort((a, b) => (tipo.alcance === "grupo" ? a.creado.getTime() - b.creado.getTime() : comparar(a.ambito, b.ambito)));
     if (delTipo.length === 0) continue;
     numero++;
+    const agregar = (ruta: string, a: ArchivoDelPaquete) => {
+      entradas.push({ ruta: `${ruta}.docx`, storagePath: a.storagePath });
+      if (a.libro) entradas.push({ ruta: `${ruta}.xlsx`, libro: a.libro });
+    };
     const nombre = (a: ArchivoDelPaquete) => limpio(`${nombreCertificado(tipo, a.ambito)}${firmante(tipo, departamental)}`);
     if (delTipo.length === 1) {
-      entradas.push({ ruta: `${numero}. ${nombre(delTipo[0])}.docx`, storagePath: delTipo[0].storagePath });
+      agregar(`${numero}. ${nombre(delTipo[0])}`, delTipo[0]);
       continue;
     }
     const carpeta = `${numero}. ${limpio(tipo.plural ?? tipo.nombre)}`;
     const ancho = String(delTipo.length).length;
     delTipo.forEach((a, i) => {
-      entradas.push({ ruta: `${carpeta}/${numero}.${String(i + 1).padStart(ancho, "0")} ${nombre(a)}.docx`, storagePath: a.storagePath });
+      agregar(`${carpeta}/${numero}.${String(i + 1).padStart(ancho, "0")} ${nombre(a)}`, a);
     });
   }
   if (anexo) entradas.push({ ruta: limpio(anexo.nombre), storagePath: anexo.storagePath });

@@ -9,7 +9,8 @@ import { armadorDeTablas, lectorDeLibros, tablaDelAnexo } from "./anexo-excel";
 import { sinTablaDePrecios, tablaDePrecios, TEXTO_SIN_PRESUPUESTO, valoresPorLlenar } from "../domain/precios";
 import { fijasSinPoner, notaDeRestricciones, ponerTablasFijas, sedesConRestriccion, tablasDeMas, tablasFijas, textoFijas } from "../domain/tablas-fijas";
 import { campoIdentidad, pendientesDelWord } from "../domain/revision";
-import { alMunicipioDelDocumento, sinMunicipioDelAmbito, sinNombres } from "../domain/tablas";
+import { tieneCuadroDeCotizacion } from "../domain/libro-cotizacion";
+import { alMunicipioDelDocumento, sinMunicipioDelAmbito, sinNombres, tablaSinRecortar } from "../domain/tablas";
 import { corregirDocumento, datosConfirmados, erroresDelDocumento, especificacionSedes, type SedesDeReferencia } from "../domain/autocorreccion";
 import { erroresDeEstructura, poblacionSinLlenar, sinConfirmar } from "../domain/estructura";
 import { cifrasPorMunicipio, codigosAjenos, codigosDesconocidos, conNumeros, errorDeNota, erroresDeForma, limpiarForma, municipiosDelAnexo, seccionesEnSuLugar } from "../domain/forma";
@@ -84,6 +85,15 @@ async function conTablas(numerales: readonly NumeralCertificado[], armar: Return
   );
 }
 
+const SIN_CUADRO = "Falta el cuadro de cotización: una tabla con una fila por ítem, la cantidad en cifras y los valores entre corchetes vacíos. De ahí sale el Excel que llena el proveedor.";
+
+/** Una solicitud de cotización lleva todas las sedes del grupo, no la tabla que Hugo recortó mientras leía. */
+function conTablasCompletas(c: CertificadoRedactado, tablas: LecturaCertificado["tablas"]): CertificadoRedactado {
+  const citadas = [...c.numerales, ...(c.despuesDeFirma ?? [])].flatMap((n) => n.tablaDeDatos || []);
+  const completa = (n: NumeralCertificado) => (n.tablaDeDatos ? { ...n, tablaDeDatos: tablaSinRecortar(n.tablaDeDatos, tablas, citadas) } : n);
+  return { ...c, numerales: c.numerales.map(completa), despuesDeFirma: c.despuesDeFirma?.map(completa) };
+}
+
 /** Las sedes del anexo que le tocan al documento, armadas por el código. Null si no se pueden armar. */
 async function sedesDeReferencia(armar: ReturnType<typeof armadorDeTablas>, anexo: FuenteAnexo | null, alcance: TipoCertificado["alcance"], ambito: string): Promise<SedesDeReferencia | null> {
   if (!anexo) return null;
@@ -110,7 +120,8 @@ export async function componerCertificado({ insumos, tipo, id, lectura: leido, a
   const deCodigo = textoDeCodigo(tipo, { fijas, restricciones });
   const preciosPorLlenar = tipo.id === "precios" && !fijas.length;
   const conTablasDe = async (entregado: CertificadoRedactado): Promise<CertificadoRedactado> => {
-    const certificado = seccionesEnSuLugar(entregado, tipo.firma === "estructurador");
+    const enOrden = seccionesEnSuLugar(entregado, tipo.firma === "estructurador");
+    const certificado = tipo.id === "cotizacion" ? conTablasCompletas(enOrden, lectura.tablas) : enOrden;
     const erroresTablas: string[] = [];
     const entregados = tipo.id === "precios" ? certificado.numerales.map((n) => ({ ...n, tablaDeDatos: null })) : certificado.numerales;
     const propios = tipo.numerales ? conNumeros(entregados) : entregados;
@@ -148,7 +159,7 @@ export async function componerCertificado({ insumos, tipo, id, lectura: leido, a
       return [];
     }
   };
-  const deForma = async (c: CertificadoRedactado) => [...erroresDeForma(c), ...tablasDeMas(c.numerales, fijas, tipo.id), ...sinConfirmar(c, tipo.id, proyecto.municipios.length), ...(tipo.id === "etnico" ? poblacionSinLlenar(c) : []), ...cifrasPorMunicipio(c, municipios), ...codigosAjenos(c, territorio), ...codigosDesconocidos(c, codigos), ...(await normasSinFuente(c))];
+  const deForma = async (c: CertificadoRedactado) => [...erroresDeForma(c), ...tablasDeMas(c.numerales, fijas, tipo.id), ...sinConfirmar(c, tipo.id, proyecto.municipios.length), ...(tipo.id === "etnico" ? poblacionSinLlenar(c) : []), ...cifrasPorMunicipio(c, municipios), ...codigosAjenos(c, territorio), ...codigosDesconocidos(c, codigos), ...(tipo.id === "cotizacion" && !tieneCuadroDeCotizacion(c) ? [SIN_CUADRO] : []), ...(await normasSinFuente(c))];
   const deEstructura = (c: CertificadoRedactado) => [...erroresDeEstructura(c, tipo), ...fijasSinPoner(c.numerales, fijas), ...(preciosPorLlenar ? sinTablaDePrecios(c) : [])];
   const estructura = deEstructura(contenido);
   const errores = [...estructura, ...(await deForma(contenido)), ...(documento ? erroresDelDocumento({ ...documento, nombre: nombreCertificado(tipo, pedido.ambito), contenido }) : [])];

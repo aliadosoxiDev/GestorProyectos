@@ -529,6 +529,16 @@ function FilaCertificado({
               etiqueta={c.estado === "listo" ? "Word" : "Word anterior"}
             />
           )}
+          {tipo.id === "cotizacion" && c?.estado === "listo" && c.documento && c.documento.versionId === c.versionGeneradaId && (
+            <a
+              href={`/api/proyectos/${proyectoId}/certificados/${c.id}/excel`}
+              className={LINK_DESCARGA}
+              title="Descargar el Excel que llena el proveedor, con el cuadro, las fichas y los lugares de entrega"
+            >
+              <Download size={13} />
+              Excel del proveedor
+            </a>
+          )}
           {c && !activo && <RehacerCertificado proyectoId={proyectoId} certificadoId={c.id} />}
           {c && !activo && tipo.propuesto && <QuitarCertificado proyectoId={proyectoId} certificadoId={c.id} quitar />}
         </div>

@@ -1,6 +1,7 @@
 import "server-only";
 import JSZip from "jszip";
 import { carpetaGenerados } from "@/features/conversaciones/documentos";
+import { xlsxHugo } from "@/features/conversaciones/server/xlsx-hugo";
 import { crearUrlDeDescarga, descargarDocumento, subirArchivo } from "@/lib/storage";
 import { esDepartamental } from "../domain/catalogo";
 import { rutasDelPaquete } from "../domain/paquete";
@@ -21,7 +22,7 @@ export async function urlZipPaquete(proyectoId: string, paquete: NonNullable<Awa
   if (new Set(entradas.map(e => e.ruta.toLowerCase())).size !== entradas.length) throw new Error("Hay nombres repetidos en el paquete.");
 
   const zip = new JSZip();
-  await Promise.all(entradas.map(async (e) => zip.file(e.ruta, await descargarDocumento(e.storagePath))));
+  await Promise.all(entradas.map(async (e) => zip.file(e.ruta, await ("libro" in e ? xlsxHugo(e.libro) : descargarDocumento(e.storagePath)))));
   const bytes = await zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
 
   const ruta = `${carpetaGenerados(proyectoId)}/paquete-certificados.zip`;
