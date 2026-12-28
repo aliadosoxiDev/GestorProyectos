@@ -14,6 +14,8 @@ import { expedienteBuscable, type DocumentoConMetadatos } from "@/features/exped
 import { herramientaQueFalta } from "@/features/radicacion/server/herramienta-que-falta";
 import { indiceParaPrompt } from "@/features/referencia/server/consulta-referencia";
 import { obtenerIndice } from "@/features/referencia/server/indice";
+import { MAX_CONTENIDO_NOTA } from "../nota";
+import { guardarNotaDeClaude } from "./guardar-nota-claude";
 
 export type HerramientaMcp = {
   nombre: string;
@@ -23,7 +25,10 @@ export type HerramientaMcp = {
   esquema: z.ZodObject;
   /** Consulta un servicio de afuera (SECOP II). */
   externa?: boolean;
-  ejecutar: (entrada: Record<string, unknown>) => Promise<unknown>;
+  /** Guarda algo en el proyecto. Sin esto, solo lee. */
+  escribe?: boolean;
+  /** `usuarioId` es quien conectó Claude: queda como autor de lo que guarde. */
+  ejecutar: (entrada: Record<string, unknown>, usuarioId: string) => Promise<unknown>;
 };
 
 const CAMPO_PROYECTO = {
@@ -70,15 +75,15 @@ function directas(herramientas: ToolSet, titulos: Record<string, string>, extern
 
 /** Una consulta sobre un proyecto, que se resuelve por su nombre o código en cada llamada. */
 function deProyecto(
-  datos: Pick<HerramientaMcp, "nombre" | "titulo" | "descripcion"> & { esquema?: z.ZodObject },
-  ejecutar: (proyectoId: string, entrada: Record<string, unknown>) => Promise<unknown>,
+  datos: Pick<HerramientaMcp, "nombre" | "titulo" | "descripcion" | "escribe"> & { esquema?: z.ZodObject },
+  ejecutar: (proyectoId: string, entrada: Record<string, unknown>, usuarioId: string) => Promise<unknown>,
 ): HerramientaMcp {
   return {
     ...datos,
     esquema: z.object({ ...CAMPO_PROYECTO, ...datos.esquema?.shape }),
-    ejecutar: async ({ proyecto, ...entrada }) => {
+    ejecutar: async ({ proyecto, ...entrada }, usuarioId) => {
       const elegido = await elegirProyecto(proyecto as string);
-      return "error" in elegido ? elegido : ejecutar(elegido.id, entrada);
+      return "error" in elegido ? elegido : ejecutar(elegido.id, entrada, usuarioId);
     },
   };
 }
@@ -108,8 +113,9 @@ function delExpediente(): HerramientaMcp[] {
 const DESAPARECIO = { error: "El proyecto ya no existe." };
 
 /**
- * Lo que Claude puede consultar. Son las herramientas de lectura de Hugo, con
- * el proyecto como parámetro. Ninguna cambia un proyecto ni lanza un flujo.
+ * Lo que Claude puede usar: las herramientas de lectura de Hugo, con el
+ * proyecto como parámetro, y guardarNota, la única que escribe. Ninguna cambia
+ * la ficha, el presupuesto, el modelo o los documentos, ni lanza un flujo.
  */
 export function herramientasMcp(): HerramientaMcp[] {
   const cartera: ToolSet = herramientasCartera();
@@ -161,6 +167,22 @@ export function herramientasMcp(): HerramientaMcp[] {
       async (proyectoId) => textoInventario(await expedienteConMetadatos(proyectoId)),
     ),
     ...delExpediente(),
+    deProyecto(
+      {
+        nombre: "guardarNota",
+        titulo: "Guardar una nota en el proyecto",
+        descripcion:
+          "Guarda en el proyecto lo que se trabajó en esta conversación (un análisis, una conclusión, un borrador) como un chat nuevo que ve todo el equipo y que Hugo puede leer. " +
+          "Úsala solo cuando la persona pida guardarlo. No cambia la ficha, el presupuesto, el modelo MGA ni los documentos, y no se puede borrar desde aquí. " +
+          "Escribe la nota completa y entendible sin haber visto esta conversación, con el documento y la página de cada dato y lo que quedó por confirmar.",
+        escribe: true,
+        esquema: z.object({
+          titulo: z.string().trim().min(3).max(120).describe("De qué trata, en pocas palabras."),
+          contenido: z.string().trim().min(1).max(MAX_CONTENIDO_NOTA).describe("La nota en Markdown, sin imágenes."),
+        }),
+      },
+      (proyectoId, entrada, usuarioId) => guardarNotaDeClaude({ proyectoId, usuarioId, titulo: entrada.titulo as string, contenido: entrada.contenido as string }),
+    ),
     {
       nombre: "verIndiceBiblioteca",
       titulo: "Ver el índice de la biblioteca",

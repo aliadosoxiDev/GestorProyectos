@@ -1,6 +1,6 @@
 import { atenderMcp } from "@/features/mcp/server/servidor";
 
-// Conector de Claude, de solo lectura. No usa la sesión de la app: valida el
+// Conector de Claude. No usa la sesión de la app: valida el
 // token OAuth de cada llamada. Ver docs/arquitectura/conector-claude.md.
 // Claude espera hasta 240 segundos por llamada.
 export const maxDuration = 300;

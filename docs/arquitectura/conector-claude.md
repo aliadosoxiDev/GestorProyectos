@@ -4,7 +4,7 @@ El equipo puede consultar los proyectos desde Claude (web, escritorio, celular o
 conversa y razona, y el Gestor le da los datos. El modelo de Hugo no interviene, así que una consulta
 no gasta en DeepInfra ni en Anthropic, salvo el OCR de un documento que todavía no tenga texto.
 
-Es de solo lectura. Lo que cambia un proyecto o lanza un flujo se sigue haciendo en la app. Para
+Solo lee, salvo por las notas. Lo que cambia un proyecto o lanza un flujo se sigue haciendo en la app. Para
 activarlo, ver [la guía](../operaciones/conector-claude.md).
 
 ## Las piezas
@@ -42,16 +42,32 @@ candidatos para preguntar.
 - **Expediente:** `verExpediente`, `buscarEnExpediente`, `leerDocumentoExpediente`,
   `leerTablasExpediente`, `calcularTablasExpediente`, `cruzarTablasExpediente`.
 - **Biblioteca:** `verIndiceBiblioteca`, `buscarEnReferencia`, `leerReferencia`.
+- **Notas:** `guardarNota`.
 - **Precios:** `consultar_precios_unitarios`, `consultar_acuerdo_marco`, `consultar_honorarios`.
 
 Al cambiar la descripción de una herramienta de Hugo cambia también lo que lee Claude. La lista
-exacta está fija en `src/features/mcp/server/herramientas.test.ts`: agregar una que escriba es una
+exacta está fija en `src/features/mcp/server/herramientas.test.ts`: agregar otra que escriba es una
 decisión. La marca `destructiveHint` de MCP solo informa. No garantiza que Claude pida confirmación,
 así que una acción que cueste o comprometa debe confirmarse en la app.
+
+## Las notas
+
+`guardarNota` abre un chat nuevo del proyecto, llamado «Claude:» y su título. Lo ve todo el equipo, Hugo
+lo encuentra con `buscarHilos` y se puede seguir conversando ahí. No cambia la ficha, el presupuesto, el
+modelo MGA ni el expediente.
+
+- El chat trae dos mensajes: el de la persona que la guardó y la nota, que va como mensaje de Hugo
+  con el aviso de que nadie la comprobó. En un mensaje del equipo, Hugo daría por confirmadas las
+  cifras que escribió un modelo. Tampoco respalda lo que Hugo conteste después: si repite una página
+  que solo está en la nota, su respuesta lleva el aviso de que no la abrió.
+- No entra en la memoria del proyecto por sí sola. Si el equipo sigue el chat, ese turno sí.
+- La misma nota guardada dos veces no se repite: el id del chat sale de su contenido.
+- Se le quitan las imágenes y admite hasta 20.000 caracteres.
 
 ## Límites
 
 - Claude espera 240 segundos y recibe unos 150.000 caracteres por llamada. El conector corta en
   140.000 y lo avisa. Claude Code corta por su cuenta en 25.000 tokens.
 - Los archivos adjuntos en Claude no llegan al conector. Los documentos entran por Drive o por la app.
-- Lo que se redacta en Claude no queda en el proyecto.
+- Lo que se redacta en Claude no queda en el proyecto hasta guardarlo como nota.
+- Una nota no es un soporte: no entra al expediente ni a la evaluación.

@@ -29,6 +29,7 @@ import type { DocumentoConMetadatos } from "@/features/expediente/server/leer-do
 import { herramientaCodigo, RECORDATORIO_CODIGO, REGLA_CODIGO } from "@/features/expediente/server/herramienta-codigo";
 import { herramientaSimulador, REGLA_SIMULADOR } from "@/features/expediente/server/herramienta-simulador";
 import { anunciaCambios, NOTA_SIN_CAMBIOS, PEDIDO_CAMBIOS_PENDIENTES } from "../domain/cambios-anunciados";
+import { esNotaExterna } from "../domain/nota-externa";
 import { avisoPaginasSinAbrir } from "../domain/paginas-citadas";
 import { esperaConfirmacion, vaConTarjeta } from "../domain/propuestas";
 import { ACOMPANAN, contestoYSugirio, respuestaDelTurno } from "@/features/conversaciones/respuesta-turno";
@@ -436,14 +437,16 @@ export async function responderEnFase({
     // Hugo ve el inventario del expediente, no su texto: una cita sin consultarlo no salió del documento.
     const aviso = texto ? avisoSinConsulta(texto, llamadas, documentos, conocidos, respaldo) : null;
     // Las cifras que solo recuerda: ni el contexto, ni el chat, ni una herramienta del turno las trae.
-    const chat = historial.map((m) => (m.de === "hugo" ? sinCifrasAvisadas(m.texto) : m.texto));
+    // Una nota traída de Claude no respalda nada: nadie la comprobó.
+    const conversado = historial.filter((m) => !esNotaExterna(m));
+    const chat = conversado.map((m) => (m.de === "hugo" ? sinCifrasAvisadas(m.texto) : m.texto));
     const avisoMemoria = avisoCifrasDeMemoria(texto, memoria.resumen, [contexto, ...chat], llamadas);
     // Con Claude la búsqueda ya trae el contenido de las páginas. Con los demás, solo un extracto: cuenta lo que leyó.
     const avisoWeb = avisoPaginasSinAbrir(texto, {
       abiertas: (web.local ? web.local.lecturas : paginas).keys(),
       llamadas,
       leido: [contexto, ...historial.filter((m) => m.de !== "hugo").map((m) => m.texto)],
-      anteriores: historial.filter((m) => m.de === "hugo").map((m) => m.texto),
+      anteriores: conversado.filter((m) => m.de === "hugo").map((m) => m.texto),
     });
     for (const nota of [aviso, avisoMemoria, avisoWeb]) if (nota) texto = `${texto}\n\n${nota}`;
     texto = descargas.conDescargas(texto);
