@@ -246,7 +246,8 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   Volver a Claude es poner `IA_PROVEEDOR=anthropic` y reiniciar `pnpm dev`.
   Con `IA_PROVEEDOR=deepinfra` todos los agentes usan DeepSeek V4.1 Flash en DeepInfra
   (`DEEPINFRA_API_KEY`). Claude queda solo para el OCR de PDF escaneados e imágenes
-  (`src/lib/ai/ocr.ts`, Haiku, al extraer el texto), y la búsqueda en internet va por
+  (`src/lib/ai/ocr.ts`, Haiku, al extraer el texto) y para mirar los PDF que Hugo diseña
+  (`modeloVision` en `src/lib/ai/models.ts`), y la búsqueda en internet va por
   Tavily (`TAVILY_API_KEY`). Si falla, usa SearXNG cuando está configurado. Fuera de producción
   usa SearXNG aunque haya llave, salvo con `BUSCADOR_WEB=tavily`.
 - **Investigación web**. Claude, DeepSeek y el worker con búsqueda pueden consultar

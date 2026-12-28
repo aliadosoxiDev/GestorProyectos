@@ -39,7 +39,7 @@ También con DeepSeek cambió quién va arriba en el organigrama.
 ## Con control de todo el documento y revisión de la página
 
 El 2026-12-28 Hugo dijo que unas barras habían quedado verdes y seguían grises: no había cómo cambiarlas y él no veía la
-página. Desde entonces controla el documento entero y otro modelo mira cada PDF. Medido solo con Qwen local, con los
+página. Desde entonces controla el documento entero y otro modelo mira cada PDF. Medido primero con Qwen local, con los
 tres diseños de `test/fixtures/chat-diseno-risaralda.json` y cada PDF abierto a mano:
 
 | | Primera ronda | Última ronda |
@@ -68,5 +68,6 @@ salieron verdes, en 24 a 53 segundos. En 4 de esas 8 cambió también el color d
 ## Pendiente
 
 - Comprobarlo en producción con un pedido real: al publicarlo solo se verificó el despliegue.
-- Medir con otro expediente.
+- Medir con otro expediente, y `verDocumento` copiando el diseño de un archivo, que solo tiene pruebas automáticas.
+- Llevar la libertad de diseño a Word, que sigue con las secciones de `generarDocumento`.
 - Decidir si va también al chat personal, después de ver cómo lo usa el equipo en los proyectos.

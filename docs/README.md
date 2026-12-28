@@ -112,6 +112,7 @@ se crea con su primer documento.
 
 ### Incidentes
 
+- [2026-12 Hugo dijo que unas barras habían quedado verdes y seguían grises](incidentes/2026-12-hugo-dijo-que-un-cambio-quedo-y-no.md)
 - [2026-12 Ideación interrumpida por dos textos de la misma versión](incidentes/2026-12-ideacion-textos-concurrentes.md)
 - [2026-12 Subida de documentos falla con `42P10` en Supabase local](incidentes/2026-12-storage-subida-42p10.md)
 - [2026-12 La revisión humana de una evaluación no se refleja hasta recargar](incidentes/2026-12-revision-evaluacion-estado-desfasado.md)
