@@ -162,6 +162,17 @@ La imagen está publicada como `gestor-codigo:v2` y pasó los 16 casos contra Ve
 `CODIGO_VERCEL_IMAGEN` tenga ese digest y se vuelva a desplegar. Va antes o junto con la app, porque las
 instrucciones de Hugo ya hablan de matplotlib.
 
+### La explicación montada sobre las barras, 2026-12-27
+
+Al pedir «que explique brevemente abajo de cada gráfica», Qwen escribió el párrafo dentro de matplotlib en una
+coordenada adivinada y lo entregó encima de las barras. Hugo no ve lo que dibuja. Tampoco tenía el script del turno
+anterior: rehízo todo y 4 de sus 8 ejecuciones fallaron.
+
+- `services/codigo/hugo_graficas.py` revisa cada gráfica al guardarla. Si un texto se corta, se monta sobre otro
+  o tapa una barra, el script falla y dice cuál. No revisa tortas, líneas ni textos inclinados.
+- El texto que explica una gráfica va por `generarDocumento`, debajo de la imagen (`textoDespues`).
+- Junto a cada archivo hecho con código queda su script. `leerDocumentoGenerado` lo devuelve para partir de él.
+
 ## Pendiente
 
 - Poner en producción la imagen con matplotlib y probar el pedido de gráficas con DeepSeek.

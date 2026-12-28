@@ -26,6 +26,10 @@ import {
   type TablaHugo,
 } from "./docx-hugo";
 
+/** Con qué script salió un archivo de ejecutarCodigo, para corregirlo otro día sin rehacerlo. */
+const codigoGuardado = z.object({ codigo: z.string(), archivosUsados: z.array(z.string()) });
+export type CodigoGuardado = z.infer<typeof codigoGuardado>;
+
 export const REGLAS_DOCUMENTOS = `Documentos y archivos. Redactas cualquier documento que el equipo necesite, en cualquier etapa y aunque el proyecto apenas empiece: ficha, informe, carta, oficio, acta, memorando, presentación del proyecto, términos de referencia para cotizar, cuadro o Excel. No contestes que no puedes ni que se hace en otra parte de la aplicación. La única excepción son los certificados de la entidad cuando tu contexto dice que el proyecto tiene paquete en la carpeta Certificados: esos no los generas tú, se preparan allá.
 
 Entrega primero. Si piden algo para mostrar, enviar o imprimir ("una fichita", "un alguito", "algo para la reunión"), sale en este turno con generarDocumento o generarExcel. No preguntes antes el formato, el destinatario ni los datos que faltan: decide tú, usa lo que ya está en la ficha y el expediente, deja lo que falte entre [corchetes] y di en tu respuesta qué supusiste. Con urgencia ("en 20 minutos", "ya") haz como mucho dos consultas antes de generar. Pregunta solo si no sabes de qué proyecto se trata.
@@ -107,6 +111,7 @@ const seccionEntrada = z.object({
   vinetas: z.array(z.string().trim().min(1)).optional().describe("Lista opcional de viñetas de la sección."),
   imagen: imagenEntrada.optional().describe("Imagen opcional del expediente, después del texto y las viñetas."),
   tabla: tablaEntrada.optional().describe("Tabla opcional. Si la última fila empieza por Total, sale en negrita."),
+  textoDespues: z.string().optional().describe("Párrafos debajo de la imagen y de la tabla, como la explicación de una gráfica."),
 });
 
 const firmaEntrada = z.object({
@@ -361,14 +366,17 @@ export function fuenteDocumento(doc: DocumentoHugo, recursos: RecursosDocumento 
       const ancho = (Math.min(Math.max(s.imagen.ancho ?? 80, 20), 100) / 100).toFixed(2);
       const pie = s.imagen.pie?.trim();
       partes.push(
-        `\\begin{center}\\includegraphics[width=${ancho}\\linewidth,height=0.5\\textheight,keepaspectratio]{${imagen}}` +
+        // En una sola caja: el pie no se va solo a la página siguiente.
+        `\\begin{center}\\begin{minipage}{\\linewidth}\\centering\\includegraphics[width=${ancho}\\linewidth,height=0.5\\textheight,keepaspectratio]{${imagen}}` +
           (pie ? `\\par\\vspace{3pt}{\\small\\color{hugogris} ${latexEnLinea(pie)}\\par}` : "") +
-          "\\end{center}",
+          "\\end{minipage}\\end{center}\\vspace{6pt}",
       );
     }
     if (s.tabla && s.tabla.columnas.length > 0 && s.tabla.filas.length > 0) {
       partes.push(latexTabla(s.tabla, { ultimaEsTotal: terminaEnTotal(s.tabla) }));
     }
+    const despues = latexParrafos(s.textoDespues ?? "");
+    if (despues) partes.push(despues);
   }
 
   if (doc.firmas?.length) {
@@ -442,7 +450,7 @@ function largoContenido(datos: DocumentoHugo): number {
   const deSecciones = datos.secciones.reduce((total, s) => {
     const vinetas = (s.vinetas ?? []).reduce((a, v) => a + v.trim().length, 0);
     const tabla = (s.tabla?.filas ?? []).reduce((a, f) => a + f.join("").trim().length, 0);
-    return total + s.texto.trim().length + vinetas + tabla;
+    return total + s.texto.trim().length + (s.textoDespues ?? "").trim().length + vinetas + tabla;
   }, 0);
   const deFicha = (datos.ficha ?? []).reduce((a, f) => a + f.dato.trim().length + f.detalle.trim().length, 0);
   return deSecciones + deFicha;
@@ -459,7 +467,7 @@ const textosDe = (doc: FuenteGuardada): string[] =>
   [
     doc.titulo, doc.subtitulo, doc.nota, doc.piePagina,
     ...(doc.ficha ?? []).flatMap((f) => [f.dato, f.detalle]),
-    ...doc.secciones.flatMap((s) => [s.encabezado, s.texto, ...(s.vinetas ?? []), s.imagen?.pie, ...(s.tabla ? [...s.tabla.columnas, ...s.tabla.filas.flat()] : [])]),
+    ...doc.secciones.flatMap((s) => [s.encabezado, s.texto, s.textoDespues, ...(s.vinetas ?? []), s.imagen?.pie, ...(s.tabla ? [...s.tabla.columnas, ...s.tabla.filas.flat()] : [])]),
   ].filter((t): t is string => Boolean(t?.trim()));
 
 /** Por qué un documento para afuera no puede salir así, o null. */
@@ -567,6 +575,7 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
       ...s,
       encabezado: sinRayas(s.encabezado),
       texto: sinRayas(s.texto),
+      textoDespues: s.textoDespues === undefined ? undefined : sinRayas(s.textoDespues),
       vinetas: s.vinetas?.map(sinRayas),
       imagen: s.imagen && { ...s.imagen, pie: s.imagen.pie === undefined ? undefined : sinRayas(s.imagen.pie) },
       tabla: s.tabla && {
@@ -674,16 +683,17 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
   }
 
   /** La fuente guardada de un documento que Hugo generó en este mismo chat o proyecto. */
-  async function leerFuente(mencion: string): Promise<{ formatos: Formato[]; documento: FuenteGuardada } | { libro: LibroGuardado } | { error: string }> {
-    const archivo = archivoMencionado(mencion);
+  async function leerFuente(mencion: string): Promise<{ formatos: Formato[]; documento: FuenteGuardada } | { libro: LibroGuardado } | CodigoGuardado | { error: string }> {
+    const archivo = archivoMencionado(mencion) ?? graficaMencionada(mencion);
     if (!archivo) return { error: "No reconozco ese archivo. Usa el nombre que aparece en su enlace de descarga." };
     const guardada = await descargarDocumento(rutaFuente({ carpeta, archivo }, usuarioId)).catch(() => null);
     if (!guardada) {
-      return { error: "Ese documento se generó antes de que guardara su contenido, lo hizo ejecutarCodigo o es de otro proyecto. Genéralo de nuevo con la herramienta que lo hizo." };
+      return { error: "Ese documento se generó antes de que guardara su contenido, es una gráfica anterior a ese cambio o es de otro proyecto. Genéralo de nuevo con la herramienta que lo hizo." };
     }
     const datos = z
       .object({ formatos: z.array(z.enum(FORMATOS)).min(1), documento: fuenteGuardada })
       .or(z.object({ libro: libroEntrada }))
+      .or(codigoGuardado)
       .safeParse(JSON.parse(new TextDecoder().decode(guardada)));
     return datos.success ? datos.data : { error: "No se pudo leer el contenido guardado del documento. Genéralo de nuevo con generarDocumento." };
   }
@@ -706,6 +716,9 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
       const fuente = await leerFuente(archivo);
       if ("error" in fuente) return { archivos: [], error: fuente.error };
       if ("libro" in fuente) return { archivos: [], error: "Es un Excel: léelo con leerDocumentoGenerado y vuelve a crearlo con generarExcel y el cambio." };
+      if ("codigo" in fuente) {
+        return { archivos: [], error: "Lo hizo un script: lee su código con leerDocumentoGenerado y vuelve a correrlo con el cambio. Si el cambio es agregar texto, guarda las gráficas en PNG y arma el documento con generarDocumento." };
+      }
       const cambiado = aplicarEdicion(fuente.documento, cambios);
       if ("error" in cambiado) return { archivos: [], error: cambiado.error };
       // Los de antes no dicen para quién son: no se frena un cambio por algo que ya traían.
@@ -716,11 +729,11 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
   });
 
   const leerDocumentoGenerado = tool({
-    description: "Devuelve el contenido de un documento o un Excel que ya generaste (texto, secciones numeradas, hojas y diseño), para revisarlo antes de cambiarlo.",
+    description: "Devuelve el contenido de un documento o un Excel que ya generaste (texto, secciones numeradas, hojas y diseño), o el script de Python con que hiciste una gráfica o un archivo, para cambiarlo sin empezar de cero.",
     inputSchema: z.object({ archivo: z.string().trim().min(1).describe("El archivo como aparece en su enlace de descarga.") }),
     execute: async ({ archivo }) => {
       const fuente = await leerFuente(archivo);
-      if ("error" in fuente || "libro" in fuente) return fuente;
+      if ("error" in fuente || "libro" in fuente || "codigo" in fuente) return fuente;
       const { secciones, ...resto } = fuente.documento;
       return { formatos: fuente.formatos, ...resto, secciones: secciones.map((s, i) => ({ posicion: i + 1, ...s })) };
     },

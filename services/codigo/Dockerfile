@@ -9,6 +9,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends libreoffice-cal
 COPY requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt && rm /tmp/requirements.txt
 
+# Cada gráfica se revisa al guardarla, también si el script importa matplotlib a su manera.
+COPY hugo_graficas.py /tmp/hugo_graficas.py
+RUN sitio=$(python3 -c "import sysconfig; print(sysconfig.get_path('purelib'))") \
+  && install -m 644 /tmp/hugo_graficas.py "$sitio/hugo_graficas.py" && rm /tmp/hugo_graficas.py \
+  && printf '\n\nimport hugo_graficas\nhugo_graficas.enganchar(Figure)\n' >> "$sitio/matplotlib/figure.py"
+
 # El índice de fuentes se arma aquí: en cada ejecución tardaría varios segundos.
 COPY matplotlibrc /app/matplotlib/matplotlibrc
 RUN MPLCONFIGDIR=/app/matplotlib python3 -c "import matplotlib.pyplot" && chmod -R a+rX /app/matplotlib

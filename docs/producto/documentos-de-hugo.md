@@ -73,7 +73,7 @@ Python. Para copiar o cruzar cientos de filas de los libros del expediente sigue
   hexadecimal, gris claro `#E5E7EB` por defecto, con texto blanco automático si es oscuro) y
   `piePagina` ajustan el resto.
 - Una sección puede llevar una imagen PNG o JPEG del expediente (`imagen`, con ancho y pie) o una gráfica
-  PNG que Hugo hizo con `ejecutarCodigo` en el mismo turno. La gráfica no se entrega además suelta.
+  PNG que Hugo hizo con `ejecutarCodigo` en el mismo turno. La gráfica no se entrega además suelta. La explicación va debajo, en `textoDespues`.
 - Los nombres se buscan sin tildes, mayúsculas ni extensión, o por un trozo que solo tenga una
   imagen (`buscarImagen`). Si una no está, no se genera nada y Hugo recibe la lista de imágenes
   disponibles para decírselo al equipo. En el chat personal no hay expediente, así que solo va el

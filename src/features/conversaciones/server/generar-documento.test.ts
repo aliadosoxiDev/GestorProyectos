@@ -358,7 +358,7 @@ describe("documentos del turno", () => {
       guardado.set(`${PROYECTO}/generados/${grafica}`, PNG);
       const turno = documentosDelTurno({ proyectoId: PROYECTO });
       turno.agregarDescargas([{ carpeta: PROYECTO, archivo: grafica }]);
-      const secciones = [{ ...contenido.secciones[0], imagen: { nombre: "Matrícula rural.png" } }];
+      const secciones = [{ ...contenido.secciones[0], imagen: { nombre: "Matrícula rural.png" }, textoDespues: "Explicación de la gráfica." }];
       const opciones = { toolCallId: "1", messages: [], context: {} };
       const salida = await turno.generarDocumento.execute!({ ...contenido, secciones, formatos: ["docx"] }, opciones);
       const { archivo } = archivoHugo.parse((salida as { archivos: unknown[] }).archivos[0]);
@@ -369,7 +369,7 @@ describe("documentos del turno", () => {
       expect(editado).not.toHaveProperty("error");
       const nuevo = archivoHugo.parse((editado as { archivos: unknown[] }).archivos[0]);
       const zip = await JSZip.loadAsync(guardado.get(`${PROYECTO}/generados/${nuevo.archivo}`)!);
-      expect(await zip.file("word/document.xml")!.async("string")).toContain("<pic:pic");
+      expect(await zip.file("word/document.xml")!.async("string")).toMatch(/<pic:pic[\s\S]*Explicación de la gráfica/);
     });
 
     it("compila el PDF horizontal, con otros colores, el logo elegido y una imagen en la sección", async () => {

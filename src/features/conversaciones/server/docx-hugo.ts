@@ -55,6 +55,8 @@ export type SeccionHugo = {
   vinetas?: readonly string[];
   tabla?: TablaHugo;
   imagen?: ImagenSeccionHugo;
+  /** Párrafos debajo de la imagen y de la tabla: la explicación de una gráfica. */
+  textoDespues?: string;
 };
 
 export type FirmaHugo = {
@@ -444,6 +446,8 @@ function cuerpo(doc: DocumentoHugo, e: EstiloHugo, recursos: RecursosDocumento, 
         }),
       );
     }
+
+    for (const p of dividirParrafos(s.textoDespues ?? "")) partes.push(parrafoTexto(p));
   }
 
   if (doc.firmas?.length) {

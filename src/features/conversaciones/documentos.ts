@@ -24,7 +24,7 @@ export function rutaArchivo({ carpeta, archivo }: ArchivoHugo, usuarioId?: strin
  * misma llamada comparten el nombre y por eso la misma fuente.
  */
 export function rutaFuente(archivo: ArchivoHugo, usuarioId?: string) {
-  return rutaArchivo(archivo, usuarioId).replace(/\.(pdf|docx|xlsx)$/, ".json");
+  return rutaArchivo(archivo, usuarioId).replace(/\.(pdf|docx|xlsx|png)$/, ".json");
 }
 
 /** El archivo de Hugo que nombra un texto: su nombre suelto o su enlace de descarga. */

@@ -26,6 +26,7 @@ const correr = (documentos: DocumentoConMetadatos[], archivos: string[]) => {
 beforeEach(() => {
   vi.resetAllMocks();
   descargarDocumento.mockResolvedValue(new Uint8Array([1]));
+  subirArchivo.mockResolvedValue(undefined);
   ejecutarPython.mockResolvedValue({ estado: "ok", salida: "1\n", error: "", archivos: [], omitidos: [] });
 });
 
@@ -61,7 +62,9 @@ describe("ejecutarCodigo", () => {
     const bytes = new Uint8Array([1]);
     ejecutarPython.mockResolvedValue({ estado: "ok", salida: "listo", error: "", archivos: [{ nombre: "Cifras.PDF", bytes }, { nombre: "Matrícula.png", bytes }], omitidos: [] });
     expect(await correr([], []).una()).toMatchObject({ descargas: ["cifras.pdf", "matricula.png"] });
-    expect(subirArchivo.mock.calls.map(([, , mime]) => mime)).toEqual(["application/pdf", "image/png"]);
+    expect(subirArchivo.mock.calls.map(([, , mime]) => mime).sort()).toEqual(["application/json", "application/json", "application/pdf", "image/png"]);
+    const [, fuente] = subirArchivo.mock.calls.find(([ruta]) => ruta.endsWith("-cifras.json"))!;
+    expect(JSON.parse(new TextDecoder().decode(fuente))).toEqual({ codigo: "print(1)", archivosUsados: [] });
   });
 
   it("si no hay sandbox, manda a las otras herramientas", async () => {
