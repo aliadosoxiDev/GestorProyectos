@@ -32,7 +32,7 @@ async function Ficha({ params }: { params: PageProps<"/proyectos/[id]/idea/ficha
       titulo={titulo}
       descripcion={descripcion}
       accion={
-        ideacion?.estado === "aprobada" && (
+        aprobada && (
           <Link href={rutaEscritorio(proyecto.id, "mga", "arboles")} className={buttonVariants({ variant: "outline", size: "sm" })}>
             <Network aria-hidden="true" />
             Ver los árboles
