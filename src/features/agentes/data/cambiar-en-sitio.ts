@@ -3,7 +3,8 @@ import { and, eq, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { evaluaciones, formulaciones, ideaciones, modelosMga, presupuestos, resultadosRequisito, type CifraEstimadaFase, type EdicionFase, type Presupuesto } from "@/db/schema";
 import { aplicarEdicion, CAMPOS_ESTIMABLES, cifraDe, edicionCifraSchema, type EdicionEstimable } from "@/features/presupuesto/domain/edicion";
-import { revertirEdicion } from "@/features/ideacion/domain/edicion";
+import { ideaEditable } from "@/features/ideacion/data/idea-editable";
+import { revertirEdicion, soloCambiaNombre } from "@/features/ideacion/domain/edicion";
 import { mismoValor } from "../domain/edicion";
 
 type Transaccion = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -27,7 +28,8 @@ type Transaccion = Parameters<Parameters<Db["transaction"]>[0]>[0];
  * una corrección) y se deshace solo lo que sigue como lo dejó Hugo. Devuelve
  * lo que se aplicó, o null si nada.
  *
- * Los campos de la ficha de la idea también se deshacen uno por uno. Guardarlos
+ * Los campos de la ficha de la idea también se deshacen uno por uno, y en una
+ * idea aprobada solo el nombre (`ideaEditable`). Guardarlos
  * va con el dictamen y las cuentas del turno, en `guardarIdeaDelTurno`.
  */
 export async function cambiarEnSitio(tx: Transaccion, edicion: EdicionFase, hacia: "despues" | "antes"): Promise<EdicionFase | null> {
@@ -137,13 +139,18 @@ async function cambiarModelo(tx: Transaccion, edicion: Extract<EdicionFase, { ti
 
 async function revertirIdea(tx: Transaccion, edicion: Extract<EdicionFase, { tipo: "idea" }>): Promise<EdicionFase | null> {
   const [fila] = await tx
-    .select({ estado: ideaciones.estado, perfil: ideaciones.perfil })
+    .select({ perfil: ideaciones.perfil })
     .from(ideaciones)
     .where(eq(ideaciones.id, edicion.ideacionId))
     .for("update");
-  if (fila?.estado !== "esperando_revision" || !fila.perfil) return null;
+  if (!fila?.perfil) return null;
   const { perfil, revertidos } = revertirEdicion(fila.perfil, edicion.cambios);
   if (revertidos.length === 0) return null;
-  await tx.update(ideaciones).set({ perfil }).where(eq(ideaciones.id, edicion.ideacionId));
+  const guardada = await tx
+    .update(ideaciones)
+    .set({ perfil })
+    .where(and(eq(ideaciones.id, edicion.ideacionId), ideaEditable(soloCambiaNombre(fila.perfil, perfil))))
+    .returning({ id: ideaciones.id });
+  if (guardada.length === 0) return null;
   return { ...edicion, cambios: revertidos };
 }

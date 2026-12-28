@@ -16,6 +16,10 @@ import { textoObservaciones, textoVeredicto } from "../domain/validacion";
 /** Lo que devuelve el validador para el borrador de la ficha. */
 type Validar = (perfil: PerfilIdea) => Promise<ValidacionIdea>;
 
+/** Lo que Hugo le cuenta al equipo al cambiar el nombre de una idea aprobada: lo que ya se generó no cambia solo. */
+const AVISO_NOMBRE_APROBADA =
+  "La idea sigue aprobada y el equipo puede deshacer el cambio. Dile que los formatos que ya se llenaron y la alternativa del modelo MGA conservan el nombre anterior: los formatos se vuelven a llenar desde su carpeta y la alternativa se corrige en el modelo.";
+
 /**
  * Herramientas con que Hugo cambia la ficha desde el hilo. Trabajan sobre un
  * borrador del perfil que vive mientras dura el turno: al final, la función de
@@ -28,17 +32,21 @@ type Validar = (perfil: PerfilIdea) => Promise<ValidacionIdea>;
  *   por turno: es la llamada más cara.
  *
  * Si la idea no está en revisión (ya se aprobó), las dos se niegan y el cambio
- * pide otra versión con `rehacerIdea`.
+ * pide otra versión con `rehacerIdea`. La excepción es el nombre: con
+ * `nombreEditable`, `editarFicha` lo reescribe en la idea aprobada.
  */
 export function herramientasFicha({
   perfil,
   editable,
+  nombreEditable = false,
   contexto,
   validar,
   alEditar,
 }: {
   perfil: PerfilIdea;
   editable: boolean;
+  /** La idea ya está aprobada y todavía se le puede cambiar el nombre, y nada más. */
+  nombreEditable?: boolean;
   /** Se lee en cada llamada: las URL del turno crecen a medida que Hugo busca. */
   contexto: () => ContextoEdicion;
   validar: Validar;
@@ -64,7 +72,10 @@ export function herramientasFicha({
       "Las posiciones de una lista cambian al agregar o quitar: usa las que devuelve la llamada.",
     inputSchema: z.object({ operaciones: z.array(operacionFichaSchema).min(1) }),
     execute: async ({ operaciones }) => {
-      if (!editable) return noEditable;
+      if (!editable && !nombreEditable) return noEditable;
+      if (!editable && operaciones.some((op) => op.operacion !== "reescribir" || op.campo !== "nombre")) {
+        return { error: "La idea ya está aprobada: aquí solo se cambia el nombre y no apliqué nada. Si el equipo pidió cambiar algo más, llama a rehacerIdea con todo el pedido." };
+      }
       const resultado = aplicarOperaciones(borrador, operaciones, contexto());
       borrador = resultado.perfil;
       cambios = sumarCambios(cambios, resultado.cambios);
@@ -89,7 +100,7 @@ export function herramientasFicha({
       return {
         aplicados: resultado.cambios.map((c) => etiquetaCambio(c.campo, c.indice, c.operacion)),
         rechazos: resultado.rechazos.map((r) => ({ operacion: r.n, motivo: r.motivo })),
-        avisos: resultado.avisos,
+        avisos: !editable && resultado.cambios.length > 0 ? [...resultado.avisos, AVISO_NOMBRE_APROBADA] : resultado.avisos,
         ...(Object.keys(listas).length > 0 ? { listas } : {}),
       };
     },

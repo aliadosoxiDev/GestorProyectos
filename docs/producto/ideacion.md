@@ -243,7 +243,7 @@ sigue en `mensajes_hilo` y se lee de ahí (ver
 - **Ajuste** (`rehacerIdea`): un cambio que cambia el proyecto y `editarFicha` no cubre: la modalidad, la línea, el
   tipo de intervención, la tipología o la fase, otra alternativa de solución, otro territorio, o
   poner o quitar el vínculo con una emergencia. También cualquier cambio si la idea ya está
-  aprobada. Hugo confirma qué va a cambiar, deja la idea con ajustes pedidos (si estaba en
+  aprobada, salvo que sea solo el nombre. Hugo confirma qué va a cambiar, deja la idea con ajustes pedidos (si estaba en
   revisión) y lanza otra ideación basada en ella con su instrucción como indicaciones. Para
   lanzarla se mira el estado de la idea en ese momento (`pasoDelAjuste`), no el de cuando Hugo
   empezó a contestar. Si mientras contestaba la idea dejó de ser la última versión, no la lanza y lo
@@ -290,6 +290,13 @@ y uno quitado vuelve a su posición. El mensaje guarda en `deshecha` quién lo d
 Hugo lo relee así en la conversación para no volver a aplicarlo por su cuenta. El resultado del hilo
 y el dictamen de la ficha dicen qué campos cambiaron después del último dictamen (`camposEditados`),
 para que quien apruebe sepa qué no revisó el validador.
+
+**El nombre de una idea aprobada** es lo único que se cambia sin otra versión, mientras el proyecto
+siga en Ideación. Hugo lo reescribe con `editarFicha`, la idea sigue aprobada y el cambio se puede
+deshacer. Si el pedido toca algo más, `editarFicha` no aplica nada y Hugo propone rehacer la idea.
+La condición está en `ideaEditable` (`features/ideacion/data/idea-editable.ts`) y vale al guardar y al
+deshacer. Los formatos ya llenados y la alternativa del modelo MGA conservan el nombre anterior:
+Hugo lo avisa.
 
 ### Buscar y consultar sin volver a idear
 

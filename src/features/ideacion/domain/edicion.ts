@@ -569,6 +569,14 @@ export function ajusteDesdeCambios(cambios: CambioPerfil[]): string {
 }
 
 /**
+ * Si entre las dos fichas solo cambió el nombre: es lo único que se cambia en
+ * una idea ya aprobada sin rehacerla.
+ */
+export function soloCambiaNombre(base: PerfilIdea, nuevo: PerfilIdea): boolean {
+  return base.nombre !== nuevo.nombre && igual({ ...base, nombre: "" }, { ...nuevo, nombre: "" });
+}
+
+/**
  * Deshace los cambios de una edición de Hugo, del último al primero. Solo
  * toca lo que sigue como Hugo lo dejó: si un campo se volvió a cambiar
  * después, se queda con el cambio más reciente. Un elemento agregado se busca

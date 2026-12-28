@@ -2,6 +2,8 @@ import "server-only";
 import { and, eq, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { ideaciones, type CalculoIdea, type PerfilIdea, type ValidacionIdea } from "@/db/schema";
+import { ideaEditable } from "@/features/ideacion/data/idea-editable";
+import { soloCambiaNombre } from "@/features/ideacion/domain/edicion";
 
 type Transaccion = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
@@ -20,8 +22,9 @@ export type IdeaDelTurno = {
 
 /**
  * Guarda en la idea lo que hizo Hugo en un turno, en la transacción que guarda
- * su respuesta. La ficha solo cambia si la idea sigue en revisión y está como
- * Hugo la leyó: otro hilo o un deshacer pudo cambiarla mientras contestaba. El
+ * su respuesta. La ficha solo cambia si la idea sigue en revisión (o ya se aprobó y
+ * solo cambia el nombre, ver `ideaEditable`) y está como Hugo la leyó: otro
+ * hilo o un deshacer pudo cambiarla mientras contestaba. El
  * informe y las cuentas se guardan aunque la ficha no se pueda cambiar o la
  * idea ya esté aprobada. Devuelve si la ficha quedó guardada.
  */
@@ -39,7 +42,7 @@ export async function guardarIdeaDelTurno(tx: Transaccion, { ideacionId, perfil,
     .where(
       and(
         eq(ideaciones.id, ideacionId),
-        eq(ideaciones.estado, "esperando_revision"),
+        ideaEditable(soloCambiaNombre(perfil.base, perfil.nuevo)),
         sql`${ideaciones.perfil} = ${JSON.stringify(perfil.base)}::jsonb`,
       ),
     )

@@ -447,6 +447,7 @@ export function AgenteFase({
                   onAjustar={conversa ? escribirPedido : undefined}
                   confirmando={confirmando}
                   revisionId={etapa.revision?.id ?? null}
+                  ideaAprobadaId={enIdeacion && ultima?.estado === "aprobada" ? ultima.id : null}
                 />
               );
             })}
@@ -713,6 +714,10 @@ function AccionDelMensaje({ accion }: { accion: NonNullable<MensajeFase["accion"
 /** De qué formulación o evaluación es un cambio. Los estimados del presupuesto no dependen de una revisión. */
 const destinoDe = (e: EdicionFase) => (e.tipo === "capitulo" ? e.formulacionId : e.tipo === "requisito" ? e.evaluacionId : e.tipo === "idea" ? e.ideacionId : null);
 
+/** Si la edición solo cambió el nombre de esa idea. */
+const esNombreDe = (e: EdicionFase, ideacionId: string | null) =>
+  e.tipo === "idea" && e.ideacionId === ideacionId && e.cambios.every((c) => c.campo === "nombre");
+
 /** Un estimado como lo lee el equipo: en pesos, en porcentaje o como número, según la cifra. */
 /** Una cifra del presupuesto como se lee en la tabla: pesos, porcentaje o cantidad. */
 function formatoCifra(campo: string, valor: number): string {
@@ -849,6 +854,7 @@ function EntradaHiloFase({
   onAjustar,
   confirmando,
   revisionId,
+  ideaAprobadaId,
 }: {
   item: ItemHiloFase;
   proyectoId: string;
@@ -862,6 +868,8 @@ function EntradaHiloFase({
   confirmando: string | null;
   /** La formulación o la evaluación que espera revisión: solo se deshace lo que cambió en ella. */
   revisionId: string | null;
+  /** La idea aprobada, mientras el proyecto siga en Ideación: de ella solo se deshace un cambio de nombre. */
+  ideaAprobadaId: string | null;
 }) {
   if (item.tipo === "pensando") return <RespuestaEnVivoFase hiloId={item.hiloId} mensajeId={item.mensajeId} />;
   const { mensaje } = item;
@@ -889,7 +897,7 @@ function EntradaHiloFase({
           ediciones={mensaje.edicion}
           deshecha={mensaje.deshecha ? { en: new Date(mensaje.deshecha.en), propia: mensaje.deshecha.por === usuarioId } : null}
           onDeshacer={
-            onDeshacer && !mensaje.deshecha && mensaje.edicion.every((e) => e.tipo === "presupuesto" || e.tipo === "modelo" || destinoDe(e) === revisionId) ? () => onDeshacer(mensaje.id) : undefined
+            onDeshacer && !mensaje.deshecha && mensaje.edicion.every((e) => e.tipo === "presupuesto" || e.tipo === "modelo" || destinoDe(e) === revisionId || esNombreDe(e, ideaAprobadaId)) ? () => onDeshacer(mensaje.id) : undefined
           }
         />
       )}

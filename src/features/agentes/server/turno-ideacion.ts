@@ -110,6 +110,7 @@ export async function contestarEnIdeacion({ proyectoId, ideacionId, ...turno }: 
     proyecto,
     perfil: ideacion.perfil,
     editable: ideacion.estado === "esperando_revision",
+    nombreEditable: ideacion.estado === "aprobada" && proyecto.estado === "ideacion",
     validacion: ideacion.validacion,
     perfilValidado: ideacion.perfilValidado,
     calculos: ideacion.calculos,

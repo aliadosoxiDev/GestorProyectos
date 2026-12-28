@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { ideaciones, mensajesFase, type MensajeFase } from "@/db/schema";
+import { ideaciones, mensajesFase, proyectos, type MensajeFase } from "@/db/schema";
 import { asegurarHiloPrincipal } from "@/features/conversaciones/data/asegurar-hilo-principal";
 import { crearIdeacion } from "@/features/ideacion/data/crear-ideacion";
 import { listarMensajesIdeacion } from "@/features/ideacion/data/listar-mensajes-ideacion";
@@ -66,6 +66,41 @@ describe("la ficha de la idea en el chat común, contra Postgres", () => {
     await db.update(ideaciones).set({ estado: "aprobada" }).where(eq(ideaciones.id, ideacionId));
     expect((await deshacerEdicionFase({ proyectoId, mensajeId: respuesta.id, usuarioId: usuario })).resultado).toBe("reemplazada");
     expect((await ideaDe(ideacionId)).perfil).toEqual(editado);
+  });
+
+  /** El turno de `preparar`, pero con un cambio que solo toca el nombre. */
+  async function prepararNombre() {
+    const base = await preparar("aprobada");
+    const nombre = "Dotación escolar en 12 municipios";
+    const renombrada = { ...perfilBase, nombre };
+    const respuesta: MensajeFase = {
+      ...base.respuesta,
+      edicion: [{ tipo: "idea", ideacionId: base.ideacionId, cambios: [{ campo: "nombre", indice: null, antes: perfilBase.nombre, despues: nombre }] }],
+    };
+    return { ...base, renombrada, respuesta, idea: { ideacionId: base.ideacionId, perfil: { base: perfilBase, nuevo: renombrada } } };
+  }
+
+  it("cambia solo el nombre de una idea aprobada, que sigue aprobada, y se deshace", async () => {
+    const { usuario, proyectoId, ideacionId, respuesta, idea, renombrada } = await prepararNombre();
+    await agregarMensajeFase(respuesta, idea);
+    expect(await ideaDe(ideacionId)).toMatchObject({ estado: "aprobada", perfil: renombrada });
+    expect((await mensajeDe(respuesta.id)).datos.edicion).toEqual(respuesta.edicion);
+
+    expect((await deshacerEdicionFase({ proyectoId, mensajeId: respuesta.id, usuarioId: usuario })).resultado).toBe("deshecha");
+    expect(await ideaDe(ideacionId)).toMatchObject({ estado: "aprobada", perfil: perfilBase });
+  });
+
+  it("no cambia ni deshace el nombre de la idea aprobada si el proyecto ya salió de Ideación", async () => {
+    const tarde = await prepararNombre();
+    await db.update(proyectos).set({ estado: "expediente" }).where(eq(proyectos.id, tarde.proyectoId));
+    await agregarMensajeFase(tarde.respuesta, tarde.idea);
+    expect((await ideaDe(tarde.ideacionId)).perfil).toEqual(perfilBase);
+
+    const { usuario, proyectoId, ideacionId, respuesta, idea, renombrada } = await prepararNombre();
+    await agregarMensajeFase(respuesta, idea);
+    await db.update(proyectos).set({ estado: "expediente" }).where(eq(proyectos.id, proyectoId));
+    expect((await deshacerEdicionFase({ proyectoId, mensajeId: respuesta.id, usuarioId: usuario })).resultado).toBe("reemplazada");
+    expect((await ideaDe(ideacionId)).perfil).toEqual(renombrada);
   });
 
   it("una respuesta descartada no toca la idea", async () => {

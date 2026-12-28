@@ -7,6 +7,7 @@ import {
   camposEditados,
   etiquetaCambio,
   revertirEdicion,
+  soloCambiaNombre,
   sumarCambios,
   type CambioPedido,
   type ContextoEdicion,
@@ -354,6 +355,15 @@ describe("camposEditados", () => {
       hugo([{ campo: "efectos", indice: 3, antes: "", despues: "c", operacion: "agregar" }]),
     ];
     expect(camposEditados(conversacion)).toEqual(["Causa 2", "Resumen", "Efecto 3 (nueva)"]);
+  });
+});
+
+describe("soloCambiaNombre", () => {
+  it("reconoce un cambio que solo toca el nombre", () => {
+    const renombrada = { ...perfilBase, nombre: "Otro nombre" };
+    expect(soloCambiaNombre(perfilBase, renombrada)).toBe(true);
+    expect(soloCambiaNombre(perfilBase, perfilBase)).toBe(false);
+    expect(soloCambiaNombre(perfilBase, { ...renombrada, problema: "Otro problema" })).toBe(false);
   });
 });
 

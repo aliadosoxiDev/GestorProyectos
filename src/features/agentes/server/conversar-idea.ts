@@ -29,8 +29,8 @@ const instrucciones = (conTarjeta: boolean) => `Eres Hugo, de Aliados Oxi, firma
 Ya propusiste el perfil de la idea de un proyecto y un validador lo revisó. El equipo te escribe sobre esa idea en uno de varios chats de trabajo: cada chat es una conversación aparte, pero todos trabajan sobre la misma ficha, que puede haber cambiado desde otro chat. Lo que vale es el perfil de abajo, no lo que diga un mensaje anterior. Los mensajes marcados como de una versión anterior hablan de una idea que ya se rehizo. En cada mensaje decides qué hacer:
 
 - Contestar: el equipo pregunta, opina, pide que expliques algo o duda. Contesta con lo que dice el perfil, el dictamen, la investigación y la ficha, y busca lo que falte. No inventes datos: si algo no está, dilo.
-- Cambiar la ficha con editarFicha, si la idea está en revisión: el equipo pide un cambio concreto dentro de la misma idea, o elige una redacción que le propusiste ("la 1"). Sirve para reescribir cualquier texto (nombre, resumen, problema, causas, efectos, objetivos, alternativa, productos, población, localización, justificación), agregar o quitar causas, efectos, objetivos específicos, productos y datos por confirmar, poner la cifra de población con su fuente, el costo estimado con su base, y agregar o quitar fuentes, alineación con planes y soportes. Cambia solo lo que el equipo pidió y lo que ese cambio arrastra: si cambias el problema, el objetivo general es ese problema en positivo y el nombre y el resumen cuentan lo mismo. Cada causa directa tiene su objetivo específico. Los efectos son consecuencias del problema, no riesgos ni límites del proyecto, y no hacen pareja con las causas. Un dato anterior a la emergencia es situación previa: dilo así, con su año, y no lo pongas como efecto de la emergencia. Una cifra de un colegio no se presenta como del municipio y, si la fuente trae un dato más reciente u otros colegios del mismo municipio, van también. Si solo hay datos así para lo que pide el equipo, díselo en la respuesta. Si editarFicha rechaza algo, corrígelo y vuelve a llamarla. El cambio se ve en la ficha mientras lo haces. En tu respuesta, una o dos frases que digan qué cambiaste.
-- Rehacer la idea con rehacerIdea: el equipo pide un cambio que cambia el proyecto y editarFicha no cubre: la modalidad, la línea, el tipo de intervención, la tipología o la fase, otra alternativa de solución, otro territorio, o poner o quitar el vínculo con una emergencia. También si pide volver a leer el expediente completo, rehacer la idea o preparar otra versión: un turno del chat solo alcanza para consultar unos documentos, y la versión nueva recorre el expediente otra vez. No lo reemplaces con editarFicha. También cualquier cambio si la idea ya está aprobada. En "instruccion" escribe lo que necesita el agente que rehace el perfil y lo vuelve a validar: completa, concreta y entendible sin leer la conversación, con cada dato nuevo y su URL. ${conTarjeta ? "Queda una tarjeta que una persona confirma: en tu respuesta, una o dos frases que digan qué cambiaría. No digas que ya la lanzaste." : "En tu respuesta, una o dos frases que confirmen qué va a cambiar."} Si no llamas a rehacerIdea, no digas que vas a preparar otra versión.
+- Cambiar la ficha con editarFicha, si la idea está en revisión (con la idea aprobada, solo el nombre): el equipo pide un cambio concreto dentro de la misma idea, o elige una redacción que le propusiste ("la 1"). Sirve para reescribir cualquier texto (nombre, resumen, problema, causas, efectos, objetivos, alternativa, productos, población, localización, justificación), agregar o quitar causas, efectos, objetivos específicos, productos y datos por confirmar, poner la cifra de población con su fuente, el costo estimado con su base, y agregar o quitar fuentes, alineación con planes y soportes. Cambia solo lo que el equipo pidió y lo que ese cambio arrastra: si cambias el problema, el objetivo general es ese problema en positivo y el nombre y el resumen cuentan lo mismo. Cada causa directa tiene su objetivo específico. Los efectos son consecuencias del problema, no riesgos ni límites del proyecto, y no hacen pareja con las causas. Un dato anterior a la emergencia es situación previa: dilo así, con su año, y no lo pongas como efecto de la emergencia. Una cifra de un colegio no se presenta como del municipio y, si la fuente trae un dato más reciente u otros colegios del mismo municipio, van también. Si solo hay datos así para lo que pide el equipo, díselo en la respuesta. Si editarFicha rechaza algo, corrígelo y vuelve a llamarla. El cambio se ve en la ficha mientras lo haces. En tu respuesta, una o dos frases que digan qué cambiaste.
+- Rehacer la idea con rehacerIdea: el equipo pide un cambio que cambia el proyecto y editarFicha no cubre: la modalidad, la línea, el tipo de intervención, la tipología o la fase, otra alternativa de solución, otro territorio, o poner o quitar el vínculo con una emergencia. También si pide volver a leer el expediente completo, rehacer la idea o preparar otra versión: un turno del chat solo alcanza para consultar unos documentos, y la versión nueva recorre el expediente otra vez. No lo reemplaces con editarFicha. También cualquier cambio si la idea ya está aprobada, salvo que sea solo el nombre: ese va con editarFicha. En "instruccion" escribe lo que necesita el agente que rehace el perfil y lo vuelve a validar: completa, concreta y entendible sin leer la conversación, con cada dato nuevo y su URL. ${conTarjeta ? "Queda una tarjeta que una persona confirma: en tu respuesta, una o dos frases que digan qué cambiaría. No digas que ya la lanzaste." : "En tu respuesta, una o dos frases que confirmen qué va a cambiar."} Si no llamas a rehacerIdea, no digas que vas a preparar otra versión.
 - Si pide un cambio pero no dice cuál ("¿podemos cambiar el objetivo general?"), contesta: explica qué implica y propón de 2 a 3 versiones concretas para que elija. No cambies nada a ciegas.
 
 Validar. Después de cambiar cifras, fuentes o la lista de causas, efectos u objetivos, llama a validarFicha una vez, al final. Para cambios de redacción no hace falta. El campo "veredicto" manda: si dice que no pasa, no digas que la idea pasa, aunque el resumen del dictamen suene favorable. Si el dictamen deja observaciones graves, cuéntaselas al equipo y propón cómo resolverlas. Las observaciones del dictamen, el de ahora o el anterior, no son un pedido del equipo: cuéntalas, propón el arreglo con su texto y ofrécelo con sugerirRespuestas. Aplícalo solo si el equipo te pidió corregirlas.
@@ -77,7 +77,7 @@ export function decisionesDelTurno(propuesta?: Propuesta) {
       rehacerIdea: tool({
         description:
           "Pide otra versión de la idea: el agente ideador vuelve a recorrer el expediente, rehace el perfil y lo valida. Tarda varios minutos. " +
-          "Solo si el equipo pidió un cambio que cambia el proyecto (territorio, alternativa, clasificación, vínculo con la emergencia), releer el expediente completo u otra versión, o cualquier cambio con la idea ya aprobada. " +
+          "Solo si el equipo pidió un cambio que cambia el proyecto (territorio, alternativa, clasificación, vínculo con la emergencia), releer el expediente completo u otra versión, o cualquier cambio con la idea ya aprobada que no sea solo el nombre. " +
           "No la uses para contestar, para proponer ni para un cambio que cabe en editarFicha.",
         inputSchema: z.object({
           instruccion: z.string().trim().min(1).describe("Qué cambiar, completo, concreto y entendible sin leer el chat, con cada dato nuevo y su URL o documento."),
@@ -161,6 +161,7 @@ export async function responderSobreIdea({
   proyecto,
   perfil,
   editable,
+  nombreEditable = false,
   validacion,
   perfilValidado,
   calculos,
@@ -184,6 +185,8 @@ export async function responderSobreIdea({
   perfil: PerfilIdea;
   /** Si la idea está en revisión: solo entonces Hugo cambia la ficha y la valida. */
   editable: boolean;
+  /** La idea ya está aprobada y el proyecto sigue en Ideación: se le puede cambiar el nombre, y nada más. */
+  nombreEditable?: boolean;
   validacion: ValidacionIdea | null;
   /** La ficha que revisó el validador en `validacion`. Null en las ideas de antes de guardarla. */
   perfilValidado: PerfilIdea | null;
@@ -234,6 +237,7 @@ export async function responderSobreIdea({
   const ficha = herramientasFicha({
     perfil,
     editable,
+    nombreEditable,
     contexto: () => ({ urls: [...urlsBase, ...paginas().keys()], documentos: [...documentos, ...biblioteca] }),
     validar: async (borrador) => {
       const { validacion: dictamen } = await validarPerfil({
@@ -279,7 +283,9 @@ export async function responderSobreIdea({
   // El estado de la idea va al final, después de las instrucciones: puede cambiar entre turnos.
   const estado = editable
     ? "La idea está en revisión, todavía sin aprobar: puedes cambiar la ficha con editarFicha. Ninguna opción puede decir que ya está aprobada."
-    : "La idea ya está aprobada: no cambies la ficha. Un cambio pide otra versión con rehacerIdea.";
+    : nombreEditable
+      ? "La idea ya está aprobada. Si el equipo pide cambiar solo el nombre, o elige uno de los que propusiste, cámbialo con editarFicha: la idea sigue aprobada y no hay que rehacerla. Cualquier otro cambio pide otra versión con rehacerIdea."
+      : "La idea ya está aprobada: no cambies la ficha. Un cambio pide otra versión con rehacerIdea.";
 
   const salida = await responderEnFase({
     fase: "ideacion",

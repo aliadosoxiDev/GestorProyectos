@@ -50,7 +50,8 @@ suyas y cada una revisa si su artefacto se puede cambiar.
    segunda llamada de cierre, que se elimina.
 4. **Idear y rehacer la idea van con tarjeta.** Es trabajo de varios minutos, como redactar. El botón
    **Idear** se conserva como atajo.
-5. **La ficha aprobada no se cambia en su sitio.** Después de Ideación, los datos vigentes viven en el
+5. **La ficha aprobada no se cambia en su sitio**, salvo el nombre mientras el proyecto sigue en
+   Ideación (decidido el 2026-12-27). Después de Ideación, los datos vigentes viven en el
    modelo MGA y Hugo los corrige ahí. Si el cambio invalida la idea, propone volver de etapa y dice
    qué se pierde.
 6. **Los compromisos no cambian.** Aprobar la idea lo confirma una persona. Pasar a Estructuración
