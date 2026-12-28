@@ -8,19 +8,32 @@ hay con qué llenarlo, y los deja en el expediente, como si alguien los hubiera 
 
 | Momento | Formatos |
 |---|---|
-| Al aprobar la idea | Diagnósticos de educación y certificados de la entidad (donde no hay sección Certificados) |
+| Al aprobar la idea | Cuadros de diagnóstico de educación y certificados de la entidad (donde no hay sección Certificados) |
 | Al pasar a Estructuración | Matriz de análisis de riesgo |
 | Al pasar a Formulación | Plantilla de requerimientos MGA, con el modelo MGA y el presupuesto ya trabajados |
 | Al aprobar el documento técnico | Carta de presentación, con el valor y el plazo del presupuesto |
 
 La regla está en `features/formatos/domain/momentos.ts`. Lo que todavía no toca aparece en
-*Se llenan más adelante* con su motivo, y *Llenar ahora* pide un borrador con lo que haya. Si ese
+*Se llenan más adelante o cuando los pidas* con su motivo, y *Llenar ahora* pide un borrador con lo que haya. Si ese
 intento falla, el formato vuelve a esa lista con el error y no cuenta como algo por atender
 (`domain/vista.ts`).
 
 Al avanzar de etapa solo se llena lo que falta o falló. Un formato que ya está listo, también un
 borrador adelantado, no se vuelve a llenar solo, para no reemplazar lo que el equipo trabajó: se usa
 *Rehacer*.
+
+## Lo que el equipo ya trajo
+
+Antes de llenar un formato, Hugo mira si el equipo ya lo tiene en el expediente, subido a mano o desde
+Drive (`data/listar-soportes.ts`). Lo reconoce por el nombre del archivo, con el `reconocer` de cada
+formato en el catálogo: la plantilla MGA, la matriz de riesgo, la carta de la fase, la encuesta y los
+cuadros de diagnóstico. Los certificados de la entidad todavía no se reconocen. Si está, no lo llena:
+sale en *Ya están en el expediente* con sus archivos, y *Llenar de todos modos* pide uno de Hugo. Lo
+que escribió Hugo no cuenta como traído por el equipo. Un archivo cuyo nombre no diga qué es no se
+reconoce.
+
+La encuesta de diagnóstico no se llena sola aunque falte, porque se completa en campo en cada
+institución. Se pide con *Llenar ahora* (`soloAPedido` en el catálogo).
 
 ## Qué formatos llena
 

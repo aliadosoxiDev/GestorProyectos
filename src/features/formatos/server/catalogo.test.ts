@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PerfilIdea } from "@/db/schema";
 import { INDICE_PRUEBA } from "@test/fixtures/indice-referencia";
-import { esOriginalDe, FORMATOS, formatosDelProyecto, ordenarFormatos, type DatosFormatos } from "../domain/catalogo";
+import { esOriginalDe, FORMATOS, formatosDelProyecto, ordenarFormatos, soportesDe, type DatosFormatos } from "../domain/catalogo";
 import type { MomentoFormato } from "../domain/momentos";
 import { GUIAS } from "./guias";
 
@@ -52,14 +52,14 @@ describe("formatosDelProyecto", () => {
     const dotacion = { modalidad: "oxi_reconstruccion", fase: "factibilidad", lineaInversion: "educacion", tipoIntervencion: "dotacion" } as const;
     const subidos = new Set(["anexo-10-oxi-r-carta-factibilidad"]);
     const en = (momento: MomentoFormato) => ids(dotacion, perfil(), subidos, momento);
-    const diagnosticos = ["encuesta-diagnostico-dotacion-ie", "cuadros-diagnostico-educacion"];
+    const diagnosticos = ["cuadros-diagnostico-educacion"];
     expect(en("ideacion")).toEqual(diagnosticos);
     expect(en("estructuracion")).toEqual(["anexo-8-matriz-riesgos", ...diagnosticos]);
     expect(en("formulacion")).toEqual(["plantilla-requerimientos-mga", "anexo-8-matriz-riesgos", ...diagnosticos]);
     expect(en("documento_aprobado")).toContain("anexo-10-oxi-r-carta-factibilidad");
 
     const plan = formatosDelProyecto({ ...base, ...dotacion }, perfil(), subidos, "ideacion");
-    expect(plan.diferidos.map((d) => d.formato)).toEqual(["anexo-10-oxi-r-carta-factibilidad", "plantilla-requerimientos-mga", "anexo-8-matriz-riesgos"]);
+    expect(plan.diferidos.map((d) => d.formato)).toEqual(["anexo-10-oxi-r-carta-factibilidad", "plantilla-requerimientos-mga", "anexo-8-matriz-riesgos", "encuesta-diagnostico-dotacion-ie"]);
     expect(plan.aplicables).toHaveLength(5);
   });
 
@@ -86,7 +86,7 @@ describe("formatosDelProyecto", () => {
         .filter((id) => FORMATOS[id as keyof typeof FORMATOS].entregable === "certificados");
     expect(certificados({})).toEqual([]);
     expect(certificados({ entidad: "Gobernación de Risaralda" })).toEqual([]);
-    expect(ids({ modalidad: "oxi_reconstruccion", lineaInversion: "educacion", tipoIntervencion: "dotacion" })).toContain("encuesta-diagnostico-dotacion-ie");
+    expect(ids({ modalidad: "oxi_reconstruccion", lineaInversion: "educacion", tipoIntervencion: "dotacion" })).toContain("cuadros-diagnostico-educacion");
   });
 
   it("reconoce el original subido por modalidad, fase, extensión y título", () => {
@@ -112,10 +112,43 @@ describe("formatosDelProyecto", () => {
 
   it("en educación suma la secretaría y, si hay dotación, los diagnósticos", () => {
     expect(ids({ lineaInversion: "educacion", tipoIntervencion: "obra" })).toEqual(expect.arrayContaining(["certificado-secretaria-educacion"]));
-    expect(ids({ lineaInversion: "educacion", tipoIntervencion: "obra" })).not.toContain("encuesta-diagnostico-dotacion-ie");
+    expect(ids({ lineaInversion: "educacion", tipoIntervencion: "obra" })).not.toContain("cuadros-diagnostico-educacion");
     expect(ids({ lineaInversion: "educacion", tipoIntervencion: "dotacion" })).toEqual(
-      expect.arrayContaining(["encuesta-diagnostico-dotacion-ie", "cuadros-diagnostico-educacion"]),
+      expect.arrayContaining(["certificado-secretaria-educacion", "cuadros-diagnostico-educacion"]),
     );
+  });
+
+  it("no llena sola la encuesta, que se completa en campo, pero deja pedirla", () => {
+    const plan = formatosDelProyecto({ ...base, lineaInversion: "educacion", tipoIntervencion: "dotacion" }, perfil(), SIN_SUBIDOS, "documento_aprobado");
+    expect(plan.formatos.map((f) => f.id)).not.toContain("encuesta-diagnostico-dotacion-ie");
+    expect(plan.diferidos).toContainEqual(expect.objectContaining({ formato: "encuesta-diagnostico-dotacion-ie", motivo: expect.stringContaining("campo") }));
+    expect(plan.aplicables).toContain("encuesta-diagnostico-dotacion-ie");
+  });
+
+  it("no llena lo que el equipo ya trajo al expediente", () => {
+    const nombres = ["ENCUESTA DIAGNÓSTICA_F - APÍA.docx", "ENCUESTA DIAGNÓSTICA_F - SANTA ROSA .docx", "Cuadros Diagnosticos Educación_Ajustado_Noviembre_18.xlsx", "FICHA_OK_MATRIZ DE OBSERVACIONES_Dic4.xlsx"];
+    const soportes = nombres.map((nombre, i) => ({ id: String(i), nombre }));
+    const plan = formatosDelProyecto({ ...base, lineaInversion: "educacion", tipoIntervencion: "dotacion" }, perfil(), SIN_SUBIDOS, "documento_aprobado", soportes);
+    expect(plan.enExpediente.map((e) => [e.formato, e.archivos.map((a) => a.id)])).toEqual([
+      ["encuesta-diagnostico-dotacion-ie", ["0", "1"]],
+      ["cuadros-diagnostico-educacion", ["2"]],
+    ]);
+    expect(plan.formatos.map((f) => f.id)).toContain("anexo-8-matriz-riesgos");
+    expect(plan.formatos.map((f) => f.id)).not.toContain("cuadros-diagnostico-educacion");
+  });
+
+  it("reconoce cada formato por el nombre sin confundirlo con otros soportes", () => {
+    const es = (id: keyof typeof FORMATOS, nombre: string) => soportesDe(FORMATOS[id], [{ id: "x", nombre }]).length > 0;
+    expect(es("plantilla-requerimientos-mga", "Plantilla_Requerimientos_MGA v2.xlsx")).toBe(true);
+    expect(es("plantilla-requerimientos-mga", "Documento_Tecnico_MGA_Conectividad.docx")).toBe(false);
+    expect(es("anexo-8-matriz-riesgos", "Anexo_8_Matriz de análisis de riesgo.xlsx")).toBe(true);
+    expect(es("anexo-8-matriz-riesgos", "Matriz de riesgos.xlsx")).toBe(false);
+    expect(es("encuesta-diagnostico-dotacion-ie", "Encuesta diagnóstica foto.jpg")).toBe(false);
+    // La carta de una fase no cumple la de la otra.
+    expect(es("carta-presentacion-factibilidad", "Carta de presentación.pdf")).toBe(true);
+    expect(es("carta-presentacion-factibilidad", "Carta de presentación prefactibilidad.docx")).toBe(false);
+    expect(es("anexo-6-carta-prefactibilidad-fiducia", "Carta de presentación prefactibilidad.docx")).toBe(true);
+    expect(es("anexo-6-carta-prefactibilidad-fiducia", "Carta de presentación factibilidad.docx")).toBe(false);
   });
 
   it("suma el certificado de etnodesarrollo si la idea habla de comunidades étnicas", () => {

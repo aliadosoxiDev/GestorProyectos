@@ -9,7 +9,7 @@ import type { FormatoLlenado } from "@/db/schema";
 import { DETENIDO_POR_EL_EQUIPO } from "@/lib/detencion";
 import { cn } from "@/lib/utils";
 import { detenerFormatos } from "../actions";
-import { FORMATOS, ordenarFormatos, type IdFormato } from "../domain/catalogo";
+import { FORMATOS, ordenarFormatos, type FormatoEnExpediente, type IdFormato } from "../domain/catalogo";
 import { formatosEnProceso } from "../domain/estados";
 import { nombreFormato as nombreDe, type FormatoPorLlenar } from "../domain/vista";
 import { LlenarFormatos, RehacerFormato } from "./llenar-formatos";
@@ -25,6 +25,7 @@ export function PanelFormatos({
   proyectoId,
   formatos,
   diferidos,
+  enExpediente,
   ideaAprobada,
   porLlenar,
   arrancando = false,
@@ -33,6 +34,8 @@ export function PanelFormatos({
   proyectoId: string;
   formatos: FormatoConDocumento[];
   diferidos: FormatoPorLlenar[];
+  /** Los que el equipo ya trajo: Hugo no los llena salvo que se lo pidan. */
+  enExpediente: FormatoEnExpediente[];
   ideaAprobada: boolean;
   /** Si en la etapa actual hay formatos por llenar. */
   porLlenar: boolean;
@@ -45,8 +48,8 @@ export function PanelFormatos({
       <div className="flex items-start gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 text-sm text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300">
         <OrbeHugo className="mt-0.5 size-4 shrink-0" />
         <p>
-          Cuando apruebes la idea, Hugo llena los primeros formatos de la ART que aplican al proyecto y los deja en el expediente. La matriz
-          de riesgos, la plantilla MGA y la carta las llena más adelante, cuando el proyecto tenga los datos.
+          Cuando apruebes la idea, Hugo llena los primeros formatos de la ART que aplican al proyecto y los deja en el expediente. Los que ya
+          estén allí no los repite. La matriz de riesgos, la plantilla MGA y la carta las llena más adelante, cuando el proyecto tenga los datos.
           {certificadosAparte && " Los certificados de la entidad se redactan en la sección Certificados."}
         </p>
       </div>
@@ -163,9 +166,27 @@ export function PanelFormatos({
         </ul>
       )}
 
+      {enExpediente.length > 0 && (
+        <div className="space-y-1.5 border-t border-slate-100 pt-3 dark:border-white/5">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Ya están en el expediente</p>
+          <ul className="space-y-2">
+            {enExpediente.map((e) => (
+              <li key={e.formato} className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-300">
+                <CheckCircle2 size={14} className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">{e.nombre}</p>
+                  <ArchivosDelEquipo proyectoId={proyectoId} archivos={e.archivos} />
+                </div>
+                {!activo && <RehacerFormato proyectoId={proyectoId} formato={e.formato} modo="deTodosModos" />}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {diferidos.length > 0 && (
         <div className="space-y-1.5 border-t border-slate-100 pt-3 dark:border-white/5">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Se llenan más adelante</p>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Se llenan más adelante o cuando los pidas</p>
           <ul className="space-y-1">
             {diferidos.map((d) => (
               <li key={d.nombre} className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-300">
@@ -185,6 +206,35 @@ export function PanelFormatos({
         </div>
       )}
     </div>
+  );
+}
+
+/** Los archivos del equipo que cumplen un formato. Una serie larga (una encuesta por municipio) va plegada. */
+function ArchivosDelEquipo({ proyectoId, archivos }: { proyectoId: string; archivos: FormatoEnExpediente["archivos"] }) {
+  const lista = (
+    <ul className="mt-0.5 space-y-0.5 text-xs">
+      {archivos.map((a) => (
+        <li key={a.id}>
+          <a
+            href={`/api/proyectos/${proyectoId}/documentos/${a.id}`}
+            title={`Descargar ${a.nombre}`}
+            className="break-words text-slate-500 underline-offset-2 hover:text-slate-700 hover:underline dark:text-slate-400 dark:hover:text-slate-200"
+          >
+            {a.nombre}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+  if (archivos.length <= 2) return lista;
+  return (
+    <details className="group">
+      <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-xs text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 [&::-webkit-details-marker]:hidden">
+        {archivos.length} archivos
+        <ChevronDown size={13} className="shrink-0 transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      {lista}
+    </details>
   );
 }
 

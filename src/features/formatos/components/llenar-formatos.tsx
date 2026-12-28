@@ -40,6 +40,7 @@ const MODOS = {
   reintentar: { texto: "Reintentar", ayuda: "Reintentar el llenado de este formato" },
   rehacer: { texto: "Rehacer", ayuda: "Volver a llenar este formato" },
   adelantar: { texto: "Llenar ahora", ayuda: "Llenar un borrador con lo que ya tiene el proyecto" },
+  deTodosModos: { texto: "Llenar de todos modos", ayuda: "Llenar otro con Hugo, aparte del que ya está en el expediente" },
 } as const;
 
 /** Llena un formato puntual del expediente sin tocar los demás. */
@@ -67,7 +68,7 @@ export function RehacerFormato({ proyectoId, formato, modo }: { proyectoId: stri
         title={MODOS[modo].ayuda}
         className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-slate-200/80 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
       >
-        {modo === "adelantar" ? <FileSpreadsheet size={13} /> : <RotateCcw size={13} />}
+        {modo === "adelantar" || modo === "deTodosModos" ? <FileSpreadsheet size={13} /> : <RotateCcw size={13} />}
         {pendiente ? "Enviando…" : MODOS[modo].texto}
       </button>
       {error && <p className="text-xs text-rose-700 dark:text-rose-300">{error}</p>}

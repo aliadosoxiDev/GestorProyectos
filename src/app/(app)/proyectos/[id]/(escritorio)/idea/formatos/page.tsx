@@ -25,6 +25,7 @@ async function Formatos({ params }: { params: PageProps<"/proyectos/[id]/idea/fo
         proyectoId={proyecto.id}
         formatos={vista.formatos}
         diferidos={vista.diferidos}
+        enExpediente={vista.enExpediente}
         ideaAprobada={vista.ideaAprobada}
         porLlenar={vista.porLlenar}
         arrancando={vista.arrancando}

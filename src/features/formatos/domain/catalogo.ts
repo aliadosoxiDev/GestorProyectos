@@ -19,12 +19,19 @@ export type FormatoSubido = { modalidad: Modalidad; fase: FaseProyecto; titulo: 
  * el equipo sube el original con otro id (ver `server/originales.ts`). Cómo se
  * llena cada uno está en
  * `server/guias.ts`.
+ *
+ * `reconocer` es cómo se llama el formato cuando el equipo ya lo trae en el
+ * expediente (se compara sin tildes y en minúsculas): si aparece, Hugo no lo
+ * llena por su cuenta. `soloAPedido` es el motivo de los que nunca se llenan
+ * solos.
  */
 export type Formato = {
   id: string;
   nombre: string;
   entregable: DocumentoRequisito;
   subido?: FormatoSubido;
+  reconocer?: RegExp;
+  soloAPedido?: string;
 } & (
   | {
       archivo: "xlsx";
@@ -35,11 +42,16 @@ export type Formato = {
   | { archivo: "docx" }
 );
 
+/** Una carta que no dice la fase vale para las dos. */
+const CARTA_PREFACTIBILIDAD = /^(?!.*\bfactibilidad).*carta.*presentacion/;
+const CARTA_FACTIBILIDAD = /^(?!.*prefactibilidad).*carta.*presentacion/;
+
 export const FORMATOS = {
   "plantilla-requerimientos-mga": {
     id: "plantilla-requerimientos-mga",
     nombre: "Plantilla de requerimientos MGA",
     entregable: "mga",
+    reconocer: /requerimientos.*\bmga\b|plantilla.*\bmga\b/,
     archivo: "xlsx",
     hojas: [
       { nombre: "Nombre del proyecto", hastaFila: 15 },
@@ -60,6 +72,8 @@ export const FORMATOS = {
     id: "anexo-8-matriz-riesgos",
     nombre: "Matriz de análisis de riesgo",
     entregable: "riesgos",
+    // La matriz de riesgos a secas suele ser la de la MGA, que es otra.
+    reconocer: /matriz.*analisis.*riesgo|anexo 8\b.*riesgo/,
     archivo: "xlsx",
     hojas: [
       { nombre: "1. Identif_ evaluac amenaza", hastaFila: 73 },
@@ -72,30 +86,35 @@ export const FORMATOS = {
     id: "anexo-6-carta-prefactibilidad-fiducia",
     nombre: "Carta de presentación en prefactibilidad (Fiducia)",
     entregable: "carta",
+    reconocer: CARTA_PREFACTIBILIDAD,
     archivo: "docx",
   },
   "anexo-19-carta-prefactibilidad-convenio": {
     id: "anexo-19-carta-prefactibilidad-convenio",
     nombre: "Carta de presentación en prefactibilidad (Convenio)",
     entregable: "carta",
+    reconocer: CARTA_PREFACTIBILIDAD,
     archivo: "docx",
   },
   "carta-presentacion-factibilidad": {
     id: "carta-presentacion-factibilidad",
     nombre: "Carta de presentación en factibilidad (Fiducia)",
     entregable: "carta",
+    reconocer: CARTA_FACTIBILIDAD,
     archivo: "docx",
   },
   "anexo-22-carta-factibilidad-convenio": {
     id: "anexo-22-carta-factibilidad-convenio",
     nombre: "Carta de presentación en factibilidad (Convenio)",
     entregable: "carta",
+    reconocer: CARTA_FACTIBILIDAD,
     archivo: "docx",
   },
   "anexo-9-oxi-r-carta-prefactibilidad": {
     id: "anexo-9-oxi-r-carta-prefactibilidad",
     nombre: "Carta de presentación en prefactibilidad (OXI-R)",
     entregable: "carta",
+    reconocer: CARTA_PREFACTIBILIDAD,
     archivo: "docx",
     subido: { modalidad: "oxi_reconstruccion", fase: "prefactibilidad", titulo: /carta/i },
   },
@@ -103,6 +122,7 @@ export const FORMATOS = {
     id: "anexo-10-oxi-r-carta-factibilidad",
     nombre: "Carta de presentación en factibilidad (OXI-R)",
     entregable: "carta",
+    reconocer: CARTA_FACTIBILIDAD,
     archivo: "docx",
     subido: { modalidad: "oxi_reconstruccion", fase: "factibilidad", titulo: /carta/i },
   },
@@ -136,12 +156,15 @@ export const FORMATOS = {
     id: "encuesta-diagnostico-dotacion-ie",
     nombre: "Encuesta de diagnóstico para dotación de instituciones educativas",
     entregable: "sectoriales",
+    reconocer: /encuesta.*diagnostic|diagnostic.*encuesta/,
+    soloAPedido: "Se completa en campo, en cada institución. Si la pides, Hugo deja la plantilla con los datos del municipio.",
     archivo: "docx",
   },
   "cuadros-diagnostico-educacion": {
     id: "cuadros-diagnostico-educacion",
     nombre: "Cuadros de diagnóstico de educación",
     entregable: "sectoriales",
+    reconocer: /cuadros?.*diagnostic/,
     archivo: "xlsx",
     hojas: [{ nombre: "Cuadro Vs Final 2024 x Sede", hastaFila: 60 }],
   },
@@ -196,6 +219,23 @@ export function esOriginalDe(formato: Formato, doc: ArchivoCandidato): boolean {
       doc.fases?.includes(subido.fase) &&
       subido.titulo.test(doc.titulo),
   );
+}
+
+/** Un archivo que el equipo trajo al expediente. */
+export type SoporteExpediente = { id: string; nombre: string };
+
+/** Un formato que el equipo ya tiene en el expediente, con los archivos que lo cumplen. */
+export type FormatoEnExpediente = { nombre: string; formato: IdFormato; archivos: SoporteExpediente[] };
+
+/** El nombre sin tildes, en minúsculas y con los separadores como espacios. */
+const nombrePlano = (nombre: string) => nombre.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+const EXTENSION_FORMATO = /\.(docx?|xls[xm]?|pdf)$/i;
+
+/** Los archivos del equipo que por su nombre son este formato. */
+export function soportesDe({ reconocer }: Formato, soportes: readonly SoporteExpediente[]): SoporteExpediente[] {
+  if (!reconocer) return [];
+  return soportes.filter(({ nombre }) => EXTENSION_FORMATO.test(nombre) && reconocer.test(nombrePlano(nombre)));
 }
 
 /** Un formato que todavía no se llena y por qué. Con `formato`, el equipo puede pedir un borrador antes. */
@@ -274,8 +314,16 @@ function cartaDe({ modalidad, opcion, fase }: DatosFormatos, subidos: ReadonlySe
  * los que se pueden llenar, aunque no haya llegado su momento. `subidos` son los formatos con
  * `subido` cuyo original ya está en la biblioteca (ver
  * `server/originales.ts`): los demás de ese tipo quedan para después.
+ * `soportes` son los archivos que trajo el equipo: un formato que ya está
+ * entre ellos va en `enExpediente` y no se llena.
  */
-export function formatosDelProyecto(datos: DatosFormatos, perfil: PerfilIdea, subidos: ReadonlySet<string>, momento: MomentoFormato) {
+export function formatosDelProyecto(
+  datos: DatosFormatos,
+  perfil: PerfilIdea,
+  subidos: ReadonlySet<string>,
+  momento: MomentoFormato,
+  soportes: readonly SoporteExpediente[] = [],
+) {
   const ids: IdFormato[] = [];
   const diferidos: FormatoDiferido[] = [];
 
@@ -299,13 +347,19 @@ export function formatosDelProyecto(datos: DatosFormatos, perfil: PerfilIdea, su
   }
 
   const formatos: Formato[] = [];
+  const enExpediente: FormatoEnExpediente[] = [];
   for (const id of ids) {
-    const formato = FORMATOS[id];
-    const motivo = motivoDeEspera(formato.entregable, momento);
+    const formato: Formato = FORMATOS[id];
+    const archivos = soportesDe(formato, soportes);
+    if (archivos.length > 0) {
+      enExpediente.push({ nombre: formato.nombre, formato: id, archivos });
+      continue;
+    }
+    const motivo = motivoDeEspera(formato.entregable, momento) ?? formato.soloAPedido;
     if (motivo) diferidos.push({ nombre: formato.nombre, motivo, formato: id });
     else formatos.push(formato);
   }
-  return { formatos, diferidos, aplicables: ids };
+  return { formatos, diferidos, enExpediente, aplicables: ids };
 }
 
 /** Nota que acompaña siempre a un formato llenado, aparte de lo que Hugo deje pendiente. */
