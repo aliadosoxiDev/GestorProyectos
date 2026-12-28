@@ -12,12 +12,16 @@ un CLI y un servidor MCP, y decidir cuánto podía cambiar Claude.
 
 - Un servidor MCP remoto dentro de la misma app, con las herramientas de lectura que ya usa Hugo.
 - Cada persona entra con su cuenta del Gestor. Supabase Auth es el servidor OAuth.
+- Claude lee todo lo que guarda un proyecto, no una selección. Por fuera quedan los accesos, el consumo
+  de tokens y los chats personales de otra persona.
 - Lo único que Claude escribe es una nota, que queda como un chat nuevo del proyecto.
 
 ## Por qué
 
 - El equipo usa Claude en la web y en el escritorio. Un CLI exige terminal e instalación.
 - Dentro de la app se reutilizan las consultas y sus reglas, sin otro despliegue que mantener.
+- La primera versión no traía la ficha de la idea y Claude pedía que se la pegaran. Elegir qué exponer
+  deja huecos que solo se notan al preguntar.
 - Claude llama a los datos y no al modelo de Hugo: no se paga un segundo modelo por la misma consulta.
 - Con una cuenta por persona se sabe quién guardó cada nota, y se le puede quitar el acceso solo a ella.
 - MCP no garantiza que Claude pida confirmación. Aprobar, evaluar o cambiar el presupuesto se queda en
@@ -28,8 +32,10 @@ un CLI y un servidor MCP, y decidir cuánto podía cambiar Claude.
 ## Lo comprobado
 
 El mismo día, en producción y con una cuenta de Claude Pro: listar los proyectos, responder sobre un
-expediente con citas y cálculos de sus tablas, y guardar una nota. No se ha probado con un plan Team ni
-con más de una persona conectada.
+expediente con citas y cálculos de sus tablas, guardar una nota y, al ampliar la lectura, leer la idea
+con `leerIdea`. Las demás lecturas que se agregaron con ella (evaluación, documento técnico, certificados,
+formatos, radicación, chats, Drive e historial) pasaron las pruebas, pero falta verlas desde Claude. No
+se ha probado con un plan Team ni con más de una persona conectada.
 
 ## Cuándo revisarla
 
