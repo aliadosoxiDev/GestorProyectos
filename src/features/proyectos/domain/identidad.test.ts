@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lineasIdentidad } from "./identidad";
+import { lineasIdentidad, textoCodigo } from "./identidad";
 
 const BASE = {
   nombre: "Fortalecimiento del entorno digital",
@@ -43,4 +43,13 @@ describe("varios departamentos", () => {
     expect(texto).toContain("- Caldas. Municipios: Palestina. Beneficiaria: aún no definida");
     expect(texto).not.toContain("Municipio: Mistrató");
   });
+});
+
+it("distingue el ID MGA del BPIN y con cualquiera de los dos el nombre deja de ser tentativo", () => {
+  const conId = { ...BASE, idMga: "1897046" };
+  expect(lineasIdentidad(conId).join("\n")).toContain("ID MGA: 1897046");
+  expect(lineasIdentidad(conId).join("\n")).not.toMatch(/BPIN|tentativo/);
+  expect(textoCodigo(conId)).toBe("ID MGA 1897046");
+  expect(textoCodigo({ ...conId, bpin: "2025000040013" })).toBe("BPIN 2025000040013");
+  expect(textoCodigo(BASE)).toBe("Sin código MGA");
 });

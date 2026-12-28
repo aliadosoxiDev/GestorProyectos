@@ -26,14 +26,14 @@ export function conDatoDelEquipo(datos: FichaMaestra["datos"], campo: "Nombre de
 }
 
 /**
- * El código que ya tiene la ficha del proyecto es el ID MGA del paquete si Hugo
- * no entregó uno con fuente. Se aplica al leer, así que vale también para las
+ * El ID MGA que ya tiene la ficha del proyecto vale para el paquete si Hugo no
+ * entregó uno con fuente. Se aplica al leer, así que vale también para las
  * propuestas de antes.
  */
-export function conIdDelProyecto(ficha: FichaMaestra, bpin: string | null): FichaMaestra {
-  const id = bpin?.trim() ?? "";
+export function conIdDelProyecto(ficha: FichaMaestra, idMga: string | null): FichaMaestra {
+  const id = idMga?.trim() ?? "";
   if (!/^\d{1,20}$/.test(id) || ficha.datos.some((d) => d.campo === "ID MGA")) return ficha;
-  return { ...ficha, datos: [...ficha.datos, { campo: "ID MGA", valor: id, fuente: "Ficha del proyecto", ubicacion: "Código BPIN", versionId: null }] };
+  return { ...ficha, datos: [...ficha.datos, { campo: "ID MGA", valor: id, fuente: "Ficha del proyecto", ubicacion: "ID MGA", versionId: null }] };
 }
 
 /** Si el equipo confirmó el paquete sin el ID MGA: los documentos lo llevan por llenar. */

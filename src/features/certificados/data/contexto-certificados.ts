@@ -20,7 +20,8 @@ export async function contextoCertificados(proyectoId: string) {
   proyecto.modalidad = await modalidadCertificados(proyecto);
   const perfil = idea?.perfil ?? null;
   const huellaInterna = createHash("sha256").update(JSON.stringify([
-    { ...proyecto, updatedAt: undefined, color: undefined }, perfil, presupuesto?.presupuesto, presupuesto?.cronograma,
+    // Los dos códigos van juntos: pasar uno del campo del BPIN al del ID MGA no cambia lo que lee Hugo ni invalida el paquete.
+    { ...proyecto, bpin: [proyecto.bpin, proyecto.idMga].filter(Boolean).join(" ") || null, idMga: undefined, updatedAt: undefined, color: undefined }, perfil, presupuesto?.presupuesto, presupuesto?.cronograma,
   ])).digest("hex");
   return { proyecto, idea: perfil, presupuesto: presupuesto ?? null, huellaInterna };
 }

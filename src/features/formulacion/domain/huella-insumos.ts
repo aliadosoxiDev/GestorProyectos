@@ -52,6 +52,7 @@ export function huellasInsumos(
       p.tipologia,
       // Solo si los hay: con un departamento la huella no cambia.
       ...(p.otrosTerritorios?.length ? [p.otrosTerritorios] : []),
+      ...(p.idMga ? [{ idMga: p.idMga }] : []),
     ]),
     expediente: sha256(datos.documentos.map((d) => [d.id, d.nombre, d.mimeType, d.storagePath, d.tamanoBytes])),
     idea: sha256(datos.idea),

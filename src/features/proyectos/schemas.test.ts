@@ -150,6 +150,8 @@ describe("crearProyectoSchema", () => {
     expect(crearProyectoSchema.parse({ ...BASE, bpin: "" }).bpin).toBeNull();
     expect(crearProyectoSchema.parse(BASE).bpin).toBeNull();
     expect(crearProyectoSchema.safeParse({ ...BASE, bpin: "2025-0000-40013" }).success).toBe(false);
+    // El ID MGA no cabe en el campo del BPIN.
+    expect(crearProyectoSchema.safeParse({ ...BASE, bpin: "1897046" }).success).toBe(false);
   });
 
   it("exige nombre y entidad de al menos 3 caracteres", () => {
@@ -188,8 +190,8 @@ describe("crearProyectoSchema", () => {
 describe("datosRegistroSchema", () => {
   it("acepta nombre, BPIN, contribuyente y fecha de radicación", () => {
     expect(
-      datosRegistroSchema.parse({ nombre: " Nombre MGA ", nombreCorto: " Conectividad ", bpin: "2025000040013", contribuyente: "Empresa S.A.", radicadoEn: "2026-12-01" }),
-    ).toEqual({ nombre: "Nombre MGA", nombreCorto: "Conectividad", bpin: "2025000040013", contribuyente: "Empresa S.A.", radicadoEn: "2026-12-01" });
+      datosRegistroSchema.parse({ nombre: " Nombre MGA ", nombreCorto: " Conectividad ", bpin: "2025000040013", idMga: " 1897046 ", contribuyente: "Empresa S.A.", radicadoEn: "2026-12-01" }),
+    ).toEqual({ nombre: "Nombre MGA", nombreCorto: "Conectividad", bpin: "2025000040013", idMga: "1897046", contribuyente: "Empresa S.A.", radicadoEn: "2026-12-01" });
   });
 
   it("deja la radicación vacía en null y rechaza fechas inválidas o futuras", () => {

@@ -43,6 +43,7 @@ function proyecto(datos: Partial<ProyectoCartera> = {}): ProyectoCartera {
     lineaInversion: null,
     tipologia: null,
     bpin: null,
+    idMga: null,
     radicadoEn: null,
     createdAt: new Date("2026-12-01T00:00:00Z"),
     updatedAt: new Date("2026-12-03T00:00:00Z"),
@@ -60,7 +61,7 @@ describe("prepararCartera", () => {
   it("resume cada proyecto con su estado del tablero, documentos y fecha de hoy", () => {
     const texto = textoDe([proyecto()]);
     expect(texto).toContain("Fecha de hoy: 2026-12-03");
-    expect(texto).toContain("IA local para Colegios (sin BPIN, nombre tentativo)");
+    expect(texto).toContain("IA local para Colegios (sin BPIN ni ID MGA, nombre tentativo)");
     expect(texto).not.toContain("6a0c3d1e");
     expect(texto).toContain("Estado: Estructuración, revisión humana");
     expect(texto).toContain("Documentos (1, el más reciente primero): Certificado CDP.pdf.");

@@ -18,6 +18,7 @@ import { detenerPaquete } from "./detener-paquete";
 import { encolarCertificado } from "./encolar-certificado";
 import { encolarPaquete } from "./encolar-paquete";
 import { guardarCertificado } from "./guardar-certificado";
+import { guardarIdMga } from "./guardar-id-mga";
 import { guardarPlanCertificados } from "./guardar-plan-certificados";
 import { listarCertificados } from "./listar-certificados";
 import { listarPorRedactar } from "./listar-por-redactar";
@@ -329,7 +330,7 @@ it("suma el cambio a un documento o a todo el paquete sin tocar los quitados ni 
 
 it("toma el ID MGA de la ficha del proyecto en la página y al redactar", async () => {
   const { id: proyectoId } = await crearProyecto({ estado: "expediente" });
-  await db.update(proyectos).set({ bpin: "1897046" }).where(eq(proyectos.id, proyectoId));
+  await db.update(proyectos).set({ idMga: "1897046" }).where(eq(proyectos.id, proyectoId));
   await prepararCertificados({ proyectoId, fijos: [], indicaciones: null, soloPlan: true });
   const { huellaInterna } = (await obtenerInsumosCertificados({ proyectoId }))!;
   await guardarPlanCertificados({ ...plan(proyectoId, "id"), fichaMaestra: { datos: [], versiones: [], filasAnexo: 1, huellaInterna, seleccion: { propuestas: [], aprobadas: [] } } });
@@ -338,4 +339,16 @@ it("toma el ID MGA de la ficha del proyecto en la página y al redactar", async 
   expect(paquete.plan?.fichaMaestra?.datos).toEqual(id);
   expect(paquete.control.bloqueos.join()).not.toMatch(/ID MGA/);
   expect((await obtenerInsumosCertificados({ proyectoId }))?.plan?.fichaMaestra?.datos).toEqual(id);
+});
+
+it("mover el código del BPIN al ID MGA no cambia la huella, y el que se escribe en el paquete queda en el proyecto", async () => {
+  const { id: proyectoId } = await crearProyecto({ estado: "expediente" });
+  const huella = async () => (await obtenerInsumosCertificados({ proyectoId }))!.huellaInterna;
+  await db.update(proyectos).set({ bpin: "1897046" }).where(eq(proyectos.id, proyectoId));
+  const antes = await huella();
+  await db.update(proyectos).set({ bpin: null, idMga: "1897046" }).where(eq(proyectos.id, proyectoId));
+  expect(await huella()).toBe(antes);
+  expect(await guardarIdMga(proyectoId, "999")).toBeNull();
+  await db.update(proyectos).set({ idMga: null }).where(eq(proyectos.id, proyectoId));
+  expect(await guardarIdMga(proyectoId, "1897046")).toBe(antes);
 });

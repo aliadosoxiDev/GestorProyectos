@@ -119,7 +119,11 @@ archivo nuevo no se reconoce.
   sostenibilidad o la de afectación.
 - **Contribuyente** (`contribuyente`, opcional): quien financia y presenta el proyecto con
   Aliados Oxi. Muchas veces no se conoce al estructurarlo, así que se agrega después.
-- **Nombre y BPIN**: mientras no hay BPIN el nombre es tentativo, porque la MGA asigna el
+- **ID MGA** (`idMga`) y **BPIN** (`bpin`): son dos códigos. El ID MGA lo da la MGA al crear el
+  proyecto (p. ej. 1897046) y es el que llevan los certificados. El BPIN tiene 13 o 14 dígitos,
+  empieza por el año y llega con el registro en el banco de proyectos. Las listas muestran el BPIN
+  o, mientras no lo haya, el ID MGA.
+- **Nombre**: mientras no hay ninguno de los dos códigos es tentativo, porque la MGA asigna el
   definitivo al registrar los objetivos. La app lo marca así en el tablero, en el detalle y en lo
   que reciben los modelos (`features/proyectos/domain/identidad.ts`).
 
@@ -128,7 +132,7 @@ archivo nuevo no se reconoce.
   `proponer-nombres-cortos`) al crear el proyecto, y cada hora para los que falten. Nunca pisa el que
   escribió el equipo. Si se vacía el campo, Hugo propone otro. Mientras no hay, se ve el oficial.
 
-Nombre, nombre corto, BPIN, contribuyente y fecha de radicación se corrigen en cualquier estado desde
+Nombre, nombre corto, ID MGA, BPIN, contribuyente y fecha de radicación se corrigen en cualquier estado desde
 **Datos de registro**, en el menú de tres puntos del detalle del proyecto. El resto de la ficha solo se corrige desde el
 asistente mientras se crea, antes de la primera evaluación.
 

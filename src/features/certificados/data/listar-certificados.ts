@@ -43,7 +43,7 @@ export async function listarCertificados(proyectoId: string) {
   const huella = plan?.fichaMaestra?.huellaInterna;
   const contexto = huella ? await contextoCertificados(proyectoId) : null;
   const desactualizado = !!vigencia?.desactualizado || (!!huella && huella !== contexto?.huellaInterna);
-  if (plan?.fichaMaestra && contexto) plan.fichaMaestra = conIdDelProyecto(plan.fichaMaestra, contexto.proyecto.bpin);
+  if (plan?.fichaMaestra && contexto) plan.fichaMaestra = conIdDelProyecto(plan.fichaMaestra, contexto.proyecto.idMga);
   const seleccion = plan?.fichaMaestra?.seleccion;
   const clave = seleccion && !seleccion.aprobadas ? null : claveRevision(lista);
   const revision = !desactualizado && plan?.revision?.clave === clave ? plan.revision : null;

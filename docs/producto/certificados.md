@@ -169,8 +169,8 @@ las indicaciones con que se prepara.
 ## Qué se confirma
 
 La lista de documentos y el nombre oficial. El motivo solo se pide si se quita algo que Hugo propuso.
-El ID MGA sale de los soportes y, si Hugo no lo entregó con una fuente válida, del código guardado en la
-ficha del proyecto (`conIdDelProyecto`). Si tampoco está ahí, puede ir vacío: los documentos lo llevan por llenar, el control lo muestra una vez como punto
+El ID MGA sale de los soportes y, si Hugo no lo entregó con una fuente válida, del ID MGA guardado
+en la ficha del proyecto (`conIdDelProyecto`). El que se escriba aquí se guarda también allá. Si tampoco está ahí, puede ir vacío: los documentos lo llevan por llenar, el control lo muestra una vez como punto
 por resolver y la carpeta deja escribirlo después, con lo que se rehacen todos (`completarMga`).
 
 ## Dónde queda

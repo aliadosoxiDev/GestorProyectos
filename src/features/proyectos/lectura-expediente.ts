@@ -160,7 +160,7 @@ export function normalizarCampo(
     case "bpin": {
       if (typeof valor !== "string") return null;
       const digitos = valor.replace(/\D/g, "");
-      return digitos.length >= 6 && digitos.length <= 20 ? digitos : null;
+      return digitos.length === 13 || digitos.length === 14 ? digitos : null;
     }
     case "descripcion": {
       const descripcion = textoLimpio(valor, 5000);

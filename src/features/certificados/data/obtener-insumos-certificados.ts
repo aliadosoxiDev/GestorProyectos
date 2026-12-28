@@ -36,7 +36,7 @@ export async function obtenerInsumosCertificados({ proyectoId, ids = [] }: { pro
     plan.fichaMaestra = null;
     plan.resumen = null;
   }
-  if (plan?.fichaMaestra) plan.fichaMaestra = conIdDelProyecto(plan.fichaMaestra, contexto.proyecto.bpin);
+  if (plan?.fichaMaestra) plan.fichaMaestra = conIdDelProyecto(plan.fichaMaestra, contexto.proyecto.idMga);
   const versionAnexo = (plan?.anexo && expediente.find(d => d.id === plan.anexoDocumentoId)?.versionId) || null;
   if (ids.length && plan?.fichaMaestra && ((plan.fichaMaestra.huellaInterna && plan.fichaMaestra.huellaInterna !== contexto.huellaInterna) || vigenciaFicha(plan.fichaMaestra, documentos.map(d => d.versionId), versionAnexo).desactualizado)) {
     throw new PaqueteDesactualizadoError();

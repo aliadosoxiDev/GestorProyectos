@@ -1,7 +1,7 @@
 import { CarpetaFlotante, type ItemCarpeta } from "@/components/ui/carpeta-flotante";
 import { COLORES_PROYECTO, colorDe } from "../domain/colores";
 import { tituloDe } from "../domain/estados";
-import { nombreVisible } from "../domain/identidad";
+import { nombreVisible, textoCodigo } from "../domain/identidad";
 import { rutaEscritorio } from "../domain/escritorio";
 import type { ProyectoResumen } from "../types";
 import { IndicadorHugo } from "./indicador-hugo";
@@ -18,7 +18,7 @@ export function CarpetasProyectos({ proyectos }: { proyectos: ProyectoResumen[] 
             insignia={p.actividadHugo && <IndicadorHugo actividad={p.actividadHugo} tamano="xs" />}
             subetiqueta={
               <>
-                <span className="tabular-nums">{p.bpin ? `BPIN ${p.bpin}` : "Sin BPIN"}</span>
+                <span className="tabular-nums">{textoCodigo(p)}</span>
                 <span>{tituloDe(p.estado)}</span>
                 <span>
                   {p.documentos} {p.documentos === 1 ? "documento" : "documentos"}

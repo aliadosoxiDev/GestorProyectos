@@ -28,7 +28,7 @@ import { cubreVariosDepartamentos } from "@/features/catalogos/territorios";
 import { EstadoBadge } from "@/components/estado/estado-badge";
 import { rutaEscritorio } from "../domain/escritorio";
 import { COLUMNAS, columnaDe, destinoEnColumna, destinosManuales, pasaPorAsistente, radicacionAlMover, tituloDe, type ColumnaTablero } from "../domain/estados";
-import { nombreVisible } from "../domain/identidad";
+import { codigoProyecto, nombreVisible } from "../domain/identidad";
 import { PlazoRevisionCorto } from "./plazo-revision";
 import { IndicadorHugo } from "./indicador-hugo";
 import type { ProyectoResumen } from "../types";
@@ -337,6 +337,7 @@ function Tarjeta({
   const cobertura = varios ? `${proyecto.otrosTerritorios.length + 1} departamentos` : textoMunicipios(proyecto.departamento, proyecto.municipios);
   const catalogo = catalogoDe(proyecto);
   const esperaRevision = proyecto.estado === "en_revision";
+  const codigo = codigoProyecto(proyecto);
   const hugo = proyecto.actividadHugo;
   const hugoTrabajando = hugo?.estado === "trabajando";
   const hugoEsperandoRespuesta = hugo?.estado === "esperando_respuesta";
@@ -354,7 +355,7 @@ function Tarjeta({
               : "border-slate-200 hover:border-slate-300 dark:border-white/10 dark:hover:border-white/20"
       } ${levantada ? "rotate-1 cursor-grabbing shadow-lg" : movible ? "cursor-grab" : ""}`}
     >
-      {/* El BPIN es como el equipo identifica un proyecto. Hasta el registro oficial no hay. */}
+      {/* El BPIN, o el ID MGA mientras llega, es como el equipo identifica un proyecto. Hasta el registro oficial no hay. */}
       {subestado && (
         <div className="mb-2 flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-x-1.5">
@@ -390,11 +391,11 @@ function Tarjeta({
         </div>
       )}
       <p className="mb-1.5 flex items-center gap-1 text-xs tabular-nums">
-        {proyecto.bpin ? (
+        {codigo ? (
           <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700 dark:bg-white/10 dark:text-slate-200">
             <Hash className="size-3 text-slate-400 dark:text-slate-400" aria-hidden />
-            <span className="sr-only">BPIN </span>
-            {proyecto.bpin}
+            <span className="sr-only">{codigo.etiqueta} </span>
+            {codigo.valor}
           </span>
         ) : (
           <span
@@ -402,7 +403,7 @@ function Tarjeta({
             title="Nombre tentativo: la MGA asigna el definitivo al registrar el proyecto"
           >
             <Hash className="size-3" aria-hidden />
-            Sin BPIN
+            Sin código MGA
           </span>
         )}
       </p>

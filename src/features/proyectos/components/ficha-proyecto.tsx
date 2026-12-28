@@ -62,6 +62,7 @@ export function FichaProyecto({ proyecto, pie }: { proyecto: ProyectoDetalle; pi
         ]
       : []),
     ...(proyecto.bpin ? [{ icono: <Hash size={13} />, etiqueta: "BPIN", valor: proyecto.bpin }] : []),
+    ...(proyecto.idMga ? [{ icono: <Hash size={13} />, etiqueta: "ID MGA", valor: `ID MGA ${proyecto.idMga}` }] : []),
     ...(proyecto.radicadoEn
       ? [{ icono: <CalendarCheck size={13} />, etiqueta: "Radicado", valor: `Radicado el ${formatoFechaCorta(proyecto.radicadoEn)}` }]
       : []),
@@ -85,7 +86,7 @@ export function FichaProyecto({ proyecto, pie }: { proyecto: ProyectoDetalle; pi
           {nombreTentativo(proyecto) && (
             <p className="inline-flex items-center gap-x-1.5 text-xs text-slate-500 dark:text-slate-400">
               <Info size={12} className="shrink-0 text-slate-400 dark:text-slate-500" aria-hidden="true" />
-              <span>Nombre tentativo. La MGA asigna el definitivo y el BPIN al registrar el proyecto.</span>
+              <span>Nombre tentativo. La MGA asigna el definitivo al registrar el proyecto.</span>
             </p>
           )}
           <dl className="flex flex-wrap gap-x-4 gap-y-1.5 text-[13px] leading-5 text-slate-600 dark:text-slate-300">
@@ -112,6 +113,7 @@ export function FichaProyecto({ proyecto, pie }: { proyecto: ProyectoDetalle; pi
             registro={{
               nombreCorto: proyecto.nombreCorto,
               bpin: proyecto.bpin,
+              idMga: proyecto.idMga,
               contribuyente: proyecto.contribuyente,
               radicadoEn: proyecto.radicadoEn,
               mostrarRadicacion: proyecto.radicadoEn !== null || ["radicado", "aprobado", "rechazado"].includes(proyecto.estado),

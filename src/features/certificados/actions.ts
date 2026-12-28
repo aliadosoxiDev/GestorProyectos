@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { MODALIDADES } from "@/features/catalogos/modalidades";
 import { guardarModalidad } from "./data/guardar-modalidad";
+import { guardarIdMga } from "./data/guardar-id-mga";
 import { inngest } from "@/inngest/client";
 import { certificadosCancelados, certificadosSolicitados, revisionCertificadosSolicitada } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
@@ -70,6 +71,8 @@ export async function confirmarCertificados(input: Aprobacion) {
   const { plan } = paquete;
   if (!plan?.fichaMaestra || !plan.anexo || paquete.desactualizado) throw new Error("Prepara de nuevo el anexo antes de aprobar.");
   const { fichaMaestra, filas } = seleccionarDocumentos(plan.fichaMaestra, entrada);
+  const huella = entrada.mga && fichaMaestra.huellaInterna ? await guardarIdMga(proyectoId, entrada.mga) : null;
+  if (huella) fichaMaestra.huellaInterna = huella;
   const ids = await aprobarPlan(proyectoId, plan.updatedAt, fichaMaestra, filas);
   await inngest.send(certificadosSolicitados.create({ proyectoId, planificar: false, ids: ids.map(f => f.id) }));
   refresh();
@@ -133,6 +136,8 @@ export async function completarMga(input: z.infer<typeof completarMgaSchema>) {
   const { plan } = (await paqueteVigente(proyectoId)).paquete;
   if (!plan?.fichaMaestra || !faltaIdMga(plan.fichaMaestra)) throw new Error("El paquete ya tiene ID MGA. Actualiza la página.");
   const fichaMaestra = { ...plan.fichaMaestra, datos: conDatoDelEquipo(plan.fichaMaestra.datos, "ID MGA", mga, "Lo agregó el equipo después de confirmar") };
+  const huella = fichaMaestra.huellaInterna ? await guardarIdMga(proyectoId, mga) : null;
+  if (huella) fichaMaestra.huellaInterna = huella;
   const filas = await encolarPaquete({ proyectoId, actualizado: plan.updatedAt, fichaMaestra });
   await inngest.send(certificadosSolicitados.create({ proyectoId, planificar: false, ids: filas.map((f) => f.id) }));
   refresh();

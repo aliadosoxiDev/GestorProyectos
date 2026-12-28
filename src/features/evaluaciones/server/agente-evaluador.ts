@@ -61,6 +61,7 @@ export type EntradaEvaluador = {
     tipoIntervencion: TipoIntervencion | null;
     tipologia: string | null;
     bpin: string | null;
+    idMga?: string | null;
   };
   requisitos: Requisito[];
   documentos: DocumentoEntrada[];
@@ -117,7 +118,7 @@ Cómo trabajar:
 - Si un documento está recortado, omitido o sin texto, indica en los riesgos qué comprobaciones quedan pendientes de revisión humana. No deduzcas que un soporte falta solo porque no pudiste leerlo.
 - Si el expediente en conjunto corresponde a otra fase u otra opción que la registrada (por ejemplo, el proyecto está registrado en prefactibilidad pero la carta, el DTS y el presupuesto son de factibilidad), aplica siempre la misma regla: evalúa cada requisito tal como lo pide el catálogo de la fase y la opción registradas. Un soporte hecho para la otra fase u opción es "parcial", nunca "cumple" ni "no_aplica", y su acción requerida es corregir la fase u opción registrada en el proyecto o rehacer el soporte. Pon este desfase como el primer riesgo y menciónalo al inicio del resumen.
 - Usa los requisitos sectoriales del Anexo 1 de la fase del proyecto: el anexo los separa para prefactibilidad y factibilidad.
-- Si viene el código BPIN, revisa que los documentos que lo citen (MGA, carta de presentación, certificados) traigan el mismo código. Una diferencia es un riesgo de viabilidad.
+- Si viene el código BPIN o el ID MGA, que son dos códigos distintos, revisa que los documentos que lo citen (MGA, carta de presentación, certificados) traigan el mismo código. Una diferencia es un riesgo de viabilidad.
 - La biblioteca no es parte del expediente: nunca cuentes un documento de referencia como soporte entregado ni lo pongas en documentosSoporte. Tampoco la copia de un documento de la biblioteca que alguien subió al expediente (viene marcada así).
 - Un documento marcado como no leído existe en el expediente pero no cupo en la llamada: no lo des por cumplido ni por faltante. Di en los requisitos que dependan de él que no se pudo verificar.
 - Señala riesgos de viabilidad, por ejemplo una justificación débil del vínculo con la emergencia o inconsistencias entre documentos. Ancla cada riesgo al código del requisito del catálogo que afecta, y deja el código en null solo si no toca ninguno. Un riesgo no puede contradecir el veredicto de su requisito: si dices que algo falta, ese requisito no es "cumple". Pon severidad "alta" solo si puede impedir la viabilidad del proyecto.

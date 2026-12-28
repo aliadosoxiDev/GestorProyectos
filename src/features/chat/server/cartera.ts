@@ -1,6 +1,6 @@
 import "server-only";
 import { cubreVariosDepartamentos } from "@/features/catalogos/territorios";
-import { lineasTerritorios } from "@/features/proyectos/domain/identidad";
+import { lineasTerritorios, nombreTentativo } from "@/features/proyectos/domain/identidad";
 import { tool, type ModelMessage } from "ai";
 import { z } from "zod";
 import type { Veredicto } from "@/db/schema";
@@ -36,8 +36,8 @@ Estás en la página de inicio: respondes preguntas del equipo sobre la cartera 
 
 Cómo responder:
 - Básate solo en el resumen de la cartera, en lo que devuelvan las herramientas y en la biblioteca. No inventes proyectos, cifras, fechas ni datos de las entidades. Tu conocimiento general solo entra separado y marcado, como dicen las reglas de abajo para lo que la biblioteca no trae.
-- Nombra los proyectos por su nombre exacto y, si lo tienen, su código BPIN: es como el equipo los identifica. Cuando compares o listes varios, usa una tabla.
-- Un proyecto sin BPIN tiene nombre tentativo: la MGA le asigna el definitivo al registrarlo. Si importa, dilo.
+- Nombra los proyectos por su nombre exacto y, si lo tienen, su código BPIN o su ID MGA: es como el equipo los identifica. Cuando compares o listes varios, usa una tabla.
+- Un proyecto sin BPIN ni ID MGA tiene nombre tentativo: la MGA le asigna el definitivo al registrarlo. Si importa, dilo.
 - La entidad territorial de cada proyecto es la beneficiaria. Los proyectos los presenta el contribuyente con Aliados Oxi, no la entidad.
 - El resumen solo trae los nombres de los documentos, no su contenido. Para el detalle de un proyecto (requisitos que cumple o no, justificaciones, acciones pendientes, riesgos) usa consultarProyecto. Si la pregunta es sobre lo que dice un documento por dentro, dilo y sugiere abrir el chat del proyecto, que sí lee el expediente.
 - Que un documento tenga un nombre no prueba lo que contiene: cuando concluyas algo por el nombre, dilo.
@@ -102,7 +102,7 @@ function lineaDeProyecto(p: ProyectoCartera, hoy: Date): string {
       ? "Sin documentos."
       : `Documentos (${p.documentos.length}, el más reciente primero): ${nombres.join(", ")}${resto > 0 ? ` y ${resto} más (la lista completa con consultarProyecto)` : ""}.`;
   return [
-    `- ${p.nombre}${p.bpin ? ` (BPIN ${p.bpin})` : " (sin BPIN, nombre tentativo)"}`,
+    `- ${p.nombre}${nombreTentativo(p) ? " (sin BPIN ni ID MGA, nombre tentativo)" : ` (${[p.bpin && `BPIN ${p.bpin}`, p.idMga && `ID MGA ${p.idMga}`].filter(Boolean).join(", ")})`}`,
     `  ${beneficiaria(p)}. Contribuyente: ${p.contribuyente ?? "aún no definido"}.${textoOrigen(p.origen, p.formuladoPor) ? ` Origen: ${textoOrigen(p.origen, p.formuladoPor)}.` : ""}`,
     `  Estado: ${estadoConEtapa(p.estado)}. ${p.modalidad && p.opcion && p.fase ? `Modalidad: ${MODALIDADES_PROYECTO[p.modalidad].nombre}, ${OPCIONES_VINCULACION[p.opcion].nombre}, ${FASES_PROYECTO[p.fase].nombre.toLowerCase()}.` : "Clasificación normativa aún sin definir."}${p.lineaInversion ? ` Línea de inversión: ${NOMBRES_LINEA_INVERSION[p.lineaInversion]}.` : ""}${nombreTipologia(p.tipologia) ? ` Tipología: ${nombreTipologia(p.tipologia)}.` : ""}`,
     `  Creado ${fecha(p.createdAt)}, última actualización ${fecha(p.updatedAt)}.${radicacion(p, hoy)}`,
@@ -157,17 +157,17 @@ export function herramientasCartera() {
         "Trae el detalle de un proyecto de la cartera: la lista completa de documentos y la misma evaluación del resumen (la última con dictamen vigente) con el veredicto, la justificación y la acción requerida de cada requisito, más el resumen y los riesgos. " +
         "No trae el contenido de los documentos. Úsala cuando la pregunta baje a requisitos, faltantes o riesgos de un proyecto.",
       inputSchema: z.object({
-        proyecto: z.string().describe("El código BPIN del proyecto o su nombre exacto, tal como salen en el resumen de la cartera."),
+        proyecto: z.string().describe("El código BPIN o el ID MGA del proyecto, o su nombre exacto, tal como salen en el resumen de la cartera."),
       }),
       execute: async ({ proyecto: referencia }) => {
         const candidatos = await buscarProyectosPorReferencia(referencia);
         if (candidatos.length === 0)
-          return { encontrado: false, aviso: "No hay un proyecto con ese BPIN o nombre. Usa el nombre exacto o el BPIN del resumen de la cartera." };
+          return { encontrado: false, aviso: "No hay un proyecto con ese código o nombre. Usa el nombre exacto o el código del resumen de la cartera." };
         if (candidatos.length > 1)
           return {
             encontrado: false,
-            aviso: "Esa referencia coincide con varios proyectos. Pregunta a cuál se refiere o vuelve a llamar con el nombre exacto o el BPIN.",
-            candidatos: candidatos.map((c) => ({ nombre: c.nombre, bpin: c.bpin, entidad: c.entidad })),
+            aviso: "Esa referencia coincide con varios proyectos. Pregunta a cuál se refiere o vuelve a llamar con el nombre exacto o el código.",
+            candidatos: candidatos.map((c) => ({ nombre: c.nombre, bpin: c.bpin, idMga: c.idMga, entidad: c.entidad })),
           };
 
         const [unico] = candidatos;

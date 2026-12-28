@@ -59,6 +59,12 @@ export const proyectos = pgTable(
      * Mientras no lo tenga, el nombre es tentativo: la MGA asigna el definitivo.
      */
     bpin: text("bpin"),
+    /**
+     * ID con que la MGA identifica el proyecto al crearlo, p. ej. 1897046. No es
+     * el BPIN, que son 13 o 14 dígitos y llega con el registro en el banco. Es
+     * el que llevan los certificados de la entidad.
+     */
+    idMga: text("id_mga"),
     /** Cuándo se radicó ante la ART. Desde ahí corren los plazos de revisión. */
     radicadoEn: timestamp("radicado_en", { withTimezone: true }),
     /** Null mientras nadie lo elija: se usa uno derivado del id (ver `colorDe`). */

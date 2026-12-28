@@ -78,7 +78,7 @@ export const camposProyectoSchema = z.object({
   /** Tipología del Anexo 1 dentro de la línea. Solo en las líneas que la distinguen (ver `tipologias.ts`). */
   tipologia: enumOpcional(TIPOLOGIAS_IDS, "Elige la tipología"),
   /** Código del Banco de Proyectos, p. ej. 2025000040013. Opcional al crear. */
-  bpin: opcional(20).refine((v) => v === null || /^\d+$/.test(v), "Solo números, sin espacios ni guiones"),
+  bpin: opcional(20).refine((v) => v === null || /^\d{13,14}$/.test(v), "El BPIN son 13 o 14 números, sin espacios ni guiones"),
 });
 
 type CamposProyecto = z.output<typeof camposProyectoSchema>;
@@ -127,7 +127,7 @@ const fechaDia = z
 
 /**
  * Datos que llegan después de crear el proyecto y se corrigen en cualquier
- * estado: el nombre definitivo y el BPIN que asigna la MGA al registrarlo, el
+ * estado: el nombre definitivo, el ID MGA y el BPIN que llegan al registrarlo, el
  * contribuyente cuando se consigue y la fecha real de radicación.
  */
 export const datosRegistroSchema = camposProyectoSchema
@@ -135,6 +135,8 @@ export const datosRegistroSchema = camposProyectoSchema
   .extend({
     /** Vacío, Hugo propone uno. */
     nombreCorto: opcional(MAX_NOMBRE_CORTO),
+    /** El que da la MGA al crear el proyecto, p. ej. 1897046. Más corto que el BPIN. */
+    idMga: opcional(12).refine((v) => v === null || /^\d+$/.test(v), "Solo números, sin espacios ni guiones"),
     radicadoEn: fechaDia.refine((v) => v === null || v <= new Date().toISOString().slice(0, 10), "La radicación no puede ser en el futuro"),
   });
 

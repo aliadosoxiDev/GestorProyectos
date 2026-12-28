@@ -34,7 +34,7 @@ const conFuente = <T extends z.ZodType>(valor: T, descripcion: string) =>
 /** El orden de las claves es el de `CAMPOS_LECTURA`: así se sabe cuándo termina cada campo. */
 const lecturaSchema = z.object({
   nombre: conFuente(z.string(), "Nombre del proyecto tal como aparece (en la MGA suele empezar por un verbo: Construcción, Dotación, Mejoramiento...)."),
-  bpin: conFuente(z.string(), "Código BPIN del Banco de Proyectos, solo dígitos."),
+  bpin: conFuente(z.string(), "Código BPIN del Banco de Proyectos, solo dígitos: son 13 o 14 y empieza por el año. El ID MGA es más corto y no va aquí."),
   descripcion: conFuente(
     z.string(),
     "Resumen de 2 a 4 frases: qué se hace, dónde, para quién y qué problema atiende. Redáctalo con lo que dicen los documentos.",

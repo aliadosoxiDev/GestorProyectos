@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { actualizarDatosRegistro } from "../actions";
 import { MAX_NOMBRE_CORTO } from "../domain/identidad";
 
-type Valores = { nombre: string; nombreCorto: string; bpin: string; contribuyente: string; radicadoEn: string };
+type Valores = { nombre: string; nombreCorto: string; bpin: string; idMga: string; contribuyente: string; radicadoEn: string };
 type Errores = Partial<Record<keyof Valores, string[]>>;
 
 export type DatosRegistro = {
@@ -15,6 +15,7 @@ export type DatosRegistro = {
   nombre: string;
   nombreCorto: string | null;
   bpin: string | null;
+  idMga: string | null;
   contribuyente: string | null;
   radicadoEn: Date | null;
   /** La fecha de radicación solo se pide cuando el proyecto ya se radicó. */
@@ -26,7 +27,7 @@ const diaColombia = (fecha: Date) => new Date(fecha.getTime() - 5 * 60 * 60 * 10
 
 /**
  * Datos que llegan después de crear el proyecto: el nombre definitivo y el
- * BPIN que asigna la MGA, el contribuyente cuando se consigue y la fecha real
+ * ID que asigna la MGA, el BPIN, el contribuyente cuando se consigue y la fecha real
  * de radicación (de ella salen los plazos de revisión). Se editan en
  * cualquier estado, a diferencia del resto de la ficha.
  */
@@ -50,6 +51,7 @@ function Formulario({
   nombre,
   nombreCorto,
   bpin,
+  idMga,
   contribuyente,
   radicadoEn,
   mostrarRadicacion,
@@ -59,6 +61,7 @@ function Formulario({
     nombre,
     nombreCorto: nombreCorto ?? "",
     bpin: bpin ?? "",
+    idMga: idMga ?? "",
     contribuyente: contribuyente ?? "",
     radicadoEn: radicadoEn ? diaColombia(radicadoEn) : "",
   };
@@ -93,7 +96,7 @@ function Formulario({
       <DialogHeader>
         <DialogTitle>Datos de registro</DialogTitle>
         <DialogDescription>
-          Al registrar el proyecto, la MGA le asigna el nombre definitivo y el BPIN. Actualízalos aquí cuando los tengas.
+          Al registrar el proyecto, la MGA le asigna el nombre definitivo y un ID. El BPIN llega después, con el banco de proyectos. Actualízalos aquí cuando los tengas.
         </DialogDescription>
       </DialogHeader>
       <div className="space-y-4 px-4 py-4">
@@ -120,7 +123,19 @@ function Formulario({
             onChange={(e) => cambiar("nombreCorto")(e.target.value)}
           />
         </Campo>
-        <Campo id="registro-bpin" etiqueta="Código BPIN" ayuda="Solo números. Sin BPIN el nombre se muestra como tentativo." errores={errores.bpin}>
+        <Campo id="registro-id-mga" etiqueta="ID MGA" ayuda="El que da la MGA al crear el proyecto. Es el que llevan los certificados." errores={errores.idMga}>
+          <Input
+            id="registro-id-mga"
+            value={valores.idMga}
+            inputMode="numeric"
+            pattern="[0-9]*"
+            maxLength={12}
+            placeholder="Ej. 1897046"
+            aria-invalid={errores.idMga ? true : undefined}
+            onChange={(e) => cambiar("idMga")(e.target.value.replace(/\D/g, ""))}
+          />
+        </Campo>
+        <Campo id="registro-bpin" etiqueta="Código BPIN" ayuda="13 o 14 números, empieza por el año. No es el ID MGA." errores={errores.bpin}>
           <Input
             id="registro-bpin"
             value={valores.bpin}

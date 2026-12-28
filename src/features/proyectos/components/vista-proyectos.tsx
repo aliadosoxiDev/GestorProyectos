@@ -35,6 +35,7 @@ function coincideBusqueda(proyecto: ProyectoResumen, consulta: string): boolean 
     proyecto.nombre,
     proyecto.nombreCorto ?? "",
     proyecto.bpin ?? "",
+    proyecto.idMga ?? "",
     proyecto.entidad ?? "",
     proyecto.departamento ?? "",
     ...(proyecto.municipios ?? []),
@@ -173,7 +174,7 @@ export function VistaProyectos({ proyectos, actual }: { proyectos: ProyectoResum
               type="search"
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="Buscar proyecto, BPIN o entidad"
+              placeholder="Buscar proyecto, código o entidad"
               aria-label="Buscar proyectos"
               className={`h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 text-sm text-slate-900 placeholder:text-slate-400 transition-colors outline-none focus:border-cielo-marca focus:ring-2 focus:ring-ring/20 dark:border-white/10 dark:bg-[#121824] dark:text-slate-100 dark:placeholder:text-slate-500 [&::-webkit-search-cancel-button]:hidden ${
                 busqueda ? "pr-8" : "pr-3"

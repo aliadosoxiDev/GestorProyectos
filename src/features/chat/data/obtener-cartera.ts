@@ -36,6 +36,7 @@ export async function obtenerCartera() {
       lineaInversion: true,
       tipologia: true,
       bpin: true,
+      idMga: true,
       radicadoEn: true,
       createdAt: true,
       updatedAt: true,
