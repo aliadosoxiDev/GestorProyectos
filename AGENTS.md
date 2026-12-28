@@ -23,5 +23,6 @@ Lee `README.md` (stack, estructura y convenciones). Reglas clave:
 - SQL escrito a mano: `pnpm db:generate:custom`; `test/migraciones.test.ts` vigila el journal.
 - Documentación en `docs/` según la taxonomía y reglas de `docs/README.md`; todo documento nuevo se enlaza en su índice. `pnpm docs:check` lo hace cumplir.
 - Texto visible sin raya (—), semirraya (–), punto y coma ni interpunto (·): punto o coma, y `gap-x-*` para separar datos. Lo hace cumplir `test/textos-visibles.test.ts`.
+- Un cambio que el equipo nota al usar la app se cuenta en `src/features/novedades/novedades.ts`, en lenguaje de usuario (ver `docs/producto/novedades.md`).
 - Commits: `tipo(ámbito): descripción` en español (ver Convenciones en `README.md`).
 - Antes de terminar un cambio: `pnpm quality`. Si toca `data/` o el esquema, también `pnpm test:db` (Postgres real, `*.db.test.ts`).

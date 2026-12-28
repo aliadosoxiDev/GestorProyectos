@@ -1,6 +1,7 @@
 "use client";
 
-import { LogOutIcon, MonitorIcon, MoonIcon, SettingsIcon, SunIcon, SunMoonIcon } from "lucide-react";
+import { LogOutIcon, MonitorIcon, MoonIcon, SettingsIcon, SparklesIcon, SunIcon, SunMoonIcon } from "lucide-react";
+import Link from "next/link";
 import { useRef } from "react";
 import { useTema } from "@/components/providers/proveedor-tema";
 import {
@@ -33,7 +34,7 @@ function inicialesDe(nombre: string, email: string): string {
  * preferencias (incluyendo selector de tema Sistema / Claro / Oscuro) y salida.
  */
 export function MenuCuenta({ nombre, email }: { nombre: string; email: string }) {
-  const { state, isMobile } = useSidebar();
+  const { state, isMobile, setOpenMobile } = useSidebar();
   const { tema, cambiarTema } = useTema();
   const formularioSalida = useRef<HTMLFormElement>(null);
   const colapsada = state === "collapsed" && !isMobile;
@@ -86,6 +87,14 @@ export function MenuCuenta({ nombre, email }: { nombre: string; email: string })
           </DropdownMenuSubContent>
         </DropdownMenuSub>
       </DropdownMenuGroup>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem
+        className="rounded-lg px-2 py-1.5"
+        render={<Link href="/novedades" onClick={() => isMobile && setOpenMobile(false)} />}
+      >
+        <SparklesIcon />
+        Novedades
+      </DropdownMenuItem>
       <DropdownMenuSeparator />
       <DropdownMenuItem
         variant="destructive"

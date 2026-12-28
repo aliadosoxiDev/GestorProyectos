@@ -638,6 +638,13 @@
       "when": 1798425680703,
       "tag": "0090_mover-id-mga",
       "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1798470718924,
+      "tag": "0091_novedades-vistas",
+      "breakpoints": true
     }
   ]
 }

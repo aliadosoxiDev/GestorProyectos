@@ -17,6 +17,10 @@ import { MenuCuenta } from "@/components/layout/menu-cuenta";
 import { MenuNavegacion, Navegacion } from "@/components/layout/navegacion";
 import { Volver } from "@/components/layout/volver";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { AvisoNovedades } from "@/features/novedades/components/aviso-novedades";
+import { obtenerUltimaVista } from "@/features/novedades/data/obtener-ultima-vista";
+import { publicacionesSinVer } from "@/features/novedades/domain/publicaciones";
+import { NOVEDADES } from "@/features/novedades/novedades";
 import { colorDe } from "@/features/proyectos/domain/colores";
 import { ListaProyectosSidebar } from "@/features/proyectos/components/lista-proyectos-sidebar";
 import { listarProyectos } from "@/features/proyectos/data/listar-proyectos";
@@ -44,6 +48,13 @@ async function ProyectosSidebar() {
 async function UsuarioActual() {
   const usuario = await requireUser();
   return <MenuCuenta nombre={usuario.nombre} email={usuario.email} />;
+}
+
+/** Al entrar, lo nuevo que la persona no ha visto. Fuera del sidebar, que en móvil no se monta hasta abrirlo. */
+async function Novedades() {
+  const usuario = await requireUser();
+  const sinVer = publicacionesSinVer(NOVEDADES, await obtenerUltimaVista(usuario.id));
+  return sinVer.length > 0 && <AvisoNovedades publicaciones={sinVer} />;
 }
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
@@ -111,6 +122,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           </div>
           <div className="scroll-sutil flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-6 py-8">{children}</div>
         </SidebarInset>
+        <Suspense>
+          <Novedades />
+        </Suspense>
       </SidebarProvider>
     </TooltipProvider>
   );

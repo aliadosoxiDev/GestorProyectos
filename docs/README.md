@@ -62,6 +62,7 @@ se crea con su primer documento.
 - [Requisitos a lo largo del ciclo: etapas, excepciones y observaciones de la radicación](producto/requisitos.md)
 - [Agentes de Estructuración y Formulación: hilos con Hugo](producto/agentes-de-fase.md)
 - [Criterios por línea de inversión: lo que Hugo aprende de proyectos aprobados y de los evaluadores](producto/criterios.md)
+- [Novedades: qué hay de nuevo en la app](producto/novedades.md)
 
 ### Referencia
 
