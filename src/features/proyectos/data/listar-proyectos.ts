@@ -3,6 +3,7 @@ import { and, count, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import {
+  certificados,
   documentos,
   ESTADOS_EVALUACION_VIGENTE,
   ESTADOS_FORMULACION_EN_PROCESO,
@@ -11,6 +12,8 @@ import {
   formatosLlenados,
   formulaciones,
   ideaciones,
+  planesCertificados,
+  presupuestos,
   proyectos,
   resultadosRequisito,
   type EstadoEvaluacion,
@@ -18,7 +21,13 @@ import {
   type EstadoIdeacion,
   type Veredicto,
 } from "@/db/schema";
-import { resolverActividadHugo, VIGENCIA_CORRIDA_MS, VIGENCIA_FORMATOS_MS } from "../domain/actividad-hugo";
+import {
+  resolverActividadHugo,
+  VIGENCIA_CERTIFICADOS_MS,
+  VIGENCIA_CORRIDA_MS,
+  VIGENCIA_FORMATOS_MS,
+  VIGENCIA_PRESUPUESTO_MS,
+} from "../domain/actividad-hugo";
 
 /*
  * Se usa el select normal y no `db.query`: en los `extras` de la API relacional
@@ -101,9 +110,50 @@ const llenandoFormatos = (limite: Date) =>
       ),
     )})`.mapWith(Boolean);
 
+const preparandoCertificados = (limite: Date) =>
+  sql<boolean>`exists(${db
+    .select({ uno: sql`1` })
+    .from(planesCertificados)
+    .where(
+      and(
+        eq(planesCertificados.proyectoId, proyectos.id),
+        inArray(planesCertificados.estado, ["pendiente", "redactando"]),
+        gte(planesCertificados.updatedAt, limite),
+      ),
+    )})`.mapWith(Boolean);
+
+/** Los documentos que el equipo quitó del paquete no cuentan. */
+const redactandoCertificados = (limite: Date) =>
+  sql<boolean>`exists(${db
+    .select({ uno: sql`1` })
+    .from(certificados)
+    .where(
+      and(
+        eq(certificados.proyectoId, proyectos.id),
+        eq(certificados.descartado, false),
+        inArray(certificados.estado, ["pendiente", "redactando"]),
+        gte(certificados.updatedAt, limite),
+      ),
+    )})`.mapWith(Boolean);
+
+/** Las filas de antes de `armandoDesde` se miden con su última actualización. */
+const armandoPresupuesto = (limite: Date) =>
+  sql<boolean>`exists(${db
+    .select({ uno: sql`1` })
+    .from(presupuestos)
+    .where(
+      and(
+        eq(presupuestos.proyectoId, proyectos.id),
+        eq(presupuestos.estado, "armando"),
+        or(gte(presupuestos.armandoDesde, limite), and(isNull(presupuestos.armandoDesde), gte(presupuestos.updatedAt, limite))),
+      ),
+    )})`.mapWith(Boolean);
+
 export async function listarProyectos(ahora = new Date()) {
   const limiteCorrida = new Date(ahora.getTime() - VIGENCIA_CORRIDA_MS);
   const limiteFormatos = new Date(ahora.getTime() - VIGENCIA_FORMATOS_MS);
+  const limiteCertificados = new Date(ahora.getTime() - VIGENCIA_CERTIFICADOS_MS);
+  const limitePresupuesto = new Date(ahora.getTime() - VIGENCIA_PRESUPUESTO_MS);
 
   const filas = await db
     .select({
@@ -130,20 +180,37 @@ export async function listarProyectos(ahora = new Date()) {
       requisitosEvaluables: contarResultados(["cumple", "parcial", "no_cumple"]),
       ideacionActiva: sql<EstadoIdeacion | null>`(${ideacionActiva(limiteCorrida)})`,
       llenandoFormatos: llenandoFormatos(limiteFormatos),
+      preparandoCertificados: preparandoCertificados(limiteCertificados),
+      redactandoCertificados: redactandoCertificados(limiteCertificados),
+      armandoPresupuesto: armandoPresupuesto(limitePresupuesto),
       evaluacionActiva: sql<EstadoEvaluacion | null>`(${evaluacionActiva})`,
       formulacionActiva: sql<EstadoFormulacion | null>`(${formulacionActiva(limiteCorrida)})`,
     })
     .from(proyectos)
     .orderBy(desc(proyectos.updatedAt));
 
-  return filas.map(({ ideacionActiva: ideacion, llenandoFormatos: formatos, evaluacionActiva: evaluacion, formulacionActiva: formulacion, ...proyecto }) => ({
-    ...proyecto,
-    actividadHugo: resolverActividadHugo({
-      estadoProyecto: proyecto.estado,
-      ideacion,
+  return filas.map(
+    ({
+      ideacionActiva: ideacion,
       llenandoFormatos: formatos,
-      evaluacion,
-      formulacion,
+      preparandoCertificados: preparando,
+      redactandoCertificados: redactando,
+      armandoPresupuesto: armando,
+      evaluacionActiva: evaluacion,
+      formulacionActiva: formulacion,
+      ...proyecto
+    }) => ({
+      ...proyecto,
+      actividadHugo: resolverActividadHugo({
+        estadoProyecto: proyecto.estado,
+        ideacion,
+        llenandoFormatos: formatos,
+        preparandoCertificados: preparando,
+        redactandoCertificados: redactando,
+        armandoPresupuesto: armando,
+        evaluacion,
+        formulacion,
+      }),
     }),
-  }));
+  );
 }

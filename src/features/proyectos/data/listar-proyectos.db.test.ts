@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
 import {
+  certificados,
   documentos,
   evaluaciones,
   formatosLlenados,
   formulaciones,
   ideaciones,
+  planesCertificados,
+  presupuestos,
   resultadosRequisito,
   type EstadoEvaluacion,
   type Veredicto,
@@ -168,5 +171,31 @@ describe("listarProyectos contra Postgres", () => {
     expect(await tarjeta(docPorRevisar.id, ahora)).toMatchObject({
       actividadHugo: { etapa: "formulacion", estado: "por_revisar", etiqueta: "Documento por revisar", accion: "Revisar" },
     });
+  });
+
+  it("reporta los certificados y el presupuesto en marcha, sin contar los quitados ni los vencidos", async () => {
+    const ahora = new Date("2026-06-01T12:00:00Z");
+    const haceDiezMin = new Date(ahora.getTime() - 10 * 60_000);
+    const haceUnaHora = new Date(ahora.getTime() - 60 * 60_000);
+    const [redactando, quitado, vencido, preparando, armando, armadoPerdido] = await Promise.all(Array.from({ length: 6 }, () => crearProyecto()));
+
+    await db.insert(certificados).values([
+      { proyectoId: redactando.id, tipo: "unico", estado: "listo", updatedAt: haceDiezMin },
+      { proyectoId: redactando.id, tipo: "afectacion", estado: "redactando", updatedAt: haceDiezMin },
+      { proyectoId: quitado.id, tipo: "unico", estado: "pendiente", descartado: true, updatedAt: haceDiezMin },
+      { proyectoId: vencido.id, tipo: "unico", estado: "redactando", updatedAt: haceUnaHora },
+    ]);
+    await db.insert(planesCertificados).values({ proyectoId: preparando.id, estado: "redactando", updatedAt: haceDiezMin });
+    await db.insert(presupuestos).values([
+      { proyectoId: armando.id, estado: "armando", armandoDesde: haceDiezMin, updatedAt: haceDiezMin },
+      { proyectoId: armadoPerdido.id, estado: "armando", armandoDesde: haceUnaHora, updatedAt: haceDiezMin },
+    ]);
+
+    expect(await tarjeta(redactando.id, ahora)).toMatchObject({ actividadHugo: { etapa: "certificados", etiqueta: "Hugo redacta certificados…" } });
+    expect(await tarjeta(quitado.id, ahora)).toMatchObject({ actividadHugo: null });
+    expect(await tarjeta(vencido.id, ahora)).toMatchObject({ actividadHugo: null });
+    expect(await tarjeta(preparando.id, ahora)).toMatchObject({ actividadHugo: { etapa: "certificados", etiqueta: "Hugo prepara certificados…" } });
+    expect(await tarjeta(armando.id, ahora)).toMatchObject({ actividadHugo: { etapa: "presupuesto", estado: "trabajando" } });
+    expect(await tarjeta(armadoPerdido.id, ahora)).toMatchObject({ actividadHugo: null });
   });
 });

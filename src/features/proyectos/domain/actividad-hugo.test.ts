@@ -5,6 +5,9 @@ const SIN_TRABAJO = {
   estadoProyecto: "ideacion" as const,
   ideacion: null,
   llenandoFormatos: false,
+  preparandoCertificados: false,
+  redactandoCertificados: false,
+  armandoPresupuesto: false,
   evaluacion: null,
   formulacion: null,
 };
@@ -17,6 +20,7 @@ describe("resolverActividadHugo", () => {
   it("ignora estados cerrados o evaluaciones esperando revisión (ya tienen badge propio)", () => {
     expect(
       resolverActividadHugo({
+        ...SIN_TRABAJO,
         estadoProyecto: "en_revision",
         ideacion: "aprobada",
         llenandoFormatos: false,
@@ -90,6 +94,7 @@ describe("resolverActividadHugo", () => {
   it("prioriza la etapa más avanzada si coinciden tareas", () => {
     expect(
       resolverActividadHugo({
+        ...SIN_TRABAJO,
         estadoProyecto: "en_formulacion",
         ideacion: "ideando",
         llenandoFormatos: true,
@@ -100,6 +105,7 @@ describe("resolverActividadHugo", () => {
 
     expect(
       resolverActividadHugo({
+        ...SIN_TRABAJO,
         estadoProyecto: "ideacion",
         ideacion: "ideando",
         llenandoFormatos: true,
@@ -107,5 +113,27 @@ describe("resolverActividadHugo", () => {
         formulacion: null,
       }),
     ).toMatchObject({ etapa: "formatos" });
+  });
+
+  it("muestra los certificados y el presupuesto en cualquier etapa del proyecto", () => {
+    expect(resolverActividadHugo({ ...SIN_TRABAJO, ideacion: "aprobada", redactandoCertificados: true })).toMatchObject({
+      etapa: "certificados",
+      estado: "trabajando",
+      etiqueta: "Hugo redacta certificados…",
+    });
+    expect(resolverActividadHugo({ ...SIN_TRABAJO, estadoProyecto: "expediente", preparandoCertificados: true })).toMatchObject({
+      etapa: "certificados",
+      etiqueta: "Hugo prepara certificados…",
+    });
+    expect(resolverActividadHugo({ ...SIN_TRABAJO, estadoProyecto: "expediente", armandoPresupuesto: true })).toMatchObject({
+      etapa: "presupuesto",
+      estado: "trabajando",
+    });
+  });
+
+  it("lo que está en marcha va antes que lo que espera al equipo", () => {
+    expect(
+      resolverActividadHugo({ ...SIN_TRABAJO, estadoProyecto: "en_formulacion", formulacion: "esperando_revision", redactandoCertificados: true }),
+    ).toMatchObject({ etapa: "certificados", estado: "trabajando" });
   });
 });

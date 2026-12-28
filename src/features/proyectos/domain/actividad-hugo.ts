@@ -6,7 +6,13 @@ export const VIGENCIA_CORRIDA_MS = 60 * 60 * 1000;
 /** Vigencia del llenado de formatos antes de considerarlo caído. */
 export const VIGENCIA_FORMATOS_MS = 20 * 60_000;
 
-export type EtapaActividadHugo = "ideacion" | "formatos" | "evaluacion" | "formulacion";
+/** Vigencia de los certificados y de su plan (la misma de `certificados/domain/estados.ts`). */
+export const VIGENCIA_CERTIFICADOS_MS = 30 * 60_000;
+
+/** Vigencia del armado del presupuesto (la misma de `presupuesto/domain/estado.ts`). */
+export const VIGENCIA_PRESUPUESTO_MS = 40 * 60_000;
+
+export type EtapaActividadHugo = "ideacion" | "formatos" | "certificados" | "presupuesto" | "evaluacion" | "formulacion";
 
 export type EstadoActividadHugo = "trabajando" | "esperando_respuesta" | "por_revisar";
 
@@ -102,38 +108,64 @@ export type EstadosTrabajoHugo = {
   estadoProyecto: EstadoProyecto;
   ideacion: EstadoIdeacion | null;
   llenandoFormatos: boolean;
+  /** Hugo prepara la propuesta del paquete de certificados. */
+  preparandoCertificados: boolean;
+  redactandoCertificados: boolean;
+  armandoPresupuesto: boolean;
   evaluacion: EstadoEvaluacion | null;
   formulacion: EstadoFormulacion | null;
 };
 
 /**
- * Resume la actividad o espera pendiente de Hugo en un proyecto. Prioriza la
- * etapa más avanzada si coincidieran dos procesos, y acota ideación y
- * formulación a los proyectos que siguen en esa etapa.
+ * Resume la actividad o espera pendiente de Hugo en un proyecto. Lo que está en
+ * marcha va antes que lo que espera al equipo y, entre iguales, gana la etapa
+ * más avanzada. Ideación y formulación solo cuentan en los proyectos que siguen
+ * en esa etapa. Certificados y presupuesto, en cualquiera.
  */
 export function resolverActividadHugo({
   estadoProyecto,
   ideacion,
   llenandoFormatos,
+  preparandoCertificados,
+  redactandoCertificados,
+  armandoPresupuesto,
   evaluacion,
   formulacion,
 }: EstadosTrabajoHugo): ActividadHugo | null {
+  const actividades: ActividadHugo[] = [];
   if (estadoProyecto === "en_formulacion" && formulacion && ACTIVIDAD_FORMULACION[formulacion]) {
-    return { etapa: "formulacion", ...ACTIVIDAD_FORMULACION[formulacion] };
+    actividades.push({ etapa: "formulacion", ...ACTIVIDAD_FORMULACION[formulacion] });
   }
   if (evaluacion && ACTIVIDAD_EVALUACION[evaluacion]) {
-    return { etapa: "evaluacion", ...ACTIVIDAD_EVALUACION[evaluacion] };
+    actividades.push({ etapa: "evaluacion", ...ACTIVIDAD_EVALUACION[evaluacion] });
+  }
+  if (armandoPresupuesto) {
+    actividades.push({
+      etapa: "presupuesto",
+      estado: "trabajando",
+      etiqueta: "Hugo arma el presupuesto…",
+      detalle: "Hugo arma el presupuesto y el cronograma con el expediente",
+    });
+  }
+  if (preparandoCertificados || redactandoCertificados) {
+    actividades.push({
+      etapa: "certificados",
+      estado: "trabajando",
+      ...(preparandoCertificados
+        ? { etiqueta: "Hugo prepara certificados…", detalle: "Hugo prepara el paquete de certificados de la entidad" }
+        : { etiqueta: "Hugo redacta certificados…", detalle: "Hugo redacta los certificados de la entidad" }),
+    });
   }
   if (llenandoFormatos) {
-    return {
+    actividades.push({
       etapa: "formatos",
       estado: "trabajando",
       etiqueta: "Hugo llena formatos…",
       detalle: "Hugo diligencia los formatos del expediente",
-    };
+    });
   }
   if (estadoProyecto === "ideacion" && ideacion && ACTIVIDAD_IDEACION[ideacion]) {
-    return { etapa: "ideacion", ...ACTIVIDAD_IDEACION[ideacion] };
+    actividades.push({ etapa: "ideacion", ...ACTIVIDAD_IDEACION[ideacion] });
   }
-  return null;
+  return actividades.find((a) => a.estado === "trabajando") ?? actividades[0] ?? null;
 }
