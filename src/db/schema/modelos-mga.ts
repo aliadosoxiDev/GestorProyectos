@@ -64,6 +64,12 @@ export type AfectacionOxiR = {
   acreditadaEn: string;
 };
 
+/**
+ * En OXI-R, lo que prueba que el sismo afectó los municipios del proyecto:
+ * citas del reporte de la UNGRD o de la certificación que los nombran.
+ */
+export type SoporteTerritorioMga = { evidencias: CitaRespaldo[]; acreditadoPor: string; acreditadoEn: string };
+
 /** Sede o sitio de intervención: donde se cuentan beneficiarios, cantidades y, en OXI-R, la afectación. */
 export type SitioMga = {
   id: string;
@@ -278,6 +284,8 @@ export type ModeloMga = {
     objetivosEspecificos: ObjetivoEspecificoMga[];
   };
   sitios: SitioMga[];
+  /** Solo en OXI-R. Sin el campo o null, nadie ha adjuntado el soporte. */
+  soporteTerritorio?: SoporteTerritorioMga | null;
   preparacion: {
     productos: ProductoMga[];
     necesidades: NecesidadMga[];

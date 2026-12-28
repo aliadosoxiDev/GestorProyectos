@@ -25,6 +25,8 @@ export async function crearProyecto(
     fase?: FaseProyecto;
     lineaInversion?: LineaInversion;
     tipologia?: string;
+    departamento?: string;
+    municipios?: string[];
   } = {},
 ) {
   const [proyecto] = await db

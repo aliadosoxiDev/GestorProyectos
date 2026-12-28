@@ -1,6 +1,7 @@
 import type { LineaInversion, Modalidad, OpcionVinculacion, TerritorioProyecto } from "@/db/schema";
 import { municipiosDe } from "@/features/catalogos/divipola";
 import { lineasAdmitidas, NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
+import { senalOxiR, textoSenalOxiR } from "@/features/catalogos/municipios-oxi-r";
 import { cubreVariosDepartamentos, territoriosDe } from "@/features/catalogos/territorios";
 import { focalizacion, textoFocalizacion } from "@/features/catalogos/territorios-oxi";
 
@@ -13,7 +14,8 @@ import { focalizacion, textoFocalizacion } from "@/features/catalogos/territorio
  * `por_confirmar` es lo que el código no puede decidir solo: el listado de
  * municipios de la UNGRD en Reconstrucción, la población de un departamento
  * amazónico o los criterios del Anexo 3 para un municipio que no es ZOMAC ni
- * PDET. No bloquea, pero se muestra con lo que hay que sustentar.
+ * PDET. En la ordinaria no bloquea, pero se muestra con lo que hay que
+ * sustentar. En Reconstrucción sí bloquea declarar el proyecto listo.
  */
 
 export type VeredictoElegibilidad = "cumple" | "por_confirmar" | "no_cumple" | "sin_datos";
@@ -44,6 +46,8 @@ export type ProyectoElegibilidad = {
   departamento: string | null;
   municipios: readonly string[];
   otrosTerritorios?: readonly TerritorioProyecto[];
+  /** En Reconstrucción, los municipios con soporte vigente: el reporte de la UNGRD o la certificación de la entidad territorial. */
+  municipiosSustentados?: readonly string[];
 };
 
 const GRAVEDAD: Record<VeredictoElegibilidad, number> = { cumple: 0, por_confirmar: 1, sin_datos: 2, no_cumple: 3 };
@@ -107,8 +111,8 @@ const SUSTENTO_NO_FOCALIZADO = {
     "Cabe si el departamento es amazónico con menos de 85.000 habitantes al 31 de diciembre de 2022, según el DANE, o si se sustenta con los criterios del Anexo 3 del Manual Operativo.",
 } as const;
 
-const LISTADO_UNGRD =
-  "Hay que verificar que esté en el listado de municipios de la UNGRD (artículo 1 del Decreto 1261 de 2026, modificado por el Decreto 1348 de 2026). En Reconstrucción no importa si es ZOMAC o PDET.";
+const SOPORTE_OXI_R =
+  "Se prueba con el reporte situacional de la UNGRD o, si la afectación no está ahí, con la certificación del representante legal de la entidad territorial (artículo 1 del Decreto 1261 de 2026, modificado por el Decreto 1348 de 2026, y numeral 2.1 del Manual OXI-R). En Reconstrucción no importa si es ZOMAC o PDET.";
 
 function reglaTerritorio(proyecto: ProyectoElegibilidad): { regla: ReglaElegibilidad; municipios: MunicipioElegible[] } {
   const { modalidad, opcion, departamento } = proyecto;
@@ -124,7 +128,7 @@ function reglaTerritorio(proyecto: ProyectoElegibilidad): { regla: ReglaElegibil
 
   if (proyecto.municipios.length === 0) {
     if (modalidad === "oxi_reconstruccion") {
-      return { regla: regla("por_confirmar", `El proyecto cubre todo ${departamento}. ${LISTADO_UNGRD}`), municipios: [] };
+      return { regla: regla("por_confirmar", `El proyecto cubre todo ${departamento}. ${SOPORTE_OXI_R}`), municipios: [] };
     }
     const focalizados = delDepartamento.filter((m) => esFocalizado(departamento, m)).length;
     return {
@@ -141,7 +145,11 @@ function reglaTerritorio(proyecto: ProyectoElegibilidad): { regla: ReglaElegibil
   const municipios = proyecto.municipios.map((municipio): MunicipioElegible => {
     const foco = focalizacion(departamento, municipio);
     if (!foco) return { municipio, veredicto: "no_cumple", detalle: `No es un municipio de ${departamento} en la DIVIPOLA.` };
-    if (modalidad === "oxi_reconstruccion") return { municipio, veredicto: "por_confirmar", detalle: "Verificar en el listado de la UNGRD." };
+    if (modalidad === "oxi_reconstruccion") {
+      return proyecto.municipiosSustentados?.includes(municipio)
+        ? { municipio, veredicto: "cumple", detalle: "El equipo adjuntó el soporte de la afectación." }
+        : { municipio, veredicto: "por_confirmar", detalle: textoSenalOxiR(senalOxiR(departamento, municipio)!) };
+    }
     if (foco.zomac || foco.pdet) return { municipio, veredicto: "cumple", detalle: `Es ${textoFocalizacion(foco)}.` };
     return { municipio, veredicto: "por_confirmar", detalle: `${textoFocalizacion(foco)}. ${SUSTENTO_NO_FOCALIZADO[opcion]}` };
   });
@@ -150,7 +158,15 @@ function reglaTerritorio(proyecto: ProyectoElegibilidad): { regla: ReglaElegibil
   if (ajenos.length > 0) {
     return { regla: regla("no_cumple", `${ajenos.map((m) => m.municipio).join(", ")} no ${ajenos.length === 1 ? "es municipio" : "son municipios"} de ${departamento}.`), municipios };
   }
-  if (modalidad === "oxi_reconstruccion") return { regla: regla("por_confirmar", LISTADO_UNGRD), municipios };
+  if (modalidad === "oxi_reconstruccion") {
+    const faltan = municipios.filter((m) => m.veredicto !== "cumple").map((m) => m.municipio);
+    return {
+      regla: faltan.length === 0
+        ? regla("cumple", "El equipo adjuntó el soporte de la afectación de todos los municipios.")
+        : regla("por_confirmar", `Falta el soporte de ${faltan.join(", ")}. ${SOPORTE_OXI_R}`),
+      municipios,
+    };
+  }
 
   const focalizados = municipios.filter((m) => m.veredicto === "cumple").length;
   if (focalizados === municipios.length) {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { financiado, modeloCoherente as coherente } from "@test/fixtures/modelo-mga";
 import type { Presupuesto } from "@/db/schema";
 import { coberturaOxiR } from "./cobertura-oxi-r";
+import { EVENTO_OXI_R } from "@/features/mga/domain/evento-oxi-r";
 import { PEDIDO_ESTIMADOS } from "@/features/presupuesto/domain/estimados";
 import { motivoParaNoDeclararListo, PEDIDO_COHERENCIA, PEDIDO_EVALUACION, PEDIDO_RESPALDO, revisarRadicacion, type InsumosRadicacion, type RequisitoIncumplido } from "./controles";
 
@@ -191,10 +192,16 @@ describe("revisarRadicacion", () => {
     expect(municipio.bloqueos[0].detalle).toContain("Medellín");
   });
 
-  it("lo que el código no puede decidir del territorio no bloquea, pero se dice", () => {
+  it("en la ordinaria, un municipio por sustentar no bloquea, pero se dice", () => {
+    const revision = revisarRadicacion({ ...enOrden, proyecto: { ...enOrden.proyecto, municipios: ["Dosquebradas"] } });
+    expect(revision.controles[0]).toMatchObject({ codigo: "elegibilidad", cumple: true });
+    expect(revision.controles[0].detalle).toContain("Queda por sustentar");
+  });
+
+  it("en Reconstrucción bloquea mientras falte el soporte de los municipios", () => {
     const revision = revisarRadicacion({ ...enOrden, proyecto: { ...enOrden.proyecto, modalidad: "oxi_reconstruccion" } });
-    expect(revision.bloqueos.map(b => b.codigo)).toEqual(["afectaciones"]);
-    expect(revision.controles[0].detalle).toContain("UNGRD");
+    expect(revision.bloqueos.map(b => b.codigo)).toEqual(["elegibilidad", "afectaciones"]);
+    expect(revision.controles[0]).toMatchObject({ desde: "estructuracion", detalle: expect.stringContaining("UNGRD") });
   });
 
   it("bloquea sin modelo MGA o con observaciones graves de coherencia", () => {
@@ -218,11 +225,13 @@ describe("revisarRadicacion", () => {
 
 describe("acreditación OXI-R", () => {
   const soporte = { documentoId: "d", versionId: "v", documento: "Acta", sugerencias: null };
-  const cita = { ...soporte, pagina: 1, fragmento: "Inundación en la sede" };
+  const cita = { ...soporte, pagina: 1, fragmento: "El sismo dañó la sede" };
+  const listado = { ...soporte, pagina: 1, fragmento: "Listado UNGRD: MISTRATO, Risaralda" };
   function caso() {
     const modelo = modeloCoherente();
-    modelo.sitios[0].afectacion = { estadoPrevio: "En uso", evento: "Inundación", dano: "Pérdida de pupitres",
+    modelo.sitios[0].afectacion = { estadoPrevio: "En uso", evento: EVENTO_OXI_R, dano: "Pérdida de pupitres",
       registro: "Acta 1", intervencion: "Reponer", relacion: "Sustitución", acreditadaPor: "ana", acreditadaEn: "2026", evidencias: [cita] };
+    modelo.soporteTerritorio = { evidencias: [listado], acreditadoPor: "ana", acreditadoEn: "2026" };
     const p = structuredClone(presupuesto);
     const partida = p.componentes[0].partidas[0];
     partida.distribucion = [{ sitioId: "sitio", cantidad: 40 }];
@@ -234,7 +243,23 @@ describe("acreditación OXI-R", () => {
     const { modelo, insumos } = caso();
     expect(codigos(insumos)).toEqual([]);
     modelo.identificacion.poblacion.objetivo.respaldo = { tipo: "con_fuente", cita };
-    expect(codigos({ ...insumos, soportes: [] })).toEqual(["datos_respaldados", "afectaciones"]);
+    expect(codigos({ ...insumos, soportes: [] })).toEqual(["elegibilidad", "datos_respaldados", "afectaciones"]);
+  });
+  it("no acredita un daño registrado con otro evento", () => {
+    const { modelo, insumos } = caso();
+    modelo.sitios[0].afectacion!.evento = "Inundación";
+    expect(codigos(insumos)).toEqual(["afectaciones"]);
+  });
+  it("reconoce el nombre común de un municipio en la cita", () => {
+    const { modelo, insumos } = caso();
+    modelo.soporteTerritorio!.evidencias = [{ ...listado, fragmento: "Municipios afectados: CALI, Jamundí" }];
+    const cali = revisarRadicacion({ ...insumos, proyecto: { ...insumos.proyecto, departamento: "Valle del Cauca", municipios: ["Santiago de Cali"] } });
+    expect(cali.controles[0].cumple).toBe(true);
+  });
+  it("exige que el soporte nombre cada municipio del proyecto", () => {
+    const { insumos } = caso();
+    const dos = revisarRadicacion({ ...insumos, proyecto: { ...insumos.proyecto, municipios: ["Mistrató", "Pueblo Rico"] } });
+    expect(dos.controles[0]).toMatchObject({ cumple: false, detalle: expect.stringContaining("Falta el soporte de Pueblo Rico.") });
   });
   it("prorratea IVA y flete, sin acreditar el resto de un reparto parcial", () => {
     const { modelo, p, partida, insumos } = caso();

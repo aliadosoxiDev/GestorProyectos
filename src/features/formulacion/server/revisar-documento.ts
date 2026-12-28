@@ -3,6 +3,7 @@ import { municipiosDelProyecto } from "@/features/catalogos/territorios";
 import type { DocumentoTecnico, ValidacionFormulacion } from "@/db/schema";
 import { obtenerProductosDnp } from "@/features/mga/data/obtener-productos-dnp";
 import { codigosDnp, revisarCoherencia } from "@/features/mga/domain/coherencia";
+import { municipiosConSoporte } from "@/features/mga/server/municipios-con-soporte";
 import { GRUPOS } from "../domain/capitulos";
 import type { InsumosFormulacion } from "../data/obtener-insumos-formulacion";
 import { observacionesDelModelo, revisarMarcadores } from "../domain/coherencia-modelo";
@@ -47,7 +48,7 @@ export async function revisarDocumento(
   const salidas = grupos ?? (documento.vacios.length ? {} : Object.fromEntries(GRUPOS.map((g) => [g.id, grupoDelDocumento(documento, g)])));
   const observaciones = [
     ...validacion.observaciones,
-    ...revisarElegibilidadDocumento(datos.proyecto),
+    ...revisarElegibilidadDocumento({ ...datos.proyecto, municipiosSustentados: await municipiosConSoporte(datos.proyecto) }),
     ...(await coherenciaDelModelo(datos)),
     ...revisarMarcadores(resuelto, marcadoresDesconocidos),
     ...revisarFuentes(resuelto, fuentesConocidas(datos, await obtenerIndice())),

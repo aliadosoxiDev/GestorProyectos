@@ -49,7 +49,7 @@ export const CARPETAS: readonly CarpetaEscritorio[] = [
       { id: "preparacion", titulo: "Preparación", descripcion: "Localización, cadena de valor, análisis técnico, necesidades, riesgos, operación y beneficios." },
       { id: "evaluacion", titulo: "Evaluación", descripcion: "Flujo económico, indicadores de decisión y sensibilidad." },
       { id: "programacion", titulo: "Programación", descripcion: "Indicadores de gestión, fuentes de financiación, metas, focalización y regionalización." },
-      { id: "afectaciones", titulo: "Afectaciones", descripcion: "El daño acreditado en cada sitio y las partidas que lo atienden." },
+      { id: "afectaciones", titulo: "Afectaciones", descripcion: "El soporte de los municipios afectados, el daño acreditado en cada sitio y las partidas que lo atienden." },
     ],
   },
   {

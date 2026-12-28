@@ -93,6 +93,10 @@ export const modeloMgaSchema = z.object({
       beneficiarios: dato(z.number().nonnegative()),
     }),
   ),
+  soporteTerritorio: z
+    .object({ evidencias: z.array(citaSchema).min(1), acreditadoPor: z.string(), acreditadoEn: z.string() })
+    .nullable()
+    .optional(),
   preparacion: z.object({
     productos: z.array(
       z.object({

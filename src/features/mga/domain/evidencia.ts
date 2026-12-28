@@ -13,6 +13,37 @@ export function citaVigente(cita: CitaRespaldo, documentos: DocumentoMga[]) {
   return documentos.some(d => d.documentoId === cita.documentoId && d.versionId === cita.versionId);
 }
 
+const palabras = (texto: string) => ` ${texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
+
+/** Los municipios que los reportes nombran distinto de la DIVIPOLA. */
+const NOMBRE_COMUN: Readonly<Record<string, string>> = {
+  "Bogotá, D.C.": "Bogotá",
+  "Santiago de Cali": "Cali",
+  "Guadalajara de Buga": "Buga",
+  "San José de Cúcuta": "Cúcuta",
+  "San Andrés de Tumaco": "Tumaco",
+  "San Sebastián de Mariquita": "Mariquita",
+  "Cartagena de Indias": "Cartagena",
+  "Santa Cruz de Mompox": "Mompós",
+  "San José de Toluviejo": "Tolú Viejo",
+  "Sotará - Paispamba": "Sotará",
+  "Piendamó - Tunía": "Piendamó",
+};
+
+/**
+ * Los municipios que nombra alguna cita del reporte de la UNGRD o de la
+ * certificación, con su nombre de la DIVIPOLA o el de uso común. Que el
+ * documento sea el oficial lo verifica quien lo adjunta.
+ */
+export function municipiosEnCitas(municipios: readonly string[], citas: readonly Pick<CitaRespaldo, "fragmento">[]) {
+  const textos = citas.map((c) => palabras(c.fragmento));
+  return municipios.filter((m) => textos.some((t) => t.includes(palabras(m)) || (m in NOMBRE_COMUN && t.includes(palabras(NOMBRE_COMUN[m])))));
+}
+
+export function municipiosSustentados(modelo: ModeloMga, soportes: DocumentoMga[], municipios: readonly string[]) {
+  return municipiosEnCitas(municipios, (modelo.soporteTerritorio?.evidencias ?? []).filter((c) => citaVigente(c, soportes)));
+}
+
 export function migrarCitas(modelo: ModeloMga, doc: Omit<DocumentoMga, "sugerencias">, tramos: Tramo[]) {
   let cambios = 0;
   function migrar(cita: CitaRespaldo | null) {
@@ -27,6 +58,7 @@ export function migrarCitas(modelo: ModeloMga, doc: Omit<DocumentoMga, "sugerenc
     if (dato.respaldo.tipo !== "sin_respaldo") migrar(dato.respaldo.cita);
   }
   for (const sitio of modelo.sitios) sitio.afectacion?.evidencias.forEach(migrar);
+  modelo.soporteTerritorio?.evidencias.forEach(migrar);
   return cambios;
 }
 

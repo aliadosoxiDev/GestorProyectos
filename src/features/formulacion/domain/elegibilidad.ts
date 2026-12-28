@@ -5,7 +5,7 @@ import { revisarElegibilidad, type ProyectoElegibilidad } from "@/features/elegi
  * La elegibilidad del proyecto como observaciones del documento técnico. La
  * decide el código con la ficha, no el validador: una línea que el régimen no
  * admite o un municipio de otro departamento es una observación alta, y lo
- * que el código no puede decidir solo (el listado de la UNGRD, el Anexo 3)
+ * que el código no puede decidir solo (la afectación por el sismo, el Anexo 3)
  * es baja, para que el documento lo sustente.
  */
 export function revisarElegibilidadDocumento(proyecto: ProyectoElegibilidad): ObservacionFormulacion[] {

@@ -1,6 +1,7 @@
 import type { ModeloMga } from "@/db/schema/modelos-mga";
 import type { Presupuesto } from "@/db/schema/presupuestos";
 import { citaVigente, type DocumentoMga } from "@/features/mga/domain/evidencia";
+import { EVENTO_OXI_R } from "@/features/mga/domain/evento-oxi-r";
 import { calcularPresupuesto } from "@/features/presupuesto/domain/calculo";
 
 export function sitiosDeComponente(modelo: ModeloMga, componenteId: string) {
@@ -12,7 +13,7 @@ export function coberturaOxiR(modelo: ModeloMga, presupuesto: Presupuesto | null
   const calculo = presupuesto && calcularPresupuesto(presupuesto);
   const intervenidos = new Set(modelo.preparacion.productos.flatMap(p => p.sitioIds));
   const acreditados = new Set(modelo.sitios.filter(({ afectacion: a }) =>
-    a && a.evidencias.length && a.evidencias.every(c => citaVigente(c, soportes))).map(s => s.id));
+    a && a.evento === EVENTO_OXI_R && a.evidencias.length && a.evidencias.every(c => citaVigente(c, soportes))).map(s => s.id));
   const sinAcreditar = modelo.sitios.filter(s => intervenidos.has(s.id) && !acreditados.has(s.id)).map(s => s.nombre);
   const partidas = (calculo?.componentes ?? []).flatMap(c => {
     const permitidos = sitiosDeComponente(modelo, c.id);

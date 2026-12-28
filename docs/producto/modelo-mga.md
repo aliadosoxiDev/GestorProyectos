@@ -259,10 +259,10 @@ su régimen con lo que tiene la ficha. Cada regla cita la norma de la que sale.
 |---|---|---|
 | Línea de inversión | Es de las que admite la opción (Manual Operativo, Ilustraciones 1 y 5) o la modalidad de Reconstrucción (Decreto 1389 de 2026, artículo 4) | Nunca: si no está, no cumple |
 | Territorio, modalidad ordinaria | Todos los municipios son ZOMAC o PDET. En Convenio basta que lo sean algunos (Anexos 20 y 21, numeral 2) | Un municipio no focalizado: se sustenta con el Anexo 3 o, en Convenio, como departamento amazónico de menos de 85.000 habitantes según el DANE |
-| Territorio, Reconstrucción | El código no lo decide | Siempre: se verifica en el listado de municipios de la UNGRD (Decreto 1261 de 2026, modificado por el Decreto 1348). Ser ZOMAC o PDET no cuenta |
+| Territorio, Reconstrucción | Cada municipio está nombrado en una cita vigente del reporte de la UNGRD o de la certificación de la entidad territorial que adjuntó el equipo (ver [Soporte del territorio](#soporte-del-territorio-en-oxi-r)) | Los municipios sin esa cita (Decreto 1261 de 2026, modificado por el Decreto 1348). Ser ZOMAC o PDET no cuenta |
 
 Un municipio que no es del departamento en la DIVIPOLA no cumple. Lo que queda por sustentar no
-bloquea. La tarjeta de elegibilidad se ve en Ideación desde que el proyecto tiene modalidad, entra en
+bloquea en la modalidad ordinaria. En Reconstrucción impide declarar el proyecto listo. La tarjeta de elegibilidad se ve en Ideación desde que el proyecto tiene modalidad, entra en
 los controles de radicación y en la validación del documento técnico, donde lo que no cumple es una
 observación alta y lo que queda por sustentar, una baja. El validador ya no lo juzga.
 
@@ -400,9 +400,38 @@ La comprobación ignora cambios de espacios y saltos de línea. Si desaparece el
 el texto citado, la cita anterior sigue visible y bloquea la declaración de listo. El equipo puede
 buscar otra fuente o confirmar la cifra sin cita. Las fotos anteriores no cambian.
 
+## Soporte del territorio en OXI-R
+
+El Decreto 1261 de 2026 cubre los municipios del anexo del Reporte Situacional No. 36 de la UNGRD y los demás
+donde se demuestre una afectación concreta por el sismo. No encontramos ese anexo publicado, así que no está en la app.
+En **Afectaciones**, el equipo sube al expediente el reporte o, si la afectación no está ahí, la
+certificación del representante legal de la entidad territorial (Manual OXI-R, numeral 2.1), y adjunta hasta
+30 citas literales. La app comprueba que cada cita esté en un documento vigente del proyecto y que nombre algún
+municipio de la ficha, sin distinguir tildes ni mayúsculas y aceptando el nombre común («Cali» por
+«Santiago de Cali»). Que el documento sea el oficial lo verifica quien lo adjunta. Queda en
+`soporteTerritorio` del modelo, con quién y cuándo, y volver a armar el modelo lo conserva. Si cambia la ficha
+o la cita pierde vigencia, el municipio vuelve a quedar por sustentar. Un proyecto que cubre todo un
+departamento debe elegir sus municipios.
+
+Mientras falta el soporte, la tarjeta de elegibilidad y la ficha que lee Hugo dicen qué se sabe del
+municipio (`features/catalogos/municipios-oxi-r.ts`). Es orientación y no decide nada:
+
+| Señal | Qué dice |
+|---|---|
+| Está en el Registro Único de Damnificados (409 municipios, corte del 17 de septiembre de 2026) | Hay damnificados, con familias y viviendas |
+| Solo está en el Anexo 2 de la ART (771 municipios) | Es elegible para la ART y falta probar la afectación |
+| En ninguna de las dos | Solo cabe si se demuestra una afectación concreta |
+
+Las fuentes están en `contenido/municipios-oxi-r.json`. Las cifras del registro vienen de la copia de datosdelterremoto.org
+y no se contrastaron con el sitio de la UNGRD, que exige captcha.
+
 ## Afectaciones OXI-R
 
-En Estructuración y Formulación, el equipo registra para cada sitio el estado previo, evento,
+El evento es siempre el sismo del 10 de agosto de 2026 (`features/mga/domain/evento-oxi-r.ts`) y no se
+escribe. Una acreditación guardada antes con otro texto no cuenta hasta que el equipo la revise y la guarde de nuevo.
+
+
+En Estructuración y Formulación, el equipo registra para cada sitio el estado previo,
 daño, registro o certificación, intervención y relación con el daño. Adjunta de una a ocho citas
 literales de documentos vigentes. La app verifica los fragmentos y guarda quién acreditó el daño
 y cuándo. La evaluación de la certificación corresponde al equipo. Si una cita pierde vigencia,

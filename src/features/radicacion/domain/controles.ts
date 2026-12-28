@@ -1,4 +1,4 @@
-import { municipiosDelProyecto } from "@/features/catalogos/territorios";
+import { municipiosDelProyecto, territoriosDe } from "@/features/catalogos/territorios";
 import type {
   Cronograma,
   EmisorObservacion,
@@ -19,7 +19,7 @@ import { revisarElegibilidad } from "@/features/elegibilidad/domain/elegibilidad
 import { dictamenFavorable, dictamenVigente, formulacionEnProceso, PEDIDO_OBSERVACIONES_DOCUMENTO } from "@/features/formulacion/domain/estados";
 import { alertasPresupuesto } from "@/features/presupuesto/domain/alertas";
 import { revisarCoherencia, type ProductoDnp } from "@/features/mga/domain/coherencia";
-import { citaVigente, type DocumentoMga } from "@/features/mga/domain/evidencia";
+import { citaVigente, municipiosSustentados, type DocumentoMga } from "@/features/mga/domain/evidencia";
 import { datosDelModelo } from "@/features/mga/domain/operaciones";
 import { coberturaOxiR } from "./cobertura-oxi-r";
 import { analizarProyecto } from "@/features/evaluacion-economica/domain/analisis";
@@ -285,9 +285,10 @@ function controlPresupuesto({ presupuesto: fila, proyecto, costoEstimado }: Insu
   return { codigo: "presupuesto", titulo, cumple: true, detalle: "Sin cifras faltantes ni reglas de los anexos incumplidas." };
 }
 
-function controlElegibilidad({ proyecto }: InsumosRadicacion): ControlRadicacion {
+function controlElegibilidad({ proyecto, modelo, soportes }: InsumosRadicacion): ControlRadicacion {
   const titulo = "Elegible en el régimen por territorio y línea de inversión";
-  const { reglas } = revisarElegibilidad(proyecto);
+  const sustentados = modelo ? municipiosSustentados(modelo, soportes ?? [], municipiosDelProyecto(proyecto)) : [];
+  const { reglas } = revisarElegibilidad({ ...proyecto, municipiosSustentados: sustentados });
   const fallan = reglas.filter((r) => r.veredicto === "no_cumple" || r.veredicto === "sin_datos");
   if (fallan.length > 0) {
     return {
@@ -299,13 +300,27 @@ function controlElegibilidad({ proyecto }: InsumosRadicacion): ControlRadicacion
     };
   }
   const porSustentar = reglas.filter((r) => r.veredicto === "por_confirmar");
+  // En Reconstrucción el territorio es la razón de ser del régimen: sin soporte no se da por cumplido.
+  if (proyecto.modalidad === "oxi_reconstruccion" && porSustentar.length > 0) {
+    const sinMunicipios = territoriosDe(proyecto).some((t) => t.municipios.length === 0);
+    return {
+      codigo: "elegibilidad",
+      titulo,
+      cumple: false,
+      detalle: porSustentar.map((r) => r.detalle).join(" "),
+      resuelve: `${sinMunicipios ? "Una persona elige los municipios en la ficha del proyecto. Luego el" : "El"} equipo adjunta el reporte de la UNGRD o la certificación de la entidad territorial en Afectaciones, en la carpeta MGA.`,
+      desde: "estructuracion",
+    };
+  }
   return {
     codigo: "elegibilidad",
     titulo,
     cumple: true,
     detalle:
       porSustentar.length === 0
-        ? "La línea es admitida y el territorio es ZOMAC o PDET."
+        ? proyecto.modalidad === "oxi_reconstruccion"
+          ? "La línea es admitida y los municipios tienen soporte de la afectación."
+          : "La línea es admitida y el territorio es ZOMAC o PDET."
         : `Cumple lo que el gestor puede comprobar. Queda por sustentar: ${porSustentar.map((r) => r.detalle).join(" ")}`,
   };
 }

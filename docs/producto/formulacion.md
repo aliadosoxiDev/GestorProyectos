@@ -131,7 +131,7 @@ Debajo del documento, la página muestra los **controles de radicación**
 
 | Control | Bloquea si |
 |---|---|
-| Elegibilidad | La línea de inversión no es de las que admite el régimen, un municipio no es del departamento o faltan modalidad, opción, línea o departamento en la ficha (ver [Elegibilidad](modelo-mga.md#elegibilidad)) |
+| Elegibilidad | La línea de inversión no es de las que admite el régimen, un municipio no es del departamento o faltan modalidad, opción, línea o departamento en la ficha. En Reconstrucción, también si algún municipio no tiene soporte de la afectación (ver [Elegibilidad](modelo-mga.md#elegibilidad)) |
 | Documento técnico | No hay documento, no está aprobado, o el dictamen o el PDF no son de su última edición o el dictamen no es favorable |
 | Revisión de requisitos | No hay evaluación, la última está en curso, falló, se rechazó o no está aprobada, o algún requisito obligatorio quedó en `no_cumple` sin una [excepción interna](requisitos.md#excepciones-internas) que lo admita. Aquí se exige todo, aunque en Estructuración fuera pendiente |
 | Presupuesto y cronograma | No hay presupuesto, Hugo lo está armando o tiene alertas altas (cifras faltantes, estimados sin confirmar, reglas de los Anexos 13 y 23, cronograma) |

@@ -62,11 +62,22 @@ describe("revisarElegibilidad", () => {
     expect(regla({ ...base, opcion: "convenio", municipios: ["Dosquebradas"] }, "territorio").detalle).toContain("amazónico");
   });
 
-  it("en Reconstrucción todo municipio queda por confirmar con el listado de la UNGRD, sea o no ZOMAC", () => {
+  it("en Reconstrucción cumple solo cuando todos los municipios tienen soporte", () => {
+    const p = { ...base, modalidad: "oxi_reconstruccion" as const, municipios: ["Mistrató", "Dosquebradas"] };
+    const parcial = regla({ ...p, municipiosSustentados: ["Mistrató"] }, "territorio");
+    expect(parcial.veredicto).toBe("por_confirmar");
+    expect(parcial.detalle).toContain("Falta el soporte de Dosquebradas.");
+    expect(revisarElegibilidad({ ...p, municipiosSustentados: p.municipios }).veredicto).toBe("cumple");
+    expect(regla({ ...p, municipios: [], municipiosSustentados: ["Mistrató"] }, "territorio").veredicto).toBe("por_confirmar");
+  });
+
+  it("en Reconstrucción todo municipio queda por confirmar hasta tener soporte, sea o no ZOMAC", () => {
     const e = revisarElegibilidad({ ...base, modalidad: "oxi_reconstruccion", municipios: ["Mistrató", "Dosquebradas"] });
     expect(e.veredicto).toBe("por_confirmar");
     expect(e.municipios.every((m) => m.veredicto === "por_confirmar")).toBe(true);
     expect(e.reglas[1].detalle).toContain("UNGRD");
+    expect(e.reglas[1].detalle).toContain("certificación");
+    expect(e.municipios[0].detalle).toContain("damnificados");
   });
 
   it("un proyecto de todo el departamento pide elegir los municipios focalizados", () => {

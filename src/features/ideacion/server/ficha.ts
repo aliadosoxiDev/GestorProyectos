@@ -7,6 +7,7 @@ import { MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
 import { OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
 import { textoOrigen } from "@/features/catalogos/origenes";
 import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
+import { FUENTE_OXI_R, senalOxiR, textoSenalOxiR } from "@/features/catalogos/municipios-oxi-r";
 import { focalizacion, FUENTE_TERRITORIOS, textoFocalizacion, textoTablaTerritorios } from "@/features/catalogos/territorios-oxi";
 import { territoriosDe } from "@/features/catalogos/territorios";
 import { nombreTipologia } from "@/features/catalogos/tipologias";
@@ -42,6 +43,26 @@ function lineasFocalizacion(p: Proyecto): string[] {
 }
 
 /**
+ * Lo que dicen las listas del sismo sobre los municipios de la ficha. Orienta
+ * si cabe en Reconstrucción y no lo decide. En la ordinaria no aplica.
+ */
+function lineasSismo(p: Proyecto): string[] {
+  if (p.modalidad === "oxi_tradicional") return [];
+  const territorios = territoriosDe(p);
+  const lineas = territorios.flatMap((t) =>
+    t.municipios.flatMap((m) => {
+      const senal = senalOxiR(t.departamento, m);
+      return senal ? [`- ${m}${territorios.length > 1 ? ` (${t.departamento})` : ""}: ${textoSenalOxiR(senal)}`] : [];
+    }),
+  );
+  if (lineas.length === 0) return [];
+  return [
+    `Señales del sismo del 10 de agosto de 2026 según ${FUENTE_OXI_R}. Son orientación: que un municipio aparezca no prueba el daño del activo ni vuelve el proyecto de Reconstrucción, y que no aparezca no lo descarta. En Reconstrucción, avisa al equipo si un municipio no está en ninguna lista y pide el reporte de la UNGRD o la certificación de la entidad territorial:`,
+    ...lineas,
+  ];
+}
+
+/**
  * La ficha de un proyecto en ideación como la leen el ideador y el validador.
  * Lo que la persona ya eligió de la clasificación va marcado como decidido.
  */
@@ -61,6 +82,7 @@ export function textoFicha(p: Proyecto): string {
     ...lineasIdentidad(p),
     ...(origen ? [`Origen: ${origen}`] : []),
     ...lineasFocalizacion(p),
+    ...lineasSismo(p),
     `Necesidad o problema que atiende, según el equipo: ${p.descripcion?.trim() || "no la escribieron"}`,
     decididos.length > 0
       ? `Clasificación que ya eligió el equipo (respétala):\n${decididos.map((d) => `- ${d}`).join("\n")}`

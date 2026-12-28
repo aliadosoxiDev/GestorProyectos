@@ -39,7 +39,21 @@ export function TarjetaElegibilidad({ proyecto }: { proyecto: ProyectoElegibilid
           );
         })}
       </ul>
-      {municipios.length > 1 && (
+      {proyecto.modalidad === "oxi_reconstruccion" && municipios.length > 0 ? (
+        <ul className="space-y-1.5 border-t border-slate-100 pt-3 text-xs text-slate-600 dark:border-white/5 dark:text-slate-300">
+          {municipios.map((m) => {
+            const v = VEREDICTO[m.veredicto];
+            return (
+              <li key={m.municipio} className="flex items-start gap-1.5">
+                <v.Icono size={12} className={`mt-0.5 shrink-0 ${v.color}`} />
+                <span>
+                  <span className="font-medium">{m.municipio}.</span> {m.detalle}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : municipios.length > 1 && (
         <ul className="flex flex-wrap gap-x-4 gap-y-1 border-t border-slate-100 pt-3 text-xs text-slate-600 dark:border-white/5 dark:text-slate-300">
           {municipios.map((m) => {
             const v = VEREDICTO[m.veredicto];

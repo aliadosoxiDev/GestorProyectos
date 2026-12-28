@@ -2,16 +2,18 @@
 
 import { useState, useTransition, type FormEvent } from "react";
 import { ChevronDown } from "lucide-react";
-import type { SitioMga } from "@/db/schema/modelos-mga";
+import type { CitaRespaldo, SitioMga } from "@/db/schema/modelos-mga";
+import { EVENTO_OXI_R } from "@/features/mga/domain/evento-oxi-r";
+import { municipiosSustentados } from "@/features/mga/domain/evidencia";
 import type { VistaModelo } from "@/features/mga/server/obtener-vista-modelo";
 import { pesos, porcentaje } from "@/features/presupuesto/domain/pesos";
-import { acreditarAfectacion, distribuirPartida } from "../actions";
+import { acreditarAfectacion, distribuirPartida, sustentarTerritorio } from "../actions";
 import { coberturaOxiR, sitiosDeComponente } from "../domain/cobertura-oxi-r";
 
 const campo = "mt-1 w-full rounded-lg border border-slate-400/40 bg-transparent p-2";
 const boton = "cursor-pointer rounded-lg bg-blue-700 px-3 py-2 font-medium text-white disabled:opacity-50";
 const etiquetas = {
-  estadoPrevio: "Estado previo", evento: "Evento", dano: "Daño identificado",
+  estadoPrevio: "Estado previo", dano: "Daño identificado",
   registro: "Registro o certificación que acredita el daño", intervencion: "Intervención propuesta", relacion: "Relación con el daño",
 };
 type Props = { vista: VistaModelo; editable: boolean };
@@ -32,6 +34,70 @@ function useGuardado() {
   return { guardar, pendiente, aviso: error && <p role="alert" className="text-red-600 dark:text-red-300">{error}</p> };
 }
 
+const citasDe = (datos: FormData) =>
+  datos.getAll("versionId").map((id, i) => ({ versionId: String(id), fragmento: String(datos.getAll("fragmento")[i]) }));
+
+/** El documento y la cita literal de cada evidencia, con las que ya estaban. */
+function CamposCitas({ citas, cuantas, vista, etiqueta }: { citas: CitaRespaldo[]; cuantas: number; vista: VistaModelo; etiqueta: string }) {
+  return Array.from({ length: cuantas }, (_, i) => {
+    const cita = citas[i];
+    const actual = vista.soportes.some(d => d.versionId === cita?.versionId);
+    return (
+      <div key={i} className="space-y-2 md:col-span-2">
+        {cita && <p className="text-xs">{cita.documento}{cita.pagina && `, pág. ${cita.pagina}`}{!actual && ". Esta versión ya no está vigente."}</p>}
+        <label className="block">Documento del expediente
+          <select required name="versionId" defaultValue={actual ? cita?.versionId : ""} className={campo}>
+            <option value="">Selecciona el soporte</option>
+            {vista.soportes.map(d => <option key={d.versionId} value={d.versionId}>{d.documento}</option>)}
+          </select>
+        </label>
+        <label className="block">{etiqueta}
+          <textarea required minLength={15} maxLength={800} name="fragmento" defaultValue={cita?.fragmento} className={campo} />
+        </label>
+      </div>
+    );
+  });
+}
+
+/** Las citas del reporte de la UNGRD o de la certificación que nombran los municipios del proyecto. */
+function Territorio({ vista, editable }: Props) {
+  const { guardar, pendiente, aviso } = useGuardado();
+  const soporte = vista.fila?.modelo.soporteTerritorio;
+  const [cuantas, cambiar] = useState(soporte?.evidencias.length ?? 1);
+  if (!vista.fila) return null;
+  const { proyectoId, version, modelo } = vista.fila;
+  if (!vista.municipios.length) return <p>Elige los municipios en la ficha del proyecto para adjuntar su soporte.</p>;
+  const sustentados = municipiosSustentados(modelo, vista.soportes, vista.municipios);
+  const faltan = vista.municipios.filter(m => !sustentados.includes(m));
+  function enviar(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const citas = citasDe(new FormData(e.currentTarget));
+    guardar(() => sustentarTerritorio({ proyectoId, version, citas }));
+  }
+  return (
+    <details className="group border-t border-slate-400/20 py-3">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+        <span>{faltan.length ? `Falta el soporte de ${faltan.join(", ")}` : "Todos los municipios tienen soporte"}</span>
+        <ChevronDown size={14} className="shrink-0 text-slate-400 transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <form onSubmit={enviar} className="mt-3 space-y-3">
+        <fieldset disabled={!editable || pendiente} className="grid gap-3 md:grid-cols-2">
+          <CamposCitas citas={soporte?.evidencias ?? []} cuantas={cuantas} vista={vista} etiqueta="Cita literal que nombra el municipio" />
+          {editable && <div className="flex flex-wrap items-center gap-4 md:col-span-2">
+            <button className={boton}>Guardar soporte</button>
+            {cuantas < 30 && <button type="button" onClick={() => cambiar(cuantas + 1)}>Añadir cita</button>}
+            {cuantas > 1 && <button type="button" onClick={() => cambiar(cuantas - 1)}>Quitar última cita</button>}
+            {soporte && <button type="button" onClick={() => {
+              if (window.confirm("¿Retirar el soporte del territorio y sus citas?")) guardar(() => sustentarTerritorio({ proyectoId, version, citas: null }));
+            }}>Retirar soporte</button>}
+          </div>}
+        </fieldset>
+        {aviso}
+      </form>
+    </details>
+  );
+}
+
 function Registro({ vista, sitio, editable, vigente }: Props & { sitio: SitioMga; vigente: boolean }) {
   const { guardar, pendiente, aviso } = useGuardado();
   const a = sitio.afectacion;
@@ -43,8 +109,7 @@ function Registro({ vista, sitio, editable, vigente }: Props & { sitio: SitioMga
     e.preventDefault();
     const datos = new FormData(e.currentTarget);
     const valores = Object.fromEntries(Object.keys(etiquetas).map(k => [k, String(datos.get(k))])) as Record<keyof typeof etiquetas, string>;
-    const citas = datos.getAll("versionId").map((id, i) => ({ versionId: String(id), fragmento: String(datos.getAll("fragmento")[i]) }));
-    guardar(() => acreditarAfectacion({ ...base, afectacion: { ...valores, citas } }));
+    guardar(() => acreditarAfectacion({ ...base, afectacion: { ...valores, citas: citasDe(datos) } }));
   }
   return (
     <details className="group border-t border-slate-400/20 py-3">
@@ -54,27 +119,14 @@ function Registro({ vista, sitio, editable, vigente }: Props & { sitio: SitioMga
       </summary>
       <form onSubmit={enviar} className="mt-3 space-y-3">
         <fieldset disabled={!editable || pendiente} className="grid gap-3 md:grid-cols-2">
+          <p className="md:col-span-2">
+            Evento: {EVENTO_OXI_R}.
+            {a && a.evento !== EVENTO_OXI_R && ` Esta acreditación se registró con otro evento (${a.evento}). Comprueba que el daño sea del sismo y guárdala de nuevo.`}
+          </p>
           {Object.entries(etiquetas).map(([k, titulo]) => (
             <label key={k}>{titulo}<textarea name={k} required maxLength={2000} defaultValue={a?.[k as keyof typeof etiquetas]} className={campo} /></label>
           ))}
-          {Array.from({ length: cuantas }, (_, i) => {
-            const cita = a?.evidencias[i];
-            const actual = vista.soportes.some(d => d.versionId === cita?.versionId);
-            return (
-              <div key={i} className="space-y-2 md:col-span-2">
-                {cita && <p className="text-xs">{cita.documento}{cita.pagina && `, pág. ${cita.pagina}`}{!actual && ". Esta versión ya no está vigente."}</p>}
-                <label className="block">Documento del expediente
-                  <select required name="versionId" defaultValue={actual ? cita?.versionId : ""} className={campo}>
-                    <option value="">Selecciona el soporte</option>
-                    {vista.soportes.map(d => <option key={d.versionId} value={d.versionId}>{d.documento}</option>)}
-                  </select>
-                </label>
-                <label className="block">Cita literal que respalda el daño
-                  <textarea required minLength={15} maxLength={800} name="fragmento" defaultValue={cita?.fragmento} className={campo} />
-                </label>
-              </div>
-            );
-          })}
+          <CamposCitas citas={a?.evidencias ?? []} cuantas={cuantas} vista={vista} etiqueta="Cita literal que respalda el daño" />
           {editable && <div className="flex flex-wrap items-center gap-4 md:col-span-2">
             <button className={boton}>Guardar acreditación</button>
             {cuantas < 8 && <button type="button" onClick={() => cambiar(cuantas + 1)}>Añadir evidencia</button>}
@@ -137,6 +189,9 @@ export function AfectacionesOxiR({ vista, editable }: Props) {
   const r = coberturaOxiR(modelo, vista.presupuesto, vista.soportes);
   return (
     <section className="mt-4 space-y-3 rounded-2xl border border-slate-400/30 p-5 text-sm">
+      <h3 className="font-semibold">Municipios afectados por el sismo</h3>
+      <p>Sube al expediente el reporte situacional de la UNGRD o, si la afectación no está ahí, la certificación del representante legal de la entidad territorial. Cita la parte que nombra cada municipio. Sin ese soporte el proyecto no se declara listo.</p>
+      <Territorio key={JSON.stringify(modelo.soporteTerritorio ?? null)} vista={vista} editable={editable} />
       <h3 className="font-semibold">Afectaciones OXI-R</h3>
       <p>El equipo verifica que la certificación acredite el daño en cada sitio. El sistema comprueba la cita y la versión del soporte.</p>
       {modelo.sitios.map(s => <Registro key={s.id + JSON.stringify(s.afectacion)} sitio={s} vista={vista} editable={editable} vigente={r.acreditados.has(s.id)} />)}

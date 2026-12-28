@@ -384,6 +384,7 @@ function conservarEdiciones(modelo: ModeloMga, anterior: ModeloMga, municipios: 
       objetivosEspecificos,
     },
     sitios,
+    ...(anterior.soporteTerritorio ? { soporteTerritorio: anterior.soporteTerritorio } : {}),
     preparacion: {
       ...modelo.preparacion,
       productos,

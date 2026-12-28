@@ -8,7 +8,9 @@ import { pasosDelProyecto } from "@/features/evaluaciones/domain/pasos";
 import { estadoPasoFormatos } from "@/features/formatos/domain/estados";
 import { estadoPasoIdea } from "@/features/ideacion/domain/estados";
 import { modeloEditableEn } from "@/features/mga/domain/edicion";
+import { municipiosSustentados } from "@/features/mga/domain/evidencia";
 import { vistaDelModulo } from "@/features/mga/domain/modulos";
+import { municipiosConSoporte } from "@/features/mga/server/municipios-con-soporte";
 import { obtenerVistaModelo } from "@/features/mga/server/obtener-vista-modelo";
 import { conEstadoVigente } from "@/features/presupuesto/domain/estado";
 import { estadoPasoPresupuesto } from "@/features/presupuesto/domain/paso";
@@ -37,10 +39,10 @@ type Piezas = Record<string, EstadoEscritorio>;
 /** Cómo se calcula cada carpeta: el estado de sus piezas, o el suyo si abre directo. Una pieza ausente no aplica al proyecto. */
 const ESTADOS: Record<IdCarpeta, (proyecto: ProyectoDetalle) => Promise<EstadoEscritorio | Piezas>> = {
   async idea(proyecto) {
-    const [ideacion, formatos] = await Promise.all([obtenerIdeacionPagina(proyecto.id), obtenerFormatosPagina(proyecto)]);
+    const [ideacion, formatos, municipios] = await Promise.all([obtenerIdeacionPagina(proyecto.id), obtenerFormatosPagina(proyecto), municipiosConSoporte(proyecto)]);
     return {
       ficha: estadoPasoIdea(ideacion),
-      ...(proyecto.modalidad && { elegibilidad: estadoElegibilidad(revisarElegibilidad(proyecto).veredicto) }),
+      ...(proyecto.modalidad && { elegibilidad: estadoElegibilidad(revisarElegibilidad({ ...proyecto, municipiosSustentados: municipios }).veredicto) }),
       formatos: estadoPasoFormatos(formatos.ideaAprobada, formatos.formatos, undefined, formatos.arrancando, formatos.porLlenar),
     };
   },
@@ -67,6 +69,7 @@ const ESTADOS: Record<IdCarpeta, (proyecto: ProyectoDetalle) => Promise<EstadoEs
       !analisis || !modeloEditableEn(proyecto.estado) ? { estado: "pendiente", detalle: analisis ? "Con el presupuesto" : "Necesita el modelo" } : estado(analisis);
     const sinModelo: EstadoEscritorio = { estado: "pendiente", detalle: "Necesita el modelo" };
     const sinAcreditar = vista.fila ? coberturaOxiR(vista.fila.modelo, vista.presupuesto, vista.soportes).sinAcreditar.length : 0;
+    const sinSoporte = !vista.fila || vista.municipios.length === 0 || municipiosSustentados(vista.fila.modelo, vista.soportes, vista.municipios).length < vista.municipios.length;
     return {
       identificacion: deModulo("identificacion"),
       preparacion: deModulo("preparacion"),
@@ -79,6 +82,8 @@ const ESTADOS: Record<IdCarpeta, (proyecto: ProyectoDetalle) => Promise<EstadoEs
             ? { estado: "pendiente" as const, detalle: "Se acreditan en Estructuración" }
             : sinAcreditar > 0
             ? { estado: "actual" as const, detalle: sinAcreditar === 1 ? "1 sitio sin acreditar" : `${sinAcreditar} sitios sin acreditar` }
+            : sinSoporte
+            ? { estado: "actual" as const, detalle: "Falta el soporte de los municipios" }
             : { estado: "hecho" as const, detalle: "Sin sitios por acreditar" },
       }),
     };

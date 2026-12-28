@@ -9,7 +9,7 @@ import { expedienteMga } from "@/features/mga/data/expediente-mga";
 import { sugerirEvidencia } from "@/features/mga/server/capturar-evidencia";
 import { resolverEvidencia } from "@/features/mga/actions";
 import { guardarPresupuesto } from "@/features/presupuesto/data/guardar-presupuesto";
-import { acreditarAfectacion, distribuirPartida } from "../actions";
+import { acreditarAfectacion, distribuirPartida, sustentarTerritorio } from "../actions";
 import { obtenerInsumosRadicacion } from "./obtener-insumos-radicacion";
 import { revisarRadicacion } from "../domain/controles";
 
@@ -21,10 +21,10 @@ vi.mock("@/inngest/datos-cambiados", () => ({ avisarDatosCambiados: vi.fn() }));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
 it("verifica una sugerencia antes de aplicarla y acredita la distribución solo con evidencia del proyecto", async () => {
-  const { id: proyectoId } = await crearProyecto({ estado: "en_formulacion" });
+  const { id: proyectoId } = await crearProyecto({ estado: "en_formulacion", departamento: "Risaralda", municipios: ["Mistrató"] });
   sesion.mockResolvedValue({ id: await crearUsuario() });
   const { versionId } = await crearDocumentoConVersion(proyectoId);
-  const texto = "La población objetivo es de 387 estudiantes. La inundación dañó las mesas de la sede.";
+  const texto = "La población objetivo es de 387 estudiantes. El sismo dañó las mesas de la sede en Mistrató.";
   await guardarTextoDocumento({ versionId, version: 1, estado: "texto", paginas: 1, texto, sha256: "a".repeat(64) });
   expect(await indexarVersion(versionId)).toBeGreaterThan(0);
   await guardarModeloMga({ proyectoId, modelo: modeloCoherente(), version: 0, actualizadoPor: null,
@@ -40,7 +40,7 @@ it("verifica una sugerencia antes de aplicarla y acredita la distribución solo 
   expect(await resolverEvidencia(decision)).toHaveProperty("error");
   expect((await obtenerModeloMga(proyectoId))?.modelo.identificacion.poblacion.objetivo.valor).toBe(387);
   const base = { proyectoId, version: 2, sitioId: "sitio" };
-  const registro = { estadoPrevio: "En uso", evento: "Inundación", dano: "Mesas dañadas", registro: "Acta 1",
+  const registro = { estadoPrevio: "En uso", dano: "Mesas dañadas", registro: "Acta 1",
     intervencion: "Reponer", relacion: "Pérdida de mobiliario" };
   const ajeno = await crearDocumentoConVersion((await crearProyecto()).id);
   const acreditar = (id: string) => acreditarAfectacion({ ...base, afectacion: { ...registro, citas: [{ versionId: id, fragmento: texto }] } });
@@ -58,4 +58,12 @@ it("verifica una sugerencia antes de aplicarla y acredita la distribución solo 
   expect(await repartir(1)).toHaveProperty("error");
   const insumos = await obtenerInsumosRadicacion(proyectoId);
   expect(revisarRadicacion(insumos!).controles.find(c => c.codigo === "afectaciones")?.cumple).toBe(true);
+  const elegibilidad = async () => revisarRadicacion((await obtenerInsumosRadicacion(proyectoId))!).controles.find(c => c.codigo === "elegibilidad");
+  expect(await elegibilidad()).toMatchObject({ cumple: false });
+  const sustentar = (fragmento: string, id = versionId) => sustentarTerritorio({ proyectoId, version: 3, citas: [{ versionId: id, fragmento }] });
+  expect(await sustentar(texto, ajeno.versionId)).toHaveProperty("error");
+  expect(await sustentar("La población objetivo es de 387 estudiantes.")).toEqual({ error: "Cada cita debe nombrar al menos un municipio del proyecto." });
+  expect(await sustentar(texto)).toBeNull();
+  expect((await elegibilidad())?.detalle).not.toContain("UNGRD (artículo 1");
+  expect((await obtenerModeloMga(proyectoId))?.modelo.sitios[0].afectacion?.evento).toBe("Sismo del 10 de agosto de 2026");
 });
