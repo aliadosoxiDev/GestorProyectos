@@ -36,8 +36,28 @@ listas. Al abrir los PDF se corrigieron dos cosas, probadas después con los mis
 
 También con DeepSeek cambió quién va arriba en el organigrama.
 
+## Con control de todo el documento y revisión de la página
+
+El 2026-12-28 Hugo dijo que unas barras habían quedado verdes y seguían grises: no había cómo cambiarlas y él no veía la
+página. Desde entonces controla el documento entero y otro modelo mira cada PDF. Medido solo con Qwen local, con los
+tres diseños de `test/fixtures/chat-diseno-risaralda.json` y cada PDF abierto a mano:
+
+| | Primera ronda | Última ronda |
+|---|---|---|
+| Cronograma a la medida | 287 s, sin cabecera ni fondo pedidos | 66 s, como se pidió (en la segunda ronda) |
+| Afiche tabloide | 368 s, no salió con LaTeX | 147 s, como se pidió |
+| Carta con marco | 149 s, sin el borde de arriba ni el de abajo | 117 s, como se pidió |
+
+El pedido original, cambiar a verde las barras de un PDF ya hecho, tomó 65 s y quedó bien. Es una corrida por caso en cada
+ronda. Lo que se corrigió entre rondas:
+
+- Los logos no llegaban sin el membrete, y un fallo al armar el PDF volvía sin ningún error.
+- La Garamond de Debian no trae la ñ en negrita. Va la de CTAN en `services/latex/letras/`.
+- El revisor aprobó un marco de dos lados. Ahora recorre la página por partes.
+
 ## Pendiente
 
+- Medir los diseños a la medida con DeepSeek y con Claude Haiku mirando la página, que es lo que corre en producción.
 - Comprobarlo en producción con un pedido real: al publicarlo solo se verificó el despliegue.
 - Medir con otro expediente.
 - Decidir si va también al chat personal, después de ver cómo lo usa el equipo en los proyectos.

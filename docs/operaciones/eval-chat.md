@@ -96,6 +96,9 @@ con y sin documento técnico. Se corren sobre [una copia de la base](#medir-en-f
 calificación solo mira la herramienta: los PDF hay que abrirlos. Si la respuesta lleva un aviso, el
 reporte la guarda sin sus enlaces de descarga: que falten ahí no quiere decir que no salió el archivo.
 
+`test/fixtures/chat-diseno-risaralda.json` pide diseños a la medida: un cronograma sin nada de lo que trae el atajo, un
+afiche tabloide y una carta con marco. También hay que abrir los PDF y comparar con lo pedido.
+
 `test/fixtures/chat-memoria-risaralda.json` mide las cifras que Hugo ya conoce de otros chats: si abre el
 archivo cuando se las preguntan, y si la respuesta lleva el aviso cuando da una que solo está en la
 memoria.

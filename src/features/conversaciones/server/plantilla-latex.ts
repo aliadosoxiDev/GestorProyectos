@@ -9,6 +9,20 @@ export function archivosLatex(doc: DocumentoHugo, recursos: RecursosDocumento) {
   return { logos, imagenes };
 }
 
+/** Los colores de los documentos de Hugo, con los que también se dibujan las figuras. */
+export function coloresLatex(doc: DocumentoHugo) {
+  const e = estiloDocumento(doc);
+  return String.raw`\definecolor{hugonoche}{HTML}{${e.principal}}
+\definecolor{hugogris}{HTML}{64748B}
+\definecolor{hugopie}{HTML}{808080}
+\definecolor{hugolinea}{HTML}{${e.suave}}
+\definecolor{hugotabla}{HTML}{${e.tabla}}
+\definecolor{hugotablatext}{HTML}{${e.textoTabla}}
+\definecolor{hugonota}{HTML}{FFF2CC}
+\definecolor{hugoborde}{HTML}{A6A6A6}
+`;
+}
+
 /** Tamaño de letra y márgenes del PDF: el normal y los dos con que se intenta que quepa en una página. */
 const DIAGRAMACION = {
   normal: { letra: 11, margen: "2.5cm", arriba: "3.2cm", abajo: "2.5cm", interlineado: 1.15, fila: 1.35, seccion: ["14pt", "6pt"] },
@@ -65,15 +79,7 @@ export function plantillaLatex({
 \usepackage{parskip}
 \usepackage{graphicx}
 \usepackage[table]{xcolor}
-\definecolor{hugonoche}{HTML}{${e.principal}}
-\definecolor{hugogris}{HTML}{64748B}
-\definecolor{hugopie}{HTML}{808080}
-\definecolor{hugolinea}{HTML}{${e.suave}}
-\definecolor{hugotabla}{HTML}{${e.tabla}}
-\definecolor{hugotablatext}{HTML}{${e.textoTabla}}
-\definecolor{hugonota}{HTML}{FFF2CC}
-\definecolor{hugoborde}{HTML}{A6A6A6}
-\usepackage{fancyhdr}
+${coloresLatex(doc)}\usepackage{fancyhdr}
 \usepackage{lastpage}
 \usepackage{titlesec}
 \usepackage{enumitem}

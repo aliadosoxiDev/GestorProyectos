@@ -58,6 +58,8 @@ DE_TEXTO = (".tex", ".bib")
 # Con -file-line-error: "./secciones/02.tex:12: ..." o "/usr/.../hugo.cls:180: ..."
 ERROR_CON_LINEA = re.compile(r"^(?:\./)?([^\s:]+\.(?:tex|cls|sty|bib|def|clo|cfg)):(\d+): (.+)$")
 ERROR_SUELTO = re.compile(r"^! (.+)$")
+# xdvipdfmx arma el PDF después de TeX: sus errores salen en la consola y no en el log.
+ERROR_PDF = re.compile(r"^xdvipdfmx:(?:fatal|error): (.+)$", re.MULTILINE)
 
 # Lo que compila pero se ve mal: texto que se sale del margen o de la página y letras que la fuente no tiene.
 DESBORDE = re.compile(r"^Overfull \\([hv])box \((\d+(?:\.\d+)?)pt too (?:wide|high)\)(?:.*?at lines? (\d+))?")
@@ -186,12 +188,15 @@ def _compilar(solicitud: Solicitud) -> Response:
             # json.dumps escapa lo que no es ASCII: cabe en un encabezado HTTP.
             return Response(content=pdf.read_bytes(), media_type="application/pdf", headers={"X-Latex-Avisos": json.dumps(_avisos(log))})
 
-        errores = _errores(log)
+        errores = _errores(log) or [{"archivo": None, "linea": None, "mensaje": f"Al armar el PDF: {m}"} for m in ERROR_PDF.findall(salida)[:5]]
         if terminado == "tiempo":
             errores.insert(0, {"archivo": None, "linea": None, "mensaje": f"La compilación superó {LIMITE_SEGUNDOS} segundos"})
         elif terminado == "tamano":
             limite_mb = MAX_SALIDA_BYTES // (1024 * 1024)
             errores.insert(0, {"archivo": None, "linea": None, "mensaje": f"La compilación escribió más de {limite_mb} MB"})
+        if not errores:
+            # Sin esto quien escribió el documento lo corregía a ciegas.
+            errores.append({"archivo": None, "linea": None, "mensaje": f"Falló sin un error de LaTeX. Lo último que dijo: {salida.strip()[-600:]}"})
         return JSONResponse(status_code=422, content={"errores": errores, "log": log[-8000:]})
 
 

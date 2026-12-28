@@ -3,7 +3,7 @@ import { tool } from "ai";
 import { z } from "zod";
 import { compilarPdf, MIME_DOCUMENTO } from "@/lib/documentos/compilador-latex";
 import { contarPaginasPdf } from "@/lib/documentos/texto-pdf";
-import { buscarImagen, dimensionesImagen, logosDelExpediente, type ImagenDocumento } from "@/lib/documentos/imagenes";
+import { buscarImagen, claveNombre, dimensionesImagen, logosDelExpediente, type ImagenDocumento } from "@/lib/documentos/imagenes";
 import { leerLogosInstitucionales } from "@/lib/documentos/logo-aliados";
 import { escaparLatex } from "@/lib/latex";
 import { sinRayas } from "@/lib/texto";
@@ -12,8 +12,10 @@ import type { Esfuerzo } from "@/lib/esfuerzos";
 import { listarImagenesExpediente } from "../data/listar-imagenes-expediente";
 import { archivoHugo, archivoMencionado, descargasDelTurno, graficaMencionada, nombreVisible, rutaArchivo, rutaFuente, type ArchivoHugo } from "../documentos";
 import { pasajesInternos } from "../domain/uso-externo";
+import { COLOR } from "./figuras-latex";
 import { herramientaExcel, libroEntrada, MIME_XLSX, type LibroGuardado } from "./generar-excel";
 import { BORRADOR, herramientasLatex, latexGuardado, type LatexGuardado } from "./generar-latex";
+import type { ArchivoVisible } from "./ver-documento";
 import { archivosLatex, plantillaLatex, type Diagramacion } from "./plantilla-latex";
 import {
   anchosColumnas,
@@ -136,8 +138,6 @@ const membreteEntrada = z.object({
     ),
   logoAliados: z.boolean().optional().describe("false solo si el equipo pide quitar el logo de Aliados."),
 });
-
-const COLOR = /^#?[0-9A-Fa-f]{6}$/;
 
 const disenoEntrada = {
   membrete: membreteEntrada.optional().describe("Membrete opcional: nombre, lema y logos de la derecha y la izquierda."),
@@ -387,6 +387,12 @@ function largoContenido(datos: DocumentoHugo): number {
 }
 
 type Destino = { usuarioId: string } | { proyectoId: string };
+
+/** Un archivo del expediente que Hugo puede mirar para copiar su diseño. */
+export type OriginalVisible = { nombre: string; storagePath: string; mimeType: string; tamanoBytes: number };
+
+const VISIBLES: Record<string, ArchivoVisible["mediaType"]> = { "application/pdf": "application/pdf", "image/png": "image/png", "image/jpeg": "image/jpeg" };
+const MAX_BYTES_VISIBLE = 20 * 1024 * 1024;
 type Resultado = { archivos: ArchivoHugo[]; paginas?: number; aviso?: string; error?: string };
 
 /** Lo que espera Hugo el PDF. El Word sale igual, y el turno entero no puede pasar de cinco minutos. */
@@ -480,7 +486,7 @@ const nombreArchivo = (titulo: string) =>
   titulo.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 80).replace(/^-|-$/g, "") || "documento";
 
 /** Los archivos del chat son de quien pregunta. Los de los hilos van con el proyecto. */
-export function documentosDelTurno(destino: Destino) {
+export function documentosDelTurno(destino: Destino, { pedido, originales = [] }: { pedido?: string; originales?: readonly OriginalVisible[] } = {}) {
   const descargas = descargasDelTurno();
   /** Las gráficas que hizo ejecutarCodigo en este turno, para ponerlas en un documento por su nombre corto. */
   const graficas: string[] = [];
@@ -623,7 +629,7 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
 
   /** La fuente guardada de un documento que Hugo generó en este mismo chat o proyecto. */
   async function leerFuente(mencion: string): Promise<{ formatos: Formato[]; documento: FuenteGuardada } | { libro: LibroGuardado } | { latex: LatexGuardado } | CodigoGuardado | { error: string }> {
-    const archivo = archivoMencionado(mencion) ?? graficaMencionada(mencion);
+    const archivo = archivoMencionado(mencion) ?? graficaMencionada(mencion) ?? descargas.completo(mencion);
     if (!archivo) return { error: "No reconozco ese archivo. Usa el nombre que aparece en su enlace de descarga." };
     const guardada = await descargarDocumento(rutaFuente({ carpeta, archivo }, usuarioId)).catch(() => null);
     if (!guardada) {
@@ -684,7 +690,26 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
 
   const generarExcel = herramientaExcel(entregarExcel);
 
-  const { herramientas: latex, leerBorrador } = herramientasLatex({
+  /** Un PDF o una imagen que se pueda mirar: primero los que hizo Hugo y después los del expediente, por su nombre. */
+  async function abrirVisible(nombre: string): Promise<ArchivoVisible | { error: string }> {
+    const generado = archivoMencionado(nombre) ?? graficaMencionada(nombre) ?? descargas.completo(nombre);
+    if (generado && /\.(docx|xlsx)$/.test(generado)) return { error: "Solo se pueden mirar los PDF y las imágenes." };
+    const clave = claveNombre(nombre);
+    const parecidos = originales.filter((d) => claveNombre(d.nombre).includes(clave));
+    const original = originales.find((d) => claveNombre(d.nombre) === clave) ?? (parecidos.length === 1 ? parecidos[0] : undefined);
+    if (!generado && !original) {
+      return { error: parecidos.length ? `Hay varios con ese nombre: ${parecidos.slice(0, 8).map((d) => d.nombre).join(", ")}.` : "No encontré ese archivo. Usa el nombre exacto del inventario o el de su enlace de descarga." };
+    }
+    const mediaType = generado ? (generado.endsWith(".png") ? "image/png" : "application/pdf") : VISIBLES[original!.mimeType];
+    if (!mediaType) return { error: "Solo se pueden mirar los PDF y las imágenes PNG o JPEG. Si es un Word, pide que lo suban en PDF." };
+    if (original && !generado && original.tamanoBytes > MAX_BYTES_VISIBLE) return { error: "El archivo pesa más de 20 MB. Pide una versión más liviana." };
+    const bytes = await descargarDocumento(generado ? rutaArchivo({ carpeta, archivo: generado }, usuarioId) : original!.storagePath).catch(() => null);
+    return bytes ? { bytes, mediaType } : { error: "No se pudo abrir el archivo." };
+  }
+
+  const { herramientas: latex, leerBorrador, disenando } = herramientasLatex({
+    abrir: abrirVisible,
+    pedido,
     resolver: async (pedido) => {
       const doc = conGraficas(pedido);
       const recursos = await prepararRecursos(doc, destino, graficas);
@@ -724,6 +749,8 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
     /** Las herramientas de documentos, para sumarlas al turno. En los chats de un proyecto van además entregar uno de antes, porque se pueden buscar, y el LaTeX propio. */
     herramientas: { generarDocumento, generarExcel, editarDocumento, leerDocumentoGenerado, ...("proyectoId" in destino ? { entregarArchivo, ...latex } : {}) },
     hayDescargas: descargas.hay,
+    /** Si en el turno se está armando un diseño en LaTeX, que toma más pasos que una respuesta. */
+    disenando,
     /** Para otra herramienta del turno que entrega archivos (ejecutarCodigo). */
     agregarDescargas: (archivos: readonly ArchivoHugo[]) => {
       descargas.agregar(archivos);

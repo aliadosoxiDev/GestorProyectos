@@ -21,6 +21,25 @@ describe("figuras del LaTeX de Hugo", () => {
     expect(tex).toContain("Falta el dato organigrama");
   });
 
+  it("pinta las barras del color pedido, y una sola si lo pide la actividad", () => {
+    const actividades = [{ nombre: "Compra", desde: 1, hasta: 2 }, { nombre: "Cierre", desde: 3, hasta: 3, color: "C62828" }];
+    const tex = comandosFiguras({ cronograma: { meses: 3, color: "#2e7d32", actividades } });
+    expect(tex).toContain("\\definecolor{hugobarra0}{HTML}{2E7D32}");
+    expect(tex).toContain("bar/.append style={fill=hugobarra0, draw=none}");
+    expect(tex).toContain("\\definecolor{hugobarra2}{HTML}{C62828}");
+    expect(tex).toContain("\\ganttbar[bar/.append style={fill=hugobarra2}]{Cierre}{3}{3}");
+    expect(comandosFiguras({ cronograma: { meses: 3, actividades: [actividades[0]] } })).toContain("fill=hugogris, draw=none");
+  });
+
+  it("cambia la cabecera, quita la cuadrícula y acepta colores hexadecimales en el estilo", () => {
+    const actividades = [{ nombre: "Compra", desde: 1, hasta: 2 }];
+    const tex = comandosFiguras({ cronograma: { meses: 3, actividades, colorCabecera: "072A40", cuadricula: false, estilo: "bar height=0.9, bar/.append style={draw=#FF0000}, bar label font=\\color{072A40}," } });
+    expect(tex).toContain("\\begin{ganttchart}[x unit=");
+    expect(tex).toContain("title/.style={fill=hugocabecera, draw=hugoborde}, title label font=\\color{white}\\bfseries");
+    expect(tex).toContain("bar/.append style={draw={rgb,255:red,255;green,0;blue,0}}, bar label font=\\color[RGB]{7,42,64}]{1}{3}");
+    expect(comandosFiguras({ cronograma: { meses: 3, actividades } })).toContain("[hgrid, vgrid, x unit=1.1cm");
+  });
+
   it("rechaza datos que no cuadran", () => {
     const org = (...o: [string, string?][]) => problemaFiguras({ organigrama: o.map(([nombre, jefe]) => ({ nombre, jefe })) });
     expect(org(["A"], ["B", "A"], ["C", "B"])).toBeNull();

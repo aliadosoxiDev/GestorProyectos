@@ -2,6 +2,9 @@ import "server-only";
 import { z } from "zod";
 import { escaparLatex } from "@/lib/latex";
 import { sinRayas } from "@/lib/texto";
+import { esColorOscuro } from "./docx-hugo";
+
+export const COLOR = /^#?[0-9A-Fa-f]{6}$/;
 
 /**
  * Las figuras que Hugo pide con datos y la app escribe en LaTeX. Escritas por el
@@ -12,8 +15,19 @@ export const figurasEntrada = {
   cronograma: z
     .object({
       meses: z.number().int().min(1).max(36),
+      color: z.string().regex(COLOR).optional().describe("Color de las barras en hexadecimal, como 2E7D32 para verde. Gris azulado si no se indica."),
+      colorCabecera: z.string().regex(COLOR).optional().describe("Fondo de la cabecera de los meses en hexadecimal. La letra sale blanca si es oscuro."),
+      cuadricula: z.boolean().optional().describe("false para quitar las líneas punteadas del fondo."),
+      estilo: z.string().max(600).optional().describe("Opciones de pgfgantt para cambiar lo demás: bar height=0.8 (grosor, hasta 1), x unit=1.5cm, y unit chart=1cm, bar label font=\\bfseries, title/.append style={draw=none}, bar/.append style={rounded corners=2pt}. Van después de las de la aplicación y mandan sobre ellas."),
       actividades: z
-        .array(z.object({ nombre: z.string().trim().min(1).max(80), desde: z.number().int().min(1), hasta: z.number().int().min(1) }))
+        .array(
+          z.object({
+            nombre: z.string().trim().min(1).max(80),
+            desde: z.number().int().min(1),
+            hasta: z.number().int().min(1),
+            color: z.string().regex(COLOR).optional().describe("Solo si esta barra va de otro color que las demás."),
+          }),
+        )
         .min(1)
         .max(30),
     })
@@ -39,6 +53,15 @@ export const figurasEntrada = {
     .describe("Valoración de cada riesgo, como R1. \\matrizriesgos dibuja la cuadrícula y \\valoracion{R1} pone su producto y su nivel con color en una celda de la lista."),
 };
 export type FigurasLatex = z.infer<z.ZodObject<typeof figurasEntrada>>;
+
+const hex = (color: string) => color.replace("#", "").toUpperCase();
+
+/** En las opciones de pgf un hexadecimal no es un color: `fill=072A40` pasa a la forma que sí entiende. */
+const conColoresHex = (opciones: string) =>
+  opciones.replace(/((?:fill|draw|text|color)\s*=\s*|\\color\s*\{)#?([0-9A-Fa-f]{6})(?=\s*[,}\]]|\s*$)/g, (_, antes: string, c: string) => {
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(c.slice(i, i + 2), 16));
+    return antes.startsWith("\\") ? `\\color[RGB]{${r},${g},${b}` : `${antes}{rgb,255:red,${r};green,${g};blue,${b}}`;
+  });
 
 const enLinea = (texto: string) => escaparLatex(sinRayas(texto));
 
@@ -92,12 +115,17 @@ const falta = (comando: string, dato: string) => `\\newcommand\\${comando}{\\err
 /** Las órdenes \cronograma, \organigrama, \matrizriesgos y \valoracion con los datos del documento. */
 export function comandosFiguras({ cronograma, organigrama, riesgos }: FigurasLatex): string {
   const arbol = organigrama && dibujarArbol(organigrama);
-  const barras = cronograma?.actividades.map((a) => `\\ganttbar{${enLinea(a.nombre)}}{${a.desde}}{${a.hasta}}`).join("\\\\\n");
+  const barras = cronograma?.actividades.map((a, i) => `\\ganttbar${a.color ? `[bar/.append style={fill=hugobarra${i + 1}}]` : ""}{${enLinea(a.nombre)}}{${a.desde}}{${a.hasta}}`).join("\\\\\n");
+
+  const colores = cronograma ? [cronograma.color, ...cronograma.actividades.map((a) => a.color)] : [];
+  const definidos = colores.map((c, i) => (c ? `\\definecolor{hugobarra${i}}{HTML}{${hex(c)}}\n` : "")).join("") +
+    (cronograma?.colorCabecera ? `\\definecolor{hugocabecera}{HTML}{${hex(cronograma.colorCabecera)}}\n` : "");
 
   return (
     BASE +
+    definidos +
     (cronograma
-      ? `\\newcommand\\cronograma{\\hugofigura{\\begin{ganttchart}[hgrid, vgrid, x unit=${cronograma.meses > 18 ? "0.8" : "1.1"}cm, y unit title=0.7cm, y unit chart=0.8cm, title height=1, title/.style={fill=hugotabla, draw=hugoborde}, bar height=0.5, bar/.append style={fill=hugogris, draw=none}]{1}{${cronograma.meses}}
+      ? `\\newcommand\\cronograma{\\hugofigura{\\begin{ganttchart}[${cronograma.cuadricula === false ? "" : "hgrid, vgrid, "}x unit=${cronograma.meses > 18 ? "0.8" : "1.1"}cm, y unit title=0.7cm, y unit chart=0.8cm, title height=1, title/.style={fill=${cronograma.colorCabecera ? "hugocabecera" : "hugotabla"}, draw=hugoborde}${cronograma.colorCabecera && esColorOscuro(hex(cronograma.colorCabecera)) ? ", title label font=\\color{white}\\bfseries" : ""}, bar height=0.5, bar/.append style={fill=${cronograma.color ? "hugobarra0" : "hugogris"}, draw=none}${cronograma.estilo?.trim() ? `, ${conColoresHex(cronograma.estilo.trim().replace(/,$/, ""))}` : ""}]{1}{${cronograma.meses}}
 \\gantttitle{Mes}{${cronograma.meses}}\\\\
 \\gantttitlelist{1,...,${cronograma.meses}}{1}\\\\
 ${barras}

@@ -42,6 +42,12 @@ const MAX_BUSQUEDAS = 4;
  */
 const MAX_PASOS = 16;
 
+/** Pasos de más cuando arma un diseño: escribe, compila, mira y corrige varias veces. */
+const PASOS_DE_DISENO = 10;
+
+/** Los últimos mensajes del equipo con que se revisa un diseño: el pedido suele venir en varios. */
+const MENSAJES_DEL_PEDIDO = 3;
+
 /** Pasos para aplicar los cambios que Hugo anunció sin hacerlos. */
 const MAX_PASOS_PENDIENTES = 8;
 
@@ -247,7 +253,9 @@ export async function responderEnFase({
     },
   });
 
-  const descargas = documentosDelTurno({ proyectoId: proyecto.id });
+  const pedido = historial.filter((m) => m.de === "equipo").slice(-MENSAJES_DEL_PEDIDO).map((m) => m.texto.slice(0, 2_000)).join("\n\n");
+  const descargas = documentosDelTurno({ proyectoId: proyecto.id }, { pedido, originales: expediente });
+  const tope = () => MAX_PASOS + (descargas.disenando() ? PASOS_DE_DISENO : 0);
   // Piloto: en los hilos de Ideación y Estructuración, y solo donde haya Docker con la imagen.
   const conCodigo = fase !== "formulacion" && expediente && hayEjecutorCodigo();
   const propias =
@@ -322,8 +330,8 @@ export async function responderEnFase({
     const turno = streamText({
       ...comunes,
       messages: mensajes,
-      stopWhen: [isStepCount(MAX_PASOS), ({ steps }) => contestoYSugirio(steps.at(-1))],
-      prepareStep: ({ stepNumber }) => (stepNumber >= MAX_PASOS - 1 ? { toolChoice: "none" as const } : {}),
+      stopWhen: [({ steps }) => steps.length >= tope(), ({ steps }) => contestoYSugirio(steps.at(-1))],
+      prepareStep: ({ stepNumber }) => (stepNumber >= tope() - 1 ? { toolChoice: "none" as const } : {}),
       onChunk: async ({ chunk }) => {
         if (chunk.type === "text-delta") {
           await publicar(respuesta.escribir(chunk.text));
@@ -452,7 +460,7 @@ export async function responderEnFase({
       medicion: {
         modelo: elegido.id,
         pasos: pasos.length,
-        alTope: (await turno.steps).length >= MAX_PASOS,
+        alTope: (await turno.steps).length >= tope(),
         llamadas,
         tokens: {
           entrada: uso.reduce((t, u) => t + (u.inputTokens ?? 0), 0),

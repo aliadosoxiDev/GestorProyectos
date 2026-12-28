@@ -4,12 +4,14 @@ import { solapesPdf } from "@/lib/documentos/solapes-pdf";
 import { descargarDocumento, subirArchivo } from "@/lib/storage";
 import { archivoHugo } from "../documentos";
 import { documentosDelTurno } from "./generar-documento";
-import { corregirBarras, editarFuenteLatex, latexGuardado, MAX_INTENTOS_LATEX, revisarTexto } from "./generar-latex";
+import { corregirBarras, editarFuenteLatex, latexGuardado, MAX_INTENTOS_LATEX, MAX_RETOQUES, revisarTexto } from "./generar-latex";
+import { mirarArchivo, revisarVisualmente } from "./ver-documento";
 
 vi.mock("@/lib/storage", () => ({ subirArchivo: vi.fn(), descargarDocumento: vi.fn(), crearUrlDeDescarga: vi.fn() }));
 vi.mock("../data/listar-imagenes-expediente", () => ({ listarImagenesExpediente: vi.fn().mockResolvedValue([]) }));
 vi.mock("@/lib/documentos/texto-pdf", () => ({ paginasPdf: vi.fn(), contarPaginasPdf: vi.fn() }));
 vi.mock("@/lib/documentos/solapes-pdf", () => ({ solapesPdf: vi.fn().mockResolvedValue([]) }));
+vi.mock("./ver-documento", () => ({ MAX_PAGINAS_VISIBLES: 25, revisarVisualmente: vi.fn().mockResolvedValue(null), mirarArchivo: vi.fn().mockResolvedValue("Es verde.") }));
 vi.mock("@/env", () => ({ env: { LATEX_URL: "http://localhost:8891", LATEX_TOKEN: "prueba" } }));
 
 const PROYECTO = "6f1c2a4e-8b3d-4c5e-9f7a-1b2c3d4e5f60";
@@ -46,6 +48,11 @@ describe("corregirBarras", () => {
     const bien = String.raw`\textbf{A}\\textit{no es comando} \\[2mm] fin`;
     expect(corregirBarras(bien)).toBe(bien);
     expect(corregirBarras(String.raw`Uno\\ dos`)).toBe(String.raw`Uno\\ dos`);
+  });
+
+  it("separa del salto de línea un [dato] por completar, y respeta una medida", () => {
+    expect(corregirBarras("[Nombre]\\\\\n[Cargo de quien firma]\\\\[2mm] fin \\textbf{x}")).toBe("[Nombre]\\\\{}\n[Cargo de quien firma]\\\\[2mm] fin \\textbf{x}");
+    expect(corregirBarras("a\\\\[\\baselineskip] \\textbf{b}")).toBe("a\\\\[\\baselineskip] \\textbf{b}");
   });
 
   it("también en los trozos de una edición", () => {
@@ -108,7 +115,30 @@ describe("generarLatex", () => {
     const editada = (await otroDia.editarLatex.execute!({ archivo, cambios: [{ buscar: "{12}", reemplazar: "{24}" }], conMembrete: false }, contexto)) as Salida;
     expect(editada.archivos).toHaveLength(1);
     expect(enviado(1)["cuerpo.tex"]).toContain("{24}");
-    expect(Object.keys(enviado(1))).not.toContain("aliados.png");
+    expect(enviado(1)["documento.tex"]).not.toContain("aliados.png");
+    expect(Object.keys(enviado(1))).toContain("aliados.png");
+  });
+
+  it("cambia solo el color del cronograma y no entrega una edición sin efecto", async () => {
+    fetchMock.mockImplementation(async () => pdf());
+    const turno = documentosDelTurno({ proyectoId: PROYECTO });
+    const cronograma = { meses: 12, actividades: [{ nombre: "Compra", desde: 1, hasta: 2 }] };
+    const conFigura = { ...fuente, cuerpo: "\\section*{Cronograma de actividades de la obra}\n\\cronograma", cronograma };
+    const { archivos } = (await turno.generarLatex.execute!(conFigura, contexto)) as Salida;
+    const { archivo } = archivoHugo.parse(archivos[0]);
+
+    for (const cual of [archivo, "borrador"]) {
+      expect(await turno.editarLatex.execute!({ archivo: cual, cambios: [], cronograma }, contexto)).toMatchObject({ archivos: [], error: expect.stringContaining("No cambió nada") });
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    const verde = (await turno.editarLatex.execute!({ archivo, cambios: [], cronograma: { color: "2E7D32" } }, contexto)) as Salida;
+    expect(verde.archivos).toHaveLength(1);
+    expect(enviado(1)["documento.tex"]).toContain("{HTML}{2E7D32}");
+    expect(enviado(1)["documento.tex"]).toContain("\\ganttbar{Compra}{1}{2}");
+
+    const estilo = [{ buscar: "\\cronograma", reemplazar: "\\tikzset{gantt bar/.append style={fill=green}}\\cronograma" }];
+    expect(await turno.editarLatex.execute!({ archivo, cambios: estilo }, contexto)).toMatchObject({ archivos: [], error: expect.stringContaining("color") });
   });
 
   it("devuelve los errores con su línea y se corrige sobre el borrador", async () => {
@@ -120,6 +150,19 @@ describe("generarLatex", () => {
     expect(turno.hayDescargas()).toBe(false);
     const corregida = (await turno.editarLatex.execute!({ archivo: "borrador", cambios: [{ buscar: "{12}", reemplazar: "{6}" }] }, contexto)) as Salida;
     expect(corregida.archivos).toHaveLength(1);
+  });
+
+  it("cambia la página sin volver a cargar geometry y explica un archivo que no está", async () => {
+    fetchMock.mockImplementation(async () => Response.json({ errores: [{ archivo: "cuerpo.tex", linea: 1, mensaje: "Unable to load picture or PDF file 'logo.png'." }] }, { status: 422 }));
+    const turno = documentosDelTurno({ proyectoId: PROYECTO });
+    const salida = (await turno.generarLatex.execute!({ ...fuente, preambulo: "\\usepackage[paperwidth=11in,margin=1cm]{geometry}" }, contexto)) as Salida;
+    expect(enviado(0)["preambulo.tex"]).toBe("\\geometry{paperwidth=11in,margin=1cm}\n");
+    expect(salida.errores![0]).toContain("Archivos disponibles: aliados.png, smp.png");
+  });
+
+  it("encuentra un trozo escrito antes de separar el salto de línea", () => {
+    const cuerpo = corregirBarras("\\textbf{Señora}\\\\\n[Nombre completo]");
+    expect(editarFuenteLatex({ ...fuente, cuerpo }, [{ buscar: "Señora}\\\\\n[Nombre completo]", reemplazar: "Doctora}" }])).toMatchObject({ cuerpo: "\\textbf{Doctora}" });
   });
 
   it("deja de intentarlo y manda a generarDocumento", async () => {
@@ -141,16 +184,65 @@ describe("generarLatex", () => {
     expect(await turno.editarLatex.execute!({ archivo: "borrador", cambios: [] }, contexto)).toMatchObject({ avisos: [expect.stringContaining("40.0 pt")] });
   });
 
-  it("avisa textos montados y una última página casi vacía, y a la tercera deja de pedir retoques", async () => {
+  it("avisa textos montados y una última página casi vacía, y al agotar los retoques deja de pedirlos", async () => {
     fetchMock.mockImplementation(async () => pdf());
     vi.mocked(paginasPdf).mockResolvedValue(["x".repeat(900), "Una nota suelta"]);
     vi.mocked(solapesPdf).mockResolvedValueOnce([{ pagina: 1, textos: ["ALIADOS OXI", "coordina"] }]);
     const turno = documentosDelTurno({ proyectoId: PROYECTO });
     const primera = (await turno.generarLatex.execute!(fuente, contexto)) as Salida;
     expect(primera.avisos).toEqual([expect.stringContaining("«ALIADOS OXI» y «coordina»"), expect.stringContaining("página 2 quedó casi vacía")]);
-    await turno.generarLatex.execute!(fuente, contexto);
+    for (let i = 1; i < MAX_RETOQUES; i++) await turno.generarLatex.execute!(fuente, contexto);
     const tercera = (await turno.generarLatex.execute!(fuente, contexto)) as Salida;
     expect(tercera.siguiente).toContain("No lo cambies más");
     expect(tercera.archivos).toHaveLength(1);
+  });
+
+  it("compila tal cual un documento completo, con las figuras y los logos a la mano", async () => {
+    fetchMock.mockImplementation(async () => pdf());
+    const turno = documentosDelTurno({ proyectoId: PROYECTO });
+    const cuerpo = "\\documentclass{article}\n\\input{figuras}\n\\begin{document}\nAfiche a mi gusto\n\\end{document}";
+    const salida = await turno.generarLatex.execute!({ titulo: "Afiche", preambulo: "", cuerpo }, contexto);
+    expect(salida).toMatchObject({ archivos: [expect.anything()], logos: ["aliados.png", "smp.png"] });
+    expect(enviado(0)["documento.tex"]).toBe(`${cuerpo}\n`);
+    expect(enviado(0)["figuras.tex"]).toContain("\\definecolor{hugonoche}");
+    expect(Object.keys(enviado(0))).not.toContain("cuerpo.tex");
+
+    const sinFin = await turno.generarLatex.execute!({ titulo: "Afiche", preambulo: "", cuerpo: cuerpo.replace("\\end{document}", "") }, contexto);
+    expect(sinFin).toMatchObject({ archivos: [], error: expect.stringContaining("\\end{document}") });
+  });
+
+  it("revisa la página contra lo que escribió el equipo y devuelve lo que no se cumplió", async () => {
+    fetchMock.mockImplementation(async () => pdf());
+    const revision = { descripcion: "Un cronograma gris.", pedidos: [{ pedido: "barras verdes", seVe: "barras grises", cumple: false }, { pedido: "12 meses", seVe: "12 meses", cumple: true }], defectos: [{ pagina: 1, problema: "El título está cortado" }] };
+    vi.mocked(revisarVisualmente).mockResolvedValueOnce(revision);
+    const turno = documentosDelTurno({ proyectoId: PROYECTO }, { pedido: "que sean verdes las barras" });
+    const salida = (await turno.generarLatex.execute!({ ...fuente, comprobar: ["barras verdes"] }, contexto)) as Salida;
+    expect(vi.mocked(revisarVisualmente).mock.lastCall![0]).toMatchObject({ pedido: "que sean verdes las barras", comprobar: ["barras verdes"] });
+    expect(salida).toMatchObject({ revision, avisos: ["No cumple lo pedido, «barras verdes». Se ve: barras grises", "Página 1: El título está cortado"] });
+    await turno.generarLatex.execute!({ ...fuente, comprobar: "barras verdes\n12 meses" }, contexto);
+    expect(vi.mocked(revisarVisualmente).mock.lastCall![0]).toMatchObject({ comprobar: ["barras verdes", "12 meses"] });
+    // Lo que se comprueba es del turno: no queda en la fuente guardada.
+    expect([...guardado].filter(([ruta]) => ruta.endsWith(".json")).map(([, b]) => new TextDecoder().decode(b)).join()).not.toContain("comprobar");
+  });
+
+  it("dice que nadie miró la página si no hay con qué", async () => {
+    fetchMock.mockImplementation(async () => pdf());
+    expect(await documentosDelTurno({ proyectoId: PROYECTO }).generarLatex.execute!(fuente, contexto)).toMatchObject({ revision: expect.stringContaining("No digas cómo quedó") });
+  });
+
+  it("mira un archivo del expediente por su nombre, y no un Word", async () => {
+    guardado.set("ruta/formato.png", new Uint8Array([1]));
+    const original = (nombre: string, mimeType: string) => ({ nombre, mimeType, storagePath: "ruta/formato.png", tamanoBytes: 1 });
+    const { verDocumento } = documentosDelTurno({ proyectoId: PROYECTO }, { originales: [original("Formato Alcaldía.png", "image/png"), original("Carta.docx", "application/msword")] });
+    const ver = (archivo: string) => verDocumento.execute!({ archivo, pregunta: "¿De qué color es?" }, contexto);
+    expect(await ver("formato alcaldia.png")).toMatchObject({ seVe: "Es verde." });
+    expect(vi.mocked(mirarArchivo).mock.lastCall![0]).toMatchObject({ mediaType: "image/png" });
+    expect(await ver("Carta.docx")).toMatchObject({ error: expect.stringContaining("Word") });
+    expect(await ver("otro.pdf")).toMatchObject({ error: expect.stringContaining("No encontré") });
+    fetchMock.mockImplementation(async () => pdf());
+    const turno = documentosDelTurno({ proyectoId: PROYECTO });
+    await turno.generarLatex.execute!(fuente, contexto);
+    expect(await turno.verDocumento.execute!({ archivo: "cronograma-de-obra.pdf", pregunta: "¿Qué se ve?" }, contexto)).toMatchObject({ seVe: "Es verde." });
+    expect(await ver("borrador")).toMatchObject({ error: expect.stringContaining("ningún PDF") });
   });
 });

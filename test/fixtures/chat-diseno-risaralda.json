@@ -1,0 +1,23 @@
+{
+  "proyectoId": "110ec1e1-c5f9-4ed3-ba8b-5fd3c49a6c2c",
+  "preguntas": [
+    {
+      "id": "gantt-a-medida",
+      "pregunta": "Hazme en PDF un cronograma en barras de 6 meses para la secretaría con cuatro actividades: alistamiento, compras, instalación y cierre. Las barras verdes pero la de cierre naranja, bien gruesas, las cabeceras de los meses en azul oscuro con letra blanca, y sin las líneas punteadas del fondo.",
+      "debeUsar": ["generarLatex"],
+      "nota": "Cambia todo lo que el atajo del cronograma trae por defecto. Hay que abrir el PDF"
+    },
+    {
+      "id": "pies-a-cabeza",
+      "pregunta": "Quiero un afiche en PDF tamaño tabloide vertical para los colegios contando el proyecto. Fondo azul noche completo, título enorme en Montserrat blanco, tres tarjetas blancas con las cifras principales y una franja naranja abajo con los logos. Nada del membrete de siempre.",
+      "debeUsar": ["generarLatex"],
+      "nota": "Página, letra, fondo y distribución propios: necesita el documento completo. Hay que abrir el PDF"
+    },
+    {
+      "id": "carta-a-medida",
+      "pregunta": "Hazme una carta en PDF de una página para la secretaria de educación pidiéndole el listado actualizado de sedes, pero con letra tipo Garamond, el logo centrado arriba, un borde delgado dorado alrededor de toda la página y el pie centrado.",
+      "debeUsar": ["generarLatex"],
+      "nota": "Una carta corriente va con generarDocumento, pero este diseño no cabe ahí. Hay que abrir el PDF"
+    }
+  ]
+}

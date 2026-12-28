@@ -17,6 +17,19 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 6,
+    fecha: "2026-12-28",
+    cambios: [
+      {
+        tipo: "mejora",
+        titulo: "Pídele a Hugo un PDF con el diseño que quieras",
+        texto: "Puedes elegir colores, letra, tamaño de página, membrete, fondo y distribución, o pedirle que copie el diseño de un archivo del expediente. Hugo mira cómo quedó, lo corrige y te dice si algo no salió. Dale una revisada antes de enviarlo.",
+        lugar: "proyecto",
+        destacado: true,
+      },
+    ],
+  },
+  {
     numero: 5,
     fecha: "2026-12-28",
     cambios: [

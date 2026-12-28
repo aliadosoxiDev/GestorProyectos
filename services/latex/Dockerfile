@@ -17,11 +17,25 @@ RUN apt-get update \
     texlive-lang-spanish \
     texlive-fonts-recommended \
     fonts-lato \
+    fonts-montserrat \
+    fonts-open-sans \
+    fonts-roboto-unhinted \
+    fonts-inter \
+    fonts-crosextra-carlito \
+    fonts-crosextra-caladea \
+    fonts-liberation \
+    fonts-dancingscript \
+    fonts-font-awesome \
     fontconfig \
     python3 \
     python3-fastapi \
     python3-uvicorn \
-  && rm -rf /var/lib/apt/lists/*
+  && rm -rf /var/lib/apt/lists/* /usr/share/fonts/woff
+
+# Las letras en woff se borran: fontconfig las elegía y xdvipdfmx no sabe ponerlas en el PDF.
+
+# EB Garamond completa, de CTAN: a la negrita de Debian le faltan la ñ y las tildes.
+COPY letras/ /usr/share/fonts/opentype/ebgaramond/
 
 # La clase vive en el árbol local de TeX: los documentos la usan con \documentclass{hugo}.
 COPY clase/ /usr/local/share/texmf/tex/latex/hugo/

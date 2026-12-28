@@ -29,6 +29,7 @@ una carta y un acta, y cómo se redactan.
 | `leerDocumentoGenerado` | Devuelve el contenido guardado de un documento o de un Excel, para cambiarlo con precisión |
 | `generarLatex` | Arma un PDF con LaTeX escrito por Hugo. Solo en los chats de un proyecto |
 | `editarLatex` | Cambia trozos de ese LaTeX, o corrige el que no compiló, sin reescribirlo |
+| `verDocumento` | Dice cómo se ve un PDF o una imagen, generado o del expediente. Solo en los chats de un proyecto |
 | `entregarArchivo` | Vuelve a ofrecer la descarga de un archivo de cualquier chat del proyecto, si todavía existe. Solo en los chats de un proyecto |
 
 Cada llamada guarda junto a los archivos un `.json` con el contenido como lo escribió Hugo
@@ -39,23 +40,42 @@ de nuevo.
 
 ## LaTeX propio
 
-`generarDocumento` arma secciones con un orden fijo. Para un Gantt, un organigrama, un plegable o una matriz
-con celdas combinadas, Hugo escribe el cuerpo en LaTeX (`generar-latex.ts`) y la app pone la página, la letra,
-el membrete y el pie (`plantilla-latex.ts`, la misma de `generarDocumento`). Solo sale en PDF.
+`generarDocumento` arma secciones con un orden fijo. Para un diseño que no cabe ahí, o uno a gusto del equipo, Hugo
+escribe el LaTeX (`generar-latex.ts`), lo compila, recibe cómo se ve y lo corrige. Solo sale en PDF.
 
-- Si no compila, Hugo recibe los errores con la línea de lo que escribió y corrige el borrador. A los tres
-  intentos fallidos entrega con `generarDocumento`.
+### Cuánto controla
+
+| Nivel | Qué escribe Hugo | Qué pone la app |
+|---|---|---|
+| Cuerpo | El contenido | Página carta, letra, membrete y pie (`plantilla-latex.ts`, la misma de `generarDocumento`) |
+| Cuerpo y preámbulo | Además márgenes, letra, colores, membrete y títulos | Lo que Hugo no cambie |
+| Documento completo | Todo, desde `\documentclass` | Nada. Deja a la mano `figuras.tex` y los logos |
+
+- El cronograma, el organigrama y la matriz de riesgos se pueden pedir con datos (`figuras-latex.ts`) y la app los
+  dibuja: escritos por el modelo salían con más errores. Son atajos. Si el diseño pide otra cosa, Hugo dibuja la figura.
+  El cronograma acepta color por barra, color de cabecera, sin cuadrícula y opciones de `pgfgantt`.
+- Las letras son las que instala `services/latex/Dockerfile`. Una letra nueva se agrega ahí y en `REGLA_LATEX`.
+
+### Cómo mira la página
+
+- Después de compilar, otro modelo mira el PDF (`ver-documento.ts`) y lo compara con los últimos tres mensajes del equipo
+  y con los puntos que Hugo quiso comprobar. Lo que no se cumple le llega como aviso para corregirlo.
+- Mira el modelo local, si el que está cargado ve imágenes, o Claude Haiku con la llave del OCR (`modeloVision`). Sin
+  ninguno de los dos, el PDF sale igual y Hugo sabe que nadie lo miró. Un PDF de más de 25 páginas no se mira.
+- `verDocumento` contesta cómo se ve un archivo del expediente (PDF, PNG o JPEG), para copiar su diseño.
+
+### Límites
+
+- Corrige hasta cuatro veces y a los cinco fallos de compilación seguidos entrega con `generarDocumento`. No pide más
+  retoques después de 170 segundos ni compila después de 230, porque el turno no puede pasar de cinco minutos.
+- Una edición que deja el documento igual se rechaza. Antes salía el mismo PDF y Hugo decía que ya lo había cambiado.
 - Lo que no puede salir de la oficina y las rayas se buscan en el texto del PDF, no en la fuente: en
   TikZ `--` es una línea. Lo primero impide la entrega y lo segundo es un aviso.
-- El cronograma, el organigrama y la matriz de riesgos los dibuja la app con datos (`figuras-latex.ts`): Hugo pasa
-  las actividades, los jefes o las valoraciones y en el cuerpo solo pone `\cronograma`, `\organigrama` o
-  `\matrizriesgos`. La celda y el color de un riesgo salen de su probabilidad y su impacto.
-- Hugo recibe avisos del contenido fuera del margen, de las letras que la fuente no tiene, de los textos montados
-  (`src/lib/documentos/solapes-pdf.ts`) y de una última página casi vacía. Corrige hasta dos veces por turno.
-- Si el modelo manda todas las barras duplicadas, `corregirBarras` las deshace antes de compilar.
+- También recibe avisos del contenido fuera del margen, de las letras que la fuente no tiene, de los textos montados
+  (`src/lib/documentos/solapes-pdf.ts`) y de una última página casi vacía.
+- `corregirBarras` deshace las barras duplicadas y separa `\\` de un `[dato]` que sigue, que TeX lee como una medida.
 
-Hugo no ve la página. Compila y no se detecta un corchete mal cerrado que imprime opciones de LaTeX como texto, ni
-una tabla cortada entre dos páginas. En el organigrama, quién le responde a quién lo decide Hugo y cambia entre un
+El revisor se equivoca a veces. En el organigrama, quién le responde a quién lo decide Hugo y cambia entre un
 pedido y otro. Hay que revisar el PDF antes de enviarlo. Las mediciones están en
 [el registro del LaTeX propio](../archivo/2026-12-latex-propio-de-hugo.md).
 

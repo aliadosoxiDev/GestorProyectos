@@ -80,6 +80,8 @@ export function sinEnlacesDocumento(texto: string): string {
     .trim();
 }
 
+const archivoEnlazado = (enlace: string | undefined) => (enlace ? (archivoMencionado(enlace) ?? graficaMencionada(enlace)) : null);
+
 /**
  * Las descargas de un turno, una por nombre de archivo: si Hugo rehace el
  * documento en el mismo turno, queda la última versión.
@@ -100,6 +102,8 @@ export function descargasDelTurno() {
       if (enlaces.get(nombre)?.includes(archivo)) enlaces.delete(nombre);
     },
     hay: () => enlaces.size > 0,
+    /** El nombre completo de una descarga del turno que Hugo nombra sin su identificador. */
+    completo: (nombre: string) => archivoEnlazado(enlaces.get(nombre.split("/").at(-1)!.trim())),
     /** Los textos en párrafos, con las descargas al final. Si hay descargas, quita los enlaces que Hugo escribió. */
     junto: (textos: readonly string[]) => {
       if (enlaces.size === 0) return textos.join("\n\n");

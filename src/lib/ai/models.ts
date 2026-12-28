@@ -87,6 +87,7 @@ const modelosWorkerSchema = z.object({
     z.object({
       id: z.string(),
       context_length: z.number().int().positive().optional(),
+      vision: z.boolean().optional(),
       reasoning: z.object({ efforts: z.array(z.string()) }).loose().optional(),
     }).loose(),
   ),
@@ -96,7 +97,7 @@ const modelosWorkerSchema = z.object({
 const estadoWorkerSchema = z.object({ maximum_context_tokens: z.number().int().positive() }).loose();
 
 /** Un modelo que el worker local tiene cargado y los niveles de esfuerzo que distingue. */
-export type ModeloCargado = { id: string; esfuerzos: string[] };
+export type ModeloCargado = { id: string; esfuerzos: string[]; vision?: boolean };
 
 /** Lo que el worker local tiene cargado ahora y cuánto contexto admite. */
 type EstadoWorker = { modelos: ModeloCargado[]; contexto: number | null };
@@ -132,7 +133,7 @@ async function consultarWorker(): Promise<EstadoWorker> {
   // Sin /status, el que anuncia el modelo (puede ser más de lo que el worker reservó).
   const contexto =
     estado.status === "fulfilled" ? estado.value.maximum_context_tokens : (data[0]?.context_length ?? null);
-  return { modelos: data.map((m) => ({ id: m.id, esfuerzos: m.reasoning?.efforts ?? [] })), contexto };
+  return { modelos: data.map((m) => ({ id: m.id, esfuerzos: m.reasoning?.efforts ?? [], ...(m.vision && { vision: true }) })), contexto };
 }
 
 /**
@@ -212,6 +213,17 @@ export function modeloPorId(id: string) {
   if (local) return local(id);
   if (deepinfra) return deepinfra(id);
   return anthropic(id);
+}
+
+/**
+ * El modelo que mira páginas e imágenes. El worker local, si el que tiene
+ * cargado ve. DeepSeek no ve: ahí mira el lector de Claude, con la misma llave
+ * del OCR. Null si no hay con qué.
+ */
+export async function modeloVision() {
+  const visual = (await modelosCargados()).find((m) => m.vision);
+  if (local && visual) return { model: local(visual.id), temperature: 0 };
+  return env.ANTHROPIC_API_KEY ? { model: anthropic(MODELOS.lector) } : null;
 }
 
 /**
