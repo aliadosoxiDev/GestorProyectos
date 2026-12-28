@@ -27,6 +27,8 @@ una carta y un acta, y cómo se redactan.
 | `generarExcel` | Arma un libro de hasta 8 hojas y 200 filas por hoja, con fórmulas, celdas amarillas para llenar y total |
 | `editarDocumento` | Cambia un documento ya generado: Hugo solo escribe lo que cambia y sale un archivo nuevo |
 | `leerDocumentoGenerado` | Devuelve el contenido guardado de un documento o de un Excel, para cambiarlo con precisión |
+| `generarLatex` | Arma un PDF con LaTeX escrito por Hugo. Solo en los chats de un proyecto |
+| `editarLatex` | Cambia trozos de ese LaTeX, o corrige el que no compiló, sin reescribirlo |
 | `entregarArchivo` | Vuelve a ofrecer la descarga de un archivo de cualquier chat del proyecto, si todavía existe. Solo en los chats de un proyecto |
 
 Cada llamada guarda junto a los archivos un `.json` con el contenido como lo escribió Hugo
@@ -34,6 +36,55 @@ Cada llamada guarda junto a los archivos un `.json` con el contenido como lo esc
 comparten nombre, así que el PDF o el Word sirven para editar. Los documentos anteriores a este
 guardado no se pueden editar: Hugo los vuelve a generar. Un Excel se cambia leyéndolo y generándolo
 de nuevo.
+
+## LaTeX propio
+
+`generarDocumento` arma secciones con un orden fijo. Para un Gantt, un organigrama, un plegable o una matriz
+con celdas combinadas, Hugo escribe el cuerpo en LaTeX (`generar-latex.ts`) y la app pone la página, la letra,
+el membrete y el pie (`plantilla-latex.ts`, la misma de `generarDocumento`). Solo sale en PDF.
+
+- Si no compila, Hugo recibe los errores con la línea de lo que escribió y corrige el borrador. A los tres
+  intentos fallidos entrega con `generarDocumento`.
+- Lo que no puede salir de la oficina y las rayas se buscan en el texto del PDF, no en la fuente: en
+  TikZ `--` es una línea. Lo primero impide la entrega y lo segundo es un aviso.
+- El cronograma, el organigrama y la matriz de riesgos los dibuja la app con datos (`figuras-latex.ts`): Hugo pasa
+  las actividades, los jefes o las valoraciones y en el cuerpo solo pone `\cronograma`, `\organigrama` o
+  `\matrizriesgos`. La celda y el color de un riesgo salen de su probabilidad y su impacto.
+- Hugo recibe avisos del contenido fuera del margen, de las letras que la fuente no tiene, de los textos montados
+  (`src/lib/documentos/solapes-pdf.ts`) y de una última página casi vacía. Corrige hasta dos veces por turno.
+- Si el modelo manda todas las barras duplicadas, `corregirBarras` las deshace antes de compilar.
+
+### Medición del 2026-12-28
+
+Con Qwen local, en Estructuración y con el expediente de Risaralda: los cuatro diseños de
+`test/fixtures/chat-latex-risaralda.json`, dos veces cada uno, y cada PDF abierto a mano.
+
+| | Figuras escritas por Hugo | Figuras con datos | Más `corregirBarras` |
+|---|---|---|---|
+| Salieron con LaTeX | 4 de 4 | 7 de 8 | 8 de 8 |
+| Compilaron a la primera | 2 de 4 | 3 de 8 | 7 de 8 |
+
+La primera columna es una sola ronda. Que compilara no bastaba: el Gantt salió sin meses, el organigrama con rótulos
+montados y la matriz con riesgos en otra celda que la de su lista. La carta, probada tres veces, salió siempre con
+`generarDocumento`.
+
+Lo que sigue pasando:
+
+- Un plegable de la última ronda salió con «,enhanced,breakable» impreso en cada columna: un corchete mal
+  cerrado que compila. Ningún control lo detecta.
+- El organigrama se dibuja bien, pero quién le responde a quién lo decide Hugo y cambió entre corridas: arriba
+  puso unas veces a la Gobernación y otras al contribuyente. El equipo tiene que revisarlo.
+
+Con DeepSeek V4.1 Flash en DeepInfra, el modelo de producción, los 8 diseños salieron con LaTeX y 6 compilaron a la
+primera, en 16 a 63 segundos. Las 2 cartas salieron con `generarDocumento`. Las cuadrículas coincidieron con sus
+listas. Al abrir los PDF se corrigieron dos cosas, probadas después con los mismos datos:
+
+- En un organigrama, un recuadro alto tapaba la línea del vecino y un proveedor parecía depender de la Gobernación.
+  Ahora los recuadros de un nivel tienen el mismo alto.
+- DeepSeek escribió un enlace con solo el nombre del archivo, que no abre. `sinEnlacesDocumento` también lo quita.
+
+También con DeepSeek cambió quién va arriba en el organigrama. Falta medir con otro expediente y decidir si va también
+al chat personal.
 
 ## Una página
 

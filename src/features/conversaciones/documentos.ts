@@ -60,8 +60,11 @@ export function enlaceDocumento(salida: unknown) {
     .join("\n\n");
 }
 
-const LINEA_ENLACE_HUGO = /^[ \t]*(?:[-*][ \t]+)?\[[^\]]*\]\([^)\s]*\/api\/documentos-hugo\/[^)\s]+\)[.,;]?[ \t]*$/gm;
-const ENLACE_HUGO_EN_LINEA = /\[([^\]]*)\]\([^)\s]*\/api\/documentos-hugo\/[^)\s]+\)/g;
+/** La dirección de una descarga de Hugo: la de la app o, como a veces la escribe, solo el nombre del archivo. */
+const DESTINO_HUGO = /(?:[^)\s]*\/api\/documentos-hugo\/[^)\s]+|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}-[a-z0-9-]+\.(?:pdf|docx|xlsx|png))/;
+const ENLACE_HUGO = new RegExp(`\\[([^\\]]*)\\]\\(${DESTINO_HUGO.source}\\)`);
+const LINEA_ENLACE_HUGO = new RegExp(/^[ \t]*(?:[-*][ \t]+)?(?:\*\*)?/.source + ENLACE_HUGO.source + /(?:\*\*)?[.,;]?[ \t]*$/.source, "gm");
+const ENLACE_HUGO_EN_LINEA = new RegExp(ENLACE_HUGO.source, "g");
 
 /**
  * Quita enlaces de descarga a `/api/documentos-hugo/...` que Hugo haya escrito

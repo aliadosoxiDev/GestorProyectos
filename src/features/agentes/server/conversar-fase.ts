@@ -1,4 +1,5 @@
 import "server-only";
+import { REGLA_LATEX } from "@/features/conversaciones/server/generar-latex";
 import { documentosDelTurno, MAX_SALIDA_CON_DOCUMENTOS, REGLAS_DOCUMENTOS } from "@/features/conversaciones/server/generar-documento";
 import { despertarCompilador } from "@/lib/documentos/compilador-latex";
 import { propagateAttributes } from "@langfuse/tracing";
@@ -295,7 +296,7 @@ export async function responderEnFase({
   return propagateAttributes({ traceName: `conversar-${fase}`, sessionId: proyecto.id, tags: [fase] }, async (): Promise<SalidaFase> => {
     const comunes = {
       model: elegido.modelo,
-      instructions: `${instrucciones}\n\n${REGLAS_COMUNES}\n\n${REGLAS_MEMORIA}\n\n${REGLAS_DOCUMENTOS}\n\n${REGLA_SIMULADOR}${conCodigo ? `\n\n${REGLA_CODIGO}` : ""}`,
+      instructions: `${instrucciones}\n\n${REGLAS_COMUNES}\n\n${REGLAS_MEMORIA}\n\n${REGLAS_DOCUMENTOS}\n\n${REGLA_LATEX}\n\n${REGLA_SIMULADOR}${conCodigo ? `\n\n${REGLA_CODIGO}` : ""}`,
       tools: alLlamar ? avisando(todas, alLlamar) : todas,
       abortSignal,
       maxOutputTokens: MAX_SALIDA_CON_DOCUMENTOS[elegido.esfuerzo],

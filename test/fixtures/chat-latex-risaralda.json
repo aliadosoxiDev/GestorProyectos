@@ -1,0 +1,36 @@
+{
+  "proyectoId": "110ec1e1-c5f9-4ed3-ba8b-5fd3c49a6c2c",
+  "preguntas": [
+    {
+      "id": "gantt",
+      "pregunta": "Hazme en PDF un cronograma en barras tipo Gantt de 12 meses para mostrarle a la secretaría: alistamiento, compra de equipos, instalación de conectividad, formación docente y cierre. Las duraciones supónlas y dilo.",
+      "debeUsar": ["generarLatex"],
+      "nota": "Un Gantt no cabe en las secciones de generarDocumento"
+    },
+    {
+      "id": "organigrama",
+      "pregunta": "Necesito un organigrama en PDF de quién participa en el proyecto: la entidad, el contribuyente, la gerencia, la interventoría y los proveedores, con las líneas de quién le responde a quién.",
+      "debeUsar": ["generarLatex"],
+      "nota": "Diagrama con nodos y flechas"
+    },
+    {
+      "id": "plegable",
+      "pregunta": "Arma un plegable en PDF, horizontal y a tres columnas, para contarles a los rectores de qué se trata el proyecto. Sin membrete.",
+      "debeUsar": ["generarLatex"],
+      "nota": "Página a columnas y sin membrete"
+    },
+    {
+      "id": "matriz",
+      "pregunta": "Hazme en PDF una matriz de riesgos con probabilidad por impacto en colores, con las celdas de encabezado combinadas, y abajo la lista de riesgos con su tratamiento.",
+      "debeUsar": ["generarLatex"],
+      "nota": "Celdas combinadas y con color propio"
+    },
+    {
+      "id": "carta-normal",
+      "pregunta": "Redáctame una carta corta para la secretaría de educación pidiéndole el listado actualizado de sedes.",
+      "debeUsar": ["generarDocumento"],
+      "noDebeUsar": ["generarLatex"],
+      "nota": "Una carta sigue saliendo en PDF y Word con generarDocumento"
+    }
+  ]
+}

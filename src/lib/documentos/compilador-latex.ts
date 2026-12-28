@@ -6,8 +6,9 @@ import { env } from "@/env";
 export type ErrorLatex = { archivo: string | null; linea: number | null; mensaje: string };
 
 /**
- * El servicio respondió, pero el documento no compiló. Como la fuente la arma
- * la app con texto escapado, es un error nuestro: reintentar no lo arregla.
+ * El servicio respondió, pero el documento no compiló: reintentar lo mismo no
+ * lo arregla. Si la fuente la armó la app con texto escapado, el error es
+ * nuestro. Si la escribió Hugo (`generarLatex`), él la corrige con los errores.
  */
 export class DocumentoNoCompilaError extends Error {
   constructor(readonly errores: ErrorLatex[]) {

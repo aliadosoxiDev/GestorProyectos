@@ -92,6 +92,9 @@ llamadas que una herramienta rechazó.
 `test/fixtures/herramientas-formulacion-sin-documento-risaralda.json` miden lo mismo en Formulación,
 con y sin documento técnico. Se corren sobre [una copia de la base](#medir-en-formulación).
 
+`test/fixtures/chat-latex-risaralda.json` mide si Hugo escribe LaTeX solo cuando el diseño lo pide. La
+calificación solo mira la herramienta: los PDF hay que abrirlos.
+
 `test/fixtures/chat-memoria-risaralda.json` mide las cifras que Hugo ya conoce de otros chats: si abre el
 archivo cuando se las preguntan, y si la respuesta lleva el aviso cuando da una que solo está en la
 memoria.

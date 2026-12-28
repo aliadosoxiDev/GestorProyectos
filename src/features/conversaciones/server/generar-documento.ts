@@ -13,12 +13,11 @@ import { listarImagenesExpediente } from "../data/listar-imagenes-expediente";
 import { archivoHugo, archivoMencionado, descargasDelTurno, graficaMencionada, nombreVisible, rutaArchivo, rutaFuente, type ArchivoHugo } from "../documentos";
 import { pasajesInternos } from "../domain/uso-externo";
 import { herramientaExcel, libroEntrada, MIME_XLSX, type LibroGuardado } from "./generar-excel";
+import { BORRADOR, herramientasLatex, latexGuardado, type LatexGuardado } from "./generar-latex";
+import { archivosLatex, plantillaLatex, type Diagramacion } from "./plantilla-latex";
 import {
   anchosColumnas,
-  archivoDeLogo,
   docxHugo,
-  estiloDocumento,
-  imagenesDelCuerpo,
   SIN_RECURSOS,
   trozosTexto,
   type DocumentoHugo,
@@ -300,32 +299,8 @@ function latexTabla(t: TablaHugo, { primeraColumnaNegrita = false, ultimaEsTotal
   ].join("\n");
 }
 
-/** Cómo se llaman los logos y las imágenes de las secciones dentro de la compilación LaTeX. */
-function archivosLatex(doc: DocumentoHugo, recursos: RecursosDocumento) {
-  const logos = recursos.logos.map((logo, i) => ({ logo, archivo: archivoDeLogo(logo, i) }));
-  const imagenes = new Map(imagenesDelCuerpo(doc, recursos).map((clave, i) => [clave, `imagen${i + 1}.${recursos.imagenes.get(clave)!.extension}`]));
-  return { logos, imagenes };
-}
-
-/** Tamaño de letra y márgenes del PDF: el normal y los dos con que se intenta que quepa en una página. */
-const DIAGRAMACION = {
-  normal: { letra: 11, margen: "2.5cm", arriba: "3.2cm", abajo: "2.5cm", interlineado: 1.15, fila: 1.35, seccion: ["14pt", "6pt"] },
-  compacta: { letra: 10, margen: "2cm", arriba: "2.9cm", abajo: "1.9cm", interlineado: 1.05, fila: 1.18, seccion: ["9pt", "3pt"] },
-  apretada: { letra: 9, margen: "1.8cm", arriba: "2.8cm", abajo: "1.7cm", interlineado: 1, fila: 1.08, seccion: ["6pt", "2pt"] },
-} as const;
-export type Diagramacion = keyof typeof DIAGRAMACION;
-
 export function fuenteDocumento(doc: DocumentoHugo, recursos: RecursosDocumento = SIN_RECURSOS, diagramacion: Diagramacion = "normal") {
-  const d = DIAGRAMACION[diagramacion];
-  const e = estiloDocumento(doc);
   const archivos = archivosLatex(doc, recursos);
-  const varios = archivos.logos.length > 2;
-  const tamLogo = varios ? "height=1.1cm,width=3cm" : `height=1.35cm,width=${archivos.logos.length > 1 ? "4cm" : "5cm"}`;
-  const bloqueLogo = archivos.logos.length
-    ? archivos.logos.map((l) => `\\includegraphics[${tamLogo},keepaspectratio]{${l.archivo}}`).join("\\hspace{8pt}")
-    : `\\textbf{\\color{hugonoche}${escaparLatex(e.entidad)}}`;
-  const anchoTexto = e.horizontal ? "10cm" : varios ? "5.5cm" : "7cm";
-
   const partes: string[] = [];
 
   if (doc.nota?.trim()) {
@@ -398,52 +373,7 @@ export function fuenteDocumento(doc: DocumentoHugo, recursos: RecursosDocumento 
     }
   }
 
-  const lema = e.lema ? `\\\\[-2pt]{\\footnotesize\\color{hugogris}${escaparLatex(e.lema)}}` : "";
-  return String.raw`\documentclass[${d.letra}pt,letterpaper]{extarticle}
-\usepackage[letterpaper,${e.horizontal ? "landscape," : ""}top=${d.arriba},bottom=${d.abajo},left=${d.margen},right=${d.margen},headheight=48pt,headsep=16pt]{geometry}
-\usepackage{fontspec}
-\setmainfont{Lato}
-\linespread{${d.interlineado}}
-\usepackage[spanish,es-tabla,es-nodecimaldot,es-noquoting,es-noshorthands]{babel}
-\usepackage{parskip}
-\usepackage{graphicx}
-\usepackage[table]{xcolor}
-\definecolor{hugonoche}{HTML}{${e.principal}}
-\definecolor{hugogris}{HTML}{64748B}
-\definecolor{hugopie}{HTML}{808080}
-\definecolor{hugolinea}{HTML}{${e.suave}}
-\definecolor{hugotabla}{HTML}{${e.tabla}}
-\definecolor{hugotablatext}{HTML}{${e.textoTabla}}
-\definecolor{hugonota}{HTML}{FFF2CC}
-\definecolor{hugoborde}{HTML}{A6A6A6}
-\usepackage{fancyhdr}
-\usepackage{lastpage}
-\usepackage{titlesec}
-\usepackage{enumitem}
-\usepackage{array}
-\usepackage{xltabular}
-\usepackage{needspace}
-\newcolumntype{L}[1]{>{\hsize=#1\hsize\linewidth=\hsize\raggedright\arraybackslash}X}
-\newcolumntype{R}[1]{>{\hsize=#1\hsize\linewidth=\hsize\raggedleft\arraybackslash}X}
-\setlist[itemize]{itemsep=2pt,topsep=4pt,parsep=${diagramacion === "normal" ? "2pt" : "0pt"},leftmargin=1.5em}
-\titleformat{\section}{\color{hugonoche}\large\bfseries}{}{0pt}{}[\vspace{2pt}{\color{hugolinea}\titlerule[0.6pt]}]
-\titlespacing*{\section}{0pt}{${d.seccion[0]}}{${d.seccion[1]}}
-\pagestyle{fancy}
-\fancyhf{}
-\fancyhead[L]{${bloqueLogo}}
-\fancyhead[R]{\begin{tabular}[b]{@{}>{\raggedleft\arraybackslash}p{${anchoTexto}}@{}}\textbf{\small\color{hugonoche}${escaparLatex(e.entidad)}}${lema}\end{tabular}}
-\renewcommand{\headrulewidth}{0.8pt}
-\renewcommand{\headrule}{{\color{hugonoche}\hrule height\headrulewidth width\headwidth}}
-\fancyfoot[L]{\footnotesize\color{hugopie}${escaparLatex(e.pie)}}
-\fancyfoot[R]{\footnotesize\color{hugopie}Página \thepage\ de \pageref*{LastPage}}
-\renewcommand{\footrulewidth}{0.4pt}
-\renewcommand{\footrule}{{\color{hugolinea}\hrule height\footrulewidth width\headwidth\vskip 4pt}}
-\newcommand{\altofila}{${d.fila}}
-\setlength{\fboxsep}{1.5pt}
-\setlength{\emergencystretch}{3em}
-\begin{document}
-${partes.join("\n\n")}
-\end{document}`;
+  return plantillaLatex({ doc, recursos, diagramacion, cuerpo: partes.join("\n\n") });
 }
 
 function largoContenido(datos: DocumentoHugo): number {
@@ -498,7 +428,7 @@ async function leerImagen(d: { nombre: string; storagePath: string; tamanoBytes:
  * ninguno, los que se llaman «Logo …». Un nombre que no está devuelve un error
  * con las imágenes que sí hay.
  */
-async function prepararRecursos(doc: FuenteGuardada, destino: Destino, graficas: readonly string[] = []): Promise<RecursosDocumento | { error: string }> {
+async function prepararRecursos(doc: Pick<FuenteGuardada, "membrete" | "secciones">, destino: Destino, graficas: readonly string[] = []): Promise<RecursosDocumento | { error: string }> {
   const logos: ImagenDocumento[] = [];
   if (doc.membrete?.logoAliados !== false) {
     logos.push(...(await leerLogosInstitucionales()));
@@ -588,7 +518,7 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
 }
 
   /** Cambia el nombre corto de una gráfica del turno por el completo, que sirve también para editar el documento otro día. */
-  function conGraficas(doc: FuenteGuardada): FuenteGuardada {
+  function conGraficas<S extends { imagen?: { nombre: string } }, D extends { secciones: S[] }>(doc: D): D {
     const completo = (nombre: string) => {
       const guardada = graficaMencionada(nombre);
       if (guardada) return guardada;
@@ -674,6 +604,15 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
     }
   }
 
+  async function entregarLatex(latex: LatexGuardado, bytes: Uint8Array): Promise<ArchivoHugo> {
+    const archivo: ArchivoHugo = { carpeta, archivo: `${crypto.randomUUID()}-${nombreArchivo(latex.titulo)}.pdf` };
+    await subirArchivo(rutaArchivo(archivo, usuarioId), bytes, MIME_DOCUMENTO.pdf);
+    await guardarFuente(archivo, { latex });
+    descargas.agregar([archivo]);
+    for (const nombre of latex.imagenes ?? []) descargas.quitar(nombre);
+    return archivo;
+  }
+
   async function entregarExcel(libro: LibroGuardado, bytes: Uint8Array): Promise<ArchivoHugo> {
     const archivo: ArchivoHugo = { carpeta, archivo: `${crypto.randomUUID()}-${nombreArchivo(libro.titulo)}.xlsx` };
     await subirArchivo(rutaArchivo(archivo, usuarioId), bytes, MIME_XLSX);
@@ -683,7 +622,7 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
   }
 
   /** La fuente guardada de un documento que Hugo generó en este mismo chat o proyecto. */
-  async function leerFuente(mencion: string): Promise<{ formatos: Formato[]; documento: FuenteGuardada } | { libro: LibroGuardado } | CodigoGuardado | { error: string }> {
+  async function leerFuente(mencion: string): Promise<{ formatos: Formato[]; documento: FuenteGuardada } | { libro: LibroGuardado } | { latex: LatexGuardado } | CodigoGuardado | { error: string }> {
     const archivo = archivoMencionado(mencion) ?? graficaMencionada(mencion);
     if (!archivo) return { error: "No reconozco ese archivo. Usa el nombre que aparece en su enlace de descarga." };
     const guardada = await descargarDocumento(rutaFuente({ carpeta, archivo }, usuarioId)).catch(() => null);
@@ -693,6 +632,7 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
     const datos = z
       .object({ formatos: z.array(z.enum(FORMATOS)).min(1), documento: fuenteGuardada })
       .or(z.object({ libro: libroEntrada }))
+      .or(z.object({ latex: latexGuardado }))
       .or(codigoGuardado)
       .safeParse(JSON.parse(new TextDecoder().decode(guardada)));
     return datos.success ? datos.data : { error: "No se pudo leer el contenido guardado del documento. Genéralo de nuevo con generarDocumento." };
@@ -716,6 +656,7 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
       const fuente = await leerFuente(archivo);
       if ("error" in fuente) return { archivos: [], error: fuente.error };
       if ("libro" in fuente) return { archivos: [], error: "Es un Excel: léelo con leerDocumentoGenerado y vuelve a crearlo con generarExcel y el cambio." };
+      if ("latex" in fuente) return { archivos: [], error: "Lo hiciste con generarLatex: cámbialo con editarLatex." };
       if ("codigo" in fuente) {
         return { archivos: [], error: "Lo hizo un script: lee su código con leerDocumentoGenerado y vuelve a correrlo con el cambio. Si el cambio es agregar texto, guarda las gráficas en PNG y arma el documento con generarDocumento." };
       }
@@ -729,17 +670,33 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
   });
 
   const leerDocumentoGenerado = tool({
-    description: "Devuelve el contenido de un documento o un Excel que ya generaste (texto, secciones numeradas, hojas y diseño), o el script de Python con que hiciste una gráfica o un archivo, para cambiarlo sin empezar de cero.",
+    description: "Devuelve el contenido de un documento o un Excel que ya generaste (texto, secciones numeradas, hojas y diseño), el LaTeX que escribiste, o el script de Python con que hiciste una gráfica o un archivo, para cambiarlo sin empezar de cero.",
     inputSchema: z.object({ archivo: z.string().trim().min(1).describe("El archivo como aparece en su enlace de descarga.") }),
     execute: async ({ archivo }) => {
+      const escrito = archivo === BORRADOR ? leerBorrador() : null;
+      if (escrito) return { latex: escrito };
       const fuente = await leerFuente(archivo);
-      if ("error" in fuente || "libro" in fuente || "codigo" in fuente) return fuente;
+      if ("error" in fuente || "libro" in fuente || "latex" in fuente || "codigo" in fuente) return fuente;
       const { secciones, ...resto } = fuente.documento;
       return { formatos: fuente.formatos, ...resto, secciones: secciones.map((s, i) => ({ posicion: i + 1, ...s })) };
     },
   });
 
   const generarExcel = herramientaExcel(entregarExcel);
+
+  const { herramientas: latex, leerBorrador } = herramientasLatex({
+    resolver: async (pedido) => {
+      const doc = conGraficas(pedido);
+      const recursos = await prepararRecursos(doc, destino, graficas);
+      return "error" in recursos ? recursos : { doc, recursos };
+    },
+    entregar: entregarLatex,
+    leer: async (archivo) => {
+      const fuente = await leerFuente(archivo);
+      if ("error" in fuente) return fuente;
+      return "latex" in fuente ? fuente.latex : { error: "Ese archivo no lo hiciste con generarLatex. Un documento por secciones se cambia con editarDocumento." };
+    },
+  });
 
   const entregarArchivo = tool({
     description:
@@ -763,8 +720,9 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
     entregarArchivo,
     editarDocumento,
     leerDocumentoGenerado,
-    /** Las herramientas de documentos, para sumarlas al turno. Entregar uno de antes solo aplica a los chats de un proyecto, que se pueden buscar. */
-    herramientas: { generarDocumento, generarExcel, editarDocumento, leerDocumentoGenerado, ...("proyectoId" in destino ? { entregarArchivo } : {}) },
+    ...latex,
+    /** Las herramientas de documentos, para sumarlas al turno. En los chats de un proyecto van además entregar uno de antes, porque se pueden buscar, y el LaTeX propio. */
+    herramientas: { generarDocumento, generarExcel, editarDocumento, leerDocumentoGenerado, ...("proyectoId" in destino ? { entregarArchivo, ...latex } : {}) },
     hayDescargas: descargas.hay,
     /** Para otra herramienta del turno que entrega archivos (ejecutarCodigo). */
     agregarDescargas: (archivos: readonly ArchivoHugo[]) => {

@@ -80,6 +80,11 @@ entrega el documento como datos (párrafos, listas, tablas y árboles) y la app 
 `escaparLatex` en `src/features/formulacion/documento-latex.ts`. Ver
 [Formulación](../producto/formulacion.md).
 
+**Excepción desde el 2026-12-28:** en los hilos de un proyecto Hugo sí escribe LaTeX, con
+`generarLatex`, para diseños que no caben en `generarDocumento`. No hay lista negra: la defensa es el
+aislamiento de la sección anterior, que ya daba por hostil la fuente. El documento técnico sigue
+saliendo de datos. Ver [Documentos de Hugo](../producto/documentos-de-hugo.md#latex-propio).
+
 ## Pendiente
 
 - Imágenes en el documento (mapas, fotos del expediente): la clase tiene `\figura`, pero el agente

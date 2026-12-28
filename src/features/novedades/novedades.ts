@@ -17,6 +17,19 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 5,
+    fecha: "2026-12-28",
+    cambios: [
+      {
+        tipo: "nuevo",
+        titulo: "Hugo diseña cronogramas, organigramas y plegables en PDF",
+        texto: "Pídeselos en el chat del proyecto y luego dile qué cambiar. Revisa cómo quedó la página antes de enviarla. Las cartas y los informes siguen saliendo también en Word.",
+        lugar: "proyecto",
+        destacado: true,
+      },
+    ],
+  },
+  {
     numero: 4,
     fecha: "2026-12-28",
     cambios: [
