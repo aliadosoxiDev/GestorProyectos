@@ -30,6 +30,8 @@ import { FichaProyecto } from "@/features/proyectos/components/ficha-proyecto";
 import { FuentesExpedienteProvider } from "@/features/expediente/components/fuentes-expediente";
 import { RevisarDriveAlAbrir } from "@/features/expediente/components/revisar-drive-al-abrir";
 import { copiandoPorPrimeraVez } from "@/features/expediente/domain/drive";
+import { RefrescarSiCambia } from "@/features/proyectos/components/refrescar-si-cambia";
+import { obtenerMarcaCambios } from "@/features/proyectos/data/obtener-marca-cambios";
 import { rutaEscritorio } from "@/features/proyectos/domain/escritorio";
 import { etapaDe } from "@/features/proyectos/domain/etapas";
 import { obtenerProyectoPagina } from "@/features/proyectos/server/obtener-proyecto-pagina";
@@ -46,6 +48,7 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
   if (!z.uuid().safeParse(id).success) notFound();
 
   const [
+    marca,
     proyecto,
     modelos,
     ideaciones,
@@ -56,6 +59,7 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
     mensajesProyecto,
     consultas,
   ] = await Promise.all([
+    obtenerMarcaCambios(id),
     obtenerProyectoPagina(id),
     modelosElegibles(),
     listarIdeaciones(id),
@@ -130,6 +134,7 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
 
   return (
     <EspacioProyectoProvider>
+      <RefrescarSiCambia proyectoId={proyecto.id} marca={marca} />
       {proyecto.carpetaDrive && (
         <RevisarDriveAlAbrir key={proyecto.id} proyectoId={proyecto.id} actualizadaEn={proyecto.carpetaDrive.updatedAt.toISOString()} />
       )}

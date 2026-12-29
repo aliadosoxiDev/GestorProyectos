@@ -1,22 +1,19 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useEffectEvent } from "react";
 
 /**
- * Vuelve a pedir la página cada `cadaMs` mientras `activo`. Con la pestaña
- * oculta se detiene: cada refresco repite todas las consultas de la página
- * (el expediente entero, la ideación, el índice de la biblioteca) y una
- * pestaña olvidada las repetía durante todo el proceso. Al volver a la
- * pestaña refresca de inmediato y sigue.
+ * Corre `tarea` cada `cadaMs` mientras `activo`. Con la pestaña oculta se
+ * detiene. Al volver a la pestaña la corre de inmediato y sigue.
  */
-export function useRefrescoPeriodico(activo: boolean, cadaMs: number) {
-  const router = useRouter();
+export function useMientrasVisible(activo: boolean, cadaMs: number, tarea: () => void) {
+  const correr = useEffectEvent(tarea);
   useEffect(() => {
     if (!activo) return;
     let id: number | undefined;
     const iniciar = () => {
-      if (id === undefined) id = window.setInterval(() => router.refresh(), cadaMs);
+      if (id === undefined) id = window.setInterval(() => correr(), cadaMs);
     };
     const detener = () => {
       window.clearInterval(id);
@@ -24,7 +21,7 @@ export function useRefrescoPeriodico(activo: boolean, cadaMs: number) {
     };
     const alCambiarVisibilidad = () => {
       if (document.hidden) return detener();
-      router.refresh();
+      correr();
       iniciar();
     };
     if (!document.hidden) iniciar();
@@ -33,7 +30,18 @@ export function useRefrescoPeriodico(activo: boolean, cadaMs: number) {
       detener();
       document.removeEventListener("visibilitychange", alCambiarVisibilidad);
     };
-  }, [activo, cadaMs, router]);
+  }, [activo, cadaMs]);
+}
+
+/**
+ * Vuelve a pedir la página cada `cadaMs` mientras `activo`. No con la pestaña
+ * oculta: cada refresco repite todas las consultas de la página
+ * (el expediente entero, la ideación, el índice de la biblioteca) y una
+ * pestaña olvidada las repetía durante todo el proceso.
+ */
+export function useRefrescoPeriodico(activo: boolean, cadaMs: number) {
+  const router = useRouter();
+  useMientrasVisible(activo, cadaMs, () => router.refresh());
 }
 
 /** Refresca la página mientras un proceso trabaja en segundo plano. */

@@ -17,6 +17,19 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 10,
+    fecha: "2026-12-28",
+    cambios: [
+      {
+        tipo: "mejora",
+        titulo: "Lo que haces en Claude aparece solo en Hugo",
+        texto: "Ya no tienes que recargar la página. Las notas y los certificados que guardes desde Claude aparecen al volver al proyecto, o en unos segundos si lo tienes a la vista. También los mensajes que escriba otra persona en los chats.",
+        lugar: "proyecto",
+        destacado: true,
+      },
+    ],
+  },
+  {
     numero: 9,
     fecha: "2026-12-28",
     cambios: [

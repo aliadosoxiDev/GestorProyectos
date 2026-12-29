@@ -103,6 +103,19 @@ Claude puede pedir el paquete y redactar sus documentos, que quedan en la carpet
 - La fila guarda `claude-conector` como modelo y la carpeta dice «Redactado en Claude». Quién lo entregó queda
   solo en los logs (`mcp: entregarCertificado usuario=`).
 
+## Cómo se ve en la app abierta
+
+Lo que entra desde Claude aparece solo en el proyecto abierto. `RefrescarSiCambia`
+(`src/features/proyectos/components/refrescar-si-cambia.tsx`) pide a `/api/proyectos/[id]/cambios` una marca corta
+al volver a la pestaña y cada 10 segundos mientras está a la vista. Solo si cambió refresca la página.
+
+- La marca sale de los chats, la propuesta de certificados y sus documentos (`obtenerMarcaCambios`). **Al agregar una
+  herramienta que escriba en otra tabla**, súmala ahí.
+- No usa el canal en vivo de Inngest: se pausa con la pestaña oculta, que es cuando la persona está en Claude, y lo
+  que llegue en ese rato se pierde.
+- No refresca a ciegas: cada refresco repite todas las consultas de la página
+  (ver [el incidente del egress](../incidentes/2026-12-egress-de-supabase.md)).
+
 ## Límites
 
 - Claude espera 240 segundos y recibe unos 150.000 caracteres por llamada. El conector corta en
