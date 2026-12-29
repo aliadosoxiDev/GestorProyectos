@@ -45,6 +45,14 @@ herramienta `consultarProyecto`. No lee el contenido de los documentos: para eso
 proyecto. Además hace cuentas, busca en internet y arma documentos, también con LaTeX propio
 (`server/reglas-herramientas.ts`). Sus conversaciones se guardan con `proyecto_id` nulo.
 
+## Pendiente
+
+- **Python (`ejecutarCodigo`)**: solo está en los chats de un proyecto. Conviene traerlo junto con adjuntar archivos,
+  porque este chat solo recibe texto y sin archivos que leer sirve de poco. Antes, ver unos días de uso.
+- **Aviso de páginas sin abrir**: los chats de proyecto agregan «Cité sin abrir en este turno» con
+  `avisoPaginasSinAbrir` (`src/features/agentes/domain/paginas-citadas.ts`). Aquí Hugo solo tiene la instrucción de abrir
+  la página antes de citarla. `chat` no puede importar de `agentes`: habría que mover la función a `conversaciones`.
+
 ## Código
 
 - Ruta: `src/app/api/chat/route.ts`
