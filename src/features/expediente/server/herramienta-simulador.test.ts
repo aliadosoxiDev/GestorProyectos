@@ -12,7 +12,7 @@ const PROYECTO = "11111111-1111-4111-8111-111111111111";
 const agregarDescargas = vi.fn();
 const cotejarAlcance = vi.fn();
 const correr = (entrada: object) =>
-  herramientaSimulador({ proyectoId: PROYECTO, agregarDescargas, cotejarAlcance }).cotizarSimulador.execute!({ origenCantidades: "las_dio_el_equipo", gravamenes: [], ...entrada } as never, { toolCallId: "1", messages: [] } as never) as unknown as Promise<Record<string, unknown>>;
+  herramientaSimulador({ proyectoId: PROYECTO, agregarDescargas, cotejarAlcance }).cotizarSimulador.execute!({ correspondencia: "es_lo_que_pidieron", origenCantidades: "las_dio_el_equipo", gravamenes: [], ...entrada } as never, { toolCallId: "1", messages: [] } as never) as unknown as Promise<Record<string, unknown>>;
 const entregas = [
   { municipio: "Pereira", direccion: "Sede cocina", items: [{ codigo: "466", cantidad: 10 }] },
   { municipio: "Apía", direccion: "Sede aulas", items: [{ codigo: "101", cantidad: 2 }] },
@@ -60,6 +60,11 @@ it("no cotiza cantidades que el equipo no dio ni confirmó", async () => {
   const r = await correr({ entregas, origenCantidades: "sin_confirmar", archivo: {} });
   expect(r).toEqual({ error: expect.stringContaining("pregúntale") });
   expect(subirArchivo).not.toHaveBeenCalled();
+});
+
+it("no cotiza un ítem parecido que el equipo no escogió", async () => {
+  expect(await correr({ entregas, correspondencia: "es_un_parecido" })).toEqual({ error: expect.stringContaining("cuál usar") });
+  expect(await correr({ entregas, correspondencia: "lo_eligio_el_equipo" })).toMatchObject({ total: expect.any(Number) });
 });
 
 it("compara con el alcance: un error detiene la cuenta y un aviso la acompaña", async () => {

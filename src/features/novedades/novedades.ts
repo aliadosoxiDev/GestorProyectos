@@ -29,7 +29,7 @@ export const NOVEDADES: readonly Publicacion[] = [
       {
         tipo: "mejora",
         titulo: "Hugo cotiza la dotación escolar con el alcance del proyecto",
-        texto: "Pídele que cotice en el simulador y toma los municipios y las cantidades que ya confirmaron. Solo pregunta lo que falte y avisa si un municipio no está en el alcance.",
+        texto: "Pídele que cotice en el simulador y toma los municipios y las cantidades que ya confirmaron. Solo pregunta lo que falte. Si el catálogo no tiene lo que pides, te muestra lo más parecido para que elijas.",
         destacado: true,
         lugar: "proyecto",
       },

@@ -107,7 +107,8 @@ pendiente del formato. Las cantidades no las revisa el código.
   código comprueba que las de cada ítem sean las de un componente confirmado (`cotejarPedido`). Si no coinciden,
   están vacías o por confirmar, no cotiza.
 - Si las cantidades las da el equipo, se respetan. Hugo avisa si un municipio no tiene sedes en el alcance.
-- Qué ítem del catálogo corresponde a cada componente lo elige Hugo, y lo dice.
+- Hugo dice qué ítem del catálogo usó. Si ninguno cumple lo pedido, muestra los más cercanos y no da un total hasta
+  que el equipo escoja.
 
 ## Lo que hay que saber al usarlo
 

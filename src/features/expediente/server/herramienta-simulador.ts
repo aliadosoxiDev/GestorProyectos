@@ -15,6 +15,7 @@ const MAX_PROVEEDORES = 5;
 
 export const REGLA_SIMULADOR =
   "Si te piden cotizar o cuánto vale una cantidad de mobiliario, menaje o dotación escolar en un municipio, llama siempre a cotizarSimulador antes de responder. No multipliques los precios de consultar_acuerdo_marco ni contestes con su mínimo, mediana o máximo: esa herramienta solo te da el código. cotizarSimulador hace la misma cuenta del simulador de Dotaciones Escolares III de Colombia Compra Eficiente. Busca antes los códigos con consultar_acuerdo_marco y revisa que la composición corresponda a lo que pide el proyecto. " +
+  "Si el catálogo no trae lo que pidieron, no cotices con un parecido: dilo en la primera frase, muestra los dos o tres ítems más cercanos con su código, qué son y qué les falta frente a lo pedido, y pregunta cuál usar o si prefieren cotizar con proveedores. No des ningún total hasta que el equipo elija. Un mueble que solo almacena no es uno que carga equipos. " +
   "El simulador elige un solo proveedor por segmento y región, el de menor total entre los que ofrecen todo el pedido. Di siempre la región, el proveedor, el subtotal, el IVA y el total. Por defecto cotiza en la región del departamento, y en la Región 8 Nacional, que sirve a todo el país, solo si allí nadie ofrece todo el pedido. Di también el total de la otra región y cuántos proveedores compiten en cada una, sin recomendar cambiarla solo por precio: el equipo elige. No expliques por qué una región sale más barata: la herramienta no trae la causa. Las estampillas que pases ya quedan dentro de los precios, el subtotal y el total: no las sumes otra vez. No uses esa cifra como promedio ni como cotización firmada: es el valor de referencia del acuerdo marco. " +
   "Si en este chat o en otro ya se cotizó y el equipo cambia algo (\"¿y si son 25?\", \"con 5 más\", \"¿y en la otra región?\"), cambia solo eso: repite en entregas todos los demás ítems y municipios, y manda anterior con la región, el total y los ítems de esa cotización. La herramienta conserva la región y calcula la diferencia. Empieza la respuesta con el nuevo total y la diferencia de comparacion, en una frase, y deja la otra región para después, en una línea. No calcules tú la diferencia ni el costo de lo que se agregó. " +
   "El catálogo solo trae mobiliario, menaje y dotación escolar. No tiene computadores, portátiles ni conectividad: no ofrezcas cotizarlos ahí aunque el alcance traiga sus cantidades. Agrupa las cantidades por municipio, salvo que el equipo pida una entrega por sede. Las cantidades salen del alcance vigente o las da el equipo. Antes de preguntar, mira el alcance: si trae las cantidades confirmadas de lo que piden, cotiza con ellas en todos sus municipios, con origenCantidades alcance_vigente, y di que salen de ahí y qué ítem del catálogo elegiste. No preguntes los municipios ni las sedes que ya están en el alcance. Si trae las sedes pero no la cantidad, pregunta solo eso, por ejemplo cuántos muebles van por sede. Si el equipo da una cantidad por sede, multiplícala por las sedes de cada municipio que trae el alcance en porMunicipio, sin contarlas otra vez en un Excel, y manda origenCantidades las_dio_el_equipo. Si no dijo a cuáles sedes, son todas las del alcance. Si no hay alcance o no trae lo que piden, pregunta cuántas unidades y de qué ítem. Si encontraste en el expediente una cifra que podría servir, propónla en la pregunta con su documento y lo que cuenta exactamente: una sede, un mueble o un equipo no son un aula. Solo cotiza con cifras del expediente si el equipo pidió tomarlas de ahí o ya confirmó la que propusiste. " +
@@ -24,6 +25,9 @@ export const REGLA_SIMULADOR =
 
 const texto = (max: number) => z.string().trim().max(max).optional();
 const entrada = z.object({
+  correspondencia: z
+    .enum(["es_lo_que_pidieron", "lo_eligio_el_equipo", "es_un_parecido"])
+    .describe("Qué tan bien responden los códigos a lo pedido. es_lo_que_pidieron: cada ítem cumple todo lo que pidieron. lo_eligio_el_equipo: el equipo dio el código o escogió entre los que le mostraste. es_un_parecido: a alguno le falta algo de lo pedido, como la carga eléctrica, y el equipo no lo ha escogido."),
   origenCantidades: z
     .enum(["alcance_vigente", "las_dio_el_equipo", "el_equipo_pidio_tomarlas_del_expediente", "sin_confirmar"])
     .describe("De dónde salen las cantidades. alcance_vigente: son las del alcance confirmado, sin cambiarlas, y el código las compara. las_dio_el_equipo: están en un mensaje del equipo o confirmó las que propusiste. sin_confirmar: las encontraste, dedujiste o supusiste tú."),
@@ -140,7 +144,10 @@ export function herramientaSimulador({
         "Cotiza cantidades del Acuerdo Marco Dotaciones Escolares III con la cuenta del simulador de Colombia Compra Eficiente, por segmento y región, con gravámenes e IVA. " +
         "Con archivo entrega además el simulador oficial (.xlsm) con la solicitud y el resumen de precios llenos, uno por segmento.",
       inputSchema: entrada,
-      execute: async ({ origenCantidades, entregas, gravamenes, region: pedida, anterior, archivo }) => {
+      execute: async ({ correspondencia, origenCantidades, entregas, gravamenes, region: pedida, anterior, archivo }) => {
+        if (correspondencia === "es_un_parecido") {
+          return { error: "No se cotizó: el catálogo no trae lo que pidieron y el equipo no ha escogido un ítem parecido. No des un total. Muéstrale los dos o tres más cercanos con su código y qué les falta, y pregúntale cuál usar o si prefiere cotizar con proveedores." };
+        }
         if (origenCantidades === "sin_confirmar") {
           return { error: "No se cotizó: el equipo no ha dado ni confirmado las cantidades. Mira si el alcance vigente las trae. Si no, pregúntale cuántas unidades de qué ítem. Si viste una cifra en el expediente, propónla con su documento y di qué cuenta exactamente." };
         }
