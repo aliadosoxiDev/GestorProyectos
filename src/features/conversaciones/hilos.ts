@@ -11,6 +11,16 @@ export function tituloVisible(hilo: { titulo: string; principal: boolean }): str
   return hilo.principal ? TITULO_HILO_PRINCIPAL : hilo.titulo;
 }
 
+/** Con esto empieza el título de los chats que se guardaron desde Claude. Hugo y el conector lo leen así. */
+export const PREFIJO_CHAT_CLAUDE = "Claude: ";
+
+/** El título para la pantalla, donde el logo de Claude reemplaza el prefijo. */
+export function tituloConOrigen(hilo: { titulo: string; principal: boolean }): { titulo: string; deClaude: boolean } {
+  const titulo = tituloVisible(hilo);
+  const deClaude = !hilo.principal && titulo.startsWith(PREFIJO_CHAT_CLAUDE);
+  return { titulo: deClaude ? titulo.slice(PREFIJO_CHAT_CLAUDE.length) : titulo, deClaude };
+}
+
 /** Lo que queda en el hilo cuando el equipo detiene una respuesta de Hugo. */
 export const RESPUESTA_DETENIDA = "Respuesta detenida. Hugo no terminó de contestar este mensaje ni guardó lo que alcanzó a hacer.";
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, ChevronDown, MessageSquarePlus, Plus } from "lucide-react";
+import Image from "next/image";
 import { createPortal } from "react-dom";
 import type { Hilo } from "@/db/schema";
 import { Button } from "@/components/ui/button";
@@ -16,12 +17,25 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useLugarSelector } from "./cabecera-hugo";
-import { TITULO_HILO_PRINCIPAL, tituloVisible } from "@/features/conversaciones/hilos";
+import { TITULO_HILO_PRINCIPAL, tituloConOrigen } from "@/features/conversaciones/hilos";
 
 /** Hoy se lee la hora. Antes, el día. */
 function cuando(fecha: Date) {
   const hoy = new Date().toDateString() === fecha.toDateString();
   return fecha.toLocaleString("es-CO", hoy ? { hour: "numeric", minute: "2-digit" } : { day: "numeric", month: "short" });
+}
+
+/** El título de un chat, con el logo de Claude si se guardó desde allá. */
+function TituloChat({ hilo, className }: { hilo: Hilo; className?: string }) {
+  const { titulo, deClaude } = tituloConOrigen(hilo);
+  return (
+    <span className={cn("flex min-w-0 items-center gap-1.5", className)}>
+      {deClaude && (
+        <Image src="/logos-ia/claude.svg" alt="Guardado desde Claude" width={14} height={14} unoptimized className="size-3.5 shrink-0" />
+      )}
+      <span className="truncate">{titulo}</span>
+    </span>
+  );
 }
 
 /**
@@ -57,7 +71,6 @@ export function SelectorHilos({
   if (!lugar || (hilos.length === 0 && !hiloNuevo)) return null;
 
   const activo = hilos.find((h) => h.id === activoId);
-  const titulo = hiloNuevo ? "Chat nuevo" : activo ? tituloVisible(activo) : TITULO_HILO_PRINCIPAL;
   const otroOcupado = hilos.some((h) => h.id !== activoId && ocupados.has(h.id));
 
   return createPortal(
@@ -73,7 +86,11 @@ export function SelectorHilos({
               />
             }
           >
-            <span className="truncate">{titulo}</span>
+            {activo && !hiloNuevo ? (
+              <TituloChat hilo={activo} />
+            ) : (
+              <span className="truncate">{hiloNuevo ? "Chat nuevo" : TITULO_HILO_PRINCIPAL}</span>
+            )}
             {otroOcupado && (
               <span aria-label="Hugo contesta en otro chat" className="size-1.5 shrink-0 animate-pulse rounded-full bg-blue-600 dark:bg-blue-400" />
             )}
@@ -84,7 +101,7 @@ export function SelectorHilos({
               <DropdownMenuLabel>Chats del equipo</DropdownMenuLabel>
               {hilos.map((h) => (
                 <DropdownMenuItem key={h.id} onClick={() => onAbrir(h.id)} className="gap-2">
-                  <span className="min-w-0 flex-1 truncate">{tituloVisible(h)}</span>
+                  <TituloChat hilo={h} className="flex-1" />
                   {etiqueta?.(h) && <span className="shrink-0 text-[10px] text-slate-400 dark:text-slate-500">{etiqueta(h)}</span>}
                   {ocupados.has(h.id) && (
                     <span aria-label="Hugo está contestando" className="size-1.5 shrink-0 animate-pulse rounded-full bg-blue-600 dark:bg-blue-400" />

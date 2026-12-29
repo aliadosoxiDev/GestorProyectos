@@ -73,7 +73,8 @@ así que una acción que cueste o comprometa debe confirmarse en la app.
 
 ## Las notas
 
-`guardarNota` abre un chat nuevo del proyecto, llamado «Claude:» y su título. Lo ve todo el equipo, Hugo
+`guardarNota` abre un chat nuevo del proyecto, llamado «Claude:» y su título. En la
+lista de chats, el logo de Claude reemplaza ese prefijo. Lo ve todo el equipo, Hugo
 lo encuentra con `buscarHilos` y se puede seguir conversando ahí. No cambia la ficha, el presupuesto, el
 modelo MGA ni el expediente.
 

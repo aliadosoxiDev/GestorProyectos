@@ -17,6 +17,18 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 27,
+    fecha: "2026-12-29",
+    cambios: [
+      {
+        tipo: "mejora",
+        titulo: "Los chats guardados desde Claude llevan su logo",
+        texto: "En la lista de chats del proyecto los reconoces de un vistazo y se lee más del título.",
+        destacado: true,
+      },
+    ],
+  },
+  {
     numero: 26,
     fecha: "2026-12-29",
     cambios: [
