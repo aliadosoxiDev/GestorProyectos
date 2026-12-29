@@ -15,7 +15,7 @@ import { gruposDePuntos, porResolver, type PendienteListado } from "../domain/pe
 import { BOTON_SECUNDARIO } from "./clases-boton";
 import { AgregarCertificado, PedirCambio, QuitarCertificado, RedactarFaltantes, RedactarUno } from "./redactar-certificados";
 
-export type FilaLista = { id: string; nombre: string; certificado: CertificadoListado | null };
+export type FilaLista = { id: string; nombre: string; firma: string; certificado: CertificadoListado | null };
 export type GrupoLista = {
   id: string;
   titulo: string;
@@ -269,6 +269,8 @@ function Fila({ fila, grupo, abierta, alternar, menciones, proyectoId, activo, p
               {c.motivo}
             </p>
           )}
+          {!(c.motivo && grupo.propuesto) && <p className="text-xs text-slate-600 dark:text-slate-300">{fila.firma}</p>}
+          {sinTerminar(c) && <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">{queSigue(c, activo, puedeCambiar)}</p>}
           {c.estado === "listo" && <Puntos puntos={c.pendientes} />}
           <Fuentes certificado={c} />
           <Acciones certificado={c} proyectoId={proyectoId} activo={activo} puedeCambiar={puedeCambiar} propuesto={grupo.propuesto} />
@@ -276,6 +278,14 @@ function Fila({ fila, grupo, abierta, alternar, menciones, proyectoId, activo, p
       )}
     </li>
   );
+}
+
+/** Qué hacer con un documento sin terminar, para que su fila nunca se abra vacía. */
+function queSigue(c: CertificadoListado, activo: boolean, puedeCambiar: boolean) {
+  const falta = c.documento ? "El Word que ves es el anterior, Hugo no terminó el nuevo." : "No tiene Word en el expediente.";
+  if (activo) return c.estado === "pendiente" || c.estado === "redactando" ? "El Word aparece aquí cuando Hugo termine." : `${falta} Espera a que Hugo termine para redactarlo.`;
+  if (!puedeCambiar) return `${falta} Para redactarlo con los datos de ahora, prepara una nueva propuesta desde la tarjeta de arriba.`;
+  return `${falta} ${esperaAClaude(c) ? "Pídelo en tu conversación de Claude o pulsa Redactar para que lo haga Hugo." : "Pulsa Redactar y Hugo lo hace con lo que hay en el expediente."}`;
 }
 
 /**

@@ -243,7 +243,7 @@ function gruposDeLaLista(fijos: readonly TipoCertificado[], propuestos: readonly
     opciones: null,
     filas: fijos.map((t) => {
       const c = certificados.find((x) => x.tipo === t.id && !x.descartado) ?? null;
-      return { id: c?.id ?? t.id, nombre: t.nombre, certificado: c };
+      return { id: c?.id ?? t.id, nombre: t.nombre, firma: firmaCertificado(t), certificado: c };
     }),
   };
   return [
@@ -258,7 +258,7 @@ function gruposDeLaLista(fijos: readonly TipoCertificado[], propuestos: readonly
         propuesto: true,
         alcance: t.alcance,
         opciones: t.alcance === "municipio" ? municipios.filter((m) => !usados.has(m)) : null,
-        filas: suyos.map((c) => ({ id: c.id, nombre: nombreCertificado(t, c.ambito), certificado: c })),
+        filas: suyos.map((c) => ({ id: c.id, nombre: nombreCertificado(t, c.ambito), firma: firmaCertificado(t), certificado: c })),
       };
     }),
   ];
