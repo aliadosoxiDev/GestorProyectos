@@ -6,6 +6,7 @@ import { resumirCsv } from "./resumir-csv";
 import { esHojaDeCalculo } from "@/lib/hojas-calculo";
 import { MIME_CAPA } from "@/lib/capas-mapa";
 import { MIME_WORD, textoDeExcel, textoDeWord } from "./texto-office";
+import { MIME_POWERPOINT, textoDePresentacion } from "./pptx";
 import { leerPdf } from "./texto-pdf";
 import { textoDeShapefile } from "./texto-shapefile";
 
@@ -29,7 +30,7 @@ export function huellaArchivo(contenido: Uint8Array): string {
 /** Lo que se sabe de un documento sin volver a abrirlo. */
 export type TextoExtraido = {
   estado: EstadoTexto;
-  /** Páginas de un PDF. 0 en otros formatos o si no se pudo abrir. */
+  /** Páginas de un PDF o diapositivas de una presentación. 0 en otros formatos o si no se pudo abrir. */
   paginas: number;
   /** Texto para el modelo (resumen en un CSV). Null si no hay. */
   texto: string | null;
@@ -83,6 +84,12 @@ export async function extraerTexto(doc: { nombre: string; mimeType: string; cont
     }
     if (mimeType === MIME_WORD) return conTexto(await textoDeWord(contenido));
     if (esHojaDeCalculo(mimeType, nombre)) return conTexto(textoDeExcel(contenido));
+    if (mimeType === MIME_POWERPOINT) {
+      // Ningún proveedor recibe el .pptx como archivo: sus imágenes se transcriben siempre que haya llave.
+      const ocr = await import("@/lib/ai/ocr");
+      const { paginas, texto } = await textoDePresentacion(contenido, ocr.hayLlaveOcr() ? ocr.transcribirImagen : null);
+      return texto ? { estado: "texto", paginas, texto: sinNulos(texto) } : { estado: "sin_texto", paginas, texto: null };
+    }
     if (mimeType === MIME_CAPA) return conTexto(await textoDeShapefile(contenido));
     return { estado: "no_legible", paginas: 0, texto: null };
   } catch (err) {

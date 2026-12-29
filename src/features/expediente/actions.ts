@@ -137,7 +137,7 @@ export async function inspeccionarCarpetaDrive(enlace: string): Promise<Resultad
     const enDrive = await listarArchivosCarpeta(carpetaId);
     const validos = enDrive.filter((a) => !("omitir" in conversionDrive(a)));
     if (validos.length === 0) {
-      return { error: "Esa carpeta no tiene documentos admitidos (PDF, Word, Excel, imágenes o texto)." };
+      return { error: "Esa carpeta no tiene documentos admitidos (PDF, Word, PowerPoint, Excel, imágenes o texto)." };
     }
     return { carpeta: { enlace: limpio.data, carpetaId, nombre, archivos: validos.length } };
   } catch (err) {

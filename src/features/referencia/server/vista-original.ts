@@ -5,6 +5,8 @@ import { textoDeShapefile } from "@/lib/documentos/texto-shapefile";
 import { esHojaDeCalculo } from "@/lib/hojas-calculo";
 import { MIME_WORD } from "@/lib/documentos/texto-office";
 import { paginaHtmlDocx } from "@/lib/documentos/vista-docx";
+import { MIME_POWERPOINT } from "@/lib/documentos/pptx";
+import { cuerpoHtmlPresentacion } from "@/lib/documentos/vista-pptx";
 import { paginaHtmlCsv, paginaHtmlLibro } from "@/lib/documentos/vista-xlsx";
 import { crearUrlDeVista, descargarDocumento, esRutaExterna } from "@/lib/storage";
 import { decodificarTexto } from "@/lib/texto";
@@ -26,7 +28,7 @@ export const ES_TEXTO = new Set([".txt", ".md", ".json"]);
 /**
  * Prepara la vista previa en el navegador de un archivo en Storage: los PDF e
  * imágenes se abren directo desde una URL firmada (`redirigir`), y los Word,
- * Excel, CSV o textos se convierten aquí a HTML seguro dentro de un `iframe`.
+ * PowerPoint, Excel, CSV o textos se convierten aquí a HTML seguro dentro de un `iframe`.
  */
 export async function vistaArchivoStorage({
   storagePath,
@@ -52,15 +54,19 @@ export async function vistaArchivoStorage({
   const esCsv = mimeType === "text/csv" || ext === ".csv";
   const esTexto = (mimeType?.startsWith("text/") && !esCsv) || mimeType === "application/json" || ES_TEXTO.has(ext);
 
+  const esPowerPoint = mimeType === MIME_POWERPOINT || ext === ".pptx";
   const esCapa = mimeType === MIME_CAPA;
 
-  if (!esExcel && !esWord && !esCsv && !esTexto && !esCapa) {
+  if (!esExcel && !esWord && !esPowerPoint && !esCsv && !esTexto && !esCapa) {
     return { respuesta: avisoVista("Este formato no se puede previsualizar aquí. Descárgalo para abrirlo.", 415) };
   }
 
   const bytes = await descargarDocumento(storagePath);
   if (esExcel) {
     return { respuesta: respuestaHtml(await paginaHtmlLibro(bytes, { titulo }), 200) };
+  }
+  if (esPowerPoint) {
+    return { respuesta: respuestaHtml(paginaHtml(titulo, await cuerpoHtmlPresentacion(bytes)), 200) };
   }
   if (esCsv) {
     return { respuesta: respuestaHtml(paginaHtmlCsv(decodificarTexto(bytes), { titulo }), 200) };

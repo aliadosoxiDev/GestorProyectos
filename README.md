@@ -37,7 +37,7 @@ src/
   inngest/                  Cliente, eventos tipados y funciones (solo orquestan)
   lib/
     ai/                     Modelos por rol (`models.ts`), modelos elegibles, OCR, reparto del expediente y `herramientas/` (búsqueda, fuentes públicas y precios)
-    documentos/             Utilidades DOCX y XML. Extracción de texto de PDF, Word, Excel, CSV, capas de mapa (shapefile) y texto plano
+    documentos/             Utilidades DOCX y XML. Extracción de texto de PDF, Word, PowerPoint, Excel, CSV, capas de mapa (shapefile) y texto plano
     esfuerzos.ts            Niveles de esfuerzo y opción de modelo, compartidos por el chat y los agentes
     auth.ts                 requireUser(): sesión + lista de correos autorizados
     rol-de-correo.ts        Rol del correo en la tabla `accesos` (lo usa auth.ts)

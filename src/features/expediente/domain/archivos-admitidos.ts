@@ -13,6 +13,7 @@ export const TIPOS_PERMITIDOS = [
   "text/csv",
   "text/markdown",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
   ...MIMES_HOJA_CALCULO,
   // El .zip de una capa de mapa, que arma el navegador al subir sus archivos (`empaquetarCapas`).
   MIME_CAPA,
@@ -29,6 +30,7 @@ const MIME_POR_EXTENSION: Record<string, (typeof TIPOS_PERMITIDOS)[number]> = {
   csv: "text/csv",
   md: "text/markdown",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
   ...MIME_POR_EXTENSION_HOJA,
 };
 

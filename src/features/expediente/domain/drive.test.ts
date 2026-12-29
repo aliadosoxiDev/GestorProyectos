@@ -40,6 +40,8 @@ describe("conversionDrive", () => {
 
   it("descarga los binarios admitidos y omite el resto con su motivo", () => {
     expect(conversionDrive({ ruta: "mga.pdf", mimeType: "application/pdf", tamano: 10 })).toEqual({ nombre: "mga.pdf", mimeType: "application/pdf", exportarComo: null });
+    const pptx = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+    expect(conversionDrive({ ruta: "Infografía.261210.pptx", mimeType: pptx, tamano: 10 })).toEqual({ nombre: "Infografía.261210.pptx", mimeType: pptx, exportarComo: null });
     expect(conversionDrive({ ruta: "video.mp4", mimeType: "video/mp4", tamano: 10 })).toEqual({ omitir: "Tipo de archivo no admitido" });
     expect(conversionDrive({ ruta: "plano.pdf", mimeType: "application/pdf", tamano: 60 * 1024 * 1024 })).toEqual({ omitir: "Pesa más de 50 MB" });
     expect(conversionDrive({ ruta: "Anexos/LEER.txt", mimeType: "text/plain", tamano: 10 })).toEqual({ omitir: "Archivo de sistema o instructivo", sinImportancia: true });

@@ -6,7 +6,7 @@ export type PorAtender = { nombre: string; motivo: string };
 
 const SIN_LEER = {
   sin_texto: "Es un PDF escaneado sin texto que Hugo pueda leer. Súbelo a Drive con el texto reconocido",
-  no_legible: "Hugo todavía no lee este formato. Súbelo en PDF, Word o Excel",
+  no_legible: "Hugo todavía no lee este formato. Súbelo en PDF, Word, PowerPoint o Excel",
   danado: "El archivo no se pudo abrir. Revisa si está dañado o tiene clave",
 } as const;
 

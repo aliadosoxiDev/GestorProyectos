@@ -4,6 +4,7 @@ import { esImagen, esPdf, type TextoExtraido } from "@/lib/documentos/extraer-te
 import { MAX_CARACTERES_TEXTO, recortarTexto } from "@/lib/documentos/recortar-texto";
 import { esHojaDeCalculo } from "@/lib/hojas-calculo";
 import { muestrasExpediente } from "./muestras-expediente";
+import { MIME_POWERPOINT } from "@/lib/documentos/pptx";
 import { MIME_WORD } from "@/lib/documentos/texto-office";
 
 /**
@@ -168,7 +169,7 @@ function armarPieza(doc: DocumentoEntrada, presupuesto: Presupuesto, longitud = 
   }
   if (estado === "danado") return { ...base, aviso: DANADO };
   if (estado !== "texto" || !longitud) return { ...base, aviso: NO_LEGIBLE };
-  const office = doc.mimeType === MIME_WORD || esHojaDeCalculo(doc.mimeType);
+  const office = doc.mimeType === MIME_WORD || doc.mimeType === MIME_POWERPOINT || esHojaDeCalculo(doc.mimeType);
   return { ...base, texto, longitud, maxCaracteres: office ? SIN_TOPE : MAX_CARACTERES_TEXTO, modo: "texto" };
 }
 

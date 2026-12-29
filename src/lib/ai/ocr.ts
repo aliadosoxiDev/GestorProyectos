@@ -24,9 +24,12 @@ const INSTRUCCIONES = `Transcribes documentos escaneados para que otro modelo, q
 - Lo que no es texto va entre corchetes y en una línea: [Firma], [Sello: Alcaldía de Mocoa], [Logo], [Foto de una vía destapada], [Plano], [Ilegible].
 - Responde solo con la transcripción.`;
 
+/** True si hay con qué transcribir, sin importar el proveedor activo. */
+export const hayLlaveOcr = () => Boolean(env.ANTHROPIC_API_KEY);
+
 /** True si hay llave de Anthropic para el OCR y el proveedor activo no lee archivos. */
 export function ocrDisponible(): boolean {
-  return env.IA_PROVEEDOR !== "anthropic" && Boolean(env.ANTHROPIC_API_KEY);
+  return env.IA_PROVEEDOR !== "anthropic" && hayLlaveOcr();
 }
 
 /** Transcribe un tramo de páginas de un PDF, cada una con su marcador `[Página N]`. */

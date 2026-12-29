@@ -465,7 +465,7 @@ export function ModalExpedienteBorrador({
                 <ThoughtLine label={estadoLectura} working glyph="none" showTimer unaLinea collapsible={false} fontSize={12} className="text-foreground" />
               </div>
             ) : (
-              <span className="text-xs text-muted-foreground">PDF, Word, Excel, texto o capas de mapa (shapefile). Máximo 50 MB por archivo.</span>
+              <span className="text-xs text-muted-foreground">PDF, Word, PowerPoint, Excel, texto o capas de mapa (shapefile). Máximo 50 MB por archivo.</span>
             )}
           </div>
           <DialogClose render={<Button size="sm" />}>Listo</DialogClose>

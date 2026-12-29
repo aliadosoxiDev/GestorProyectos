@@ -164,6 +164,9 @@ metadatos, y compara con `archivos_drive` (`planSincronizacion` en `features/exp
 - Se aplican los filtros de la subida manual: tipos admitidos, 50 MB y archivos de sistema. Los
   Documentos, Hojas y Presentaciones de Google se exportan a docx, xlsx y pdf. Drive limita la
   exportación a unos 10 MB.
+- De una presentación (.pptx) Hugo lee los textos, tablas, valores de los gráficos y notas de cada
+  diapositiva, que se cita como página. Sus imágenes se transcriben con el OCR, hasta 40 por archivo
+  (`src/lib/documentos/pptx.ts`). El formato anterior (.ppt) y los planos .dwg no se admiten.
 - Mientras se comprueba lo que ya no aparece (2 minutos, o 15 si falta buena parte de la carpeta), la
   tarjeta lo dice y se actualiza sola hasta que haya algo que decidir.
 - La tarjeta dice en una frase cómo está la carpeta y cuántos archivos tiene listos Hugo

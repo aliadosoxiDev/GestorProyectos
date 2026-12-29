@@ -777,7 +777,7 @@ export function LectorExpediente({
                 : "Selecciona o arrastra los documentos o la carpeta del expediente"}
           </span>
           <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">
-            {ocupado ? "Puedes revisar los campos mientras tanto" : "PDF, Word, Excel, texto o capas de mapa. Máximo 50 MB por archivo"}
+            {ocupado ? "Puedes revisar los campos mientras tanto" : "PDF, Word, PowerPoint, Excel, texto o capas de mapa. Máximo 50 MB por archivo"}
           </span>
         </span>
         <input

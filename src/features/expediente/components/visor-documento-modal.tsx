@@ -23,7 +23,7 @@ import { IconoDocumento } from "@/components/documentos/icono-documento";
 import { SelectorVersion } from "./selector-version";
 
 const EXTENSIONES_IMAGEN = new Set(["png", "jpg", "jpeg", "webp", "gif"]);
-const EXTENSIONES_PREVISUALIZABLES = new Set(["pdf", "docx", "csv", "txt", "md", "json"]);
+const EXTENSIONES_PREVISUALIZABLES = new Set(["pdf", "docx", "pptx", "csv", "txt", "md", "json"]);
 
 function extensionDe(nombre: string) {
   const i = nombre.lastIndexOf(".");
@@ -39,6 +39,7 @@ function esPrevisualizable(doc: DocumentoVisor) {
   if (
     doc.mimeType === "application/pdf" ||
     doc.mimeType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+    doc.mimeType === "application/vnd.openxmlformats-officedocument.presentationml.presentation" ||
     esHojaDeCalculo(doc.mimeType, doc.nombre) ||
     doc.mimeType === MIME_CAPA ||
     doc.mimeType === "application/json" ||

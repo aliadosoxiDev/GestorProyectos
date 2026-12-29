@@ -17,6 +17,19 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 19,
+    fecha: "2026-12-29",
+    cambios: [
+      {
+        tipo: "nuevo",
+        titulo: "Hugo lee presentaciones de PowerPoint",
+        texto: "Ya puedes subir archivos .pptx al expediente o dejarlos en la carpeta de Drive. Hugo lee los textos, las tablas, las notas y lo que dicen las imágenes de cada diapositiva. Los que ya estaban en Drive entran solos en la próxima revisión.",
+        lugar: { carpeta: "expediente" },
+        destacado: true,
+      },
+    ],
+  },
+  {
     numero: 18,
     fecha: "2026-12-29",
     cambios: [
