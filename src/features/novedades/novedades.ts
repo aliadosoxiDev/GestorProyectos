@@ -21,6 +21,13 @@ export const NOVEDADES: readonly Publicacion[] = [
     fecha: "2026-12-29",
     cambios: [
       {
+        tipo: "nuevo",
+        titulo: "Cada parte del proyecto avisa si cambió el alcance",
+        texto: "La idea, los formatos, el presupuesto, la MGA y el documento técnico muestran arriba qué cambió desde que se hicieron, con el botón para ponerlos al día. Si primero hay que actualizar otra parte, te lleva a ella. Si tus cifras siguen bien, usa Ya lo revisé.",
+        lugar: { carpeta: "idea" },
+        destacado: true,
+      },
+      {
         tipo: "mejora",
         titulo: "El presupuesto toma las cantidades del alcance",
         texto: "Al volver a armarlo, los ítems que están en la carpeta Alcance llevan esa cantidad y su reparto por municipio. Si alguien había escrito otra antes del cambio, queda al lado con un botón para recuperarla. Las que escribas después se respetan.",

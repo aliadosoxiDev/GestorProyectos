@@ -2,7 +2,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Network } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { AvisoAlcance } from "@/features/escritorio/components/aviso-alcance";
 import { cargarProyecto } from "@/features/escritorio/server/cargar-proyecto";
+import { obtenerAvisoAlcance } from "@/features/escritorio/server/obtener-aviso-alcance";
 import { PanelModeloMga } from "@/features/mga/components/panel-modelo-mga";
 import { modeloEditableEn } from "@/features/mga/domain/edicion";
 import { obtenerVistaModelo } from "@/features/mga/server/obtener-vista-modelo";
@@ -33,6 +35,7 @@ async function Identificacion({ params }: { params: PageProps<"/proyectos/[id]/m
         </Link>
       }
     >
+      <AvisoAlcance aviso={await obtenerAvisoAlcance(proyecto, "mga")} />
       <PanelModeloMga modulo="identificacion" proyectoId={proyecto.id} vista={vista} costos={costos} editable={modeloEditableEn(proyecto.estado)} />
     </SeccionEtapa>
   );

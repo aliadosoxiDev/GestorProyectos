@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { Network } from "lucide-react";
+import { AvisoAlcance } from "@/features/escritorio/components/aviso-alcance";
 import { cargarProyecto } from "@/features/escritorio/server/cargar-proyecto";
+import { obtenerAvisoAlcance } from "@/features/escritorio/server/obtener-aviso-alcance";
 import { AvisoIdeacion } from "@/features/ideacion/components/aviso-ideacion";
 import { PanelIdea } from "@/features/ideacion/components/panel-idea";
 import { listarMensajesIdeacion } from "@/features/ideacion/data/listar-mensajes-ideacion";
@@ -40,6 +42,7 @@ async function Ficha({ params }: { params: PageProps<"/proyectos/[id]/idea/ficha
         )
       }
     >
+      <AvisoAlcance aviso={await obtenerAvisoAlcance(proyecto, "idea")} />
       {enIdeacion && <AvisoIdeacion proyectoId={proyecto.id} listaParaEstructurar={Boolean(aprobada)} hayIdeacion={Boolean(ideacion)} />}
       <PanelIdea
         proyectoId={proyecto.id}

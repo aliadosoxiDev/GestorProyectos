@@ -1,5 +1,7 @@
 import { Suspense } from "react";
+import { AvisoAlcance } from "@/features/escritorio/components/aviso-alcance";
 import { cargarProyecto } from "@/features/escritorio/server/cargar-proyecto";
+import { obtenerAvisoAlcance } from "@/features/escritorio/server/obtener-aviso-alcance";
 import { PanelModeloMga } from "@/features/mga/components/panel-modelo-mga";
 import { modeloEditableEn } from "@/features/mga/domain/edicion";
 import { obtenerVistaModelo } from "@/features/mga/server/obtener-vista-modelo";
@@ -20,6 +22,7 @@ async function Preparacion({ params }: { params: PageProps<"/proyectos/[id]/mga/
   const costos = vista.fila && vista.presupuesto ? costosDeCadena(vista.fila.modelo, vista.presupuesto) : null;
   return (
     <SeccionEtapa id="preparacion" titulo={titulo} descripcion={descripcion}>
+      <AvisoAlcance aviso={await obtenerAvisoAlcance(proyecto, "mga")} />
       <PanelModeloMga modulo="preparacion" proyectoId={proyecto.id} vista={vista} costos={costos} editable={modeloEditableEn(proyecto.estado)} />
     </SeccionEtapa>
   );

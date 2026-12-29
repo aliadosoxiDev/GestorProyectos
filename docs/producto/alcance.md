@@ -41,6 +41,10 @@ Cuando un cambio confirmado mueve sedes, municipios o cantidades, la carpeta mue
 anteriores (`PIEZAS_DEL_ALCANCE`: idea, formatos, presupuesto, MGA y documento técnico) y el escritorio las
 marca con *Cambió el alcance*. Los certificados llevan su propio aviso en su carpeta.
 
+La página de cada pieza abre con un aviso que dice qué cambió desde que se hizo (`AvisoAlcance`, en
+`src/features/escritorio/components/`). Trae el botón para rehacerla si la etapa lo permite. Si sale de otra que
+también está atrás, o hay una idea nueva sin aprobar, en vez del botón manda primero a esa.
+
 Nada se rehace solo. El equipo rehace la pieza o, si sus cifras siguen sirviendo, la cierra con *Ya lo
 revisé*, que vale hasta el siguiente cambio. Un concepto o un soporte nuevos no marcan nada.
 Una idea rechazada no quita la marca.

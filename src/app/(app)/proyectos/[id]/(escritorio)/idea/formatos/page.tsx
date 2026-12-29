@@ -1,5 +1,7 @@
 import { Suspense } from "react";
+import { AvisoAlcance } from "@/features/escritorio/components/aviso-alcance";
 import { cargarProyecto } from "@/features/escritorio/server/cargar-proyecto";
+import { obtenerAvisoAlcance } from "@/features/escritorio/server/obtener-aviso-alcance";
 import { obtenerFormatosPagina } from "@/features/escritorio/server/consultas-pagina";
 import { PanelFormatos } from "@/features/formatos/components/panel-formatos";
 import { certificadosEnSeccionPropia } from "@/features/formatos/domain/catalogo";
@@ -20,6 +22,7 @@ async function Formatos({ params }: { params: PageProps<"/proyectos/[id]/idea/fo
 
   return (
     <SeccionEtapa id="formatos" titulo={titulo} descripcion={descripcion}>
+      <AvisoAlcance aviso={await obtenerAvisoAlcance(proyecto, "formatos")} />
       <AvisoVariosDepartamentos proyecto={proyecto} que="Los certificados y modelos de esta sección se llenan para" />
       <PanelFormatos
         proyectoId={proyecto.id}

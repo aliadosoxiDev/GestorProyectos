@@ -20,7 +20,7 @@ import { obtenerUltimoMensajeHilo } from "./data/obtener-ultimo-mensaje-hilo";
 import { registrarRespuestasIdea } from "./data/registrar-respuestas-idea";
 import { RESPUESTA_DETENIDA, tituloDeHilo } from "@/features/conversaciones/hilos";
 import { conNota, resolverRespuestas } from "./domain/preguntas";
-import { lanzarIdeacion, prepararIdeacion } from "./server/lanzar-idea";
+import { idearConAlcance, lanzarIdeacion, prepararIdeacion } from "./server/lanzar-idea";
 import { cancelarIdeaSchema, deshacerEdicionSchema, detenerRespuestaSchema, respuestasIdeaSchema, solicitudIdeaSchema } from "./schemas";
 
 /** La ideación corre en Inngest: estas acciones solo registran y disparan el evento. */
@@ -70,6 +70,15 @@ export async function solicitarIdea(input: z.input<typeof solicitudIdeaSchema>) 
     hiloId: hilo,
     eleccion: { modelo, esfuerzo },
   });
+  refresh();
+}
+
+/** Rehace la idea con el alcance que confirmó el equipo, en el hilo principal de Ideación. */
+export async function actualizarIdeaConAlcance(proyectoId: string) {
+  const usuario = await requireUser();
+  const id = z.uuid().parse(proyectoId);
+  const hilo = await asegurarHiloPrincipal({ proyectoId: id, fase: "ideacion", creadoPor: usuario.id });
+  await idearConAlcance({ proyectoId: id, autor: usuario.id, hiloId: hilo.id });
   refresh();
 }
 

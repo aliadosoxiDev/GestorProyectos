@@ -1,4 +1,4 @@
-import type { AlDiaAlcance, DiferenciaAlcance, PiezaDelAlcance } from "@/db/schema";
+import type { AlDiaAlcance, CambioAlcance, DiferenciaAlcance, PiezaDelAlcance } from "@/db/schema";
 
 /** Lo que se hace con el alcance, con la carpeta donde se ve. Los certificados llevan su propia vigencia. */
 export const PIEZAS_DEL_ALCANCE = {
@@ -18,6 +18,10 @@ export const DATOS_DE_LA_VISITA: ReadonlySet<string> = new Set(["Concepto", "Sop
  */
 export const cambiaCobertura = (d: DiferenciaAlcance): boolean =>
   d.entran.length > 0 || d.salen.length > 0 || d.municipios !== null || d.cambian.some((c) => c.campos.some((x) => !DATOS_DE_LA_VISITA.has(x.campo)));
+
+/** Los cambios de cobertura confirmados después de una fecha: lo que no alcanzó a entrar en algo hecho ese día. */
+export const cambiosDesde = <T extends { estado: CambioAlcance["estado"]; diferencia: DiferenciaAlcance; resueltoEn: Date | null }>(cambios: readonly T[], desde: Date): T[] =>
+  cambios.filter((c) => c.estado === "confirmado" && c.resueltoEn && c.resueltoEn > desde && cambiaCobertura(c.diferencia));
 
 export type Atrasado = { pieza: PiezaDelAlcance; hechoEn: Date; cambioEn: Date };
 

@@ -1,7 +1,9 @@
 import { Suspense } from "react";
 import { AutoRefresco } from "@/components/estado/auto-refresco";
 import { SinEmpezar } from "@/features/escritorio/components/sin-empezar";
+import { AvisoAlcance } from "@/features/escritorio/components/aviso-alcance";
 import { cargarProyecto } from "@/features/escritorio/server/cargar-proyecto";
+import { obtenerAvisoAlcance } from "@/features/escritorio/server/obtener-aviso-alcance";
 import { PanelPresupuesto } from "@/features/presupuesto/components/panel-presupuesto";
 import { obtenerVistaPresupuesto } from "@/features/presupuesto/data/obtener-vista-presupuesto";
 import { conEstadoVigente } from "@/features/presupuesto/domain/estado";
@@ -25,6 +27,7 @@ async function Presupuesto({ params }: { params: PageProps<"/proyectos/[id]/pres
 
   return (
     <SeccionEtapa id="presupuesto" titulo={titulo} descripcion={descripcion}>
+      <AvisoAlcance aviso={await obtenerAvisoAlcance(proyecto, "presupuesto")} />
       <AvisoVariosDepartamentos proyecto={proyecto} que="El presupuesto cotiza la entrega en" />
       <AutoRefresco activo={fila?.estado === "armando"} />
       {motivo ? <SinEmpezar motivo={motivo} /> : <PanelPresupuesto proyecto={proyecto} vista={{ ...vista, fila }} />}

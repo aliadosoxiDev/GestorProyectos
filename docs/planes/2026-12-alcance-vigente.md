@@ -52,7 +52,7 @@ trabajando en Claude. El 28 de diciembre se comprobó en producción:
   corrida completa de DeepSeek en local.
 - Hecho: el presupuesto y la MGA toman sus cantidades y metas del alcance al volver a armarlos.
 - Hecho: el documento técnico y los formatos reciben el alcance al volver a hacerlos.
-- Falta: en cada pieza, el aviso con lo que cambió y los botones para actualizarla o darla por revisada.
+- Hecho: en cada pieza, el aviso con lo que cambió y los botones para actualizarla o darla por revisada.
 - Falta: un documento se puede marcar como antecedente: se busca en él, pero no es fuente de cifras.
 
 ### Fase 3: varios proyectos de un mismo expediente

@@ -65,6 +65,18 @@ export async function prepararIdeacion(proyectoId: string) {
   return { basadaEn: ultima?.perfil ? ultima : null, reintentoDe: reintento ? ultima?.id : undefined };
 }
 
+const INDICACION_ALCANCE = "Ponla al día con el alcance que confirmó el equipo y conserva lo demás.";
+
+/** Pide otra versión de la idea con el alcance vigente. Si la de ahora espera revisión, queda con ajustes pedidos. */
+export async function idearConAlcance({ proyectoId, autor, hiloId }: { proyectoId: string; autor: string; hiloId: string }): Promise<void> {
+  const { basadaEn, reintentoDe } = await prepararIdeacion(proyectoId);
+  if (basadaEn?.estado === "esperando_revision") {
+    const registrada = await registrarRevisionIdea({ ideacionId: basadaEn.id, aprobada: false, comentario: INDICACION_ALCANCE, revisorId: autor });
+    if (!registrada) throw new Error("La idea ya no está esperando revisión.");
+  }
+  await lanzarIdeacion({ proyectoId, iniciadaPor: autor, indicaciones: INDICACION_ALCANCE, basadaEn, reintentoDe, origen: "equipo", hiloId });
+}
+
 /**
  * Lanza la idea que Hugo propuso en un hilo y una persona confirmó. Con
  * `sobreId` rehace esa versión: si sigue en revisión queda con ajustes

@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { SeccionEtapa } from "@/components/layout/seccion-etapa";
+import { AvisoAlcance } from "@/features/escritorio/components/aviso-alcance";
 import { cargarProyecto } from "@/features/escritorio/server/cargar-proyecto";
+import { obtenerAvisoAlcance } from "@/features/escritorio/server/obtener-aviso-alcance";
 import { PanelArboles } from "@/features/mga/components/panel-arboles";
 import { modeloEditableEn } from "@/features/mga/domain/edicion";
 import { obtenerVistaModelo } from "@/features/mga/server/obtener-vista-modelo";
@@ -18,6 +20,7 @@ async function Arboles({ params }: { params: PageProps<"/proyectos/[id]/mga/arbo
   const { fila, versiones, desactualizado, hayFuentes, hayDocumento, arbolObjetivos, soportes } = await obtenerVistaModelo(proyecto.id);
   return (
     <SeccionEtapa id="arboles" titulo={titulo} descripcion={descripcion}>
+      <AvisoAlcance aviso={await obtenerAvisoAlcance(proyecto, "mga")} />
       <PanelArboles
         proyectoId={proyecto.id}
         vista={{ fila, versiones, desactualizado, hayFuentes, hayDocumento, arbolObjetivos, soportes }}

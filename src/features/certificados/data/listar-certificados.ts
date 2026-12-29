@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { certificados, documentos, planesCertificados } from "@/db/schema";
 import { listarCambiosAlcance } from "@/features/alcance/data/listar-cambios-alcance";
 import { resumenDiferencia } from "@/features/alcance/domain/alcance";
-import { cambiaCobertura } from "@/features/alcance/domain/atrasados";
+import { cambiaCobertura, cambiosDesde } from "@/features/alcance/domain/atrasados";
 import { contextoCertificados } from "./contexto-certificados";
 import { controlEnvio } from "../domain/control";
 import { conClase } from "../domain/pendientes";
@@ -60,7 +60,7 @@ export async function listarCertificados(proyectoId: string) {
     desactualizado,
     alcance: {
       /** Los cambios confirmados después de preparar la propuesta: por qué quedó desactualizada. */
-      cambios: desactualizado && hecho ? cambios.filter((c) => c.estado === "confirmado" && c.resueltoEn && c.resueltoEn > hecho && cambiaCobertura(c.diferencia)).map((c) => `${c.motivo} ${resumenDiferencia(c.diferencia)}`) : [],
+      cambios: desactualizado && hecho ? cambiosDesde(cambios, hecho).map((c) => `${c.motivo} ${resumenDiferencia(c.diferencia)}`) : [],
       /** Si hay un cambio sin confirmar que dejaría vieja una propuesta hecha hoy. */
       porConfirmar: cambios.some((c) => c.estado === "pendiente" && cambiaCobertura(c.diferencia)),
     },

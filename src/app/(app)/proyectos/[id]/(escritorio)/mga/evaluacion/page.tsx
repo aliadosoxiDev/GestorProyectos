@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { SinEmpezar } from "@/features/escritorio/components/sin-empezar";
+import { AvisoAlcance } from "@/features/escritorio/components/aviso-alcance";
 import { cargarProyecto } from "@/features/escritorio/server/cargar-proyecto";
+import { obtenerAvisoAlcance } from "@/features/escritorio/server/obtener-aviso-alcance";
 import { PanelEvaluacionEconomica } from "@/features/evaluacion-economica/components/panel-evaluacion";
 import { obtenerAnalisisEconomico } from "@/features/evaluacion-economica/server/obtener-analisis";
 import { modeloEditableEn } from "@/features/mga/domain/edicion";
@@ -21,6 +23,7 @@ async function Evaluacion({ params }: { params: PageProps<"/proyectos/[id]/mga/e
   const analisis = await obtenerAnalisisEconomico(vista);
   return (
     <SeccionEtapa id="evaluacion" titulo={titulo} descripcion={descripcion}>
+      <AvisoAlcance aviso={await obtenerAvisoAlcance(proyecto, "mga")} />
       {analisis ? (
         <PanelEvaluacionEconomica modulo="evaluacion" vista={vista} analisis={analisis} editable={modeloEditableEn(proyecto.estado)} />
       ) : (
