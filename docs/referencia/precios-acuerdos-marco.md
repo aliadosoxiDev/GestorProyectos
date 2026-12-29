@@ -51,8 +51,12 @@ cuenta y, si el equipo lo pide, entrega ese archivo con la solicitud llena.
 3. Los gravámenes se cargan dividiendo: precio / (1 - porcentaje). Es el «Precio Máximo».
 4. El IVA es el 19 % del subtotal. Cada paso se redondea a centavos.
 
-Hugo declara de dónde salen las cantidades (`origenCantidades`). Si el equipo no las dio, no las confirmó ni
-pidió tomarlas del expediente, la herramienta no cotiza y Hugo pregunta.
+Hugo declara de dónde salen las cantidades (`origenCantidades`): del alcance vigente, que el código comprueba
+(ver [alcance](../producto/alcance.md#al-cotizar-en-el-simulador)), o del equipo. Si el equipo no las dio, no las
+confirmó ni pidió tomarlas del expediente, y el alcance no las trae, la herramienta no cotiza y Hugo pregunta.
+
+También declara si el ítem es lo que pidieron (`correspondencia`). Con uno solo parecido no cotiza: muestra los más
+cercanos y el equipo elige. El catálogo, por ejemplo, tiene muebles de almacenamiento y ninguno que cargue portátiles.
 
 Si el equipo cambia una cotización que ya tenía ("¿y si son 25?"), Hugo manda sus datos en `anterior`.
 La herramienta conserva esa región, calcula la diferencia con IVA y avisa si el pedido nuevo perdió un

@@ -41,7 +41,12 @@ Una de las cinco ideas salió sin soportes. La matriz de riesgos sigue con `medi
 
 ## Lo que queda abierto
 
-- No se probaron con la 1214 el documento técnico, la evaluación de requisitos ni las lecturas por lotes.
+- En producción desde el 2026-12-29 (`e40e3e8e`). Falta ver en Langfuse, con uso real, que la ortografía siga bien.
+- La evaluación de requisitos y el documento técnico se probaron después: los dos terminan. La evaluación repitió 19 de
+  22 veredictos. El documento no respetó el alcance, y no se sabe si es por el modelo
+  ([plan del alcance](../planes/2026-12-alcance-vigente.md)). Las lecturas por lotes no se probaron.
+- No hay corrector de palabras mal escritas, solo el de tildes. Se dejó para después de medir la 1214. Un diccionario
+  (`dictionary-es` con `nspell`) reconoció los 28 errores probados, pero necesita una lista de palabras del oficio.
 - Las ideas hechas antes del cambio pueden estar incompletas. Se corrigen al volver a idear.
 
 ## Lo que enseñó

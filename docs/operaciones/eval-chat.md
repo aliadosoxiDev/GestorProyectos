@@ -63,6 +63,9 @@ respuestas se comprobaron en la matriz de 4 perfiles, las encuestas diagnóstica
 sobre la designación de velocidades. El `proyectoId` es el de la base local. Para correrlos contra
 producción, cambia el id por el del proyecto allí.
 
+El 29 de diciembre de 2026 la base local ya no tenía los proyectos de los casos de Risaralda. Antes de correrlos hay que poner
+el id de un proyecto con ese expediente y revisar las respuestas esperadas.
+
 Los de `test/fixtures/chat-codigo-risaralda.json` combinan varios libros o condiciones. Miden
 `ejecutarCodigo` (ver [el piloto](../planes/2026-12-hugo-ejecuta-codigo.md)) y sus respuestas se
 calcularon aparte con pandas.

@@ -53,8 +53,17 @@ trabajando en Claude. El 28 de diciembre se comprobó en producción:
 - Hecho: el presupuesto y la MGA toman sus cantidades y metas del alcance al volver a armarlos.
 - Hecho: el documento técnico y los formatos reciben el alcance al volver a hacerlos.
 - Hecho: en cada pieza, el aviso con lo que cambió y los botones para actualizarla o darla por revisada.
-- Falta probar: el presupuesto con DeepSeek (con Qwen los computadores tomaron las cantidades del alcance), una
-  corrida real del documento técnico y de los formatos, y los botones del aviso dentro de la app.
+- Hecho: el simulador del chat cotiza con las sedes y cantidades del alcance. Probado con Qwen y DeepSeek.
+- Probado el 2026-12-29 con DeepSeek, en local y sin guardar: el presupuesto tomó 1.517 y 649 computadores del
+  alcance en las propuestas revisadas, y dos certificados salieron con sus 161 sedes.
+- **Falla: el documento técnico no respetó el alcance.** Ese mismo día escribió «306 sedes» 25 veces y nunca 161. El
+  validador lo rechazó. La prueba usó un presupuesto inventado y una idea anterior al alcance, sin segunda ronda de
+  corrección, y no se comparó con la versión anterior del modelo. Es lo primero por corregir. Se prueba con una idea
+  al día y con una vieja.
+- Falta: la evaluación de requisitos y `queFalta` no leen el alcance.
+- Falta: en la base local, el alcance de Risaralda TIC solo tiene computadores. El equipo debe cargar muebles y
+  conectividad, sin que vuelvan a entrar las sedes que salieron.
+- Falta probar los formatos dentro de la app y los botones del aviso.
 - Falta: un documento se puede marcar como antecedente: se busca en él, pero no es fuente de cifras.
 
 ### Fase 3: varios proyectos de un mismo expediente
