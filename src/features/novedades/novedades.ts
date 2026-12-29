@@ -17,6 +17,25 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 17,
+    fecha: "2026-12-29",
+    cambios: [
+      {
+        tipo: "mejora",
+        titulo: "La idea sale con el alcance que confirmó el equipo",
+        texto: "Al rehacer la idea, Hugo usa los municipios, las sedes y las cantidades de la carpeta Alcance aunque un documento viejo diga otra cosa. Si la idea nueva nombra un municipio que salió o no trae los totales, te lo avisa en las observaciones.",
+        lugar: { carpeta: "idea" },
+        destacado: true,
+      },
+      {
+        tipo: "mejora",
+        titulo: "Hugo te dice qué hay que rehacer cuando cambia el alcance",
+        texto: "Pregúntale en el chat. Te cuenta qué documentos conservan las cifras viejas, porque ninguno se actualiza solo, y qué componentes de la idea faltan por confirmar en el alcance.",
+        lugar: { carpeta: "alcance" },
+      },
+    ],
+  },
+  {
     numero: 16,
     fecha: "2026-12-29",
     cambios: [

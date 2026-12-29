@@ -1,6 +1,6 @@
 # Alcance vigente: lo que decidió el equipo manda sobre los documentos viejos
 
-La fase 1 y las dos primeras partes de la fase 2 están hechas y se describen en
+La fase 1 y las tres primeras partes de la fase 2 están hechas y se describen en
 [alcance](../producto/alcance.md) y [certificados](../producto/certificados.md). Lo demás no está en el código.
 
 ## El problema
@@ -48,7 +48,11 @@ trabajando en Claude. El 28 de diciembre se comprobó en producción:
 
 - Hecho: el anexo de certificados y sus tablas salen del alcance y no de un filtro escrito en las indicaciones.
 - Hecho: al cambiar el alcance se marca lo que se hizo con el anterior. No se rehace solo.
-- Falta: que la idea, el presupuesto y la MGA tomen sus cifras del alcance.
+- Hecho: la idea se rehace con el alcance, y el código revisa que traiga sus totales. Falta probarlo con una
+  corrida real.
+- Falta: que el presupuesto y la MGA tomen sus cifras del alcance, y después el documento técnico. En el
+  presupuesto hay que decidir qué pasa con las cantidades que corrigió el equipo, que hoy se conservan.
+- Falta: en cada pieza, el aviso con lo que cambió y los botones para actualizarla o darla por revisada.
 - Falta: un documento se puede marcar como antecedente: se busca en él, pero no es fuente de cifras.
 
 ### Fase 3: varios proyectos de un mismo expediente

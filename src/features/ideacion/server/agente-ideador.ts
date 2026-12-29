@@ -22,6 +22,7 @@ import { herramientasReferencia } from "@/features/referencia/server/herramienta
 import { herramientaCatalogoDnp } from "@/features/mga/server/herramienta-catalogo-dnp";
 import type { LlamadaHerramienta } from "@/features/conversaciones/trabajo-hilo";
 import { VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
+import { textoAlcanceIdeador, type AlcanceIdea } from "../domain/alcance-idea";
 import { documentosClave } from "../domain/documentos-clave";
 import { coberturaDeLectura } from "../domain/lectura";
 import { herramientasLecturaExpediente } from "./consultar-sin-idea";
@@ -179,6 +180,8 @@ export type EntradaIdeador = {
   investigacion: Pick<Investigacion, "informe" | "fuentes"> | null;
   indicaciones: string | null;
   anterior: { perfil: PerfilIdea; comentario: string | null } | null;
+  /** Qué cubre el proyecto según el equipo. Null si no lo ha confirmado. */
+  alcance: AlcanceIdea | null;
   /** Observaciones del validador a la ronda anterior de esta ideación. */
   observaciones: string | null;
   /** Decisiones del equipo ante preguntas de Hugo, de esta ideación y de las anteriores. */
@@ -289,7 +292,7 @@ async function contextoIdeador(proyecto: Proyecto, documentos: readonly Document
 }
 
 export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIdeador> {
-  const { proyecto, documentos, investigacion, indicaciones, anterior, observaciones, respuestas, puedePreguntar, ronda, previo, eleccion, alEscribir } = entrada;
+  const { proyecto, documentos, investigacion, indicaciones, anterior, alcance, observaciones, respuestas, puedePreguntar, ronda, previo, eleccion, alEscribir } = entrada;
 
   const { referencia, clave, expediente } = await contextoIdeador(proyecto, documentos);
 
@@ -302,12 +305,14 @@ export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIde
       `=== IDEA ANTERIOR ===\nEl equipo pidió ajustarla${anterior.comentario ? `: ${anterior.comentario}` : "."}\n${JSON.stringify(anterior.perfil, null, 2)}`,
     );
   }
+  // Después de la idea anterior, que puede traer el alcance viejo.
+  if (alcance) cierre.push(textoAlcanceIdeador(alcance));
   if (observaciones) cierre.push(`=== OBSERVACIONES DEL VALIDADOR A TU PROPUESTA ANTERIOR ===\n${observaciones}`);
   if (previo) cierre.push(`=== TUS NOTAS DE TRABAJO DE LA LECTURA ANTERIOR ===\n${previo.notas}`);
   const pedido = observaciones
     ? "Propón el perfil corregido. Atiende cada observación: lo que se resuelve con el expediente, la norma o la redacción, corrígelo en el texto. Lo que depende de un tercero va en vacios o en soportes, con quién lo entrega. No cambies el alcance, las cifras del equipo ni lo que ya estaba bien."
     : anterior
-      ? "Propón el perfil ajustado: cambia lo que pide el equipo y lo que ese cambio arrastra, y deja el resto de la idea anterior igual."
+      ? `Propón el perfil ajustado: cambia lo que pide el equipo${alcance ? ", lo que no coincida con el alcance vigente" : ""} y lo que ese cambio arrastra, y deja el resto de la idea anterior igual.`
       : puedePreguntar
         ? PEDIDO_CON_PREGUNTAS
         : "Propón el perfil de la idea.";

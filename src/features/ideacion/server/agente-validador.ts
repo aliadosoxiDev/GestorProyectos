@@ -4,6 +4,7 @@ import { generateText, NoObjectGeneratedError, Output, type ModelMessage } from 
 import type { CalculoIdea, ObservacionIdea, PerfilIdea, Proyecto, RespuestaIdea } from "@/db/schema";
 import { modelo, muestreoDeterminista, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
 import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
+import { DOCUMENTO_ALCANCE, observacionesDeAlcance, textoAlcanceValidador, type AlcanceIdea } from "../domain/alcance-idea";
 import { textoDecisiones } from "../domain/preguntas";
 import { enLista, salidaValidadorSchema } from "../schemas";
 import { observacionesQueSiguen, porSeguir, textoDictamenAnterior, type DictamenAnterior } from "../domain/dictamen-anterior";
@@ -74,6 +75,7 @@ export async function validarPerfil({
   ronda,
   calculos = [],
   anterior = null,
+  alcance,
 }: {
   proyecto: Proyecto;
   perfil: PerfilIdea;
@@ -89,14 +91,16 @@ export async function validarPerfil({
   calculos?: readonly CalculoIdea[];
   /** Lo que dijo en la revisión anterior de esta misma idea. */
   anterior?: DictamenAnterior | null;
+  /** Qué cubre el proyecto según el equipo. Null si no lo ha confirmado. */
+  alcance: AlcanceIdea | null;
 }) {
   // El validador lee la sección del Anexo 1 de la línea que propuso la idea.
   const presupuesto = await presupuestoExpediente();
-  const cotejo = await cotejoConExpediente(perfil, expediente, calculos);
+  const cotejo = await cotejoConExpediente(perfil, expediente, calculos, alcance);
   const previo = textoDictamenAnterior(anterior, perfil);
   // Sin filtrar por modalidad: aquí solo importa si el documento existe.
   const biblioteca = documentosConsultables(await obtenerIndice(), "chat", null).map((d) => d.titulo);
-  const sinArchivo = fuentesSinArchivo(perfil.fuentes, [...documentos, ...expediente.map((d) => d.nombre), ...biblioteca]);
+  const sinArchivo = fuentesSinArchivo(perfil.fuentes, [...documentos, ...expediente.map((d) => d.nombre), ...biblioteca, ...(alcance ? [DOCUMENTO_ALCANCE] : [])]);
   const avisoSinArchivo = textoSinArchivo(sinArchivo);
   const referencia = await referenciaIdeacion(
     { ...proyecto, modalidad: proyecto.modalidad ?? perfil.clasificacion.modalidad },
@@ -117,6 +121,7 @@ export async function validarPerfil({
             type: "text",
             text:
               `${textoFicha(proyecto)}\n` +
+              (alcance ? `${textoAlcanceValidador(alcance)}\n\n` : "") +
               (respuestas.length > 0 ? `${textoDecisiones(respuestas)}\n` : "") +
               `Documentos que subió el equipo: ${documentos.length > 0 ? documentos.join(", ") : "ninguno"}\n\n` +
               `=== IDEA PROPUESTA ===\n${JSON.stringify(perfil, null, 2)}\n\n${textoElementos(perfil)}\n\n` +
@@ -175,7 +180,7 @@ export async function validarPerfil({
       return {
         validacion: dictamen({
           resumen,
-          observaciones: conSeccionesVacias([...delModelo, ...deRevision, ...cotejo.observaciones, ...observacionSinArchivo(sinArchivo), ...dotacionEnPrefactibilidad(perfil, proyecto.fase)], perfil),
+          observaciones: conSeccionesVacias([...delModelo, ...deRevision, ...observacionesDeAlcance(perfil, alcance), ...cotejo.observaciones, ...observacionSinArchivo(sinArchivo), ...dotacionEnPrefactibilidad(perfil, proyecto.fase)], perfil),
         }),
         usage: respuesta.usage,
       };

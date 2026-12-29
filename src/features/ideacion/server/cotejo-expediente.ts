@@ -1,10 +1,23 @@
 import "server-only";
 import type { CalculoIdea, ObservacionIdea, PerfilIdea } from "@/db/schema";
 import { textosDeVersiones } from "@/features/expediente/data/textos-de-versiones";
+import { DOCUMENTO_ALCANCE, type AlcanceIdea } from "../domain/alcance-idea";
 import { cifrasCitadas, corregirCitas, cotejarCifras, observacionSinRespaldo, textoCotejo, textoSinCotejar } from "../domain/cotejo-cifras";
 import { documentoDeFuente } from "../domain/documento-de-fuente";
 
 type Documento = { nombre: string; versionId: string };
+
+/** El alcance confirmado se coteja como un archivo más, con su texto a la mano. */
+const conAlcance = (expediente: readonly Documento[], alcance: AlcanceIdea | null): readonly Documento[] =>
+  alcance ? [...expediente, { nombre: DOCUMENTO_ALCANCE, versionId: DOCUMENTO_ALCANCE }] : expediente;
+
+/** El texto de cada versión. Solo lee de Postgres las del expediente. */
+async function textosPorVersion(ids: readonly string[], alcance: AlcanceIdea | null): Promise<Map<string, string | null>> {
+  const guardadas = ids.filter((id) => id !== DOCUMENTO_ALCANCE);
+  const textos = new Map<string, string | null>(guardadas.length ? (await textosDeVersiones(guardadas)).map((t) => [t.versionId, t.texto]) : []);
+  if (alcance) textos.set(DOCUMENTO_ALCANCE, alcance.texto);
+  return textos;
+}
 
 /** El perfil con el nombre exacto del archivo en las fuentes que salen del expediente. Las demás quedan igual. */
 export function conNombresExactos(perfil: PerfilIdea, expediente: readonly Documento[]): PerfilIdea {
@@ -22,9 +35,11 @@ export function conNombresExactos(perfil: PerfilIdea, expediente: readonly Docum
  */
 export async function cotejoConExpediente(
   perfil: PerfilIdea,
-  expediente: readonly Documento[],
+  archivos: readonly Documento[],
   calculos: readonly CalculoIdea[] = [],
+  alcance: AlcanceIdea | null = null,
 ): Promise<{ texto: string | null; observaciones: ObservacionIdea[] }> {
+  const expediente = conAlcance(archivos, alcance);
   const porNombre = new Map(expediente.map((d) => [d.nombre, d.versionId]));
   const todas = cifrasCitadas(conNombresExactos(perfil, expediente));
   const citadas = todas.flatMap((c) => {
@@ -34,7 +49,7 @@ export async function cotejoConExpediente(
   const sinCotejar = textoSinCotejar(todas.filter((c) => !c.fuentes.some((f) => porNombre.has(f.documento))), calculos);
   if (!citadas.length) return { texto: sinCotejar, observaciones: [] };
   const ids = [...new Set(citadas.flatMap((c) => c.fuentes.map((f) => porNombre.get(f.documento)!)))];
-  const textos = new Map((await textosDeVersiones(ids)).map((t) => [t.versionId, t.texto]));
+  const textos = await textosPorVersion(ids, alcance);
   const cotejadas = cotejarCifras(citadas, (documento) => textos.get(porNombre.get(documento)!) ?? null, calculos);
   return {
     texto: [textoCotejo(cotejadas), sinCotejar].filter(Boolean).join("\n\n"),
@@ -48,14 +63,15 @@ export async function cotejoConExpediente(
  * de las fuentes sí las trae. Lee de Postgres solo los documentos de la lista
  * de fuentes que están en el expediente.
  */
-export async function corregirCitasConExpediente(original: PerfilIdea, expediente: readonly Documento[]) {
+export async function corregirCitasConExpediente(original: PerfilIdea, archivos: readonly Documento[], alcance: AlcanceIdea | null = null) {
+  const expediente = conAlcance(archivos, alcance);
   const perfil = conNombresExactos(original, expediente);
   const porNombre = new Map(expediente.map((d) => [d.nombre, d.versionId]));
   const ids = [
     ...new Set(perfil.fuentes.flatMap((f) => (!f.url && f.documento ? [porNombre.get(f.documento)] : []))),
   ].filter((id): id is string => Boolean(id));
   if (!ids.length) return { perfil, correcciones: [] };
-  const textos = new Map((await textosDeVersiones(ids)).map((t) => [t.versionId, t.texto]));
+  const textos = await textosPorVersion(ids, alcance);
   return corregirCitas(perfil, (documento) => {
     const id = porNombre.get(documento);
     return id ? (textos.get(id) ?? null) : null;

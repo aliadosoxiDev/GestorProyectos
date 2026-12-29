@@ -100,7 +100,8 @@ se pasa a Estructuración.
      alternativa, causas, efectos y objetivos). Si hay alguno, la versión vuelve al ideador sin
      gastar el validador.
    - **Valida** (`server/agente-validador.ts`): revisa problema, coherencia, territorio,
-     clasificación, evidencia, soportes y alcance. Un perfil que cambió el problema del equipo
+     clasificación, evidencia, soportes y alcance. Si el equipo confirmó un
+     [alcance](alcance.md), el ideador y el validador lo reciben y manda sobre los documentos. Un perfil que cambió el problema del equipo
      o que lleva a Reconstrucción una necesidad estructural no pasa. Lee la sección del Anexo 1 de la línea que
      propuso la idea. Las cifras, los archivos y cada
      causa y efecto los comprueba con ayuda del código (ver

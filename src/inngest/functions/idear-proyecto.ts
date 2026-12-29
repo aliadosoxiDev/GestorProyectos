@@ -15,6 +15,7 @@ import { obtenerInsumosIdeacion } from "@/features/ideacion/data/obtener-insumos
 import { ValidacionCortadaError, validarPerfil } from "@/features/ideacion/server/agente-validador";
 import { IdeaCortadaError, idearPerfil, type LecturaPrevia } from "@/features/ideacion/server/agente-ideador";
 import { repararForma } from "@/features/ideacion/server/reparar-forma";
+import { obtenerAlcanceIdea } from "@/features/ideacion/server/alcance-idea";
 import { corregirCitasConExpediente } from "@/features/ideacion/server/cotejo-expediente";
 import { faltaExtraer, sinCopias } from "@/features/ideacion/domain/lectura";
 import { investigarTerritorio } from "@/features/ideacion/server/investigar";
@@ -106,6 +107,8 @@ export const idearProyectoFn = inngest.createFunction(
     const preferencias = await step.run("preferencias-proyecto", () => preferenciasProyecto(proyectoId));
     // Los criterios aprobados de la línea del proyecto: se fijan al empezar, como las preferencias.
     const criterios = await step.run("criterios-linea", () => criteriosParaProyecto(proyectoId));
+    // El alcance también se fija: si cambia durante la corrida, la idea queda marcada como anterior.
+    const alcance = await step.run("alcance-vigente", () => obtenerAlcanceIdea(proyectoId));
     // Modelo y esfuerzo para el ideador. Al responder las preguntas el equipo puede cambiarlos.
     let eleccion = { modelo: event.data.modelo, esfuerzo: event.data.esfuerzo };
 
@@ -237,6 +240,7 @@ export const idearProyectoFn = inngest.createFunction(
             investigacion,
             indicaciones,
             anterior,
+            alcance,
             observaciones,
             respuestas,
             // Un ajuste no pregunta: el equipo ya dijo qué cambiar.
@@ -340,7 +344,7 @@ export const idearProyectoFn = inngest.createFunction(
         const conCitas = idea;
         const citas = await step.run(`corregir-citas-${numero}`, async () => {
           const { documentos } = await insumos();
-          return corregirCitasConExpediente(conCitas.perfil!, documentos);
+          return corregirCitasConExpediente(conCitas.perfil!, documentos, alcance);
         });
         idea = { ...idea, perfil: citas.perfil };
         const propuesta = idea;
@@ -370,6 +374,7 @@ export const idearProyectoFn = inngest.createFunction(
               ronda: numero,
               calculos: sumarCalculos(calculosAnteriores, propuesta.calculos ?? []),
               anterior: revisada,
+              alcance,
             });
             const { pasa, resumen, observaciones } = resultado.validacion;
             await anotar({

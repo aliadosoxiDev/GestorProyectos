@@ -9,7 +9,8 @@ export const PIEZAS_DEL_ALCANCE = {
   documento: { nombre: "Documento técnico", carpeta: "documento", pieza: undefined },
 } as const satisfies Record<PiezaDelAlcance, { nombre: string; carpeta: string; pieza: string | undefined }>;
 
-const DATOS_DE_LA_VISITA: ReadonlySet<string> = new Set(["Concepto", "Soporte", "Nombre", "Institución"]);
+/** Lo que cambia tras una visita. Los demás campos son el municipio o un componente. */
+export const DATOS_DE_LA_VISITA: ReadonlySet<string> = new Set(["Concepto", "Soporte", "Nombre", "Institución"]);
 
 /**
  * Si el cambio toca qué cubre el proyecto. Un concepto nuevo tras una visita no

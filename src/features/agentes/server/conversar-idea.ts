@@ -19,6 +19,8 @@ import { textoFicha } from "@/features/ideacion/server/ficha";
 import { herramientasFicha } from "@/features/ideacion/server/herramientas-ficha";
 import { documentosConsultables, indiceParaPrompt } from "@/features/referencia/server/consulta-referencia";
 import { obtenerIndice } from "@/features/referencia/server/indice";
+import { DOCUMENTO_ALCANCE } from "@/features/ideacion/domain/alcance-idea";
+import { obtenerAlcanceIdea } from "@/features/ideacion/server/alcance-idea";
 import { soloComunes } from "../trabajo";
 import type { certificadosEnIdeacion } from "./agente-certificados";
 import { responderEnFase, type registroAccion, type SalidaFase } from "./conversar-fase";
@@ -219,7 +221,7 @@ export async function responderSobreIdea({
   /** Corta el turno: el equipo detuvo la respuesta. */
   abortSignal?: AbortSignal;
 }): Promise<SalidaHilo> {
-  const indice = await obtenerIndice();
+  const [indice, alcance] = await Promise.all([obtenerIndice(), obtenerAlcanceIdea(proyecto.id)]);
   const biblioteca = documentosConsultables(indice, "chat", proyecto.modalidad).map((d) => d.titulo);
   const urlsBase = [...urlsEnTexto(investigacion), ...perfil.fuentes.flatMap((f) => (f.url ? [f.url] : []))];
 
@@ -238,7 +240,7 @@ export async function responderSobreIdea({
     perfil,
     editable,
     nombreEditable,
-    contexto: () => ({ urls: [...urlsBase, ...paginas().keys()], documentos: [...documentos, ...biblioteca] }),
+    contexto: () => ({ urls: [...urlsBase, ...paginas().keys()], documentos: [...documentos, ...biblioteca, ...(alcance ? [DOCUMENTO_ALCANCE] : [])] }),
     validar: async (borrador) => {
       const { validacion: dictamen } = await validarPerfil({
         proyecto,
@@ -251,6 +253,7 @@ export async function responderSobreIdea({
         ronda: 0,
         calculos: todos,
         anterior: validacion ? { validacion, perfil: perfilValidado } : null,
+        alcance,
       });
       return dictamen;
     },
@@ -263,6 +266,7 @@ export async function responderSobreIdea({
   const contexto = [
     textoFicha(proyecto),
     textoDecisiones(respuestas),
+    alcance ? `Para citar en la ficha una cifra del alcance vigente, usa como documento "${DOCUMENTO_ALCANCE}".` : "",
     `=== PERFIL DE LA IDEA QUE PROPUSISTE ===\n${JSON.stringify(perfil, null, 2)}`,
     validacion ? `=== DICTAMEN DEL VALIDADOR ===\n${JSON.stringify(validacion, null, 2)}` : "",
     investigacion ? `=== INVESTIGACIÓN EN INTERNET ===\n${investigacion}` : "",

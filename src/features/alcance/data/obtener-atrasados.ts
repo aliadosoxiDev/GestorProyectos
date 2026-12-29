@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { alcances, cambiosAlcance, formatosLlenados, formulaciones, ideaciones, modelosMga, presupuestos } from "@/db/schema";
 import { atrasadosPorAlcance, type Atrasado } from "../domain/atrasados";
@@ -17,7 +17,8 @@ export async function obtenerAtrasados(proyectoId: string): Promise<Atrasado[]> 
 
   const [[alcance], [idea], [formato], [presupuesto], [mga], [documento]] = await Promise.all([
     db.select({ alDia: alcances.alDia }).from(alcances).where(eq(alcances.proyectoId, proyectoId)),
-    db.select({ en: ideaciones.createdAt }).from(ideaciones).where(and(eq(ideaciones.proyectoId, proyectoId), isNotNull(ideaciones.perfil))).orderBy(desc(ideaciones.createdAt)).limit(1),
+    // Una idea rechazada no pone al día la que sigue valiendo.
+    db.select({ en: ideaciones.createdAt }).from(ideaciones).where(and(eq(ideaciones.proyectoId, proyectoId), isNotNull(ideaciones.perfil), ne(ideaciones.estado, "rechazada"))).orderBy(desc(ideaciones.createdAt)).limit(1),
     db.select({ en: formatosLlenados.finalizadoEn }).from(formatosLlenados).where(and(eq(formatosLlenados.proyectoId, proyectoId), eq(formatosLlenados.estado, "listo"))).orderBy(asc(formatosLlenados.finalizadoEn)).limit(1),
     // Una corrida fallida deja el presupuesto de antes y no dice de cuándo es: se toma el primero.
     db

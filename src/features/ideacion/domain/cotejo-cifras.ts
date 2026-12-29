@@ -67,6 +67,10 @@ function textosDelPerfil(valor: unknown, ruta: string[] = []): { campo: string; 
   return [];
 }
 
+/** Los valores de todos los números que escribe el perfil, con o sin cita. */
+export const cifrasEscritas = (perfil: PerfilIdea): ReadonlySet<string> =>
+  new Set(textosDelPerfil(perfil).flatMap(({ texto }) => [...texto.replace(CITAS_PEGADAS, " ").matchAll(NUMERO)].flatMap((m) => lecturas(m[0]))));
+
 /**
  * Las cifras del perfil que se citan a un documento del expediente. Cada cita
  * respalda las cifras escritas entre la cita anterior (o el inicio de la

@@ -43,6 +43,18 @@ marca con *Cambió el alcance*. Los certificados llevan su propio aviso en su ca
 
 Nada se rehace solo. El equipo rehace la pieza o, si sus cifras siguen sirviendo, la cierra con *Ya lo
 revisé*, que vale hasta el siguiente cambio. Un concepto o un soporte nuevos no marcan nada.
+Una idea rechazada no quita la marca.
+
+## Al rehacer la idea
+
+- El ideador y el validador reciben el alcance confirmado, que manda sobre los documentos y la idea anterior.
+  Se fija al empezar la corrida.
+- La idea lo cita como un archivo más, *Alcance confirmado por el equipo*. Así el cotejo de cifras lo reconoce.
+- Un componente que está en la idea y no en el alcance se conserva como dato por confirmar. Si el equipo lo
+  sacó con una decisión, no vuelve.
+- El código deja una observación media si el nombre, la localización o los objetivos mencionan un municipio que
+  salió, o si la idea no escribe los totales confirmados (`observacionesDeAlcance`). Los totales con cantidades
+  sin definir o por confirmar no se exigen.
 
 ## Lo que hay que saber al usarlo
 
@@ -55,8 +67,8 @@ revisé*, que vale hasta el siguiente cambio. Un concepto o un soporte nuevos no
 ## Qué lo usa hoy
 
 Hugo lo lee en todos los chats del proyecto, y Claude con `leerAlcance`. Los
-[certificados](certificados.md) toman de aquí sus sedes y cantidades. La idea, el presupuesto y el modelo
-MGA todavía no: ver el
+[certificados](certificados.md) toman de aquí sus sedes y cantidades, y la idea al rehacerla. El presupuesto,
+el modelo MGA y el documento técnico todavía no: ver el
 [plan del alcance vigente](../planes/2026-12-alcance-vigente.md).
 
 El código está en `src/features/alcance/`.

@@ -57,7 +57,8 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // asistente con la clasificación propuesta y usa la biblioteca de referencia.
   // Hugo lee lo pendiente del proyecto con queFalta, de radicación.
   // Al aprobar la idea arma el modelo MGA.
-  ideacion: ["catalogos", "conversaciones", "expediente", "mga", "proyectos", "radicacion", "referencia"],
+  // El alcance que confirmó el equipo manda sobre las cifras de los documentos.
+  ideacion: ["alcance", "catalogos", "conversaciones", "expediente", "mga", "proyectos", "radicacion", "referencia"],
   // Edición del catálogo de requisitos: las listas de la ART por modalidad,
   // opción y fase, con los documentos de la biblioteca de donde salen.
   requisitos: ["catalogos", "referencia"],

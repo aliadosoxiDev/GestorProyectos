@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import type { ActivoAlcance, DiferenciaAlcance, PerfilIdea } from "@/db/schema";
+import { perfilBase } from "@test/fixtures/perfil-idea";
+import { alcanceParaIdea, observacionesDeAlcance, textoAlcanceIdeador } from "./alcance-idea";
+
+const PORTATIL = "Computador portátil";
+const sede = (codigo: string, municipio: string, componentes: ActivoAlcance["componentes"]): ActivoAlcance => ({ codigo, nombre: `Sede ${codigo}`, municipio, grupo: null, componentes, concepto: null, soporte: null });
+const nada: DiferenciaAlcance = { entran: [], salen: [], cambian: [], municipios: null };
+const activos = Array.from({ length: 12 }, (_, i) => sede(String(i), i < 6 ? "Apía" : "Belén de Umbría", [{ nombre: PORTATIL, cantidad: 100 }]));
+const saleBalboa: DiferenciaAlcance = { ...nada, salen: [{ codigo: "x", nombre: "X", municipio: "Balboa" }], municipios: { antes: ["Apía", "Balboa", "Belén", "Belén de Umbría"], despues: ["Apía", "Belén de Umbría"] } };
+const base = { activos, revision: 2, municipios: ["Apía", "Belén de Umbría"] };
+const alcance = alcanceParaIdea(base, [{ estado: "confirmado", diferencia: saleBalboa }])!;
+const perfil = (cambios: Partial<PerfilIdea>): PerfilIdea => ({ ...perfilBase, nombre: "Dotación de equipos", localizacion: "Apía y Belén de Umbría, Risaralda", ...cambios });
+const conTotales = { descripcion: "Entrega 1.200 portátiles en 12 sedes [1].", productos: [] };
+
+describe("alcanceParaIdea", () => {
+  it("sin un alcance confirmado no hay nada que usar", () => {
+    expect(alcanceParaIdea({ ...base, revision: 0 }, [])).toBeNull();
+  });
+
+  it("lleva los totales y lo que salió, sin contar lo que solo se propuso ni lo que volvió a entrar", () => {
+    expect(alcance.texto).toContain(`${PORTATIL}: 1200 unidades en 12 sedes o activos`);
+    expect(alcance.municipiosQueSalieron).toEqual(["Balboa", "Belén"]);
+    expect(alcanceParaIdea(base, [{ estado: "pendiente", diferencia: saleBalboa }])!.municipiosQueSalieron).toEqual([]);
+    expect(alcanceParaIdea({ ...base, municipios: [...base.municipios, "Balboa", "Belén"] }, [{ estado: "confirmado", diferencia: saleBalboa }])!.municipiosQueSalieron).toEqual([]);
+  });
+
+  it("dice qué componente sacó el equipo, para no confundirlo con uno que falta por cargar", () => {
+    const campo = (nombre: string) => ({ campo: nombre, antes: "1", despues: null });
+    const diferencia: DiferenciaAlcance = { ...nada, cambian: [{ codigo: "0", nombre: "Sede 0", municipio: "Apía", campos: [campo("Conectividad"), campo("Concepto"), campo(PORTATIL)], queda: activos[0] }] };
+    expect(textoAlcanceIdeador(alcanceParaIdea(base, [{ estado: "confirmado", diferencia }])!)).toContain("Componentes que salieron: Conectividad.");
+  });
+});
+
+describe("observacionesDeAlcance", () => {
+  it("no observa una idea con los totales y los municipios de hoy, ni sin alcance", () => {
+    expect(observacionesDeAlcance(perfil({ alternativa: conTotales }), alcance)).toEqual([]);
+    expect(observacionesDeAlcance(perfil({}), null)).toEqual([]);
+  });
+
+  it("señala el municipio que salió, y no lo confunde con otro que lo contiene", () => {
+    const [o, ...resto] = observacionesDeAlcance(perfil({ alternativa: conTotales, localizacion: "Apía, Balboa y Belén de Umbría" }), alcance);
+    expect(resto).toEqual([]);
+    expect(o).toMatchObject({ severidad: "media", origen: "codigo", detalle: expect.stringMatching(/alcance: Balboa\.$/) });
+  });
+
+  it("señala los totales que la idea no escribe", () => {
+    const [o] = observacionesDeAlcance(perfil({ alternativa: { descripcion: "Entrega 2.300 portátiles en 12 sedes [1].", productos: [] } }), alcance);
+    expect(o.detalle).toContain(`1200 de ${PORTATIL}`);
+    expect(o.detalle).not.toContain("12 sedes");
+  });
+
+  it("no exige un total que el equipo tiene por confirmar", () => {
+    const dudosos = activos.map((a) => ({ ...a, componentes: [{ nombre: PORTATIL, cantidad: 100, porConfirmar: true as const }] }));
+    expect(observacionesDeAlcance(perfil({ alternativa: { descripcion: "Cubre 12 sedes.", productos: [] } }), alcanceParaIdea({ ...base, activos: dudosos }, []))).toEqual([]);
+  });
+});
