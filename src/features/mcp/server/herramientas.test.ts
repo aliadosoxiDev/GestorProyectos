@@ -24,7 +24,7 @@ describe("herramientasMcp", () => {
   it("expone solo estas herramientas, y solo escriben las notas, los certificados y las propuestas de alcance", () => {
     expect(herramientasMcp().map((h) => h.nombre)).toEqual([
       "verCartera", "consultarProyecto", "queFalta", "leerAlcance", "proponerAlcanceDesdeLibro", "proponerCambioAlcance", "leerIdea", "leerEvaluacion", "leerDocumentoTecnico", "leerCertificados", "leerFormatos", "leerRadicacion",
-      "leerChats", "buscarEnChats", "leerMemoria", "verDrive", "verHistorial", "leerVersion",
+      "leerChats", "buscarEnChats", "leerMemoria", "verDrive", "verHistorial", "leerVersion", "verArchivosDeHugo", "leerArchivoDeHugo",
       "leerPresupuesto", "leerModeloMga", "verExpediente",
       "buscarEnExpediente", "leerDocumentoExpediente", "leerTablasExpediente", "calcularTablasExpediente", "cruzarTablasExpediente",
       "guardarNota",

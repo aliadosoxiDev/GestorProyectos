@@ -15,6 +15,7 @@ import { herramientaQueFalta } from "@/features/radicacion/server/herramienta-qu
 import { indiceParaPrompt } from "@/features/referencia/server/consulta-referencia";
 import { obtenerIndice } from "@/features/referencia/server/indice";
 import { MAX_CONTENIDO_NOTA } from "../nota";
+import { herramientasArchivosHugo } from "./archivos-hugo";
 import { guardarNotaDeClaude } from "./guardar-nota-claude";
 import { herramientasCertificadosMcp } from "./herramientas-certificados";
 import { correr, DESAPARECIO, deProyecto, esquemaDe, porTramos, type HerramientaMcp } from "./herramienta-mcp";
@@ -98,6 +99,7 @@ export function herramientasMcp(): HerramientaMcp[] {
     ),
     ...delAlcance(),
     ...lecturasDelProyecto(),
+    ...herramientasArchivosHugo(),
     porTramos(deProyecto(
       {
         nombre: "leerPresupuesto",

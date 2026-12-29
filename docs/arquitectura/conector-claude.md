@@ -13,7 +13,7 @@ activarlo, ver [la guía](../operaciones/conector-claude.md). El porqué está e
 | Pieza | Dónde |
 |---|---|
 | Servidor MCP (Streamable HTTP, sin estado) | `src/app/api/mcp/route.ts` y `src/features/mcp/server/servidor.ts` |
-| Qué herramientas expone | `herramientas.ts`, `herramientas-lectura.ts` y `herramientas-certificados.ts`, en `src/features/mcp/server/` |
+| Qué herramientas expone | `herramientas.ts`, `herramientas-lectura.ts`, `archivos-hugo.ts` y `herramientas-certificados.ts`, en `src/features/mcp/server/` |
 | Validación del token | `src/features/mcp/server/autenticar.ts` |
 | Descubrimiento de OAuth | `src/app/api/mcp/recurso/route.ts`, publicado en `/.well-known/` por `next.config.ts` |
 | Guía para conectarse, con los datos para copiar | `src/app/(app)/conectar-claude/page.tsx` |
@@ -46,6 +46,9 @@ candidatos para preguntar.
   `leerCertificados`, `leerFormatos`, `leerRadicacion`.
   `leerCertificados` omite los identificadores de versión con que el código sabe si el paquete sigue vigente.
 - **Lo que se habló:** `leerChats`, `buscarEnChats`, `leerMemoria`, `leerMisChatsDeInicio`.
+- **Lo que Hugo entregó en un chat:** `verArchivosDeHugo` lista los PDF, Word, Excel y gráficas de un proyecto, y
+  `leerArchivoDeHugo` abre uno con su enlace de descarga. No están en el expediente. Los del chat de inicio solo los
+  abre su dueño. De un Excel llegan también las fórmulas. Están en `archivos-hugo.ts`.
 - **Lo de antes:** `verHistorial` y `leerVersion`, con los archivos reemplazados o quitados del expediente.
 - **Drive:** `verDrive`. Muestra la última copia y, a diferencia de `revisarDrive`, no lanza otra.
 - **Expediente:** `verExpediente`, `buscarEnExpediente`, `leerDocumentoExpediente`,
@@ -122,6 +125,7 @@ al volver a la pestaña y cada 10 segundos mientras está a la vista. Solo si ca
 
 - Claude espera 240 segundos y recibe unos 150.000 caracteres por llamada. El conector corta en
   140.000 y lo avisa. Claude Code corta por su cuenta en 25.000 tokens.
+- De un archivo que generó Hugo, Claude lee el texto. No ve el diseño ni puede cambiarlo.
 - De un plano, una foto o un escaneo Claude lee el texto extraído, no la imagen.
 - Los archivos adjuntos en Claude no llegan al conector. Los documentos entran por Drive o por la app.
 - Lo que se redacta en Claude no queda en el proyecto hasta guardarlo como nota o entregarlo como certificado.

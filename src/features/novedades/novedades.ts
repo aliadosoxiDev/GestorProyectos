@@ -17,6 +17,18 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 26,
+    fecha: "2026-12-29",
+    cambios: [
+      {
+        tipo: "mejora",
+        titulo: "Claude abre los archivos que Hugo te entrega en el chat",
+        texto: "Si usas Hugo desde Claude, pídele que revise un PDF, un Word o un Excel que Hugo generó en una conversación. Ya no tienes que descargarlo y adjuntarlo.",
+        destacado: true,
+      },
+    ],
+  },
+  {
     numero: 25,
     fecha: "2026-12-29",
     cambios: [
