@@ -17,6 +17,19 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 24,
+    fecha: "2026-12-29",
+    cambios: [
+      {
+        tipo: "mejora",
+        titulo: "La memoria del proyecto se lee y se corrige por líneas",
+        texto: "En el botón Memoria, arriba del chat con Hugo, cada acuerdo sale en su propia línea. Corrígelo o bórralo ahí mismo, y deshaz el borrado si te equivocas. Si la memoria cambia mientras editas o cierras sin guardar, ya no pierdes tus cambios.",
+        lugar: "proyecto",
+        destacado: true,
+      },
+    ],
+  },
+  {
     numero: 23,
     fecha: "2026-12-29",
     cambios: [

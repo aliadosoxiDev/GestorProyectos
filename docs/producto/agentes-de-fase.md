@@ -48,6 +48,11 @@ chat", "Chat principal"). En el código, la base de datos y esta documentación 
 ## Memoria e instrucciones del proyecto
 
 El botón del libro en la cabecera de Hugo abre las instrucciones del equipo y el resumen editable.
+El resumen se lee como una lista: cada línea se corrige o se borra en su sitio, y todo se guarda junto.
+El texto guardado no cambia de formato, y lo que nadie toca queda idéntico
+(`src/features/conversaciones/domain/borrador-memoria.ts`). Si la memoria cambió mientras alguien editaba,
+el panel trae la versión nueva, le pasa sus cambios y marca lo que llegó para revisarlo antes de guardar.
+Si las dos partes tocaron la misma línea, quedan ambas a la vista.
 Ambos se comparten entre Ideación, Estructuración y Formulación. Las instrucciones también se fijan
 al comenzar la generación de la idea, el presupuesto con su cronograma y el documento técnico.
 La evaluación de requisitos y los validadores mantienen sus criterios independientes.

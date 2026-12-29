@@ -23,7 +23,7 @@ export const acortesSchema = z.object({
 });
 export type Acortes = z.infer<typeof acortesSchema>;
 
-const esTitulo = (texto: string) => /^(#{1,6}\s.+|\*\*[^*]+\*\*:?)$/.test(texto.trim());
+export const esTitulo = (texto: string) => /^(#{1,6}\s.+|\*\*[^*]+\*\*:?)$/.test(texto.trim());
 
 /** Las líneas con texto, numeradas desde 1. Los títulos van marcados porque no se cambian. Las de `ocultas` no se muestran, pero conservan su número. */
 export function numerarLineas(resumen: string, ocultas: ReadonlySet<string> = new Set()) {
