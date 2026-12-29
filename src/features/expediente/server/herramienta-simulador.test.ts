@@ -10,8 +10,9 @@ import { herramientaSimulador } from "./herramienta-simulador";
 
 const PROYECTO = "11111111-1111-4111-8111-111111111111";
 const agregarDescargas = vi.fn();
+const cotejarAlcance = vi.fn();
 const correr = (entrada: object) =>
-  herramientaSimulador({ proyectoId: PROYECTO, agregarDescargas }).cotizarSimulador.execute!({ origenCantidades: "las_dio_el_equipo", gravamenes: [], ...entrada } as never, { toolCallId: "1", messages: [] } as never) as unknown as Promise<Record<string, unknown>>;
+  herramientaSimulador({ proyectoId: PROYECTO, agregarDescargas, cotejarAlcance }).cotizarSimulador.execute!({ origenCantidades: "las_dio_el_equipo", gravamenes: [], ...entrada } as never, { toolCallId: "1", messages: [] } as never) as unknown as Promise<Record<string, unknown>>;
 const entregas = [
   { municipio: "Pereira", direccion: "Sede cocina", items: [{ codigo: "466", cantidad: 10 }] },
   { municipio: "Apía", direccion: "Sede aulas", items: [{ codigo: "101", cantidad: 2 }] },
@@ -19,6 +20,7 @@ const entregas = [
 
 beforeEach(() => {
   vi.resetAllMocks();
+  cotejarAlcance.mockResolvedValue({ avisos: [] });
   descargarOriginal.mockResolvedValue(new Uint8Array(readFileSync("test/fixtures/simulador-dotaciones-reducido.xlsm")));
   obtenerIndice.mockResolvedValue({ documentos: [{ titulo: "Simulador", archivo: "014. 228.dotacion_escolar3g_v15_19-11-2026.xlsm" }] });
 });
@@ -56,8 +58,17 @@ it("avisa que las estampillas ya van en el total", async () => {
 
 it("no cotiza cantidades que el equipo no dio ni confirmó", async () => {
   const r = await correr({ entregas, origenCantidades: "sin_confirmar", archivo: {} });
-  expect(r).toEqual({ error: expect.stringContaining("Pregúntale") });
+  expect(r).toEqual({ error: expect.stringContaining("pregúntale") });
   expect(subirArchivo).not.toHaveBeenCalled();
+});
+
+it("compara con el alcance: un error detiene la cuenta y un aviso la acompaña", async () => {
+  cotejarAlcance.mockResolvedValueOnce({ error: "No coincide" });
+  expect(await correr({ entregas, origenCantidades: "alcance_vigente" })).toEqual({ error: "No coincide" });
+  expect(cotejarAlcance).toHaveBeenLastCalledWith(entregas, true);
+  cotejarAlcance.mockResolvedValueOnce({ avisos: ["Apía no está"] });
+  expect(await correr({ entregas })).toMatchObject({ avisosAlcance: ["Apía no está"], total: expect.any(Number) });
+  expect(cotejarAlcance).toHaveBeenLastCalledWith(entregas, false);
 });
 
 describe("sobre una cotización anterior", () => {

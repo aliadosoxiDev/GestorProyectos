@@ -101,6 +101,14 @@ Una idea rechazada no quita la marca.
 Hugo recibe el alcance con la idea aprobada. Si lo que escribió nombra un municipio que salió, queda como primer
 pendiente del formato. Las cantidades no las revisa el código.
 
+## Al cotizar en el simulador
+
+- Hugo toma del alcance los municipios y las cantidades de la dotación escolar, y pregunta solo lo que falte. El
+  código comprueba que las de cada ítem sean las de un componente confirmado (`cotejarPedido`). Si no coinciden,
+  están vacías o por confirmar, no cotiza.
+- Si las cantidades las da el equipo, se respetan. Hugo avisa si un municipio no tiene sedes en el alcance.
+- Qué ítem del catálogo corresponde a cada componente lo elige Hugo, y lo dice.
+
 ## Lo que hay que saber al usarlo
 
 - **Debe tener todos los componentes.** El anexo de certificados lleva solo las sedes del alcance. Si se

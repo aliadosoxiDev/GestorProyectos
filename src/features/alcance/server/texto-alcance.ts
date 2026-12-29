@@ -38,7 +38,18 @@ export function resumenAlcance(alcance: Pick<AlcanceProyecto, "activos" | "proye
     ...(vacios.length > 0 && { municipiosDeLaFichaSinSedes: vacios }),
     ...(activos.length > 0 && {
       sedesOActivos: activos.length,
-      porMunicipio: porMunicipio(activos).map((m) => ({ municipio: m.municipio, sedes: m.activos.length })),
+      porMunicipio: porMunicipio(activos).map((m) => ({
+        municipio: m.municipio,
+        sedes: m.activos.length,
+        // Con las cantidades ya sumadas: Hugo no las cuenta a ojo sede por sede.
+        componentes: totalesPorComponente(m.activos).map(({ nombre, activos: sedes, cantidad, sinCantidad, porConfirmar }) => ({
+          nombre,
+          sedes,
+          cantidad,
+          ...(sinCantidad > 0 && { sedesSinCantidad: sinCantidad }),
+          ...(porConfirmar > 0 && { sedesPorConfirmar: porConfirmar }),
+        })),
+      })),
       componentes: totalesPorComponente(activos),
       concepto: conteoDe(activos, "concepto"),
       soporte: conteoDe(activos, "soporte"),

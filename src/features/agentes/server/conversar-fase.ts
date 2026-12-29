@@ -13,6 +13,7 @@ import { herramientaDrive, REGLA_DRIVE } from "@/features/expediente/server/herr
 import { herramientaQueFalta, REGLA_QUE_FALTA } from "@/features/radicacion/server/herramienta-que-falta";
 import { conOpcionIdear, pideConfirmar, limpiarOpciones, MAX_OPCIONES } from "@/features/conversaciones/conversacion";
 import type { EleccionModelo } from "@/features/conversaciones/schemas";
+import { cotejarConAlcance } from "@/features/alcance/server/cotejar-con-alcance";
 import { herramientasAlcance } from "@/features/alcance/server/herramientas-alcance";
 import { contextoAlcance, REGLA_ALCANCE } from "@/features/alcance/server/texto-alcance";
 import { contextoMemoria, REGLAS_MEMORIA } from "@/features/conversaciones/server/memoria";
@@ -284,7 +285,7 @@ export async function responderEnFase({
     ...herramientaQueFalta(proyecto.id),
     ...herramientaDrive(proyecto.id),
     ...herramientasAlcance(proyecto.id, { origen: "hugo", usuarioId: null }),
-    ...herramientaSimulador({ proyectoId: proyecto.id, agregarDescargas: descargas.agregarDescargas }),
+    ...herramientaSimulador({ proyectoId: proyecto.id, agregarDescargas: descargas.agregarDescargas, cotejarAlcance: cotejarConAlcance(proyecto.id) }),
     ...propias,
     ...(conCodigo && {
       ejecutarCodigo: herramientaCodigo({ proyectoId: proyecto.id, documentos: expediente, agregarDescargas: descargas.agregarDescargas }),

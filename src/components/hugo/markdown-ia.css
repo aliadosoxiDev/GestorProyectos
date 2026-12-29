@@ -137,6 +137,17 @@
   overflow-wrap: normal;
 }
 
+/* El texto de una viñeta que ocupa varias líneas queda alineado, sin volver al margen. */
+[data-streamdown="unordered-list"],
+[data-streamdown="ordered-list"] {
+  list-style-position: outside;
+  padding-inline-start: 1.25rem;
+}
+
+[data-streamdown="ordered-list"] {
+  padding-inline-start: 1.75rem;
+}
+
 /* Barras de desplazamiento discretas en tablas y bloques de código de Streamdown. */
 :is(
   [data-streamdown="table-wrapper"] > div:has(> [data-streamdown="table"]),

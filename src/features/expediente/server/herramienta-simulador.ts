@@ -17,15 +17,16 @@ export const REGLA_SIMULADOR =
   "Si te piden cotizar o cuánto vale una cantidad de mobiliario, menaje o dotación escolar en un municipio, llama siempre a cotizarSimulador antes de responder. No multipliques los precios de consultar_acuerdo_marco ni contestes con su mínimo, mediana o máximo: esa herramienta solo te da el código. cotizarSimulador hace la misma cuenta del simulador de Dotaciones Escolares III de Colombia Compra Eficiente. Busca antes los códigos con consultar_acuerdo_marco y revisa que la composición corresponda a lo que pide el proyecto. " +
   "El simulador elige un solo proveedor por segmento y región, el de menor total entre los que ofrecen todo el pedido. Di siempre la región, el proveedor, el subtotal, el IVA y el total. Por defecto cotiza en la región del departamento, y en la Región 8 Nacional, que sirve a todo el país, solo si allí nadie ofrece todo el pedido. Di también el total de la otra región y cuántos proveedores compiten en cada una, sin recomendar cambiarla solo por precio: el equipo elige. No expliques por qué una región sale más barata: la herramienta no trae la causa. Las estampillas que pases ya quedan dentro de los precios, el subtotal y el total: no las sumes otra vez. No uses esa cifra como promedio ni como cotización firmada: es el valor de referencia del acuerdo marco. " +
   "Si en este chat o en otro ya se cotizó y el equipo cambia algo (\"¿y si son 25?\", \"con 5 más\", \"¿y en la otra región?\"), cambia solo eso: repite en entregas todos los demás ítems y municipios, y manda anterior con la región, el total y los ítems de esa cotización. La herramienta conserva la región y calcula la diferencia. Empieza la respuesta con el nuevo total y la diferencia de comparacion, en una frase, y deja la otra región para después, en una línea. No calcules tú la diferencia ni el costo de lo que se agregó. " +
-  "Agrupa las cantidades por municipio, salvo que el equipo pida una entrega por sede. Las cantidades las da el equipo. Si no las dio, pregúntale cuántas y de qué ítem antes de cotizar. Si encontraste en el expediente una cifra que podría servir, propónla en la pregunta con su documento y lo que cuenta exactamente: una sede, un mueble o un equipo no son un aula. Solo cotiza con cifras del expediente si el equipo pidió tomarlas de ahí o ya confirmó la que propusiste. " +
+  "El catálogo solo trae mobiliario, menaje y dotación escolar. No tiene computadores, portátiles ni conectividad: no ofrezcas cotizarlos ahí aunque el alcance traiga sus cantidades. Agrupa las cantidades por municipio, salvo que el equipo pida una entrega por sede. Las cantidades salen del alcance vigente o las da el equipo. Antes de preguntar, mira el alcance: si trae las cantidades confirmadas de lo que piden, cotiza con ellas en todos sus municipios, con origenCantidades alcance_vigente, y di que salen de ahí y qué ítem del catálogo elegiste. No preguntes los municipios ni las sedes que ya están en el alcance. Si trae las sedes pero no la cantidad, pregunta solo eso, por ejemplo cuántos muebles van por sede. Si el equipo da una cantidad por sede, multiplícala por las sedes de cada municipio que trae el alcance en porMunicipio, sin contarlas otra vez en un Excel, y manda origenCantidades las_dio_el_equipo. Si no dijo a cuáles sedes, son todas las del alcance. Si no hay alcance o no trae lo que piden, pregunta cuántas unidades y de qué ítem. Si encontraste en el expediente una cifra que podría servir, propónla en la pregunta con su documento y lo que cuenta exactamente: una sede, un mueble o un equipo no son un aula. Solo cotiza con cifras del expediente si el equipo pidió tomarlas de ahí o ya confirmó la que propusiste. " +
   "Si el equipo pide llenar, armar, descargar o que le des el simulador, manda siempre archivo, aunque sea {}: sin ese campo no se genera nada. Si solo pregunta cuánto vale, no lo mandes. Los datos de la entidad, del contacto y de la entrega van solo si los leíste en el expediente o te los dio el equipo: un municipio, un horario o una fecha supuestos quedarían en un formato oficial. Los demás déjalos vacíos, nombra todos los de faltanEnElArchivo, sin omitir ninguno. El archivo trae la solicitud y la hoja ResumenCotizacion con precios, IVA y total, y se lee en Excel o en Google Sheets sin oprimir nada. Los valores los calcula Hugo, no la macro: para la cotización oficial alguien debe abrirlo en Excel de escritorio, habilitar las macros y oprimir el botón que la genera. " +
+  "Si solo preguntan si tienes el simulador, contesta en dos o tres frases, sin hablar de otros acuerdos marco: que sí, qué cotiza de este proyecto (sus muebles o menaje, no los computadores), y termina con una pregunta que diga el número de sedes del alcance vigente y pida lo único que falte, como \"¿Lo cotizo para las 40 sedes del alcance? Dime cuántos muebles van por sede\". Si lo que se cotizaría no está entre los componentes del alcance, dilo ahí mismo. " +
   "Este cálculo no cambia el presupuesto del proyecto.";
 
 const texto = (max: number) => z.string().trim().max(max).optional();
 const entrada = z.object({
   origenCantidades: z
-    .enum(["las_dio_el_equipo", "el_equipo_pidio_tomarlas_del_expediente", "sin_confirmar"])
-    .describe("De dónde salen las cantidades. las_dio_el_equipo: están en un mensaje del equipo o confirmó las que propusiste. sin_confirmar: las encontraste, dedujiste o supusiste tú."),
+    .enum(["alcance_vigente", "las_dio_el_equipo", "el_equipo_pidio_tomarlas_del_expediente", "sin_confirmar"])
+    .describe("De dónde salen las cantidades. alcance_vigente: son las del alcance confirmado, sin cambiarlas, y el código las compara. las_dio_el_equipo: están en un mensaje del equipo o confirmó las que propusiste. sin_confirmar: las encontraste, dedujiste o supusiste tú."),
   entregas: z
     .array(
       z.object({
@@ -123,7 +124,16 @@ async function plantillaSimulador() {
 }
 
 /** La cotización del simulador de Dotaciones Escolares III y, si el equipo lo pide, el archivo oficial con la solicitud llena. */
-export function herramientaSimulador({ proyectoId, agregarDescargas }: { proyectoId: string; agregarDescargas: (archivos: readonly ArchivoHugo[]) => void }) {
+export function herramientaSimulador({
+  proyectoId,
+  agregarDescargas,
+  cotejarAlcance,
+}: {
+  proyectoId: string;
+  agregarDescargas: (archivos: readonly ArchivoHugo[]) => void;
+  /** Compara el pedido con el alcance del proyecto. Lo pone quien arma el turno: el expediente no conoce el alcance. */
+  cotejarAlcance: (entregas: z.infer<typeof entrada>["entregas"], tomadasDelAlcance: boolean) => Promise<{ error: string } | { avisos: string[] }>;
+}) {
   return {
     cotizarSimulador: tool({
       description:
@@ -132,8 +142,10 @@ export function herramientaSimulador({ proyectoId, agregarDescargas }: { proyect
       inputSchema: entrada,
       execute: async ({ origenCantidades, entregas, gravamenes, region: pedida, anterior, archivo }) => {
         if (origenCantidades === "sin_confirmar") {
-          return { error: "No se cotizó: el equipo no ha dado ni confirmado las cantidades. Pregúntale cuántas unidades de qué ítem. Si viste una cifra en el expediente, propónla con su documento y di qué cuenta exactamente." };
+          return { error: "No se cotizó: el equipo no ha dado ni confirmado las cantidades. Mira si el alcance vigente las trae. Si no, pregúntale cuántas unidades de qué ítem. Si viste una cifra en el expediente, propónla con su documento y di qué cuenta exactamente." };
         }
+        const cotejo = await cotejarAlcance(entregas, origenCantidades === "alcance_vigente");
+        if ("error" in cotejo) return cotejo;
         const porcentaje = gravamenes.reduce((t, g) => t + g.porcentaje, 0);
         let resultados: ReturnType<typeof cotizarSimulador>;
         try {
@@ -160,6 +172,7 @@ export function herramientaSimulador({ proyectoId, agregarDescargas }: { proyect
           fuente: "Simulador de Dotaciones Escolares III, Colombia Compra Eficiente (CCE-SNG-AMP-001-2024)",
           // Primero, para que la respuesta empiece por el cambio.
           ...(anterior && completas.length === elegidas.length && { comparacion: comparar(anterior, completas) }),
+          ...(cotejo.avisos.length > 0 && { avisosAlcance: cotejo.avisos }),
           segmentos,
           gravamenes: gravamenes.length
             ? `Ya incluidos en precios, subtotal, IVA y total: ${gravamenes.map((g) => `${g.nombre} ${Number((g.porcentaje * 100).toFixed(2))} %`).join(", ")}. No los sumes otra vez.`

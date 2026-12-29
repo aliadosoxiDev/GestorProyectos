@@ -26,6 +26,13 @@ export const NOVEDADES: readonly Publicacion[] = [
         texto: "En la lista de chats del proyecto los reconoces de un vistazo y se lee más del título.",
         destacado: true,
       },
+      {
+        tipo: "mejora",
+        titulo: "Hugo cotiza la dotación escolar con el alcance del proyecto",
+        texto: "Pídele que cotice en el simulador y toma los municipios y las cantidades que ya confirmaron. Solo pregunta lo que falte y avisa si un municipio no está en el alcance.",
+        destacado: true,
+        lugar: "proyecto",
+      },
     ],
   },
   {
