@@ -61,4 +61,17 @@ describe("confirmarPropuestaFase contra Postgres", () => {
     const leida = (await listarMensajesFase(proyectoId, "formulacion")).find((m) => m.id === propuesta.id);
     expect(leida?.accion?.confirmacion).toBeNull();
   });
+
+  it("guarda lo que la persona corrigió en la tarjeta", async () => {
+    const { usuario, proyectoId, mensaje } = await preparar();
+    const idear = mensaje("hugo", {
+      accion: { tipo: "idear", indicaciones: "Son 176 sedes", cambios: [{ dato: "Sedes", antes: null, despues: "176", fuente: null }], confirmacion: null, lanzada: null },
+    });
+    await agregarMensajeFase(idear);
+    const confirmada = await confirmarPropuestaFase({ proyectoId, mensajeId: idear.id, usuarioId: usuario, correcciones: [{ fila: 0, valor: "175" }] });
+    if (confirmada.resultado !== "confirmada") throw new Error(confirmada.resultado);
+    expect(confirmada.accion.cambios).toEqual([{ dato: "Sedes", antes: null, despues: "175", fuente: null, propuesto: "176" }]);
+    const leida = (await listarMensajesFase(proyectoId, "formulacion")).find((m) => m.id === idear.id);
+    expect(leida?.accion?.indicaciones).toContain("Sedes: 175 (no 176)");
+  });
 });

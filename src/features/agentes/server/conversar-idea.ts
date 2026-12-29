@@ -22,6 +22,8 @@ import { obtenerIndice } from "@/features/referencia/server/indice";
 import { DOCUMENTO_ALCANCE } from "@/features/alcance/domain/confirmado";
 import { obtenerAlcanceConfirmado } from "@/features/alcance/data/obtener-alcance-confirmado";
 import { soloComunes } from "../trabajo";
+import { propuestaIdeaSchema } from "../schemas";
+import { proponedorDeIdea } from "./proponer-idea";
 import type { certificadosEnIdeacion } from "./agente-certificados";
 import { responderEnFase, type registroAccion, type SalidaFase } from "./conversar-fase";
 
@@ -60,6 +62,8 @@ Di exactamente qué documentos leíste. No digas que leíste el expediente compl
 /** Con ella, rehacer y aprobar la idea quedan como una tarjeta que una persona confirma en el chat. */
 type Propuesta = {
   registro: ReturnType<typeof registroAccion>;
+  /** Deja la tarjeta para rehacer la idea (ver `proponedorDeIdea`). */
+  proponerIdea: ReturnType<typeof proponedorDeIdea>;
   ideacionId: string;
   editable: boolean;
   /** Si el dictamen vigente, contando el de este turno, no deja observaciones graves. */
@@ -81,11 +85,11 @@ export function decisionesDelTurno(propuesta?: Propuesta) {
           "Pide otra versión de la idea: el agente ideador vuelve a recorrer el expediente, rehace el perfil y lo valida. Tarda varios minutos. " +
           "Solo si el equipo pidió un cambio que cambia el proyecto (territorio, alternativa, clasificación, vínculo con la emergencia), releer el expediente completo u otra versión, o cualquier cambio con la idea ya aprobada que no sea solo el nombre. " +
           "No la uses para contestar, para proponer ni para un cambio que cabe en editarFicha.",
-        inputSchema: z.object({
+        inputSchema: propuestaIdeaSchema.extend({
           instruccion: z.string().trim().min(1).describe("Qué cambiar, completo, concreto y entendible sin leer el chat, con cada dato nuevo y su URL o documento."),
         }),
-        execute: async ({ instruccion }) => {
-          if (propuesta) return propuesta.registro.anotar({ tipo: "idear", indicaciones: instruccion, sobre: { id: propuesta.ideacionId } });
+        execute: async ({ instruccion, cambios, cambiaAlcance }) => {
+          if (propuesta) return propuesta.proponerIdea({ indicaciones: instruccion, cambios, cambiaAlcance, sobre: { id: propuesta.ideacionId } });
           ajuste = instruccion;
           return { ok: true, aviso: "La versión nueva se lanza apenas termines tu respuesta. Dile al equipo en una o dos frases qué va a cambiar. No digas que ya está lista." };
         },
@@ -172,6 +176,7 @@ export async function responderSobreIdea({
   documentos,
   expediente,
   historial,
+  autor = null,
   anteriores,
   criterios = "",
   pantalla = "",
@@ -202,6 +207,8 @@ export async function responderSobreIdea({
   expediente: readonly DocumentoConMetadatos[];
   /** Lo que se habló en el hilo hasta el mensaje que contesta (ver `mensajesParaHugo`). */
   historial: { de: MensajeIdea["de"]; texto: string }[];
+  /** Quien escribió el mensaje que Hugo contesta. */
+  autor?: string | null;
   /** Versiones de las que viene la idea, de la más antigua a la más reciente. */
   anteriores: VersionEnCadena[];
   /** Los criterios aprobados de la línea del proyecto, ya como texto para el modelo. */
@@ -260,7 +267,7 @@ export async function responderSobreIdea({
     alEditar,
   });
   const decisiones = decisionesDelTurno(
-    propuestas && { registro: propuestas.registro, ideacionId: propuestas.ideacionId, editable, pasa: () => (ficha.resultado().validacion?.dictamen ?? validacion)?.pasa ?? false },
+    propuestas && { registro: propuestas.registro, proponerIdea: proponedorDeIdea(proyecto.id, propuestas.registro), ideacionId: propuestas.ideacionId, editable, pasa: () => (ficha.resultado().validacion?.dictamen ?? validacion)?.pasa ?? false },
   );
 
   const contexto = [
@@ -303,6 +310,7 @@ export async function responderSobreIdea({
     },
     accion: () => propuestas?.registro.actual() ?? null,
     historial,
+    autor,
     documentos,
     // Las fuentes del perfil con que empezó el turno ya se verificaron al idear.
     conocidos: perfil.fuentes.flatMap((f) => (f.documento ? [f.documento] : [])),

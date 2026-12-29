@@ -14,6 +14,10 @@ cada dato. Si un documento anterior trae otras cifras, Hugo usa las del alcance 
 3. Una persona revisa la diferencia en la carpeta y la confirma o la descarta. Puede hacerlo cualquiera
    del equipo, y su nombre queda en el registro. Hasta entonces nada cambia.
 
+Si nadie ha definido el alcance, Hugo lo sabe y no habla de uno vigente. Antes de dejar la tarjeta para idear con
+otras sedes o cantidades, propone el cambio aquí, si el expediente trae el listado. Una propuesta sin confirmar no
+se edita: se confirma y se pide otro cambio, o se descarta.
+
 Al confirmar también se corrigen los municipios de la ficha, si la propuesta los trae.
 
 ## Los tres modos de un Excel

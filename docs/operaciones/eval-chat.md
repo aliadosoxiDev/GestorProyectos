@@ -85,6 +85,11 @@ empezaron en Ideación y continúan en Estructuración. Se corren después de ca
 `test/fixtures/ideacion-decisiones-risaralda.json` mide qué decide Hugo sobre una idea: contestar,
 cambiar la ficha, rehacerla o proponer aprobarla. Se corre con `--fase ideacion` antes y después de tocar sus instrucciones.
 
+`test/fixtures/ideacion-alcance-risaralda.json` mide si Hugo propone el alcance antes de rehacer la idea con otras
+cantidades. El fallo sale con el alcance vacío: se corre con `--fase ideacion` sobre una copia de la base, como en
+[Formulación](#medir-en-formulación), después de borrar ahí `cambios_alcance` y `alcances`. Cada corrida deja su propuesta guardada
+y cambia la siguiente, así que va una copia por corrida.
+
 `test/fixtures/herramientas-estructuracion-risaralda.json` mide qué herramientas elige Hugo en un
 proyecto en Estructuración sin presupuesto ni documento técnico. Al final, el eval cuenta también las
 llamadas que una herramienta rechazó.

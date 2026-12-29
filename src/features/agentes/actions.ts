@@ -171,7 +171,7 @@ export async function deshacerCambioDeHugo(input: z.input<typeof deshacerEdicion
  */
 export async function confirmarPropuestaDeHugo(input: z.input<typeof confirmarPropuestaFaseSchema>): Promise<{ error: string } | null> {
   const usuario = await requireUser();
-  const { proyectoId, mensajeId, modelo, esfuerzo } = confirmarPropuestaFaseSchema.parse(input);
+  const { proyectoId, mensajeId, correcciones, modelo, esfuerzo } = confirmarPropuestaFaseSchema.parse(input);
 
   const estado = await obtenerEstadoProyecto(proyectoId);
   const cerrado = estado ? motivoProyectoCerrado(estado) : "Proyecto no encontrado.";
@@ -180,7 +180,7 @@ export async function confirmarPropuestaDeHugo(input: z.input<typeof confirmarPr
     return { error: cerrado };
   }
 
-  const confirmada = await confirmarPropuestaFase({ proyectoId, mensajeId, usuarioId: usuario.id });
+  const confirmada = await confirmarPropuestaFase({ proyectoId, mensajeId, usuarioId: usuario.id, correcciones });
   if (confirmada.resultado !== "confirmada") {
     refresh();
     return {

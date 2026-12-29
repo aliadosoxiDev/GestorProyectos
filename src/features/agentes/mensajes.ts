@@ -113,7 +113,9 @@ export function notaDeAccion(m: MensajeFase): string | null {
   if (esperaConfirmacion(accion)) return `(Hugo propuso ${propuesta} con una tarjeta. Nadie la confirmó y venció al seguir el chat: no se hizo nada y no hay que rechazarla.)`;
   if (accion.confirmacion) {
     if (accion.lanzada === false) return `(Hugo propuso ${propuesta}. Una persona lo confirmó, pero no se pudo: ${accion.motivo ?? "sin motivo"}.)`;
-    return `(Hugo propuso ${propuesta}. Una persona lo confirmó y ${hecha}.)`;
+    const corregidos = accion.cambios?.filter((c) => c.propuesto !== undefined) ?? [];
+    const correcciones = corregidos.length > 0 ? ` Al confirmar corrigió: ${corregidos.map((c) => `${c.dato}, ${c.despues} en vez de ${c.propuesto}`).join(". ")}.` : "";
+    return `(Hugo propuso ${propuesta}. Una persona lo confirmó y ${hecha}.${correcciones})`;
   }
   if (accion.lanzada === false) return `(Hugo intentó ${propuesta}, pero no se lanzó: ${accion.motivo ?? "sin motivo"}.)`;
   return `(Hugo dejó lista la acción de ${propuesta} y ${hecha}.)`;

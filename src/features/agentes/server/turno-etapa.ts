@@ -50,6 +50,7 @@ export async function contestarEnEtapa({
 
   const salida = await responderEnFase({
     ...turno,
+    autor,
     fase,
     proyecto: contexto.proyecto,
     instrucciones: instruccionesProyecto(fase),

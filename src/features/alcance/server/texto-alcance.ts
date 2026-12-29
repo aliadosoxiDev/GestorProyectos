@@ -55,10 +55,15 @@ const avisoAtrasados = (atrasados: readonly Atrasado[]) =>
     ? `\nConservan las cifras del alcance anterior y no se actualizan solos: ${atrasados.map((a) => PIEZAS_DEL_ALCANCE[a.pieza].nombre).join(", ")}. Para que digan las nuevas sí hay que rehacerlos o corregirlos.`
     : "";
 
-/** El alcance para el turno de Hugo. Vacío si nadie lo ha definido ni propuesto. */
+/** Sin decírselo, Hugo hablaba de un «alcance confirmado» que no existía y dejaba las cifras nuevas solo en el chat. */
+const SIN_DEFINIR = `=== ALCANCE SIN DEFINIR ===
+El equipo no ha confirmado qué cubre el proyecto: no digas que hay un alcance vigente o confirmado. Si te dan o corrigen municipios, sedes, componentes o cantidades, y el expediente trae el listado en Excel, propón el alcance con proponerAlcanceDesdeLibro en ese mismo turno. Si no hay listado, dilo y pide que lo suban.`;
+
+/** El alcance para el turno de Hugo, también cuando nadie lo ha definido. */
 export async function contextoAlcance(proyectoId: string): Promise<string> {
   const [alcance, cambios, atrasados] = await Promise.all([obtenerAlcance(proyectoId), listarCambiosAlcance(proyectoId), obtenerAtrasados(proyectoId)]);
-  if (!alcance || !cambios.some((c) => c.estado !== "descartado")) return "";
+  if (!alcance) return "";
+  if (!cambios.some((c) => c.estado !== "descartado")) return SIN_DEFINIR;
   const definido = alcance.revision > 0;
   return `=== ALCANCE ${definido ? "VIGENTE, CONFIRMADO POR EL EQUIPO" : "PROPUESTO, SIN CONFIRMAR"} ===\nLas sedes una por una están en leerAlcance.\n${JSON.stringify(resumenAlcance(alcance, cambios, atrasados))}${avisoAtrasados(atrasados)}`;
 }

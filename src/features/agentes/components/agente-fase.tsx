@@ -42,6 +42,7 @@ import type { ResumenEtapa, RevisionEtapa } from "../etapa";
 import { NOMBRE_AGENTE, NOMBRE_FASE } from "../domain/fases";
 import { armarHiloProyecto, contestandoEnHilo, mensajesDeHiloFase, modoDelChat, propuestaVigente, sePuedeEscribir, type ItemHiloFase, type ModoChat } from "../hilo";
 import { accionEnCamino, pendientesFase } from "../mensajes";
+import type { CorreccionPropuesta } from "../schemas";
 import { codigoConError, codigoDePasos } from "@/features/conversaciones/components/codigo-hugo";
 import { frasesDeTrabajoFase, resumenTrabajoFase } from "../trabajo";
 import { RespuestaEnVivoFase } from "./respuesta-en-vivo-fase";
@@ -324,13 +325,13 @@ export function AgenteFase({
 
   /** Confirma la propuesta de Hugo: se lanza con quien confirmó como responsable. Conserva lo que se estaba escribiendo. */
   const [confirmando, setConfirmando] = useOptimistic<string | null>(null);
-  const confirmar = (mensajeId: string) => {
+  const confirmar = (mensajeId: string, correcciones: CorreccionPropuesta[]) => {
     if (pendiente) return;
     ejecutar(
       null,
       async () => {
         setConfirmando(mensajeId);
-        const resultado = await confirmarPropuestaDeHugo({ proyectoId, mensajeId, ...eleccion });
+        const resultado = await confirmarPropuestaDeHugo({ proyectoId, mensajeId, correcciones, ...eleccion });
         if (resultado?.error) throw new Error(resultado.error);
       },
       false,
@@ -862,7 +863,7 @@ function EntradaHiloFase({
   onOpcion?: (mensaje: string) => void;
   onDeshacer?: (mensajeId: string) => void;
   /** Confirma la propuesta de un mensaje. Solo mientras se puede conversar. */
-  onConfirmar?: (mensajeId: string) => void;
+  onConfirmar?: (mensajeId: string, correcciones: CorreccionPropuesta[]) => void;
   onAjustar?: (texto: string) => void;
   /** El mensaje cuya propuesta se está confirmando. */
   confirmando: string | null;
@@ -909,7 +910,7 @@ function EntradaHiloFase({
           <TarjetaPropuesta
             accion={mensaje.accion}
             usuarioId={usuarioId}
-            onConfirmar={item.vigente && onConfirmar ? () => onConfirmar(mensaje.id) : undefined}
+            onConfirmar={item.vigente && onConfirmar ? (correcciones) => onConfirmar(mensaje.id, correcciones) : undefined}
             onAjustar={item.vigente ? onAjustar : undefined}
             confirmando={confirmando === mensaje.id}
             ocupado={confirmando !== null}

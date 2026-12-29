@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { hilos, mensajesFase, type AccionMensajeFase } from "@/db/schema";
 import { ultimoMensajeDeHilo } from "@/features/conversaciones/data/ultimo-mensaje-hilo";
-import { esperaConfirmacion } from "../domain/propuestas";
+import { conCorrecciones, esperaConfirmacion } from "../domain/propuestas";
 import { filaAMensajeFase } from "../mensajes";
 
 /**
@@ -20,10 +20,13 @@ export async function confirmarPropuestaFase({
   proyectoId,
   mensajeId,
   usuarioId,
+  correcciones = [],
 }: {
   proyectoId: string;
   mensajeId: string;
   usuarioId: string;
+  /** Lo que la persona corrigió en la tarjeta. */
+  correcciones?: readonly { fila: number; valor: string }[];
 }): Promise<{ resultado: "confirmada"; accion: AccionMensajeFase; hiloId: string } | { resultado: "vencida" | "no-aplica" }> {
   return db.transaction(async (tx) => {
     const [fila] = await tx
@@ -39,7 +42,7 @@ export async function confirmarPropuestaFase({
     const ultimo = await ultimoMensajeDeHilo(tx, mensaje.hiloId);
     if (ultimo?.id !== mensajeId) return { resultado: "vencida" };
 
-    const accion: AccionMensajeFase = { ...mensaje.accion, confirmacion: { por: usuarioId, en: new Date().toISOString() } };
+    const accion: AccionMensajeFase = { ...conCorrecciones(mensaje.accion, correcciones), confirmacion: { por: usuarioId, en: new Date().toISOString() } };
     await tx
       .update(mensajesFase)
       .set({ datos: { ...fila.mensaje.datos, accion } })

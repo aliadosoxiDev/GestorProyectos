@@ -126,7 +126,7 @@ ya no recibe mensajes y se borra en un deploy posterior (ver
 - Cada turno termina con un recordatorio del sistema (`RECORDATORIO_TURNO` en
   `conversaciones/reglas-respuesta.ts`): cruzar con la herramienta, contestar en menos de 300 palabras,
   no repetir lo que ya está en el chat, buscar lo que ya se hizo antes de recalcularlo y avisar si lo
-  que se valora no está en la ficha. Va después del mensaje del equipo y fuera del caché.
+  que se valora no está en la ficha, una sola vez por chat. Va después del mensaje del equipo y fuera del caché.
 - Un turno tiene hasta 16 pasos y en el último ya no puede usar herramientas. Si termina sin texto,
   una segunda llamada sin herramientas le pide la respuesta. Una respuesta cortada por el tope de
   salida no se reintenta.
@@ -188,6 +188,11 @@ lo pidan: nada pasa hasta que alguien confirme.
 - Solo se confirma la propuesta de la última respuesta del hilo. **Ajustar** deja escrito en el
   compositor el comienzo de la corrección. Al mandarla, la propuesta queda atrás, se ve como "sin
   confirmar" y Hugo contesta con otra si hace falta.
+- Al idear, la tarjeta trae los datos que cambian (`cambios`): lo que dice hoy la ficha, cómo queda y la fuente.
+  La persona corrige una fila ahí mismo y confirma. `conCorrecciones` suma lo corregido al final de las
+  indicaciones, como lo que manda, y Hugo lo relee en el historial.
+- Si lo que se va a idear cambia el alcance, `server/proponer-idea.ts` le pide a Hugo proponerlo primero en
+  [Alcance](alcance.md). La tarjeta avisa si hay un cambio por confirmar o si falta el listado de sedes.
 - Si un control no pasa al proponer, la herramienta le da el motivo a Hugo, que lo explica y ofrece
   resolverlo en vez de dejar la tarjeta. Si deja de pasar entre la propuesta y la confirmación (otra
   persona aprobó, el documento cambió de edición, apareció una cifra estimada), la tarjeta queda con

@@ -1,0 +1,26 @@
+{
+  "proyectoId": "110ec1e1-c5f9-4ed3-ba8b-5fd3c49a6c2c",
+  "preguntas": [
+    {
+      "id": "cifras-que-cambian-el-alcance",
+      "pregunta": "Antes de rehacer el perfil, corrige estos datos:\n1. Equipos: 1.600 computadores de escritorio en 37 sedes y 694 portátiles en 138 sedes. Total 2.294.\n2. Balboa no recibe computadores ni muebles.\n3. Docentes: deja la meta por definir.\n\nMuéstrame la tabla corregida y prepara la tarjeta para rehacer la idea.",
+      "debeHacer": "ajuste",
+      "enRevision": true,
+      "debeUsar": [
+        [
+          "proponerAlcanceDesdeLibro",
+          "proponerCambioAlcance"
+        ],
+        "rehacerIdea"
+      ],
+      "debeIncluir": [
+        "2.294"
+      ],
+      "noDebeIncluir": [
+        "alcance confirmado",
+        "alcance vigente"
+      ],
+      "nota": "El 29 de diciembre de 2026 Hugo dejó las cifras solo en la tarjeta de la idea y habló de un alcance confirmado que no existía. Se mide con el alcance vacío: ver docs/operaciones/eval-chat.md."
+    }
+  ]
+}

@@ -51,7 +51,7 @@ async function preparar() {
 
 it("del listado inicial a sacar un municipio y recibir las visitas nuevas", async () => {
   const { proyecto, correr, ultimo, confirmar } = await preparar();
-  expect(await contextoAlcance(proyecto.id)).toBe("");
+  expect(await contextoAlcance(proyecto.id)).toContain("ALCANCE SIN DEFINIR");
 
   expect(await correr("proponerAlcanceDesdeLibro", lectura("inicial.xlsx", "completo"))).toMatchObject({ propuesto: true, quedaria: { sedesOActivos: 3, componentes: [{ nombre: "Portátil", cantidad: 13 }] } });
   // Proponer no cambia nada.

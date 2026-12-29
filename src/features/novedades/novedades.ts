@@ -17,6 +17,32 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 23,
+    fecha: "2026-12-29",
+    cambios: [
+      {
+        tipo: "nuevo",
+        titulo: "Corrige los datos en la tarjeta antes de idear",
+        texto: "Cuando Hugo propone preparar o rehacer la idea, la tarjeta muestra qué dice hoy cada dato, cómo queda y de dónde sale. Si uno está mal, cámbialo ahí mismo y confirma. Ya no hay que pedirle otra tarjeta.",
+        lugar: "proyecto",
+        destacado: true,
+      },
+      {
+        tipo: "mejora",
+        titulo: "Las sedes y cantidades que corriges llegan al alcance",
+        texto: "Si le das a Hugo otras sedes o cantidades para la idea, primero propone el cambio en la carpeta Alcance, si el expediente trae el listado. Confírmalo ahí para que también lo tomen el presupuesto, los formatos y los certificados.",
+        lugar: { carpeta: "alcance" },
+        destacado: true,
+      },
+      {
+        tipo: "arreglo",
+        titulo: "Hugo no repite la misma advertencia",
+        texto: "Si algo no está en la ficha del proyecto, lo avisa una vez. Cuando ya le explicaste por qué va, sigue con tu decisión.",
+        lugar: "proyecto",
+      },
+    ],
+  },
+  {
     numero: 22,
     fecha: "2026-12-29",
     cambios: [

@@ -177,6 +177,7 @@ export async function responderEnFase({
   accion,
   huboCambios,
   historial,
+  autor = null,
   documentos = [],
   conocidos = [],
   respaldo = [],
@@ -213,6 +214,8 @@ export async function responderEnFase({
   respaldo?: readonly string[];
   /** Los documentos con sus archivos, para ejecutar código sobre ellos. Sin él, Hugo no tiene ejecutarCodigo. */
   expediente?: readonly DocumentoConMetadatos[];
+  /** Quien escribió el mensaje: queda en la traza, para saber cómo usa cada persona a Hugo. */
+  autor?: string | null;
   /** Todavía no hay idea: una respuesta sugerida puede lanzar la ideación. */
   puedeIdear?: boolean;
   eleccion?: EleccionModelo;
@@ -307,7 +310,7 @@ export async function responderEnFase({
   const hoy = `- Hoy es ${new Date().toLocaleDateString("es-CO", { dateStyle: "long", timeZone: "America/Bogota" })}.`;
   mensajes.push({ role: "user", content: [RECORDATORIO_TURNO, hoy, ...(conCodigo ? [RECORDATORIO_CODIGO] : [])].join("\n") });
 
-  return propagateAttributes({ traceName: `conversar-${fase}`, sessionId: proyecto.id, tags: [fase] }, async (): Promise<SalidaFase> => {
+  return propagateAttributes({ traceName: `conversar-${fase}`, sessionId: proyecto.id, ...(autor && { userId: autor }), tags: [fase] }, async (): Promise<SalidaFase> => {
     const comunes = {
       model: elegido.modelo,
       instructions: `${instrucciones}\n\n${REGLAS_COMUNES}\n\n${REGLAS_MEMORIA}\n\n${REGLA_ALCANCE}\n\n${REGLAS_DOCUMENTOS}\n\n${REGLA_LATEX}\n\n${REGLA_SIMULADOR}${conCodigo ? `\n\n${REGLA_CODIGO}` : ""}`,

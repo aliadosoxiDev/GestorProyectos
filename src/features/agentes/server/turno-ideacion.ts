@@ -13,7 +13,9 @@ import { contextoSinIdea, herramientasLecturaExpediente, instruccionesSinIdea } 
 import type { IdeaDelTurno } from "../data/guardar-idea-del-turno";
 import { certificadosEnIdeacion } from "./agente-certificados";
 import { registroAccion, responderEnFase, type SalidaFase } from "./conversar-fase";
+import { propuestaIdeaSchema } from "../schemas";
 import { responderSobreIdea } from "./conversar-idea";
+import { proponedorDeIdea } from "./proponer-idea";
 
 type Turno = {
   proyectoId: string;
@@ -22,6 +24,8 @@ type Turno = {
   ideacionId: string | null;
   /** Lo que se habló en el hilo hasta el mensaje que contesta. */
   historial: { de: MensajeFase["de"]; texto: string }[];
+  /** Quien escribió el mensaje que Hugo contesta. */
+  autor: string | null;
   criterios: string;
   eleccion: EleccionModelo;
   pantalla: string;
@@ -42,12 +46,13 @@ export type SalidaIdeacion = Pick<SalidaFase, "texto" | "opciones" | "trabajo" |
 const MAX_INDICACIONES = 8000;
 
 /** Propone la primera idea con una tarjeta: el ideador la arma cuando una persona confirma. */
-function herramientaIdear(registro: ReturnType<typeof registroAccion>) {
+function herramientaIdear(proyectoId: string, registro: ReturnType<typeof registroAccion>) {
+  const proponer = proponedorDeIdea(proyectoId, registro);
   return {
     proponerIdear: tool({
       description:
         "Propone armar la idea del proyecto: queda una tarjeta que una persona confirma, y entonces el agente ideador investiga, arma el perfil y lo valida. Úsala si el equipo pide idear, o si el expediente ya trae el material y quieren avanzar.",
-      inputSchema: z.object({
+      inputSchema: propuestaIdeaSchema.extend({
         indicaciones: z
           .string()
           .trim()
@@ -55,7 +60,7 @@ function herramientaIdear(registro: ReturnType<typeof registroAccion>) {
           .max(MAX_INDICACIONES)
           .describe("Lo que necesita el ideador, entendible sin leer el chat: enfoque, territorio, población y los documentos y datos del expediente que debe usar. Breve, de unos 2.500 caracteres: el ideador ya lee la ficha y el expediente, no los repitas."),
       }),
-      execute: async ({ indicaciones }) => registro.anotar({ tipo: "idear", indicaciones }),
+      execute: proponer,
     }),
   };
 }
@@ -84,6 +89,7 @@ export async function contestarEnIdeacion({ proyectoId, ideacionId, ...turno }: 
     const salida = await responderEnFase({
       hiloId: comunes.hiloId,
       historial: comunes.historial,
+      autor: comunes.autor,
       eleccion: comunes.eleccion,
       pantalla: comunes.pantalla,
       alEscribir: comunes.alEscribir,
@@ -93,7 +99,7 @@ export async function contestarEnIdeacion({ proyectoId, ideacionId, ...turno }: 
       proyecto,
       instrucciones: `${instruccionesSinIdea(true)}\n\n${certificados.instrucciones}`,
       contexto: `${await contextoSinIdea(proyecto, documentos, criterios)}\n\n${certificados.seccion}`,
-      herramientas: { ...herramientasLecturaExpediente(documentos), ...herramientaIdear(registro), ...certificados.herramientas },
+      herramientas: { ...herramientasLecturaExpediente(documentos), ...herramientaIdear(proyectoId, registro), ...certificados.herramientas },
       accion: registro.actual,
       documentos: documentos.map((d) => d.nombre),
       expediente: documentos,

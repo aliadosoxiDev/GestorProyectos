@@ -134,6 +134,7 @@ export const conversarFaseFn = inngest.createFunction(
                 hiloId,
                 ideacionId,
                 historial,
+                autor,
                 criterios,
                 alEditar: async (cambios) => {
                   if (canalFicha) await enVivo(() => inngest.realtime.publish(canalFicha.edicion, { mensajeId, cambios }));

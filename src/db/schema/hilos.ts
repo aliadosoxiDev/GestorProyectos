@@ -45,11 +45,28 @@ export type Hilo = typeof hilos.$inferSelect;
  */
 export type AccionFase = "idear" | "aprobar_idea" | "evaluar" | "armar_presupuesto" | "preparar_certificados" | "redactar" | "aprobar_evaluacion" | "aprobar_documento" | "declarar_listo";
 
+/** Un dato que cambia al confirmar una propuesta, para revisarlo en la tarjeta antes de lanzarla. */
+export type CambioPropuesto = {
+  /** Qué dato es: "Sedes con computadores". */
+  dato: string;
+  /** Lo que dice hoy la ficha o la idea. Null si no lo dice. */
+  antes: string | null;
+  despues: string;
+  /** El documento con su página, o quién lo dijo. */
+  fuente: string | null;
+  /** Lo que había propuesto Hugo, si la persona lo corrigió al confirmar. */
+  propuesto?: string;
+};
+
 /** Lo que Hugo dejó lanzado, o propuesto para que una persona lo confirme, con un mensaje del hilo. */
 export type AccionMensajeFase = {
   tipo: AccionFase;
   /** Lo que el equipo pidió que tenga en cuenta: en la redacción, la instrucción; al aprobar, la nota de la revisión. */
   indicaciones: string | null;
+  /** Al idear, los datos que cambian. La persona los puede corregir al confirmar. */
+  cambios?: CambioPropuesto[];
+  /** Cambia el alcance: `propuesto` si hay un cambio por confirmar en la carpeta, `sin-proponer` si solo está en las indicaciones. */
+  alcance?: "propuesto" | "sin-proponer";
   /** La evaluación se repite aunque nada haya cambiado desde la anterior. */
   forzar?: boolean;
   /** Lo que se propuso aprobar o rehacer: la idea, la evaluación, o la formulación con la edición del PDF que se revisa. */

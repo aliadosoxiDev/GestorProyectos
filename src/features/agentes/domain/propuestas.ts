@@ -22,6 +22,27 @@ export const esperaConfirmacion = (accion: AccionMensajeFase | null | undefined)
 export const seLanzaAlGuardar = (accion: AccionMensajeFase | null | undefined): boolean =>
   accion?.lanzada === null && accion.confirmacion === undefined;
 
+/**
+ * La propuesta con lo que la persona corrigió en la tarjeta. Las indicaciones
+ * que escribió Hugo se conservan y las correcciones van al final, dichas como
+ * las que mandan: el ideador lee las indicaciones, no la tabla.
+ */
+export function conCorrecciones(accion: AccionMensajeFase, correcciones: readonly { fila: number; valor: string }[]): AccionMensajeFase {
+  const nuevos = new Map(correcciones.map((c) => [c.fila, c.valor]));
+  const cambios = accion.cambios?.map((c, i) => {
+    const valor = nuevos.get(i);
+    return valor === undefined || valor === c.despues ? c : { ...c, despues: valor, propuesto: c.despues };
+  });
+  const corregidos = cambios?.filter((c) => c.propuesto !== undefined) ?? [];
+  if (corregidos.length === 0) return accion;
+  const lista = corregidos.map((c) => `- ${c.dato}: ${c.despues} (no ${c.propuesto})`).join("\n");
+  return {
+    ...accion,
+    cambios,
+    indicaciones: [accion.indicaciones, `CORRECCIONES DEL EQUIPO AL CONFIRMAR. Mandan sobre todo lo anterior:\n${lista}`].filter(Boolean).join("\n\n"),
+  };
+}
+
 /** Cómo se ve la tarjeta de cada propuesta en el hilo. */
 export const TARJETA_PROPUESTA: Record<
   AccionFase,

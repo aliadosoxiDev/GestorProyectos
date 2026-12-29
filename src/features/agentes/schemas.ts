@@ -33,6 +33,26 @@ export const opcionConIdearSchema = opcionSugeridaSchema.extend({
     ),
 });
 
+const MAX_CORRECCION = 400;
+
+/** Los datos que cambian al idear: la tarjeta los muestra uno por uno para revisarlos antes de confirmar. */
+export const propuestaIdeaSchema = z.object({
+  cambios: z
+    .array(
+      z.object({
+        dato: z.string().trim().min(1).describe("Qué dato es, en pocas palabras: «Sedes con computadores», «Línea de inversión»."),
+        antes: z.string().trim().nullable().describe("Lo que dicen hoy la ficha o la idea. Null si no lo dicen."),
+        despues: z.string().trim().min(1).describe("Cómo queda, corto: la cifra o la frase, con «por confirmar» si el equipo no la ha cerrado."),
+        fuente: z.string().trim().nullable().describe("El documento con su página u hoja, o «el equipo, en este chat». Null si no la sabes."),
+      }),
+    )
+    .max(20)
+    .describe("Cada dato que cambia o que se fija, uno por fila, con el mismo valor que en las indicaciones. El equipo los revisa y los corrige en la tarjeta. Vacío si no cambia ningún dato."),
+  cambiaAlcance: z
+    .boolean()
+    .describe("true si lo que pide el equipo cambia o fija qué cubre el proyecto: municipios, sedes, componentes o cantidades por sede."),
+});
+
 /** Deshacer lo que Hugo cambió en su sitio con una respuesta. */
 export const deshacerEdicionFaseSchema = z.object({
   proyectoId: z.uuid(),
@@ -43,5 +63,9 @@ export const deshacerEdicionFaseSchema = z.object({
 export const confirmarPropuestaFaseSchema = z.object({
   proyectoId: z.uuid(),
   mensajeId: z.uuid(),
+  /** Los datos de la tarjeta que la persona corrigió: la fila y cómo debe quedar. */
+  correcciones: z.array(z.object({ fila: z.number().int().min(0), valor: z.string().trim().min(1).max(MAX_CORRECCION) })).max(20).optional(),
   ...eleccionModeloSchema.shape,
 });
+
+export type CorreccionPropuesta = NonNullable<z.infer<typeof confirmarPropuestaFaseSchema>["correcciones"]>[number];
