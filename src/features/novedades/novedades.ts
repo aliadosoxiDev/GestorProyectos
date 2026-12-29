@@ -17,6 +17,19 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 28,
+    fecha: "2026-12-29",
+    cambios: [
+      {
+        tipo: "mejora",
+        titulo: "Hugo escribe mejor y arma ideas más completas",
+        texto: "Cambiamos a una versión más nueva de su modelo. Comete muchos menos errores de ortografía y las ideas salen con sus fuentes. Si una idea reciente quedó corta, vuelve a idear.",
+        destacado: true,
+        lugar: "proyecto",
+      },
+    ],
+  },
+  {
     numero: 27,
     fecha: "2026-12-29",
     cambios: [

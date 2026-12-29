@@ -65,7 +65,8 @@ tokens y datos inventados y repetitivos. No se probó con conversaciones reales 
 | `medium` | 10 de 12 | 1.310 a 3.000 |
 
 Por eso la llamada no fija `reasoning`. Agregarlo "para ahorrar" la rompe: el razonamiento cuenta
-dentro de `maxOutputTokens`.
+dentro de `maxOutputTokens`. Desde el 2026-12-29 la app envía `none` cuando la llamada no lo fija
+([por qué](2026-12-ideas-casi-vacias-con-deepseek.md)).
 
 [El incidente de la plantilla MGA](2026-12-plantilla-mga-cortada-en-el-tope-de-salida.md) dice que
 DeepSeek sí razona si no se fija el nivel. Aquella llamada usa salida estructurada y esta es texto

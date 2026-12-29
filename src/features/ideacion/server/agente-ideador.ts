@@ -10,7 +10,7 @@ import { LINEAS_INVERSION, NOMBRES_LINEA_INVERSION } from "@/features/catalogos/
 import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
 import { TIPOLOGIAS, TIPOLOGIAS_IDS } from "@/features/catalogos/tipologias";
 import { TIPOS, TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
-import { CACHE_1H, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
+import { CACHE_1H, opcionesAnthropic, presupuestoExpediente, razonamientoFicha } from "@/lib/ai/models";
 import { CARACTERES_POR_TOKEN, errorDeContexto, partesDeExpediente } from "@/lib/ai/partes-documento";
 import { herramientaCalcular } from "@/lib/ai/herramientas/calculadora";
 import { descargarDocumento } from "@/lib/storage";
@@ -383,6 +383,7 @@ export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIde
       const proponer = async (texto: string, conPreguntas: boolean) => {
         const respuesta = streamText({
           ...comunes,
+          reasoning: razonamientoFicha(elegido.esfuerzo),
           messages: [...mensajes, ...(await trabajo.responseMessages), { role: "user", content: texto }],
           toolChoice: "none",
           output: Output.object<PerfilIdea | z.infer<typeof planteamientoIdeaSchema>>({

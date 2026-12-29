@@ -6,7 +6,7 @@ import type { PerfilIdea, Proyecto } from "@/db/schema";
 import { textoAlcanceConfirmado, type AlcanceConfirmado } from "@/features/alcance/domain/confirmado";
 import { perfilSinCitas } from "@/features/ideacion/domain/citas";
 import { textoFicha } from "@/features/ideacion/server/ficha";
-import { modelo, muestreoDeterminista, nombreModelo, opcionesAnthropic } from "@/lib/ai/models";
+import { modelo, muestreoDeterminista, nombreModelo, opcionesAnthropic, razonamientoFicha } from "@/lib/ai/models";
 import { restituirTildes } from "@/lib/ai/restituir-tildes";
 import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
 import type { Formato } from "../domain/catalogo";
@@ -116,10 +116,10 @@ export async function llenarConIdea({
         maxOutputTokens: MAX_SALIDA[formato.archivo],
         abortSignal,
         ...muestreoDeterminista(),
-        // `reasoning` llega a DeepInfra y al worker local como `reasoning_effort`, y en
-        // DeepSeek el razonamiento cuenta dentro de `maxOutputTokens`. En Claude manda el
+        // En DeepSeek el razonamiento cuenta dentro de `maxOutputTokens`: con "medium" la
+        // versión 1214 gastó más de 20.000 y cortó la plantilla MGA. En Claude manda el
         // `effort` de providerOptions, que tiene el mismo valor.
-        reasoning: "medium" as const,
+        reasoning: razonamientoFicha("medium"),
         providerOptions: opcionesAnthropic({ effort: "medium" }),
         telemetry: { functionId: "agente-llenador-formato" },
       };

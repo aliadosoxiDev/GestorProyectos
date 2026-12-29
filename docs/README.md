@@ -122,6 +122,7 @@ se crea con su primer documento.
 - [2026-12 El equipo dejó las instrucciones en audios y Hugo no los puede oír](incidentes/2026-12-audios-que-hugo-no-oye.md)
 - [2026-12 Las trazas del chat no decían quién escribió](incidentes/2026-12-trazas-sin-autor.md)
 - [2026-12 Un prepliego y su Excel salieron sin tildes ni eñes](incidentes/2026-12-documentos-sin-tildes.md)
+- [2026-12 Ideas casi vacías y palabras mal escritas con DeepSeek](incidentes/2026-12-ideas-casi-vacias-con-deepseek.md)
 - [2026-12 Hugo dijo que unas barras habían quedado verdes y seguían grises](incidentes/2026-12-hugo-dijo-que-un-cambio-quedo-y-no.md)
 - [2026-12 Ideación interrumpida por dos textos de la misma versión](incidentes/2026-12-ideacion-textos-concurrentes.md)
 - [2026-12 Subida de documentos falla con `42P10` en Supabase local](incidentes/2026-12-storage-subida-42p10.md)

@@ -6,6 +6,7 @@ import { Agent, fetch as undiciFetch } from "undici";
 import { z } from "zod";
 import { env } from "@/env";
 import { herramientasBusqueda, type RegistroBusquedaLocal } from "./herramientas/busqueda-local";
+import type { Esfuerzo } from "@/lib/esfuerzos";
 import type { Presupuesto } from "./partes-documento";
 
 /**
@@ -38,7 +39,14 @@ export type RolAgente = keyof typeof MODELOS;
  * DeepInfra (contexto de 1M tokens). No lee PDF: recibe el texto extraído, y
  * el de los escaneos sale del OCR con Claude (`lib/ai/ocr.ts`).
  */
-export const MODELO_DEEPINFRA = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
+export const MODELO_DEEPINFRA = "deepseek-ai/DeepSeek-V4.1-Flash-1214";
+
+/**
+ * Una llamada que no dice cuánto razonar va sin razonar. Sin el campo decide
+ * DeepInfra según la versión: la 1017 no razonaba y la 1214 razona hasta agotar
+ * `maxOutputTokens` sin escribir la respuesta.
+ */
+export const conRazonamientoExplicito = (cuerpo: Record<string, unknown>) => ({ ...cuerpo, reasoning_effort: cuerpo.reasoning_effort ?? "none" });
 
 /** DeepInfra expone una API compatible con la de OpenAI. */
 const deepinfra =
@@ -50,6 +58,7 @@ const deepinfra =
         apiKey: env.DEEPINFRA_API_KEY!,
         includeUsage: true,
         supportsStructuredOutputs: true,
+        transformRequestBody: conRazonamientoExplicito,
       })
     : null;
 
@@ -276,6 +285,14 @@ export function opcionesAnthropic({
     } satisfies AnthropicLanguageModelOptions,
   };
 }
+
+/**
+ * Cuánto razonar al pasar a una ficha o a un formato lo que ya está leído.
+ * DeepSeek, si razona en ese paso, a veces entrega la ficha casi vacía o la
+ * corta. Los demás proveedores usan el nivel pedido
+ * (docs/incidentes/2026-12-ideas-casi-vacias-con-deepseek.md).
+ */
+export const razonamientoFicha = (esfuerzo: Esfuerzo): Esfuerzo | "none" => (env.IA_PROVEEDOR === "deepinfra" ? "none" : esfuerzo);
 
 /**
  * Muestreo sin azar para los agentes que dan veredictos: el mismo expediente

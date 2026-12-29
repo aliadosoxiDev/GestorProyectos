@@ -4,7 +4,7 @@ import { ESFUERZOS, type Esfuerzo, type OpcionModelo } from "@/lib/esfuerzos";
 import { MODELO_DEEPINFRA, MODELOS, modelosCargados } from "./models";
 
 /**
- * "deepseek-ai/DeepSeek-V4.1-Flash-1017" → "DeepSeek V4.1 Flash".
+ * "deepseek-ai/DeepSeek-V4.1-Flash-1214" → "DeepSeek V4.1 Flash".
  * "mlx-community/Qwen3.8-27B-4bit" → "Qwen3.8 27B".
  * "unsloth/Qwen3.6-35B-A3B-GGUF:UD-Q4_K_M" → "Qwen3.6 35B A3B".
  */

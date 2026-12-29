@@ -64,5 +64,6 @@ Participantes, Población, Objetivos, Cadena de valor, Alternativa y Riesgos).
 
 En Formatos, Volver a llenar con un proyecto en ideación aprobada. En Langfuse, la generación
 `agente-llenador-formato` de la plantilla MGA debe tener `max_tokens: 32000` y `finish_reason`
-distinto de `length`, y con DeepSeek debe llevar `reasoning_effort: "medium"`. En el panel, la
+distinto de `length`, y con DeepSeek debe llevar `reasoning_effort: "none"` desde el 2026-12-29
+([por qué](2026-12-ideas-casi-vacias-con-deepseek.md)). En el panel, la
 plantilla debe quedar como borrador con su lista de pendientes.
