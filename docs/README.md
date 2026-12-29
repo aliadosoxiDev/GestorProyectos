@@ -139,6 +139,7 @@ se crea con su primer documento.
 - [2026-12 La memoria del proyecto daba por hecho lo que el equipo deshizo o nunca confirmó](incidentes/2026-12-memoria-daba-por-hecho-lo-que-no-quedo.md)
 - [2026-12 Las citas con página no se cotejaban: el dictamen reclamaba un número de página y los corchetes llegaban a la MGA](incidentes/2026-12-citas-con-pagina-sin-cotejar.md)
 - [2026-12 Pidieron una ficha para una reunión y Hugo cambió la idea del proyecto](incidentes/2026-12-pidieron-una-ficha-y-cambio-la-idea.md)
+- [2026-12 Hugo no sabía lo que el equipo decidió en Claude: seguía con un municipio y unas sedes que ya habían salido](incidentes/2026-12-hugo-no-sabia-lo-decidido-en-claude.md)
 
 ### Archivo
 
