@@ -179,7 +179,7 @@ export function ResumenPlan({
               </button>
               {fichaAbierta && (
                 <div className="border-t border-slate-100 bg-slate-50/50 px-4 py-3 dark:border-white/5 dark:bg-white/[0.015]">
-                  <dl className="grid gap-2.5 sm:grid-cols-2">
+                  <dl className="grid gap-2.5 @xl:grid-cols-2">
                     {datosMaestros.map((d) => {
                       const ubicacionDistinta =
                         d.ubicacion.trim() &&

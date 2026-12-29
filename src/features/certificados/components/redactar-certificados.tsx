@@ -156,7 +156,7 @@ export function PedirCambio({
 
   return (
     <form
-      className="space-y-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-white/10 dark:bg-white/[0.03]"
+      className="w-full space-y-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-white/10 dark:bg-white/[0.03]"
       onSubmit={(e) => {
         e.preventDefault();
         correr(

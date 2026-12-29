@@ -14,6 +14,7 @@ import { quitadoQueFalta } from "../domain/control";
 import { revisionReciente } from "../domain/estados";
 import { cuentasDelPaquete, type Momento } from "../domain/momento";
 import { IlustracionPaquete } from "./ilustracion-paquete";
+import { BotonRevisarPuntos } from "./lista-certificados";
 import { BOTON_PRIMARIO, BOTON_SECUNDARIO } from "./clases-boton";
 import { QuitarCertificado, RecargarPagina, RedactarCertificados, RedactarFaltantes } from "./redactar-certificados";
 
@@ -21,7 +22,6 @@ type Cuentas = ReturnType<typeof cuentasDelPaquete>;
 type Tono = "alerta" | "listo" | "curso";
 type Mensaje = { etiqueta: string; tono: Tono; titulo: string; texto: ReactNode };
 
-export const ANCLA_DOCUMENTOS = "documentos-del-paquete";
 export const ANCLA_PROPUESTA = "propuesta-del-paquete";
 
 const ENLACE = "font-medium text-blue-700 hover:underline dark:text-blue-300";
@@ -104,7 +104,10 @@ function hechosDe(momento: Momento, paquete: PaqueteCertificados, n: Cuentas) {
     if (n.otros > 0) hechos.push({ icono: AlertCircle, texto: cuantos(n.otros, "sin terminar", "sin terminar") });
   }
   if (n.puntos > 0 && momento !== "por_revisar" && momento !== "preparando" && momento !== "redactando" && momento !== "por_confirmar") {
-    hechos.push({ icono: ListChecks, texto: <a href={`#${ANCLA_DOCUMENTOS}`} className={ENLACE}>{cuantos(n.puntos, "punto", "puntos")} por revisar{cerrado ? " de los Word anteriores" : ""}</a> });
+    const puntos = `${cuantos(n.puntos, "punto", "puntos")} por revisar${cerrado ? " de los Word anteriores" : ""}`;
+    // Con una propuesta sin confirmar, en el lugar de la lista está el formulario.
+    const hayLista = !plan?.fichaMaestra?.seleccion || !!plan.fichaMaestra.seleccion.aprobadas;
+    hechos.push({ icono: ListChecks, texto: hayLista ? <BotonRevisarPuntos className={cn(ENLACE, "text-left")}>{puntos}</BotonRevisarPuntos> : puntos });
   }
   if (momento === "por_revisar") {
     const revision = plan?.revision;
@@ -225,7 +228,7 @@ export function TarjetaEstado({
               {momento === "por_confirmar" && <a href={`#${ANCLA_PROPUESTA}`} className={BOTON_PRIMARIO}>Revisar la propuesta <ArrowRight size={14} /></a>}
               {momento === "espera_a_claude" && <RecargarPagina />}
               {momento === "incompleto" && <RedactarFaltantes proyectoId={proyectoId} tipos={[...tipos]} faltan={n.faltan} aspecto="principal" />}
-              {momento === "por_revisar" && n.puntos > 0 && <a href={`#${ANCLA_DOCUMENTOS}`} className={BOTON_PRIMARIO}>Ver los documentos <ArrowRight size={14} /></a>}
+              {momento === "por_revisar" && n.puntos > 0 && <BotonRevisarPuntos className={BOTON_PRIMARIO}>{n.puntos === 1 ? "Revisar el punto" : `Revisar los ${n.puntos} puntos`} <ArrowRight size={14} /></BotonRevisarPuntos>}
               {n.enZip > 0 && (
                 <a href={`/api/proyectos/${proyectoId}/certificados/paquete`} title="El paquete numerado y en carpetas, como se envía a la entidad" className={momento === "listo" ? BOTON_PRIMARIO : BOTON_SECUNDARIO}>
                   <FileArchive size={14} />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import {
   AlertTriangle,
   Building2,
@@ -80,11 +80,17 @@ export function ConfirmarPropuesta({
   ficha,
   municipiosProyecto,
   desactualizado,
+  anexo,
+  conAnteriores,
 }: {
   proyectoId: string;
   ficha: FichaMaestra;
   municipiosProyecto: readonly string[];
   desactualizado: boolean;
+  /** El anexo y su sustento: es lo primero que se revisa. */
+  anexo: ReactNode;
+  /** Si ya hay documentos de antes, que esta confirmación reemplaza. */
+  conAnteriores: boolean;
 }) {
   const [error, setError] = useState("");
   const [pendiente, iniciar] = useTransition();
@@ -132,16 +138,19 @@ export function ConfirmarPropuesta({
 
   if (desactualizado || !version || ficha.control?.errores.length) {
     return (
-      <div className="rounded-2xl border border-amber-200/80 bg-amber-50/70 p-4 text-sm text-amber-900 dark:border-amber-400/20 dark:bg-amber-500/10 dark:text-amber-200">
-        <div className="flex items-start gap-2.5">
-          <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
-          <div className="min-w-0 space-y-1">
-            <p className="font-medium">Corrige las fuentes o las indicaciones y prepara una nueva propuesta.</p>
-            {ficha.control?.errores.map((e) => (
-              <p key={e} className="break-words text-xs opacity-90">
-                {e}
-              </p>
-            ))}
+      <div className="space-y-5">
+        {anexo}
+        <div className="rounded-2xl border border-amber-200/80 bg-amber-50/70 p-4 text-sm text-amber-900 dark:border-amber-400/20 dark:bg-amber-500/10 dark:text-amber-200">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+            <div className="min-w-0 space-y-1">
+              <p className="font-medium">Corrige las fuentes o las indicaciones y prepara una nueva propuesta.</p>
+              {ficha.control?.errores.map((e) => (
+                <p key={e} className="break-words text-xs opacity-90">
+                  {e}
+                </p>
+              ))}
+            </div>
           </div>
         </div>
       </div>
@@ -213,7 +222,7 @@ export function ConfirmarPropuesta({
 
   return (
     <form
-      className="min-w-0 space-y-6 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs dark:border-white/10 dark:bg-white/[0.02]"
+      className="min-w-0 rounded-2xl border border-slate-200/90 bg-white shadow-xs dark:border-white/10 dark:bg-white/[0.02]"
       onSubmit={(e) => {
         e.preventDefault();
         setError("");
@@ -238,98 +247,147 @@ export function ConfirmarPropuesta({
         });
       }}
     >
-      {/* Cabecera del formulario */}
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200/70 pb-4 dark:border-white/8">
-        <div className="min-w-0">
-          <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-            Van estos {totalSeleccionados} documentos
-          </h3>
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-            Revisa las sedes del anexo, ajusta la lista si hace falta y confirma.
-          </p>
-        </div>
-      </div>
-
-      {faltan.length > 0 && (
-        <div role="status" className="flex items-start gap-2.5 rounded-xl border border-amber-200/80 bg-amber-50/70 p-3.5 text-amber-900 dark:border-amber-400/20 dark:bg-amber-500/10 dark:text-amber-200">
-          <AlertTriangle size={15} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
-          <div className="min-w-0 text-xs leading-relaxed">
-            <p className="font-semibold">Hugo no pudo sustentar estos datos comunes: {faltan.join(", ")}.</p>
-            <p className="mt-0.5 opacity-90">
-              Si confirmas así, cada documento los busca por su cuenta y pueden no coincidir. Puedes escribirlos en las indicaciones y preparar otra propuesta.
-            </p>
+      <Paso numero={1} titulo="Revisa las sedes del anexo" ayuda="De aquí salen las sedes y las cifras de todos los documentos. Descárgalo y comprueba que estén las que van.">
+          {anexo}
+        {faltan.length > 0 && (
+          <div role="status" className="flex items-start gap-2.5 rounded-xl border border-amber-200/80 bg-amber-50/70 p-3.5 text-amber-900 dark:border-amber-400/20 dark:bg-amber-500/10 dark:text-amber-200">
+            <AlertTriangle size={15} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+            <div className="min-w-0 text-xs leading-relaxed">
+              <p className="font-semibold">Hugo no pudo sustentar estos datos comunes: {faltan.join(", ")}.</p>
+              <p className="mt-0.5 opacity-90">
+                Si confirmas así, cada documento los busca por su cuenta y pueden no coincidir. Puedes escribirlos en las indicaciones y preparar otra propuesta.
+              </p>
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Documentos incluidos automáticamente (Fijos + Alcaldes) */}
-      <section className="grid gap-3 md:grid-cols-2">
-        <div className="min-w-0 rounded-xl border border-slate-200/70 bg-slate-50/70 p-3.5 dark:border-white/8 dark:bg-white/[0.025]">
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
-            <ShieldCheck size={14} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
-            <span>Documentos base incluidos</span>
-            <span className="rounded-full bg-slate-200/80 px-1.5 py-0.5 text-[11px] tabular-nums text-slate-600 dark:bg-white/10 dark:text-slate-300">
-              {FIJOS.length}
-            </span>
-          </div>
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
-            {FIJOS.map((item) => (
-              <span
-                key={item}
-                className="inline-flex items-center gap-1 rounded-full border border-slate-200/80 bg-white px-2.5 py-1 text-xs text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
-              >
-                <Check size={11} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
-                {item}
-              </span>
-            ))}
-          </div>
-        </div>
+      </Paso>
 
-        {alcaldes.length > 0 && (
+      <Paso numero={2} titulo="Ajusta los documentos" ayuda="Los documentos base y los alcaldes van siempre. Marca o desmarca los demás.">
+        <section className="grid gap-3 @2xl:grid-cols-2">
           <div className="min-w-0 rounded-xl border border-slate-200/70 bg-slate-50/70 p-3.5 dark:border-white/8 dark:bg-white/[0.025]">
             <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
-              <Landmark size={14} className="shrink-0 text-blue-600 dark:text-blue-400" />
-              <span>Certificados de alcaldes</span>
+              <ShieldCheck size={14} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <span>Documentos base incluidos</span>
               <span className="rounded-full bg-slate-200/80 px-1.5 py-0.5 text-[11px] tabular-nums text-slate-600 dark:bg-white/10 dark:text-slate-300">
-                {alcaldes.length}
+                {FIJOS.length}
               </span>
             </div>
             <div className="mt-2.5 flex flex-wrap gap-1.5">
-              {alcaldes.map((a) => (
+              {FIJOS.map((item) => (
                 <span
-                  key={a.ambito}
+                  key={item}
                   className="inline-flex items-center gap-1 rounded-full border border-slate-200/80 bg-white px-2.5 py-1 text-xs text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
                 >
-                  <Check size={11} className="shrink-0 text-blue-600 dark:text-blue-400" />
-                  {a.ambito}
+                  <Check size={11} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  {item}
                 </span>
               ))}
             </div>
           </div>
+
+          {alcaldes.length > 0 && (
+            <div className="min-w-0 rounded-xl border border-slate-200/70 bg-slate-50/70 p-3.5 dark:border-white/8 dark:bg-white/[0.025]">
+              <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                <Landmark size={14} className="shrink-0 text-blue-600 dark:text-blue-400" />
+                <span>Certificados de alcaldes</span>
+                <span className="rounded-full bg-slate-200/80 px-1.5 py-0.5 text-[11px] tabular-nums text-slate-600 dark:bg-white/10 dark:text-slate-300">
+                  {alcaldes.length}
+                </span>
+              </div>
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {alcaldes.map((a) => (
+                  <span
+                    key={a.ambito}
+                    className="inline-flex items-center gap-1 rounded-full border border-slate-200/80 bg-white px-2.5 py-1 text-xs text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                  >
+                    <Check size={11} className="shrink-0 text-blue-600 dark:text-blue-400" />
+                    {a.ambito}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Grupos seleccionables con checkbox y selector */}
+        <section className="space-y-4">
+          {(Object.keys(grupos) as TipoGrupo[]).map((tipo) => (
+            <SelectorGrupo
+              key={tipo}
+              tipo={tipo}
+              items={itemsPorGrupo[tipo]}
+              municipiosDisponibles={tipo === "etnico" ? municipiosDisponibles : null}
+              onAlternar={(clave) => alternarItem(tipo, clave)}
+              onAgregar={(texto) => agregarItem(tipo, texto)}
+              onQuitar={(clave) => quitarAgregado(tipo, clave)}
+            />
+          ))}
+        </section>
+
+        {/* Justificación de exclusiones (solo si se quitó algo que Hugo propuso) */}
+        {requiereJustificacion ? (
+          <div className="rounded-xl border border-amber-200/80 bg-amber-50/50 p-4 dark:border-amber-400/20 dark:bg-amber-500/[0.06]">
+            <label className="block">
+              <div className="flex items-start gap-2">
+                <AlertTriangle size={15} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                <div className="min-w-0">
+                  <span className="text-xs font-semibold text-amber-900 dark:text-amber-200">
+                    Cuenta por qué no van estos documentos
+                  </span>
+                  <p className="mt-0.5 break-words text-xs text-amber-800/90 dark:text-amber-200/80">
+                    {`Quitaste: ${excluidosPropuestos.join(", ")}.`}
+                  </p>
+                </div>
+              </div>
+              <textarea
+                className={cn(
+                  INPUT_CLASE,
+                  "mt-2.5 border-amber-300/80 bg-white focus:border-amber-500 focus:ring-amber-500/15 dark:border-amber-400/25",
+                )}
+                name="exclusiones"
+                required
+                rows={2}
+                maxLength={2000}
+                placeholder="Indica brevemente el motivo para dejar constancia en el paquete."
+                value={exclusiones}
+                onChange={(e) => setExclusiones(e.target.value)}
+              />
+            </label>
+          </div>
+        ) : (
+          <div>
+            {!notaOpcionalAbierta ? (
+              <button
+                type="button"
+                onClick={() => setNotaOpcionalAbierta(true)}
+                className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-500 transition-colors hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+              >
+                <Plus size={13} />
+                Agregar nota de exclusiones o aclaración del equipo (opcional)
+              </button>
+            ) : (
+              <label className="block">
+                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Nota o aclaración del equipo (opcional)
+                </span>
+                <textarea
+                  className={INPUT_CLASE}
+                  name="exclusiones"
+                  rows={2}
+                  maxLength={2000}
+                  placeholder="Si aplica, deja una nota sobre documentos excluidos o decisiones del equipo."
+                  value={exclusiones}
+                  onChange={(e) => setExclusiones(e.target.value)}
+                />
+              </label>
+            )}
+          </div>
         )}
-      </section>
+      </Paso>
 
-      {/* Grupos seleccionables con checkbox y selector */}
-      <section className="space-y-4">
-        {(Object.keys(grupos) as TipoGrupo[]).map((tipo) => (
-          <SelectorGrupo
-            key={tipo}
-            tipo={tipo}
-            items={itemsPorGrupo[tipo]}
-            municipiosDisponibles={tipo === "etnico" ? municipiosDisponibles : null}
-            onAlternar={(clave) => alternarItem(tipo, clave)}
-            onAgregar={(texto) => agregarItem(tipo, texto)}
-            onQuitar={(clave) => quitarAgregado(tipo, clave)}
-          />
-        ))}
-      </section>
-
-      {/* Datos oficiales de la MGA */}
-      <section className="space-y-3">
-        <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-          Identificación oficial en la MGA
-        </h4>
-        <div className="grid gap-3.5 sm:grid-cols-[1fr_11rem]">
+      <Paso numero={3} titulo="Verifica la identificación en la MGA" ayuda="Este nombre y este ID van iguales en todos los documentos.">
+        <div className="grid gap-3.5 @xl:grid-cols-[1fr_11rem]">
           <label className="block min-w-0">
             <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
               Nombre oficial del proyecto en la MGA
@@ -358,75 +416,21 @@ export function ConfirmarPropuesta({
             />
           </label>
         </div>
+        {conAnteriores && (
+          <p className="flex items-start gap-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+            <AlertTriangle size={14} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
+            Al confirmar, los documentos que van se redactan de nuevo. Sus puntos por revisar y los cambios que pediste en cada uno empiezan de cero. Los Word de ahora quedan como versión anterior.
+          </p>
+        )}
         {!mga.trim() && (
           <p className="text-xs text-slate-500 dark:text-slate-400">
             Si todavía no hay ID MGA, déjalo vacío. Hugo redacta igual y lo puedes agregar después.
           </p>
         )}
-      </section>
-
-      {/* Justificación de exclusiones (solo si se quitó algo que Hugo propuso) */}
-      {requiereJustificacion ? (
-        <div className="rounded-xl border border-amber-200/80 bg-amber-50/50 p-4 dark:border-amber-400/20 dark:bg-amber-500/[0.06]">
-          <label className="block">
-            <div className="flex items-start gap-2">
-              <AlertTriangle size={15} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
-              <div className="min-w-0">
-                <span className="text-xs font-semibold text-amber-900 dark:text-amber-200">
-                  Cuenta por qué no van estos documentos
-                </span>
-                <p className="mt-0.5 break-words text-xs text-amber-800/90 dark:text-amber-200/80">
-                  {`Quitaste: ${excluidosPropuestos.join(", ")}.`}
-                </p>
-              </div>
-            </div>
-            <textarea
-              className={cn(
-                INPUT_CLASE,
-                "mt-2.5 border-amber-300/80 bg-white focus:border-amber-500 focus:ring-amber-500/15 dark:border-amber-400/25",
-              )}
-              name="exclusiones"
-              required
-              rows={2}
-              maxLength={2000}
-              placeholder="Indica brevemente el motivo para dejar constancia en el paquete."
-              value={exclusiones}
-              onChange={(e) => setExclusiones(e.target.value)}
-            />
-          </label>
-        </div>
-      ) : (
-        <div>
-          {!notaOpcionalAbierta ? (
-            <button
-              type="button"
-              onClick={() => setNotaOpcionalAbierta(true)}
-              className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-500 transition-colors hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
-            >
-              <Plus size={13} />
-              Agregar nota de exclusiones o aclaración del equipo (opcional)
-            </button>
-          ) : (
-            <label className="block">
-              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                Nota o aclaración del equipo (opcional)
-              </span>
-              <textarea
-                className={INPUT_CLASE}
-                name="exclusiones"
-                rows={2}
-                maxLength={2000}
-                placeholder="Si aplica, deja una nota sobre documentos excluidos o decisiones del equipo."
-                value={exclusiones}
-                onChange={(e) => setExclusiones(e.target.value)}
-              />
-            </label>
-          )}
-        </div>
-      )}
+      </Paso>
 
       {/* Confirmación y envío */}
-      <div className="space-y-3 border-t border-slate-200/70 pt-4 dark:border-white/8">
+      <div className="sticky bottom-0 z-10 space-y-3 rounded-b-2xl border-t border-slate-200/70 bg-white/95 px-4 py-3.5 backdrop-blur @xl:px-5 dark:border-white/10 dark:bg-slate-900/95">
         {error && (
           <p
             role="alert"
@@ -437,9 +441,12 @@ export function ConfirmarPropuesta({
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Hugo redacta los {totalSeleccionados} documentos y los deja en el expediente. Si prefieres hacerlos en Claude, quedan esperando y llegan aquí cuando los entregues desde allá.
-          </p>
+          <div className="min-w-0 flex-1 basis-60">
+            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Van {totalSeleccionados} documentos</p>
+            <p className="mt-0.5 hidden text-xs text-slate-500 @xl:block dark:text-slate-400">
+              Hugo los redacta y los deja en el expediente. Si los haces en Claude, quedan esperando hasta que los entregues desde allá.
+            </p>
+          </div>
           {/* El de Hugo va primero en el código: Enter en un campo pulsa el primer botón. */}
           <div className="flex flex-row-reverse flex-wrap items-center justify-end gap-2">
             <button
@@ -463,6 +470,21 @@ export function ConfirmarPropuesta({
         </div>
       </div>
     </form>
+  );
+}
+
+function Paso({ numero, titulo, ayuda, children }: { numero: number; titulo: string; ayuda: string; children: ReactNode }) {
+  return (
+    <section aria-labelledby={`paso-${numero}`} className="min-w-0 space-y-4 border-b border-slate-200/70 p-4 last-of-type:border-b-0 @xl:p-5 dark:border-white/8">
+      <div className="flex items-start gap-3">
+        <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-semibold tabular-nums text-white dark:bg-blue-500">{numero}</span>
+        <div className="min-w-0">
+          <h3 id={`paso-${numero}`} className="text-base leading-6 font-semibold text-slate-900 dark:text-slate-100">{titulo}</h3>
+          <p className="mt-0.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{ayuda}</p>
+        </div>
+      </div>
+      {children}
+    </section>
   );
 }
 
@@ -595,7 +617,7 @@ function SelectorGrupo({
 
       {/* Lista de tarjetas con checkbox */}
       {items.length > 0 && (
-        <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+        <div className="mt-3 grid gap-2.5 @xl:grid-cols-2">
           {items.map((item) => (
             <TarjetaOpcion
               key={item.clave}

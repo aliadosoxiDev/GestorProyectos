@@ -289,6 +289,27 @@ Word reemplazado a mano no entra (`vaEnElZip`). Si junta Word anteriores con otr
 anexo, la tarjeta lo avisa. El diseño se ajusta al ancho del panel y no al de la ventana, porque el
 chat ocupa parte de la pantalla.
 
+## La lista y el lector de puntos
+
+`lista-certificados.tsx` reúne todos los documentos: se filtran por estado, se buscan sin tildes por
+nombre o por el texto de sus puntos, y cada uno se abre en su fila. *Revisar los puntos* abre un
+lector encima de la lista que muestra un documento a la vez en el mismo lugar. Sigue al documento por
+su id, así que un refresco no lo mueve.
+
+Los puntos se leen en este orden (`gruposDePuntos`): lo que impide firmar, lo sin clasificar, lo del
+equipo y lo que completa quien firma. *Sin clasificar* son los de antes de que Hugo dijera quién los
+resuelve. Cuentan como del equipo, pero van aparte porque alguno puede impedir la firma.
+
+Cuando falta un documento aprobado o el de un alcalde, `controlEnvio` dice también su tipo y su ámbito en
+`faltantes`. Si el equipo lo había quitado, el aviso ofrece *Devolver*.
+
+## Confirmar la propuesta
+
+Son tres pasos en orden: revisar las sedes del anexo, ajustar los documentos y verificar la
+identificación en la MGA. Si ya había documentos, avisa que al confirmar se redactan de nuevo y que
+sus puntos y los cambios pedidos empiezan de cero. Con la propuesta desactualizada no se puede
+confirmar, pero el anexo sigue a la vista.
+
 ## Control antes del envío
 
 El panel y la ruta de descarga comparten el control del paquete. Los planes anteriores a este

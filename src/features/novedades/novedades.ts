@@ -33,6 +33,24 @@ export const NOVEDADES: readonly Publicacion[] = [
         texto: "Si se detuvo la redacción, Hugo puede retomar todos los documentos que faltan con un solo botón. Los que ya están listos no cambian.",
         lugar: { carpeta: "certificados" },
       },
+      {
+        tipo: "nuevo",
+        titulo: "Revisa los puntos de los certificados uno tras otro",
+        texto: "Con Revisar los puntos lees lo que falta en cada documento y pasas al siguiente sin abrirlos uno por uno. Lo que venía de antes y no dice quién lo resuelve aparece como sin clasificar, porque puede haber algo que impida firmar.",
+        lugar: { carpeta: "certificados" },
+      },
+      {
+        tipo: "mejora",
+        titulo: "Todos los certificados en una lista que se filtra y se busca",
+        texto: "Mira solo los que están por revisar, sin Word o quitados, o busca un municipio o un tema. Si falta un documento que el equipo quitó, lo devuelves desde el mismo aviso.",
+        lugar: { carpeta: "certificados" },
+      },
+      {
+        tipo: "mejora",
+        titulo: "Confirma la propuesta de certificados en tres pasos",
+        texto: "Primero revisas las sedes del anexo, luego ajustas los documentos y al final verificas el nombre y el ID MGA. El total y los botones para confirmar quedan siempre a la vista.",
+        lugar: { carpeta: "certificados" },
+      },
     ],
   },
   {
