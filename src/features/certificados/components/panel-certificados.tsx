@@ -24,7 +24,7 @@ import { firmaCertificado, nombreCertificado, tipoCertificado, type TipoCertific
 import { esperaAClaude, redactadoEnClaude } from "../domain/entrega";
 import { revisionReciente, sinTerminar } from "../domain/estados";
 import { momentoDelPaquete } from "../domain/momento";
-import { porClase, porResolver } from "../domain/pendientes";
+import { gruposDePuntos, porResolver } from "../domain/pendientes";
 import { faltaIdMga } from "../domain/ficha-maestra";
 import { ConfirmarPropuesta } from "./confirmar-propuesta";
 import { AgregarCertificado, CompletarMga, PedirCambio, QuitarCertificado, RedactarFaltantes, RedactarUno } from "./redactar-certificados";
@@ -461,11 +461,11 @@ function FilaCertificado({
           <div className="mt-2 space-y-2 rounded-lg border border-slate-200/70 bg-slate-50/70 p-3 dark:border-white/8 dark:bg-white/[0.02]">
             {c.pendientes.length > 0 && (
               <div className="space-y-3">
-                {porClase(c.pendientes).map(({ clase, pendientes }) => (
-                  <div key={clase}>
-                    <p className={cn("text-xs font-semibold", clase === "firma" ? "text-rose-700 dark:text-rose-300" : "text-slate-800 dark:text-slate-100")}>{TITULO_CLASE[clase]}</p>
+                {gruposDePuntos(c.pendientes).map(({ grupo, puntos }) => (
+                  <div key={grupo}>
+                    <p className={cn("text-xs font-semibold", COLOR_GRUPO[grupo])}>{TITULO_GRUPO[grupo]}</p>
                     <ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-slate-700 dark:text-slate-200">
-                      {pendientes.map((p) => (
+                      {puntos.map((p) => (
                         <li key={p.texto} className="break-words [overflow-wrap:anywhere]">
                           {p.texto}
                         </li>
@@ -487,7 +487,14 @@ function FilaCertificado({
   );
 }
 
-const TITULO_CLASE = { firma: "Resolver antes de firmar", equipo: "Por revisar con el equipo", entidad: "Lo completa quien firma" } as const;
+const TITULO_GRUPO = { firma: "Resolver antes de firmar", sinClasificar: "Sin clasificar, puede haber algo que impida firmar", equipo: "Por revisar con el equipo", entidad: "Lo completa quien firma" } as const;
+
+const COLOR_GRUPO = {
+  firma: "text-rose-700 dark:text-rose-300",
+  sinClasificar: "text-amber-800 dark:text-amber-200",
+  equipo: "text-slate-800 dark:text-slate-100",
+  entidad: "text-slate-600 dark:text-slate-300",
+} as const;
 
 /** Lo que falta en una frase: lo que impide firmar manda sobre lo demás. */
 function textoBorrador(pendientes: CertificadoListado["pendientes"]) {

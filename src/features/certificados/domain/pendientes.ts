@@ -58,11 +58,25 @@ export function pendientesDelDocumento(lista: readonly PendienteDeHugo[], delPro
 
 const CLASES = ["firma", "equipo", "entidad"] as const;
 
-/** Los documentos de antes guardaron solo el texto: se muestran como puntos por revisar. */
-export const conClase = (lista: readonly (string | PendienteCertificado)[]): PendienteCertificado[] =>
-  lista.map((p) => (typeof p === "string" ? { texto: p, clase: "equipo" } : p));
+/** Un punto como se muestra. `sinClasificar`: es de antes de que Hugo dijera quién lo resuelve. */
+export type PendienteListado = PendienteCertificado & { sinClasificar?: boolean };
 
-export const porClase = (lista: readonly PendienteCertificado[]) =>
+/** Los documentos de antes guardaron solo el texto: cuentan como puntos del equipo, marcados porque alguno puede impedir la firma. */
+export const conClase = (lista: readonly (string | PendienteCertificado)[]): PendienteListado[] =>
+  lista.map((p) => (typeof p === "string" ? { texto: p, clase: "equipo", sinClasificar: true } : p));
+
+/** Los puntos como se leen en la página: lo que impide firmar, lo que nadie clasificó, lo del equipo y lo de quien firma. */
+export function gruposDePuntos(lista: readonly PendienteListado[]) {
+  const de = (grupo: "firma" | "sinClasificar" | "equipo" | "entidad", puntos: PendienteListado[]) => (puntos.length ? [{ grupo, puntos }] : []);
+  return [
+    ...de("firma", lista.filter((p) => p.clase === "firma")),
+    ...de("sinClasificar", lista.filter((p) => p.clase === "equipo" && p.sinClasificar)),
+    ...de("equipo", lista.filter((p) => p.clase === "equipo" && !p.sinClasificar)),
+    ...de("entidad", lista.filter((p) => p.clase === "entidad")),
+  ];
+}
+
+const porClase = (lista: readonly PendienteCertificado[]) =>
   CLASES.flatMap((clase) => {
     const pendientes = lista.filter((p) => p.clase === clase);
     return pendientes.length ? [{ clase, pendientes }] : [];

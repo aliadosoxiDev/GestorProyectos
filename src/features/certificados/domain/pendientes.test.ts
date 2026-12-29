@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { conClase, pendientesDelProyecto, pendientesDelDocumento, porResolver } from "./pendientes";
+import { conClase, gruposDePuntos, pendientesDelProyecto, pendientesDelDocumento, porResolver } from "./pendientes";
 
 it("pone primero lo que impide firmar, sin repetidos ni lo que es de todo el proyecto", () => {
   const lista = pendientesDelDocumento([
@@ -30,6 +30,15 @@ it("deja una lista corta de pendientes del proyecto, cada uno con su acción pri
   expect(pendientesDelProyecto(muchos)[0]).toBe("Definir 0. Hay dos cifras");
 });
 
-it("los documentos de antes, con solo el texto, quedan por revisar", () => {
-  expect(conClase(["Falta el acuerdo"])).toEqual([{ texto: "Falta el acuerdo", clase: "equipo" }]);
+it("los documentos de antes, con solo el texto, quedan por revisar y sin clasificar", () => {
+  const lista = conClase(["Falta el acuerdo", { texto: "Definir la fiducia", clase: "equipo" }, { texto: "Firma", clase: "entidad" }, { texto: "Cifras distintas", clase: "firma" }]);
+  expect(lista[0]).toEqual({ texto: "Falta el acuerdo", clase: "equipo", sinClasificar: true });
+  expect(porResolver(lista)).toBe(3);
+  expect(gruposDePuntos(lista).map((g) => [g.grupo, g.puntos.map((p) => p.texto)])).toEqual([
+    ["firma", ["Cifras distintas"]],
+    ["sinClasificar", ["Falta el acuerdo"]],
+    ["equipo", ["Definir la fiducia"]],
+    ["entidad", ["Firma"]],
+  ]);
+  expect(gruposDePuntos([])).toEqual([]);
 });
