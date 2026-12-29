@@ -91,6 +91,34 @@ it("acorta el resumen que no cabe en vez de perder el turno", async () => {
   expect((await leerMemoria(proyectoId)).resumen).toBe("Meta 50\nEl equipo aclaró que son sedes");
 });
 
+it("suma el turno sobre la edición que el equipo guardó mientras se resumía", async () => {
+  const creadoPor = await crearUsuario();
+  const { id: proyectoId } = await crearProyecto();
+  const hilo = await asegurarHiloPrincipal({ proyectoId, creadoPor, fase: "formulacion" });
+  const pregunta = crypto.randomUUID();
+  await db.insert(mensajesFase).values({ id: pregunta, hiloId: hilo.id, de: "equipo", texto: "Son sedes, no puntos", autor: creadoPor });
+  await db.insert(mensajesFase).values({ id: crypto.randomUUID(), hiloId: hilo.id, de: "hugo", texto: "Corregido", respondeA: pregunta });
+  await guardarMemoria({ ...(await leerMemoria(proyectoId)), resumen: "Meta 50" });
+  let ediciones = 0;
+  const editarEntretanto = (veces: number) => async () => {
+    if (ediciones < veces) await guardarMemoria({ ...(await leerMemoria(proyectoId)), resumen: `Meta ${60 + ediciones++}` });
+    return { output: { cambios: [{ cita: "Son sedes, no puntos", accion: "agregar", linea: 1, texto: "Son sedes" }] } };
+  };
+
+  // Si alguien guarda en todos los intentos, falla para que se reintente y se avise.
+  generar.mockReset();
+  generar.mockImplementation(editarEntretanto(3));
+  await expect(resumirTurno(proyectoId, hilo.id, pregunta)).rejects.toThrow("cambió en cada intento");
+  expect((await leerMemoria(proyectoId)).resumen).toBe("Meta 62");
+
+  ediciones = 0;
+  generar.mockReset();
+  generar.mockImplementation(editarEntretanto(1));
+  await resumirTurno(proyectoId, hilo.id, pregunta);
+  expect(generar).toHaveBeenCalledTimes(2);
+  expect((await leerMemoria(proyectoId)).resumen).toBe("Meta 60\nSon sedes");
+});
+
 it("al deshacer un cambio de Hugo lo anota sin borrar nada ni llamar al modelo", async () => {
   const creadoPor = await crearUsuario();
   const { id: proyectoId } = await crearProyecto();

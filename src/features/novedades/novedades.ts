@@ -27,6 +27,12 @@ export const NOVEDADES: readonly Publicacion[] = [
         lugar: "proyecto",
         destacado: true,
       },
+      {
+        tipo: "arreglo",
+        titulo: "Hugo no olvida un acuerdo si guardas la memoria al mismo tiempo",
+        texto: "Si guardabas la memoria mientras Hugo anotaba lo último del chat, eso se perdía sin aviso. Ahora lo suma a tu versión.",
+        lugar: "proyecto",
+      },
     ],
   },
   {

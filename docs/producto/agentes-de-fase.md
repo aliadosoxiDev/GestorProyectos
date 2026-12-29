@@ -66,7 +66,7 @@ Al deshacer un cambio de Hugo, el código agrega una línea que lo dice, sin pas
 nada (`src/inngest/edicion-deshecha.ts` y `notaDeshecho`).
 Si aun así falla, el panel avisa la fecha del turno que no entró. El aviso se quita al guardar desde el panel.
 Puede tardar en aparecer. El control de revisión de `memoria_proyecto` evita sobrescribir una edición
-simultánea. Las instrucciones solo las cambia el equipo. Prevalecen la ficha y los documentos vigentes.
+simultánea: el turno se vuelve a sumar sobre lo que guardó el equipo, hasta tres veces, y si no entra se avisa. Las instrucciones solo las cambia el equipo. Prevalecen la ficha y los documentos vigentes.
 
 Para consultar discusiones anteriores se le puede pedir a Hugo «Busca en los chats qué acordamos
 sobre población rural». La herramienta `buscarHilos` encuentra la frase literal y también los

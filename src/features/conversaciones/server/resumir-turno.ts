@@ -13,6 +13,8 @@ import { MAX_RESUMEN } from "../schemas";
 const LARGO_ACORTADO = 3700;
 /** Veces que se le pide acortar una memoria que no cabe. Cada una parte de lo que ya logró la anterior. */
 const MAX_ACORTES = 4;
+/** Veces que se suma el turno si alguien guarda la memoria mientras se resume. */
+const MAX_INTENTOS = 3;
 /** Cuánto del pedido se cita al anotar que se deshizo. */
 const MAX_PEDIDO = 120;
 
@@ -83,11 +85,15 @@ export function notaDeshecho(pedido: string, en: Date) {
 export async function resumirTurno(proyectoId: string, hiloId: string, mensajeId: string) {
   const turno = await obtenerTurno(proyectoId, hiloId, mensajeId);
   if (!turno) return;
-  const memoria = await leerMemoria(proyectoId);
-  const resumen = turno.alDeshacer
-    ? await acortar(memoria.resumen, [memoria.resumen, notaDeshecho(turno.equipo, new Date())].filter(Boolean).join("\n"))
-    : await actualizarResumen(memoria.resumen, turno);
-  if (resumen === memoria.resumen) return;
-  // Si alguien corrigió la memoria mientras se generaba el resumen, prevalece su edición.
-  await guardarMemoria({ proyectoId, revision: memoria.revision, instrucciones: memoria.instrucciones, resumen });
+  for (let i = 0; i < MAX_INTENTOS; i++) {
+    const memoria = await leerMemoria(proyectoId);
+    const resumen = turno.alDeshacer
+      ? await acortar(memoria.resumen, [memoria.resumen, notaDeshecho(turno.equipo, new Date())].filter(Boolean).join("\n"))
+      : await actualizarResumen(memoria.resumen, turno);
+    if (resumen === memoria.resumen) return;
+    // Si alguien guardó la memoria entretanto, su edición prevalece y el turno se suma sobre ella.
+    if (await guardarMemoria({ proyectoId, revision: memoria.revision, instrucciones: memoria.instrucciones, resumen })) return;
+  }
+  // Al fallar, Inngest reintenta y, si tampoco entra, el panel lo avisa.
+  throw new Error("La memoria cambió en cada intento de sumar el turno");
 }
