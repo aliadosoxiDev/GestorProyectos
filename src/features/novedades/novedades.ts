@@ -17,6 +17,18 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 22,
+    fecha: "2026-12-29",
+    cambios: [
+      {
+        tipo: "mejora",
+        titulo: "Las carpetas de proyectos muestran qué sigue",
+        texto: "En Proyectos, al pasar por una carpeta ya no salen nombres de archivos. Sale lo que espera tu revisión, cuántos requisitos cumple si ya se evaluó y accesos a lo que se trabaja en su etapa. Tampoco tapan ya el botón para volver al tablero.",
+        destacado: true,
+      },
+    ],
+  },
+  {
     numero: 21,
     fecha: "2026-12-29",
     cambios: [

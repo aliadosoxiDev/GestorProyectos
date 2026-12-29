@@ -1,4 +1,5 @@
-import { CarpetaFlotante, type ItemCarpeta } from "@/components/ui/carpeta-flotante";
+import { CarpetaFlotante } from "@/components/ui/carpeta-flotante";
+import { accesosDeCarpeta } from "../domain/accesos-carpeta";
 import { COLORES_PROYECTO, colorDe } from "../domain/colores";
 import { tituloDe } from "../domain/estados";
 import { nombreVisible, textoCodigo } from "../domain/identidad";
@@ -6,11 +7,12 @@ import { rutaEscritorio } from "../domain/escritorio";
 import type { ProyectoResumen } from "../types";
 import { IndicadorHugo } from "./indicador-hugo";
 
-/** Cada proyecto como una carpeta de su color. Al abrirla asoman sus documentos más recientes. */
+/** Cada proyecto como una carpeta de su color. Al abrirla asoma lo que espera al equipo y a dónde entrar según su etapa. */
 export function CarpetasProyectos({ proyectos }: { proyectos: ProyectoResumen[] }) {
   return (
-    // El relleno de arriba deja sitio a las pastillas de la primera fila.
-    <ul className="grid grid-cols-[repeat(auto-fill,minmax(13.5rem,1fr))] justify-items-center gap-x-4 gap-y-10 pt-16 pb-6">
+    // El relleno de arriba y la separación entre filas son el alto de las pastillas abiertas (dos filas):
+    // sin ese sitio taparían el selector de vista o las carpetas de encima.
+    <ul className="grid grid-cols-[repeat(auto-fill,minmax(13.5rem,1fr))] justify-items-center gap-x-4 gap-y-20 pt-20 pb-6">
       {proyectos.map((p) => (
         <li key={p.id}>
           <CarpetaFlotante
@@ -26,19 +28,15 @@ export function CarpetasProyectos({ proyectos }: { proyectos: ProyectoResumen[] 
               </>
             }
             href={rutaEscritorio(p.id)}
-            items={pastillas(p)}
+            items={accesosDeCarpeta(p).map((a) => ({
+              id: `${a.carpeta}-${a.pieza ?? ""}`,
+              etiqueta: a.etiqueta,
+              href: rutaEscritorio(p.id, a.carpeta, a.pieza),
+            }))}
             colores={COLORES_PROYECTO[colorDe(p)]}
           />
         </li>
       ))}
     </ul>
   );
-}
-
-function pastillas(p: ProyectoResumen): ItemCarpeta[] {
-  const href = rutaEscritorio(p.id, "expediente");
-  const items = p.documentosRecientes.map((nombre, i) => ({ id: `${i}-${nombre}`, etiqueta: nombre, href }));
-  const resto = p.documentos - items.length;
-  if (resto > 0) items.push({ id: "resto", etiqueta: `${resto} más`, href });
-  return items;
 }

@@ -45,6 +45,8 @@ const SEPARACION = 10;
 const FILA = 42;
 const ELEVACION = 22;
 const INCLINACION = 6;
+/** Más filas taparían lo que haya encima de la carpeta. Lo que no cabe no se muestra. */
+const MAX_FILAS = 2;
 
 /** Pseudoaleatorio fijo por índice: la misma carpeta se abre siempre igual. */
 const azar = (i: number) => {
@@ -70,7 +72,7 @@ function acomodar(items: ItemCarpeta[], dispersion: number) {
   if (fila.length) filas.push({ indices: fila, ancho });
 
   const posiciones: { x: number; y: number; r: number }[] = [];
-  filas.forEach((f, nf) => {
+  filas.slice(0, MAX_FILAS).forEach((f, nf) => {
     let x = -f.ancho / 2;
     const corrimiento = (nf % 2 ? 1 : -1) * Math.min(12, dispersion * 0.08);
     f.indices.forEach(({ i, ancho: a }) => {
@@ -83,7 +85,7 @@ function acomodar(items: ItemCarpeta[], dispersion: number) {
       x += a + SEPARACION;
     });
   });
-  return { posiciones, filas: filas.length };
+  return { posiciones, filas: Math.min(filas.length, MAX_FILAS) };
 }
 
 export function CarpetaFlotante({
@@ -101,6 +103,8 @@ export function CarpetaFlotante({
   const [abierta, setAbierta] = useState(false);
   const raiz = useRef<HTMLDivElement>(null);
   const { posiciones, filas } = acomodar(items, dispersion);
+  // Las posiciones van en orden, así que lo que no cupo es siempre lo último.
+  const visibles = items.slice(0, posiciones.length);
 
   return (
     <div
@@ -127,13 +131,14 @@ export function CarpetaFlotante({
           "--cf-frente": colores.frente,
           "--cf-tinta": colores.tinta,
           "--cf-dispersion": `${dispersion}px`,
-          "--cf-zona": `${ELEVACION + filas * FILA + 16}px`,
-          "--cf-n": items.length,
+          // Hasta el borde de la última fila y no más: la zona captura el puntero aunque no se vea.
+          "--cf-zona": `${ELEVACION + Math.max(0, filas - 1) * FILA + 12}px`,
+          "--cf-n": visibles.length,
         } as CSSProperties
       }
     >
       <div className="carpeta-flotante__items">
-        {items.map((item, i) => {
+        {visibles.map((item, i) => {
           const p = posiciones[i];
           return (
             <Link
