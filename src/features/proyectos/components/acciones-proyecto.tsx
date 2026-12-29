@@ -94,7 +94,7 @@ export function AccionesProyecto({
               <PaletteIcon />
               Cambiar color
             </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent sideOffset={6} className="w-44 p-1.5">
+            <DropdownMenuSubContent sideOffset={12} className="w-44 p-1.5">
               {COLORES.map((c) => (
                 <DropdownMenuItem
                   key={c}

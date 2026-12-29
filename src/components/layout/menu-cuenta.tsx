@@ -46,7 +46,7 @@ export function MenuCuenta({ nombre, email, ultimaNovedad }: { nombre: string; e
     <DropdownMenuContent
       side={isMobile ? "top" : "right"}
       align="end"
-      sideOffset={10}
+      sideOffset={isMobile ? 10 : 18}
       className="w-64 rounded-2xl p-1.5 shadow-xl"
     >
       <DropdownMenuGroup>
@@ -70,7 +70,7 @@ export function MenuCuenta({ nombre, email, ultimaNovedad }: { nombre: string; e
             <SunMoonIcon />
             Tema
           </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent sideOffset={6} className="w-44 rounded-xl p-1 shadow-xl">
+          <DropdownMenuSubContent sideOffset={12} className="w-44 rounded-xl p-1 shadow-xl">
             <DropdownMenuRadioGroup value={tema} onValueChange={(v) => esTema(v) && cambiarTema(v)}>
               <DropdownMenuRadioItem value="sistema" className="rounded-lg py-1.5 pl-2">
                 <MonitorIcon />
