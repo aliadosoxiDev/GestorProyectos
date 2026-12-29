@@ -41,7 +41,7 @@ export const REGLA_LATEX = `Diseño propio en LaTeX. generarDocumento sirve para
 
 Cuánto controlas, de menos a más:
 1. Solo el cuerpo: la aplicación pone página carta, letra Lato, membrete con logos y pie. Lo normal si no piden otra cosa. El título lo escribes tú.
-2. El cuerpo y el "preambulo", que va de último y manda sobre lo de la aplicación: \\geometry{...} para márgenes, \\setmainfont{...} para la letra, \\definecolor{hugonoche}{HTML}{...} para el color principal, \\fancyhead y \\fancyfoot para el membrete y el pie, \\titleformat para los títulos. "conMembrete" en false lo quita.
+2. El cuerpo y el "preambulo", que va de último y manda sobre lo de la aplicación: \\geometry{...} para márgenes, \\setmainfont{...} para la letra, \\definecolor{hugonoche}{HTML}{...} para el color principal (negro: cámbialo solo si el equipo pide otro color), \\fancyhead y \\fancyfoot para el membrete y el pie, \\titleformat para los títulos. "conMembrete" en false lo quita.
 3. El documento completo: el cuerpo empieza en \\documentclass y termina en \\end{document}. Todo es tuyo: tamaño de página, portada, fondos, columnas, encabezados. Úsalo si piden cambiar el diseño de pies a cabeza. Compila con XeLaTeX: carga fontspec y babel con [spanish,es-tabla,es-nodecimaldot,es-noshorthands]. Con \\input{figuras} justo después de \\documentclass quedan listos los paquetes, los colores y las órdenes de las figuras. 
 
 En los tres, los logos de Aliados Oxi y la Sociedad de Mejoras ya están: \\includegraphics[height=1.6cm]{aliados.png} y {smp.png}. No los pidas al equipo. Los del expediente salen en "logos". Si pones el membrete a tu manera, usa "conMembrete" en false para que no quede la línea del otro.

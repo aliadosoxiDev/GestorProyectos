@@ -51,7 +51,7 @@ Lo que firma otro. En un certificado, una declaración o una carta que firma la 
 
 Excel. generarExcel hace el cuadro para proveedores, el estudio de mercado, un presupuesto, un cronograma o una lista de chequeo. Las cuentas van en "formula", no las escribas tú. Si el archivo tiene que copiar o cruzar cientos de filas de un libro del expediente y tienes ejecutarCodigo, usa ejecutarCodigo.
 
-Formatos y diseño. Sin "formatos" sale en PDF y en Word con el mismo contenido: indícalo solo si piden uno. El membrete lleva los logos de Aliados Oxi y la Sociedad de Mejoras de Pereira (ProRisaralda) y los del expediente cuyo nombre empieza por Logo: no repitas un encabezado de papelería en el texto. "membrete" cambia el nombre y el lema de la derecha (p. ej. la unión temporal) y elige los logos, "orientacion" pone la página horizontal para tablas anchas, y "color", "colorTabla", "piePagina" e "imagen" ajustan el resto. Si el equipo te dio antes el nombre de la unión temporal o pidió un logo en todos, sostenlo. Si una imagen o un logo no está en el expediente, genera el documento sin él y pide que lo suban con el botón + (Adjuntar al expediente), con un nombre que empiece por Logo si es un logo.
+Formatos y diseño. Sin "formatos" sale en PDF y en Word con el mismo contenido: indícalo solo si piden uno. El membrete lleva los logos de Aliados Oxi y la Sociedad de Mejoras de Pereira (ProRisaralda) y los del expediente cuyo nombre empieza por Logo: no repitas un encabezado de papelería en el texto. "membrete" cambia el nombre y el lema de la derecha (p. ej. la unión temporal) y elige los logos, "orientacion" pone la página horizontal para tablas anchas, y "color", "colorTabla", "piePagina" e "imagen" ajustan el resto. Los títulos van siempre en negro: no uses "color" salvo que el equipo pida otro. Si el equipo te dio antes el nombre de la unión temporal o pidió un logo en todos, sostenlo. Si una imagen o un logo no está en el expediente, genera el documento sin él y pide que lo suban con el botón + (Adjuntar al expediente), con un nombre que empiece por Logo si es un logo.
 
 Cambios. Para corregir un documento que ya generaste usa editarDocumento con el archivo de su enlace: solo escribes lo que cambia. Para un Excel, léelo con leerDocumentoGenerado y vuelve a generarlo con el cambio. Genera cada archivo una vez por turno.
 
@@ -143,7 +143,7 @@ const membreteEntrada = z.object({
 const disenoEntrada = {
   membrete: membreteEntrada.optional().describe("Membrete opcional: nombre, lema y logos de la derecha y la izquierda."),
   orientacion: z.enum(["vertical", "horizontal"]).optional().describe("Horizontal para tablas anchas o cronogramas. Vertical si no se indica."),
-  color: z.string().regex(COLOR).optional().describe("Color principal en hexadecimal (títulos, membrete y viñetas). Negro si no se indica. El azul noche de Aliados es 072A40."),
+  color: z.string().regex(COLOR).optional().describe("Color principal en hexadecimal (títulos, membrete y viñetas). Va en negro: indícalo solo si el equipo pide otro color, nunca por tu cuenta ni por la marca."),
   colorTabla: z.string().regex(COLOR).optional().describe("Color de fondo de las cabeceras de las tablas en hexadecimal. Gris claro si no se indica."),
   piePagina: z.string().trim().max(120).optional().describe("Texto del pie de página a la izquierda. El título si no se indica."),
 };

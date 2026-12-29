@@ -27,6 +27,12 @@ export const NOVEDADES: readonly Publicacion[] = [
         lugar: "proyecto",
         destacado: true,
       },
+      {
+        tipo: "mejora",
+        titulo: "Los títulos de los documentos salen en negro",
+        texto: "Hugo a veces los ponía en azul oscuro y los documentos no quedaban iguales. Ahora van en negro, salvo que le pidas otro color.",
+        lugar: "proyecto",
+      },
     ],
   },
   {

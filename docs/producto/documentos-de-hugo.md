@@ -128,7 +128,7 @@ Python. Para copiar o cruzar cientos de filas de los libros del expediente sigue
 - El nombre y el lema de la derecha se cambian con `membrete.entidad` y `membrete.lema`, por
   ejemplo para firmar como la unión temporal.
 - `orientacion` (horizontal para tablas anchas), `color` (color principal en hexadecimal para
-  títulos, membrete y viñetas), `colorTabla` (color de fondo de las cabeceras de tabla en
+  títulos, membrete y viñetas, negro por defecto y otro solo si el equipo lo pide), `colorTabla` (color de fondo de las cabeceras de tabla en
   hexadecimal, gris claro `#E5E7EB` por defecto, con texto blanco automático si es oscuro) y
   `piePagina` ajustan el resto.
 - Una sección puede llevar una imagen PNG o JPEG del expediente (`imagen`, con ancho y pie) o una gráfica
