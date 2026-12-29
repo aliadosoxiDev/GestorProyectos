@@ -217,6 +217,8 @@ export function ConfirmarPropuesta({
       onSubmit={(e) => {
         e.preventDefault();
         setError("");
+        const boton = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+        const redacta = boton?.value === "claude" ? "claude" : "hugo";
         iniciar(async () => {
           try {
             await confirmarCertificados({
@@ -228,6 +230,7 @@ export function ConfirmarPropuesta({
               etnico: seleccionadosDe("etnico"),
               cotizacion: seleccionadosDe("cotizacion"),
               exclusiones: exclusiones.trim(),
+              redacta,
             });
           } catch (err) {
             setError(err instanceof Error ? err.message : "No se pudo confirmar la propuesta.");
@@ -435,16 +438,28 @@ export function ConfirmarPropuesta({
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Hugo redactará los {totalSeleccionados} documentos en paralelo y los dejará en el expediente.
+            Hugo redacta los {totalSeleccionados} documentos y los deja en el expediente. Si prefieres hacerlos en Claude, quedan esperando y llegan aquí cuando los entregues desde allá.
           </p>
-          <button
-            type="submit"
-            disabled={pendiente}
-            className="boton-marca inline-flex cursor-pointer items-center gap-2 px-5 py-2.5 text-sm font-semibold transition-transform hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <FileCheck2 size={15} />
-            {pendiente ? "Enviando…" : "Confirmar y redactar"}
-          </button>
+          {/* El de Hugo va primero en el código: Enter en un campo pulsa el primer botón. */}
+          <div className="flex flex-row-reverse flex-wrap items-center justify-end gap-2">
+            <button
+              type="submit"
+              value="hugo"
+              disabled={pendiente}
+              className="boton-marca inline-flex cursor-pointer items-center gap-2 px-5 py-2.5 text-sm font-semibold transition-transform hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <FileCheck2 size={15} />
+              {pendiente ? "Enviando…" : "Confirmar y redactar"}
+            </button>
+            <button
+              type="submit"
+              value="claude"
+              disabled={pendiente}
+              className="inline-flex cursor-pointer items-center rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/15 dark:bg-transparent dark:text-slate-200 dark:hover:bg-white/10"
+            >
+              Redactar en Claude
+            </button>
+          </div>
         </div>
       </div>
     </form>

@@ -1,5 +1,5 @@
 import "server-only";
-import type { Tool, ToolSet } from "ai";
+import type { ToolSet } from "ai";
 import { z } from "zod";
 import { expedienteConMetadatos } from "@/db/expediente";
 import { obtenerContextoFase } from "@/features/agentes/data/obtener-contexto-fase";
@@ -15,19 +15,9 @@ import { indiceParaPrompt } from "@/features/referencia/server/consulta-referenc
 import { obtenerIndice } from "@/features/referencia/server/indice";
 import { MAX_CONTENIDO_NOTA } from "../nota";
 import { guardarNotaDeClaude } from "./guardar-nota-claude";
-import { DESAPARECIO, deProyecto, porTramos, type HerramientaMcp } from "./herramienta-mcp";
+import { herramientasCertificadosMcp } from "./herramientas-certificados";
+import { correr, DESAPARECIO, deProyecto, esquemaDe, porTramos, type HerramientaMcp } from "./herramienta-mcp";
 import { lecturasDelProyecto, lecturasGenerales } from "./herramientas-lectura";
-
-/** Una herramienta de Hugo por fuera de un turno: no recibe mensajes ni contexto. */
-async function correr(herramienta: Tool | undefined, entrada: unknown): Promise<unknown> {
-  if (!herramienta?.execute) throw new Error("La herramienta no existe o no se puede ejecutar.");
-  return herramienta.execute(entrada, { toolCallId: "mcp", messages: [], context: undefined });
-}
-
-function esquemaDe(herramienta: Tool): z.ZodObject {
-  if (!(herramienta.inputSchema instanceof z.ZodObject)) throw new Error("El esquema de la herramienta no es un objeto de Zod.");
-  return herramienta.inputSchema;
-}
 
 /** Las que Hugo ya tiene y no dependen de un proyecto: van tal cual. */
 function directas(herramientas: ToolSet, titulos: Record<string, string>, externas: readonly string[] = []): HerramientaMcp[] {
@@ -65,8 +55,10 @@ function delExpediente(): HerramientaMcp[] {
 
 /**
  * Lo que Claude puede usar: las herramientas de lectura de Hugo, con el
- * proyecto como parámetro, lo que se ve en cada carpeta del escritorio, y guardarNota, la única que escribe. Ninguna cambia
- * la ficha, el presupuesto, el modelo o los documentos, ni lanza un flujo.
+ * proyecto como parámetro, lo que se ve en cada carpeta del escritorio, las
+ * notas y los certificados. Solo escriben guardarNota, prepararCertificados y
+ * entregarCertificado. Ninguna cambia la ficha, el presupuesto o el modelo, ni
+ * confirma algo que le toca a una persona.
  */
 export function herramientasMcp(): HerramientaMcp[] {
   const cartera: ToolSet = herramientasCartera();
@@ -138,6 +130,7 @@ export function herramientasMcp(): HerramientaMcp[] {
       },
       (proyectoId, entrada, usuarioId) => guardarNotaDeClaude({ proyectoId, usuarioId, titulo: entrada.titulo as string, contenido: entrada.contenido as string }),
     ),
+    ...herramientasCertificadosMcp(),
     ...lecturasGenerales(),
     {
       nombre: "verIndiceBiblioteca",

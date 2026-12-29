@@ -17,6 +17,19 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 8,
+    fecha: "2026-12-28",
+    cambios: [
+      {
+        tipo: "nuevo",
+        titulo: "Redacta los certificados en Claude",
+        texto: "Pídele a Claude que prepare el paquete de un proyecto. Cuando esté la propuesta, revísala en la carpeta Certificados y pulsa Redactar en Claude. Cada certificado que termines allá llega a la carpeta en Word, con sus tablas y lo que falta por revisar. Por ahora solo en Reconstrucción. Si Claude no muestra la opción, desconecta y vuelve a conectar a Hugo.",
+        lugar: { carpeta: "certificados" },
+        destacado: true,
+      },
+    ],
+  },
+  {
     numero: 7,
     fecha: "2026-12-28",
     cambios: [

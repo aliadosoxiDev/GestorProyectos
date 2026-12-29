@@ -1,4 +1,4 @@
-# Hugo se usa desde Claude por MCP, y desde ahí solo se escriben notas
+# Hugo se usa desde Claude por MCP, y desde ahí se escriben notas y certificados
 
 Decisión vigente desde el 28 de diciembre de 2026. Cómo funciona está en
 [el conector de Claude](../arquitectura/conector-claude.md).
@@ -14,7 +14,9 @@ un CLI y un servidor MCP, y decidir cuánto podía cambiar Claude.
 - Cada persona entra con su cuenta del Gestor. Supabase Auth es el servidor OAuth.
 - Claude lee todo lo que guarda un proyecto, no una selección. Por fuera quedan los accesos, el consumo
   de tokens y los chats personales de otra persona.
-- Lo único que Claude escribe es una nota, que queda como un chat nuevo del proyecto.
+- Claude escribe notas, que quedan como un chat nuevo del proyecto, y certificados.
+- Los certificados se agregaron el mismo día. Claude lanza la propuesta, una persona la confirma en la app y
+  Claude redacta. Entrega el contenido y el código hace los controles y el Word.
 
 ## Por qué
 
@@ -26,6 +28,10 @@ un CLI y un servidor MCP, y decidir cuánto podía cambiar Claude.
 - Con una cuenta por persona se sabe quién guardó cada nota, y se le puede quitar el acceso solo a ella.
 - MCP no garantiza que Claude pida confirmación. Aprobar, evaluar o cambiar el presupuesto se queda en
   la app, donde la confirmación la pone el código.
+- Un certificado lo redacta Claude y no Hugo porque el equipo quiere trabajarlo en su conversación. Pasa por
+  los mismos controles para que el paquete no dependa de quién lo escribió.
+- La lista de documentos se confirma en la app por la misma razón: MCP no garantiza la confirmación. Lanzar
+  la propuesta sí se puede desde Claude: cuesta una corrida de Hugo, pero no compromete nada.
 - La nota va en un chat porque el equipo ya los ve, Hugo los busca y no hizo falta una migración. En la
   ficha o el expediente pasaría por un dato comprobado.
 
@@ -35,10 +41,11 @@ El mismo día, en producción y con una cuenta de Claude Pro: listar los proyect
 expediente con citas y cálculos de sus tablas, guardar una nota y, al ampliar la lectura, leer la idea
 con `leerIdea`. Las demás lecturas que se agregaron con ella (evaluación, documento técnico, certificados,
 formatos, radicación, chats, Drive e historial) pasaron las pruebas, pero falta verlas desde Claude. No
-se ha probado con un plan Team ni con más de una persona conectada.
+se ha probado con un plan Team ni con más de una persona conectada. Los certificados pasaron las pruebas
+contra Postgres por el protocolo MCP, pero falta redactar uno desde Claude con un proyecto real.
 
 ## Cuándo revisarla
 
-- Si el equipo pide cambiar el proyecto desde Claude. La opción sería que Claude deje una propuesta y
+- Si el equipo pide cambiar otra cosa del proyecto desde Claude. La opción sería que Claude deje una propuesta y
   una persona la confirme en la app.
 - Si Supabase cambia su servidor OAuth, que está en beta.

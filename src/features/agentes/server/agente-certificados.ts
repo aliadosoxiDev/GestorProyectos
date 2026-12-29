@@ -2,6 +2,7 @@ import "server-only";
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
 import { certificadosDelProyecto, firmaCertificado, nombreCertificado, tipoCertificado } from "@/features/certificados/domain/catalogo";
+import { esperaAClaude } from "@/features/certificados/domain/entrega";
 import { paqueteEnProceso } from "@/features/certificados/domain/estados";
 import { etapaPropuesta, motivoParaNoPreparar } from "@/features/certificados/domain/preparar";
 import type { ContextoFase } from "../data/obtener-contexto-fase";
@@ -41,9 +42,10 @@ export function seccionCertificados({ proyecto, certificados: paquete }: Paquete
   const vigentes = paquete.certificados.filter((c) => !c.descartado);
   const nombres = (estado: keyof typeof ESTADO) =>
     vigentes.flatMap((c) => {
-      const tipo = c.estado === estado ? tipoCertificado(c.tipo) : undefined;
+      const tipo = c.estado === estado && !esperaAClaude(c) ? tipoCertificado(c.tipo) : undefined;
       return tipo ? [nombreCertificado(tipo, c.ambito)] : [];
     });
+  const enClaude = vigentes.filter(esperaAClaude).flatMap((c) => tipoCertificado(c.tipo) ? [nombreCertificado(tipoCertificado(c.tipo)!, c.ambito)] : []);
   const porEstado = (Object.keys(ESTADO) as (keyof typeof ESTADO)[]).flatMap((e) => {
     const lista = nombres(e);
     return lista.length > 0 ? [`${ESTADO[e]} (${lista.length}): ${lista.join(", ")}.`] : [];
@@ -56,6 +58,7 @@ export function seccionCertificados({ proyecto, certificados: paquete }: Paquete
     `Dependen del expediente:\n${tipos.filter((t) => t.propuesto).map(linea).join("\n")}`,
     `En qué va: ${enQueVa(paquete)}`,
     ...porEstado,
+    ...(enClaude.length > 0 ? [`El equipo los va a redactar en Claude, no hay error (${enClaude.length}): ${enClaude.join(", ")}.`] : []),
   ].join("\n");
 }
 

@@ -1,4 +1,5 @@
 import "server-only";
+import type { Tool } from "ai";
 import { z } from "zod";
 import { buscarProyectosPorReferencia } from "@/features/chat/data/buscar-proyectos-por-referencia";
 
@@ -15,6 +16,17 @@ export type HerramientaMcp = {
   /** `usuarioId` es quien conectó Claude: queda como autor de lo que guarde. */
   ejecutar: (entrada: Record<string, unknown>, usuarioId: string) => Promise<unknown>;
 };
+
+/** Una herramienta de Hugo por fuera de un turno: no recibe mensajes ni contexto. */
+export async function correr(herramienta: Tool | undefined, entrada: unknown): Promise<unknown> {
+  if (!herramienta?.execute) throw new Error("La herramienta no existe o no se puede ejecutar.");
+  return herramienta.execute(entrada, { toolCallId: "mcp", messages: [], context: undefined });
+}
+
+export function esquemaDe(herramienta: Tool): z.ZodObject {
+  if (!(herramienta.inputSchema instanceof z.ZodObject)) throw new Error("El esquema de la herramienta no es un objeto de Zod.");
+  return herramienta.inputSchema;
+}
 
 const CAMPO_PROYECTO = {
   proyecto: z.string().trim().min(1).max(500).describe("El código BPIN o el ID MGA del proyecto, o su nombre, tal como salen en verCartera."),

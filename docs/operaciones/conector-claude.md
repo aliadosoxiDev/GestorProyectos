@@ -21,8 +21,8 @@ conector está apagado y rechaza todas las llamadas.
 2. Nombre `Hugo` y dirección `https://<dominio>/api/mcp`.
 3. En la autenticación, elige usar un cliente OAuth propio y pega el id del cliente. El secreto va vacío.
 4. Al conectar, entra con su cuenta del Gestor y pulsa **Permitir**.
-5. En los permisos del conector, deja que «Guardar una nota en el proyecto» pida aprobación. Es la única
-   herramienta que escribe.
+5. En los permisos del conector, deja que pidan aprobación las tres herramientas que escriben: «Guardar una
+   nota en el proyecto», «Preparar el paquete de certificados» y «Entregar un certificado al proyecto».
 6. Para comprobarlo, pregunta «¿qué proyectos tengo?».
 
 En un plan Team o Enterprise de Claude, quien administra agrega el conector una vez y cada persona

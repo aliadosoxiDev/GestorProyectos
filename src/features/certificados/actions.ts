@@ -74,8 +74,8 @@ export async function confirmarCertificados(input: Aprobacion) {
   const { fichaMaestra, filas } = seleccionarDocumentos(plan.fichaMaestra, entrada);
   const huella = entrada.mga && fichaMaestra.huellaInterna ? await guardarIdMga(proyectoId, entrada.mga) : null;
   if (huella) fichaMaestra.huellaInterna = huella;
-  const ids = await aprobarPlan(proyectoId, plan.updatedAt, fichaMaestra, filas);
-  await inngest.send(certificadosSolicitados.create({ proyectoId, planificar: false, ids: ids.map(f => f.id) }));
+  const ids = await aprobarPlan(proyectoId, plan.updatedAt, fichaMaestra, filas, entrada.redacta === "claude");
+  if (entrada.redacta !== "claude") await inngest.send(certificadosSolicitados.create({ proyectoId, planificar: false, ids: ids.map(f => f.id) }));
   refresh();
 }
 

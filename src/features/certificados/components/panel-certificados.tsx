@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { detenerCertificados } from "../actions";
 import type { CertificadoListado, PaqueteCertificados } from "../data/listar-certificados";
 import { firmaCertificado, nombreCertificado, tipoCertificado, type TipoCertificado } from "../domain/catalogo";
+import { esperaAClaude, redactadoEnClaude } from "../domain/entrega";
 import { paqueteEnProceso, revisionReciente, sinTerminar } from "../domain/estados";
 import { porClase, porResolver } from "../domain/pendientes";
 import { faltaIdMga } from "../domain/ficha-maestra";
@@ -96,6 +97,7 @@ export function PanelCertificados({
   const redactando = activos.filter((c) => c.estado === "redactando");
   const listos = activos.filter((c) => c.estado === "listo" && c.documento).length;
   const terminados = activos.filter((c) => c.estado === "listo" || c.estado === "fallido").length;
+  const enClaude = activos.filter(esperaAClaude).length;
   const revisando = !!(plan?.fichaMaestra && paquete.clave && !plan.revision && !paquete.desactualizado);
   const seleccion = plan?.fichaMaestra?.seleccion;
   const porConfirmar = !!(seleccion && !seleccion.aprobadas);
@@ -219,6 +221,12 @@ export function PanelCertificados({
           <QueLleva fijos={fijos} propuestos={propuestos} />
         ) : (
           <>
+            {puedeCambiar && enClaude > 0 && (
+              <Aviso>
+                {enClaude === 1 ? "Falta redactar 1 documento en Claude." : `Faltan ${enClaude} documentos por redactar en Claude.`} Pídeselo allá con el nombre del proyecto y recarga esta página para ver lo que llega. Si cambias de idea, Hugo también puede redactar desde aquí.
+              </Aviso>
+            )}
+
             {puedeCambiar && faltaIdMga(plan?.fichaMaestra) && <CompletarMga proyectoId={proyectoId} />}
 
             {/* Mientras Hugo redacta, lo que falta por terminar no es un problema que resolver. */}
@@ -495,6 +503,7 @@ function FilaCertificado({
             {nombreCertificado(tipo, c?.ambito ?? "")}
           </p>
           <Estado certificado={c} />
+          {c && redactadoEnClaude(c) && <p className="text-[11px] text-slate-500 dark:text-slate-400">Redactado en Claude</p>}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {c?.documento && (
@@ -563,7 +572,7 @@ function FilaCertificado({
             )}
             {c.fuentes.length > 0 && (
               <p className="break-words [overflow-wrap:anywhere] text-[11px] text-slate-500 dark:text-slate-400">
-                Documentos que leyó Hugo: {c.fuentes.join(", ")}.
+                {redactadoEnClaude(c) ? "Documentos que citó Claude" : "Documentos que leyó Hugo"}: {c.fuentes.join(", ")}.
               </p>
             )}
           </div>
@@ -610,7 +619,7 @@ function Estado({ certificado: c }: { certificado: CertificadoListado | null }) 
         </span>
       );
     case "fallido":
-      if (c.error === DETENIDO_POR_EL_EQUIPO) {
+      if (c.error === DETENIDO_POR_EL_EQUIPO || esperaAClaude(c)) {
         return (
           <span className={cn(pill, "bg-slate-100 text-slate-600 dark:bg-white/8 dark:text-slate-300")}>
             <CircleDashed size={11} className="shrink-0" />

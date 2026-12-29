@@ -39,6 +39,13 @@ describe("certificados en el chat", () => {
     expect(texto).not.toContain("Guática");
   });
 
+  it("no cuenta como error lo que el equipo va a redactar en Claude", () => {
+    const espera = { tipo: "alcalde", ambito: "Apía", estado: "fallido", error: "Espera a que lo redacten en Claude.", descartado: false, updatedAt: new Date(0) };
+    const texto = seccionCertificados(contexto(paquete({ certificados: [espera] })));
+    expect(texto).toContain("redactar en Claude, no hay error (1): Certificado del alcalde de Apía.");
+    expect(texto).not.toContain("Con error");
+  });
+
   it("propone el paquete con una tarjeta que espera confirmación", async () => {
     const { accion } = await preparar(contexto(), { dichoPorElEquipo: " Firma el gobernador encargado " });
     expect(accion).toEqual({ tipo: "preparar_certificados", indicaciones: "Firma el gobernador encargado" });

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { certificados, type CertificadoRedactado, type PendienteCertificado } from "@/db/schema";
 import { certificadosEnCorrida } from "./corrida-sigue";
@@ -14,6 +14,7 @@ export async function guardarCertificado({
   id,
   documento,
   corrida,
+  visto,
   ...datos
 }: {
   proyectoId: string;
@@ -21,6 +22,8 @@ export async function guardarCertificado({
   documento: Archivo;
   /** La corrida que lo redactó (ver `marcarCertificados`): si la detuvieron, no se guarda. */
   corrida?: Date;
+  /** Sin corrida de Hugo: el `updatedAt` que se leyó. Si la fila cambió o el equipo la quitó, no se guarda. */
+  visto?: Date;
   contenido: CertificadoRedactado;
   pendientes: PendienteCertificado[];
   fuentes: string[];
@@ -30,7 +33,9 @@ export async function guardarCertificado({
 }) {
   return db.transaction(async (tx) => {
     const donde = and(eq(certificados.proyectoId, proyectoId), eq(certificados.id, id));
-    const [actual] = await tx.select({ documentoId: certificados.documentoId }).from(certificados).where(corrida ? certificadosEnCorrida({ proyectoId, ids: [id], corrida }) : donde).for("update");
+    // `updated_at` puede traer microsegundos, que una fecha de JavaScript pierde.
+    const sinCambios = visto && and(donde, eq(certificados.descartado, false), sql`date_trunc('milliseconds', ${certificados.updatedAt}) = ${visto.toISOString()}::timestamptz`);
+    const [actual] = await tx.select({ documentoId: certificados.documentoId }).from(certificados).where(corrida ? certificadosEnCorrida({ proyectoId, ids: [id], corrida }) : (sinCambios ?? donde)).for("update");
     if (!actual) throw new Error(`El certificado ${id} no está preparado para el proyecto ${proyectoId}, o se detuvo`);
 
     const principal = await registrarEnExpediente(tx, proyectoId, actual.documentoId, documento);

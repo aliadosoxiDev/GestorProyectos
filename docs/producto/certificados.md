@@ -77,6 +77,14 @@ documentos. La lista se confirma en la carpeta y ahí se redactan los Word.
   proyecto no la tiene guardada, igual que la carpeta. Aprobar la idea o pasar de etapa deja la
   propuesta desactualizada, y Hugo lo avisa.
 
+## Desde Claude
+
+Al confirmar la propuesta, *Redactar en Claude* deja los documentos en espera en vez de mandarlos a Hugo. Una
+persona los trabaja en su conversación de Claude y llegan a esta carpeta con los mismos controles, tablas y
+Word. Mientras esperan, Hugo también los puede redactar con los botones de siempre. Un documento que se
+agrega después o un cambio que se pide desde la carpeta lo redacta Hugo. Cómo funciona está en
+[el conector de Claude](../arquitectura/conector-claude.md#los-certificados).
+
 ## Flujo
 
 1. *Redactar certificados* (`redactarCertificados` en `features/certificados/actions.ts`) deja en

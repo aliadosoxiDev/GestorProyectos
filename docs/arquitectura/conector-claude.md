@@ -4,7 +4,7 @@ El equipo puede consultar los proyectos desde Claude (web, escritorio, celular o
 conversa y razona, y el Gestor le da los datos. El modelo de Hugo no interviene, así que una consulta
 no gasta en DeepInfra ni en Anthropic, salvo el OCR de un documento que todavía no tenga texto.
 
-Solo lee, salvo por las notas. Lo que cambia un proyecto o lanza un flujo se sigue haciendo en la app. Para
+Solo lee, salvo por las notas y los certificados. Lo demás que cambia un proyecto o lanza un flujo se hace en la app. Para
 activarlo, ver [la guía](../operaciones/conector-claude.md). El porqué está en
 [la decisión](../decisiones/2026-12-claude-por-mcp.md).
 
@@ -13,7 +13,7 @@ activarlo, ver [la guía](../operaciones/conector-claude.md). El porqué está e
 | Pieza | Dónde |
 |---|---|
 | Servidor MCP (Streamable HTTP, sin estado) | `src/app/api/mcp/route.ts` y `src/features/mcp/server/servidor.ts` |
-| Qué herramientas expone | `src/features/mcp/server/herramientas.ts` y `src/features/mcp/server/herramientas-lectura.ts` |
+| Qué herramientas expone | `herramientas.ts`, `herramientas-lectura.ts` y `herramientas-certificados.ts`, en `src/features/mcp/server/` |
 | Validación del token | `src/features/mcp/server/autenticar.ts` |
 | Descubrimiento de OAuth | `src/app/api/mcp/recurso/route.ts`, publicado en `/.well-known/` por `next.config.ts` |
 | Pantalla de permiso | `src/app/conectar/page.tsx` |
@@ -51,6 +51,7 @@ candidatos para preguntar.
 - **Biblioteca y catálogos:** `verIndiceBiblioteca`, `buscarEnReferencia`, `leerReferencia`,
   `verRequisitos`, `leerCriterios`.
 - **Notas:** `guardarNota`.
+- **Certificados:** `prepararCertificados`, `leerGuiaCertificado`, `verHojasExcel`, `armarTabla`, `entregarCertificado`.
 - **Precios:** `consultar_precios_unitarios`, `consultar_acuerdo_marco`, `consultar_honorarios`.
 
 Claude puede leer todo lo que guarda un proyecto. **Al agregar una carpeta o un dato nuevo a la app**,
@@ -78,11 +79,34 @@ modelo MGA ni el expediente.
 - La misma nota guardada dos veces no se repite: el id del chat sale de su contenido.
 - Se le quitan las imágenes y admite hasta 20.000 caracteres.
 
+## Los certificados
+
+Claude puede pedir el paquete y redactar sus documentos, que quedan en la carpeta Certificados:
+
+1. `prepararCertificados` lanza la misma propuesta que el botón de la carpeta. La hace el modelo de Hugo. No
+   reemplaza una propuesta vigente: eso borraría lo que el equipo confirmó.
+2. Una persona revisa la lista en la carpeta y pulsa **Redactar en Claude**. Los documentos quedan en espera
+   (`ESPERA_A_CLAUDE` en `src/features/certificados/domain/entrega.ts`), sin entrar a la cola de Hugo.
+3. `leerGuiaCertificado` trae lo mismo que recibe Hugo para ese documento: reglas, norma, numerales, datos
+   confirmados, cruces e indicaciones. `armarTabla` prueba una tabla y no la guarda, porque el conector no
+   tiene estado: Claude manda la definición al entregar.
+4. `entregarCertificado` recibe el contenido, no un Word. `recibirDeClaude`
+   (`src/features/certificados/server/redactar-en-claude.ts`) usa los mismos controles que Hugo
+   (`controlDelDocumento`), arma las tablas y el Word, y lo deja en el expediente.
+
+- Si hay errores no se guarda y Claude los recibe para corregir. Los que no se puedan resolver se aceptan con
+  `aceptarAvisos` y quedan como pendientes del equipo. Un documento incompleto no se guarda nunca.
+- Un documento que ya tiene Word pide `reemplazar`. El anterior queda como versión.
+- No recibe nada si la propuesta no está confirmada, si cambiaron las fuentes o si Hugo está trabajando.
+- La revisión cruzada, el zip y el Excel del proveedor funcionan igual. La revisión sí usa el modelo de Hugo.
+- La fila guarda `claude-conector` como modelo y la carpeta dice «Redactado en Claude». Quién lo entregó queda
+  solo en los logs (`mcp: entregarCertificado usuario=`).
+
 ## Límites
 
 - Claude espera 240 segundos y recibe unos 150.000 caracteres por llamada. El conector corta en
   140.000 y lo avisa. Claude Code corta por su cuenta en 25.000 tokens.
 - De un plano, una foto o un escaneo Claude lee el texto extraído, no la imagen.
 - Los archivos adjuntos en Claude no llegan al conector. Los documentos entran por Drive o por la app.
-- Lo que se redacta en Claude no queda en el proyecto hasta guardarlo como nota.
+- Lo que se redacta en Claude no queda en el proyecto hasta guardarlo como nota o entregarlo como certificado.
 - Una nota no es un soporte: no entra al expediente ni a la evaluación.

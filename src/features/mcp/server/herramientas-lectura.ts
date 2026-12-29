@@ -7,6 +7,7 @@ import type { Catalogo } from "@/features/catalogos/catalogo";
 import { NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { listarCertificados } from "@/features/certificados/data/listar-certificados";
 import { nombreCertificado, tipoCertificado } from "@/features/certificados/domain/catalogo";
+import { esperaAClaude, redactadoEnClaude } from "@/features/certificados/domain/entrega";
 import { listarConversaciones } from "@/features/chat/data/listar-conversaciones";
 import { obtenerConversacion } from "@/features/chat/data/obtener-conversacion";
 import { textoDe } from "@/features/chat/texto-mensaje";
@@ -155,7 +156,7 @@ export function lecturasDelProyecto(): HerramientaMcp[] {
         const documentos = paquete.certificados.map((c) => {
           const tipo = tipoCertificado(c.tipo);
           return {
-            id: c.id, nombre: tipo ? nombreCertificado(tipo, c.ambito) : `${c.tipo} ${c.ambito}`.trim(), estado: c.estado, descartado: c.descartado, motivo: c.motivo,
+            id: c.id, nombre: tipo ? nombreCertificado(tipo, c.ambito) : `${c.tipo} ${c.ambito}`.trim(), estado: esperaAClaude(c) ? "espera a que lo redacten en Claude" : c.estado, redactadoEnClaude: redactadoEnClaude(c), descartado: c.descartado, motivo: c.motivo,
             indicaciones: c.indicaciones, error: c.error, archivo: c.documento?.nombre ?? null, pendientes: c.pendientes, fuentes: c.fuentes,
           };
         });

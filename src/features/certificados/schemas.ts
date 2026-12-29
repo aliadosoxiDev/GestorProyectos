@@ -154,5 +154,7 @@ export const aprobacionSchema = z.object({
   etnico: ambitos,
   cotizacion: ambitos,
   exclusiones: z.string().trim().max(2000),
+  /** Quién redacta al confirmar: Hugo si no se dice. En Claude, los documentos esperan a que una persona los trabaje allá. */
+  redacta: z.enum(["hugo", "claude"]).optional(),
 });
 export type Aprobacion = z.infer<typeof aprobacionSchema>;
