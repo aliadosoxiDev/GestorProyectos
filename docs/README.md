@@ -117,6 +117,10 @@ se crea con su primer documento.
 
 ### Incidentes
 
+- [2026-12 El equipo corrigió sedes y equipos tres veces y las cifras quedaron solo en la tarjeta de la idea](incidentes/2026-12-correcciones-solo-en-la-tarjeta.md)
+- [2026-12 Hugo cerró cinco respuestas con la misma advertencia, tres después de que el equipo la explicó](incidentes/2026-12-hugo-repetia-la-misma-advertencia.md)
+- [2026-12 El equipo dejó las instrucciones en audios y Hugo no los puede oír](incidentes/2026-12-audios-que-hugo-no-oye.md)
+- [2026-12 Las trazas del chat no decían quién escribió](incidentes/2026-12-trazas-sin-autor.md)
 - [2026-12 Un prepliego y su Excel salieron sin tildes ni eñes](incidentes/2026-12-documentos-sin-tildes.md)
 - [2026-12 Hugo dijo que unas barras habían quedado verdes y seguían grises](incidentes/2026-12-hugo-dijo-que-un-cambio-quedo-y-no.md)
 - [2026-12 Ideación interrumpida por dos textos de la misma versión](incidentes/2026-12-ideacion-textos-concurrentes.md)
