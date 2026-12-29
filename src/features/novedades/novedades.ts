@@ -17,6 +17,18 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 11,
+    fecha: "2026-12-28",
+    cambios: [
+      {
+        tipo: "arreglo",
+        titulo: "Hugo te dice cuándo está sin servicio",
+        texto: "Antes te pedía escribir el mensaje de nuevo aunque el problema no fuera tuyo. Ahora te avisa que está sin servicio, para que no lo repitas y vuelvas más tarde.",
+        destacado: true,
+      },
+    ],
+  },
+  {
     numero: 10,
     fecha: "2026-12-28",
     cambios: [

@@ -8,7 +8,6 @@ import { obtenerUltimoMensajeFase } from "@/features/agentes/data/obtener-ultimo
 import { esperaConfirmacion, seLanzaAlGuardar } from "@/features/agentes/domain/propuestas";
 import { historialParaHugo, respuestaGuardadaFase } from "@/features/agentes/mensajes";
 import {
-  MENSAJE_RESPUESTA_CORTADA_FASE,
   RespuestaFaseCortadaError,
 } from "@/features/agentes/server/conversar-fase";
 import { criteriosParaProyecto } from "@/features/criterios/server/contexto";
@@ -19,6 +18,7 @@ import { canalHiloIdea } from "@/features/ideacion/canal";
 import { textoPantalla } from "@/features/proyectos/pantalla";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
+import { textoDeFallo } from "../texto-de-fallo";
 import { datosProyectoCambiados, faseMensaje, formulacionEditada, turnoGuardado } from "../events";
 
 /** Lo que se publica en vivo es un extra: si el canal falla, la respuesta igual se guarda. */
@@ -68,7 +68,7 @@ export const conversarFaseFn = inngest.createFunction(
         id: crypto.randomUUID(),
         hiloId,
         de: "hugo",
-        texto: error.message === MENSAJE_RESPUESTA_CORTADA_FASE ? MENSAJE_RESPUESTA_CORTADA_FASE : "No pude contestar este mensaje. Escríbelo de nuevo.",
+        texto: textoDeFallo(error.message),
         en: new Date().toISOString(),
         autor: null,
         respondeA: mensajeId,

@@ -12,6 +12,22 @@ La cuenta de DeepInfra no tiene saldo. No es la clave: una nueva de la misma cue
 3. Probar con una pregunta de `pnpm eval:chat` y `IA_PROVEEDOR=deepinfra` (ver
    [cómo se corre](eval-chat.md#cómo-se-corre)). Con 0 pasos y 1 segundo, la llamada no llegó al modelo.
 
+### Qué ve el equipo y a quién se le avisa
+
+El chat dice que Hugo está sin servicio y que repetir el mensaje no ayuda (`src/lib/ai/sin-saldo.ts`).
+Cuando un flujo de Inngest o el chat de inicio falla por saldo, sale un correo a `ADMIN_EMAILS`, uno cada
+seis horas como máximo (`src/inngest/functions/avisar-sin-saldo.ts`). No avisa antes de que se acabe el
+saldo: para eso está la recarga automática del proveedor.
+
+Para activarlo en producción:
+
+1. En Vercel, agregar `RESEND_API_KEY` y `CORREO_ALERTAS_REMITENTE`, con un remitente de un dominio
+   verificado en Resend, por ejemplo `Hugo <avisos@dominio.com>`.
+2. Desplegar y comprobar que Inngest sincronizó `vigilar-sin-saldo` y `avisar-sin-saldo`.
+3. En Inngest, enviar el evento `ia/sin-saldo` con `{"origen": "prueba"}` y revisar que llegue el correo.
+
+Sin esas variables no se envía nada, queda un error en el registro y el chat le pide al equipo avisar.
+
 ## `EHOSTUNREACH` hacia el worker local
 
 `pnpm dev` no llega a `IA_LOCAL_URL` y `curl` desde la misma terminal sí. Apunta al permiso de Red local de

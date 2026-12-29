@@ -22,6 +22,7 @@ import { responderSobreIdea, type SalidaHilo } from "@/features/agentes/server/c
 import { soloComunes } from "@/features/agentes/trabajo";
 import type { EleccionModelo } from "@/features/conversaciones/schemas";
 import { inngest } from "../client";
+import { textoDeFallo } from "../texto-de-fallo";
 import { ideacionMensaje, ideacionSolicitada, turnoGuardado } from "../events";
 
 /** Lo que se publica en vivo es un extra: si el canal falla, la respuesta igual se guarda. */
@@ -161,8 +162,7 @@ export const conversarIdeaFn = inngest.createFunction(
         mensaje: {
           id: crypto.randomUUID(),
           de: "hugo",
-          // El corte trae su propio aviso: qué pasó y cómo pedirlo para que quepa.
-          texto: error.message === MENSAJE_RESPUESTA_CORTADA_FASE ? MENSAJE_RESPUESTA_CORTADA_FASE : "No pude contestar este mensaje. Escríbelo de nuevo.",
+          texto: textoDeFallo(error.message),
           en: new Date().toISOString(),
           autor: null,
           respondeA: mensajeId,

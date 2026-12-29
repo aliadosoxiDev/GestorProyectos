@@ -39,6 +39,11 @@ const schema = z.object({
   // Quiénes editan los datos de referencia (catálogo de requisitos y biblioteca). Sin lista, fuera de producción todos.
   ADMIN_EMAILS: z.string().default(""),
 
+  // Avisos por correo a ADMIN_EMAILS cuando Hugo se queda sin servicio (ver docs/operaciones/hugo-no-responde.md).
+  // Sin las dos no se envían. El remitente debe ser de un dominio verificado en Resend.
+  RESEND_API_KEY: opcional,
+  CORREO_ALERTAS_REMITENTE: opcional,
+
   // IA: `anthropic` (API de Claude), `deepinfra` (DeepSeek en DeepInfra) o
   // `local` (worker compatible con OpenAI en la red).
   IA_PROVEEDOR: z.enum(["anthropic", "deepinfra", "local"]).default("anthropic"),

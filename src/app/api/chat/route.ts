@@ -7,6 +7,8 @@ import { prepararCartera } from "@/features/chat/server/cartera";
 import { leerTurnoChat } from "@/features/chat/server/leer-turno";
 import { obtenerIndice } from "@/features/referencia/server/indice";
 import { MAX_HISTORIAL, responder } from "@/features/chat/server/responder";
+import { inngest } from "@/inngest/client";
+import { iaSinSaldo } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 
@@ -46,6 +48,7 @@ export async function POST(req: Request) {
   await guardarMensaje(conversacionId, pregunta);
   const mensajes = await listarMensajes(conversacionId, MAX_HISTORIAL);
 
+  let sinSaldo = false;
   const { respuesta, terminado } = await responder({
     contexto,
     conversacionId,
@@ -54,9 +57,15 @@ export async function POST(req: Request) {
     mensajes,
     modelo,
     esfuerzo,
+    alQuedarSinSaldo: () => {
+      sinSaldo = true;
+    },
   });
   after(async () => {
     await terminado;
+    if (sinSaldo) {
+      await inngest.send(iaSinSaldo.create({ origen: "chat-cartera" })).catch((e) => console.error("chat-cartera: no se pudo avisar que falta saldo:", e));
+    }
     await flushTelemetria();
   });
   return respuesta;

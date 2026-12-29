@@ -14,6 +14,8 @@ import {
 } from "ai";
 import { CACHE, opcionesAnthropic } from "@/lib/ai/models";
 import { errorDeContexto } from "@/lib/ai/partes-documento";
+import { esSinSaldo, mensajeSinSaldo } from "@/lib/ai/sin-saldo";
+import { hayCorreoAlertas } from "@/lib/correo-alertas";
 import { avisarRespuestaCortada, conAvisoRespuestaCortada, MENSAJE_FALLIDO, sinLlamadasEscritas } from "../pasos";
 import { guardarMensaje } from "../data/guardar-mensaje";
 import { respuestaDetenida } from "../data/respuesta-detenida";
@@ -112,8 +114,15 @@ export async function responder({
   conversacionId,
   preguntaId,
   usuarioId,
+  alQuedarSinSaldo,
   ...entrada
-}: EntradaTurno & { conversacionId: string; preguntaId: string; usuarioId: string }) {
+}: EntradaTurno & {
+  conversacionId: string;
+  preguntaId: string;
+  usuarioId: string;
+  /** Este chat no corre en Inngest: la ruta avisa que el proveedor no tiene saldo. */
+  alQuedarSinSaldo?: () => void;
+}) {
   despertarCompilador();
   const { mensajes } = entrada;
   const { idModelo, herramientas, opciones } = await turnoChat(entrada);
@@ -144,7 +153,9 @@ export async function responder({
     sendReasoning: false,
     onError: (error) => {
       console.error(`${FUNCION}:`, error);
-      mensajeError = errorDeContexto(error, "el chat")?.message ?? MENSAJE_FALLIDO;
+      const sinSaldo = esSinSaldo(error);
+      if (sinSaldo) alQuedarSinSaldo?.();
+      mensajeError = sinSaldo ? mensajeSinSaldo(hayCorreoAlertas()) : (errorDeContexto(error, "el chat")?.message ?? MENSAJE_FALLIDO);
       return mensajeError;
     },
     onEnd: async ({ responseMessage, isAborted }) => {

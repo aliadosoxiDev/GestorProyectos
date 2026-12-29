@@ -237,6 +237,11 @@ export const presupuestoCancelado = eventType("presupuesto/cancelado", {
   schema: z.object({ proyectoId: z.uuid(), corrida: z.iso.datetime() }),
 });
 
+/** El proveedor de IA rechazó una llamada porque la cuenta no tiene saldo. */
+export const iaSinSaldo = eventType("ia/sin-saldo", {
+  schema: z.object({ origen: z.string() }),
+});
+
 export const turnoGuardado = eventType("hilos/turno-guardado", {
   schema: z.object({ proyectoId: z.uuid(), hiloId: z.uuid(), mensajeId: z.uuid() }),
 });
