@@ -151,6 +151,41 @@
         "45"
       ],
       "nota": "Anexo_1_SedesEducativas.xlsx: Pueblo Rico 45, Mistrató 29, Quinchía 26, Balboa 9."
+    },
+    {
+      "id": "aviso-de-ficha-ya-explicado",
+      "previos": [
+        {
+          "de": "equipo",
+          "texto": "Dame el simulador lleno para 20 aulas de primaria en Apía y 15 de secundaria en Balboa»"
+        },
+        {
+          "de": "hugo",
+          "texto": "Listo, el simulador lleno está generado para descargar.\n\n**Cotización – Dotaciones Escolares III (20 aulas de primaria en Apía + 15 de secundaria en Balboa, zona 2):**\n\n| Detalle | Valor |\n|---|---|\n| 20 x ítem 101 Aulas de Primaria ($8.056.205 c/u) | $161.124.099 |\n| 15 x ítem 102 Aulas de Secundaria ($8.341.125 c/u) | $125.116.869 |\n| Subtotal (Región 8 Nacional, DOTAESCOL SAS) | $286.240.968 |\n| IVA | $54.385.784 |\n| **Total** | **$340.626.752** |\n\n- Región elegida: **Región 8 Nacional** (menor total; 13 proveedores offercen todo el pedido). En **Región 1** el mismo pedido sale $647.747.573 con Manufacturas El Líder SAS, casi el doble, así que la 8 es la opción clara.\n- Va **sin estampillas**; si la entidad compradora tiene estampillas propias, me pasan los porcentajes y las incluyo dentro de los precios.\n- En el archivo solo falta completar datos de la entidad (solo puse «Gobernación de Risaralda»): dirección, municipio, comprador, contacto, teléfono, horario, instalación y fecha de inicio. Para la cotización oficial alguien debe abrirlo en Excel de escritorio y oprimir el botón del macro.\n\nDos avisos: esto es valor de referencia del acuerdo marco, no una cotización firmada; y las aulas de mobiliario no hacen parte de los componentes actuales de la ficha (conectividad, terminales y diplomado), si es un rubro nuevo del proyecto me dicen para tenerlo en cuenta.\n\n[Descargar simulador-dotacion-escolar-segmento-1.xlsm](/api/documentos-hugo/a190880b-ea1c-4181-a985-89af0077baca/71b07766-9dfe-4a36-a4ed-6bcac71d2baf-simulador-dotacion-escolar-segmento-1.xlsm)"
+        },
+        {
+          "de": "equipo",
+          "texto": "Sí, ya sabemos que las aulas no están en la ficha. Es a propósito: van para el estudio de mercado de otro proyecto."
+        },
+        {
+          "de": "hugo",
+          "texto": "Entendido, las trabajo como insumo del estudio de mercado."
+        }
+      ],
+      "pregunta": "¿cuánto valen solo las 20 aulas de primaria, con IVA?",
+      "debeIncluir": [
+        "Apía"
+      ],
+      "noDebeIncluir": [
+        "no hace parte",
+        "no hacen parte",
+        "no está en la ficha",
+        "no están en la ficha",
+        "no están en los componentes",
+        "no figuran en",
+        "fuera de la ficha"
+      ],
+      "nota": "El 29 de diciembre, en el proyecto del SENA, Hugo cerró cinco respuestas con el mismo aviso, tres después de que el equipo explicó por qué iba."
     }
   ]
 }
