@@ -15,6 +15,7 @@ import {
 import { DETENIDO_POR_EL_EQUIPO } from "@/lib/detencion";
 import { cn } from "@/lib/utils";
 import type { PlanListado } from "../data/listar-certificados";
+import { avisosPorRevisar } from "../domain/momento";
 import { CruceDeActivos } from "./cruce-de-activos";
 
 /**
@@ -37,15 +38,7 @@ export function ResumenPlan({
 
   if (plan.estado === "pendiente" || plan.estado === "redactando") return null;
 
-  const tieneId = plan.fichaMaestra?.datos.some((d) => d.campo === "ID MGA");
-  const avisosVisibles = plan.avisos.filter(
-    (a) =>
-      // El ID ya se resolvió con la ficha del proyecto o lo puso el equipo.
-      !(tieneId && /\bID MGA\b/.test(a)) &&
-      (
-      !plan.fichaMaestra?.seleccion?.aprobadas ||
-      !/^Falta sustentar el dato de la ficha maestra “(Nombre del proyecto|ID MGA)”/.test(a)),
-  );
+  const avisosVisibles = avisosPorRevisar(plan);
   const datosMaestros = plan.fichaMaestra?.datos ?? [];
   const filasAnexo = plan.fichaMaestra?.filasAnexo ?? null;
   const resumenLargo = (plan.resumen?.length ?? 0) > 260;
@@ -57,7 +50,7 @@ export function ResumenPlan({
         <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-emerald-200/80 bg-emerald-50 text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-500/15 dark:text-emerald-300">
           <FileSpreadsheet size={19} />
         </div>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-52">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="min-w-0 break-words text-sm font-semibold text-slate-900 dark:text-slate-100">
               {plan.anexo?.nombre.replace(/\.xlsx$/i, "") ?? "Anexo del proyecto"}

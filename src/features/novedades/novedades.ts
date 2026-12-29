@@ -17,6 +17,25 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 16,
+    fecha: "2026-12-29",
+    cambios: [
+      {
+        tipo: "mejora",
+        titulo: "Certificados te dice qué sigue",
+        texto: "Al abrir la carpeta ves en una tarjeta en qué va el paquete y un solo botón con lo que toca hacer. También cuántos documentos tienen Word, cuántos faltan y qué queda por resolver antes de enviarlo.",
+        lugar: { carpeta: "certificados" },
+        destacado: true,
+      },
+      {
+        tipo: "mejora",
+        titulo: "Redacta de una vez todos los certificados que faltan",
+        texto: "Si se detuvo la redacción, Hugo puede retomar todos los documentos que faltan con un solo botón. Los que ya están listos no cambian.",
+        lugar: { carpeta: "certificados" },
+      },
+    ],
+  },
+  {
     numero: 15,
     fecha: "2026-12-28",
     cambios: [

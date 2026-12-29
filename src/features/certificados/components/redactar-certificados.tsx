@@ -1,95 +1,106 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { FileSignature, MessageSquareText, Plus, RotateCcw, Undo2, X } from "lucide-react";
+import { useState, useTransition, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { ChevronDown, FileSignature, MessageSquareText, Plus, RotateCcw, Undo2, X } from "lucide-react";
 import { GlideSelect } from "@/components/ui/glide-select";
 import { cn } from "@/lib/utils";
 import { agregarCertificado, completarMga, quitarCertificado, redactarCertificados, redactarFaltantes, rehacerCertificado } from "../actions";
 import type { Alcance } from "../domain/catalogo";
 
-const BOTON_SECUNDARIO =
-  "inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200/90 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10";
+export const BOTON_SECUNDARIO =
+  "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full border border-slate-200/90 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10";
 
-const BOTON_PRIMARIO =
-  "boton-marca inline-flex cursor-pointer items-center gap-1.5 px-4 py-2 text-xs font-semibold transition-transform hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60";
+/** En un panel angosto ocupa todo el ancho. */
+export const BOTON_PRIMARIO =
+  "boton-marca inline-flex w-full cursor-pointer items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold transition-transform hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 @sm:w-auto";
 
 /**
- * Prepara la propuesta y el anexo con las indicaciones del equipo.
+ * Las acciones de la tarjeta de estado. Preparar la propuesta va primero si es
+ * lo que sigue. Si no, queda plegada con las indicaciones, porque reemplaza el
+ * anexo y la ficha. `children` son las demás acciones del momento.
  */
 export function RedactarCertificados({
   proyectoId,
-  primeraVez,
+  principal,
+  hayPaquete,
   indicacionesPrevias,
+  children,
 }: {
   proyectoId: string;
-  primeraVez: boolean;
+  principal: boolean;
+  hayPaquete: boolean;
   indicacionesPrevias: string | null;
+  children?: ReactNode;
 }) {
-  const [pendiente, iniciar] = useTransition();
-  const [error, setError] = useState<string | null>(null);
+  const { pendiente, error, correr } = useAccion();
   const [abierto, setAbierto] = useState(false);
   const [indicaciones, setIndicaciones] = useState(indicacionesPrevias ?? "");
   const tieneIndicaciones = indicaciones.trim().length > 0;
 
-  const redactar = () => {
-    setError(null);
-    iniciar(async () => {
-      try {
-        await redactarCertificados({ proyectoId, indicaciones: indicaciones.trim() || undefined });
-        setAbierto(false);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "No se pudo iniciar la redacción. Intenta de nuevo.");
-      }
-    });
-  };
+  const preparar = () =>
+    correr(
+      () => redactarCertificados({ proyectoId, indicaciones: indicaciones.trim() || undefined }),
+      () => setAbierto(false),
+    );
+  const boton = (clase: string) => (
+    <button type="button" onClick={preparar} disabled={pendiente} className={clase}>
+      {hayPaquete ? <RotateCcw size={13} /> : <FileSignature size={14} />}
+      {pendiente ? "Enviando…" : hayPaquete ? "Preparar nueva propuesta" : "Preparar propuesta"}
+    </button>
+  );
 
   return (
-    <div className="w-full space-y-2.5">
-      <div className="flex flex-wrap items-center justify-end gap-2">
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        {principal && boton(BOTON_PRIMARIO)}
+        {children}
         <button
           type="button"
+          aria-expanded={abierto}
           onClick={() => setAbierto((a) => !a)}
-          className={cn(
-            "inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-medium transition-colors",
-            abierto || tieneIndicaciones
-              ? "border-blue-200 bg-blue-50/80 text-blue-700 hover:bg-blue-100/70 dark:border-blue-400/25 dark:bg-blue-500/15 dark:text-blue-300"
-              : "border-slate-200/80 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10",
-          )}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-900/5 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
         >
-          <MessageSquareText size={13} />
-          {abierto ? "Ocultar indicaciones" : "Indicaciones para Hugo"}
-          {tieneIndicaciones && !abierto && <span className="size-1.5 rounded-full bg-blue-600 dark:bg-blue-400" />}
-        </button>
-        <button
-          type="button"
-          onClick={redactar}
-          disabled={pendiente}
-          className={primeraVez ? BOTON_PRIMARIO : BOTON_SECUNDARIO}
-        >
-          {primeraVez ? <FileSignature size={14} /> : <RotateCcw size={13} />}
-          {pendiente ? "Enviando…" : primeraVez ? "Preparar propuesta" : "Preparar nueva propuesta"}
+          {principal ? "Indicaciones para Hugo" : "Preparar otra propuesta"}
+          {tieneIndicaciones && !abierto && <span className="size-1.5 rounded-full bg-blue-600 dark:bg-blue-400" title="Tiene indicaciones" />}
+          <ChevronDown size={13} className={cn("transition-transform", abierto && "rotate-180")} aria-hidden />
         </button>
       </div>
       {abierto && (
-        <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-white/10 dark:bg-white/[0.03]">
-          <p className="mb-1.5 text-xs font-medium text-slate-700 dark:text-slate-200">
-            Indicaciones adicionales antes de preparar la propuesta
-          </p>
-          <textarea
-            value={indicaciones}
-            onChange={(e) => setIndicaciones(e.target.value)}
-            rows={3}
-            maxLength={4000}
-            placeholder="Por ejemplo: el nombre oficial en la MGA es ... con ID 1897046. El gobernador es ... Usa la matrícula de la matriz de 4 perfiles."
-            className={cn(
-              "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs leading-relaxed text-slate-800 shadow-2xs outline-none placeholder:text-slate-400",
-              "focus:border-blue-400 focus:ring-2 focus:ring-blue-100 dark:border-white/10 dark:bg-slate-900/70 dark:text-slate-100 dark:focus:ring-blue-500/20",
-            )}
-          />
+        <div className="space-y-2.5 rounded-xl border border-slate-200/80 bg-white/80 p-3 dark:border-white/10 dark:bg-white/[0.04]">
+          <label className="block space-y-1.5">
+            <span className="text-xs font-medium text-slate-700 dark:text-slate-200">Indicaciones para preparar la propuesta</span>
+            <textarea
+              value={indicaciones}
+              onChange={(e) => setIndicaciones(e.target.value)}
+              rows={3}
+              maxLength={4000}
+              placeholder="Por ejemplo: el nombre oficial en la MGA es ... con ID 1897046. El gobernador es ... Usa la matrícula de la matriz de 4 perfiles."
+              className={CAMPO_CAMBIO}
+            />
+          </label>
+          {hayPaquete && (
+            <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              Al preparar otra propuesta se reemplazan el anexo y la ficha maestra. Al confirmarla se vuelven a redactar los documentos y se pierden los cambios que pediste para uno solo.
+            </p>
+          )}
+          {!principal && boton(BOTON_SECUNDARIO)}
         </div>
       )}
-      {error && <p className="text-right text-xs font-medium text-rose-700 dark:text-rose-300">{error}</p>}
+      {error && <p role="alert" className="text-xs font-medium text-rose-700 dark:text-rose-300">{error}</p>}
     </div>
+  );
+}
+
+/** Trae lo que haya llegado desde Claude, que la página no se entera sola. */
+export function RecargarPagina() {
+  const router = useRouter();
+  const [pendiente, iniciar] = useTransition();
+  return (
+    <button type="button" onClick={() => iniciar(() => router.refresh())} disabled={pendiente} className={BOTON_PRIMARIO}>
+      <RotateCcw size={13} className={cn(pendiente && "animate-spin motion-reduce:animate-none")} />
+      {pendiente ? "Recargando…" : "Recargar"}
+    </button>
   );
 }
 
@@ -228,21 +239,35 @@ export function RedactarUno({ proyectoId, certificadoId }: { proyectoId: string;
   );
 }
 
-/** Redacta de una vez lo que falta de una categoría, sin rehacer lo que ya está listo. */
-export function RedactarFaltantes({ proyectoId, tipos, faltan }: { proyectoId: string; tipos: string[]; faltan: number }) {
+const ASPECTO_FALTANTES = { chico: BOTON_CHICO, principal: BOTON_PRIMARIO, secundario: BOTON_SECUNDARIO } as const;
+
+/** Redacta de una vez lo que falta de una o varias categorías, sin rehacer lo que ya está listo. */
+export function RedactarFaltantes({
+  proyectoId,
+  tipos,
+  faltan,
+  aspecto = "chico",
+  etiqueta,
+}: {
+  proyectoId: string;
+  tipos: string[];
+  faltan: number;
+  aspecto?: keyof typeof ASPECTO_FALTANTES;
+  etiqueta?: string;
+}) {
   const { pendiente, error, correr } = useAccion();
   if (faltan === 0) return null;
   return (
-    <span className="inline-flex flex-col items-end">
+    <span className={cn("inline-flex flex-col", aspecto === "chico" ? "items-end" : "items-start", aspecto === "principal" && "w-full @sm:w-auto")}>
       <button
         type="button"
         onClick={() => correr(() => redactarFaltantes({ proyectoId, tipos }))}
         disabled={pendiente}
-        title="Hugo redacta los documentos sin terminar de esta categoría. Los que ya están listos no cambian."
-        className={BOTON_CHICO}
+        title="Hugo redacta los documentos sin terminar. Los que ya están listos no cambian."
+        className={ASPECTO_FALTANTES[aspecto]}
       >
         <FileSignature size={12} />
-        {pendiente ? "Enviando…" : faltan === 1 ? "Redactar el que falta" : `Redactar los ${faltan} que faltan`}
+        {pendiente ? "Enviando…" : etiqueta ? etiqueta : faltan === 1 ? "Redactar el que falta" : `Redactar los ${faltan} que faltan`}
       </button>
       {error && <span role="alert" className="mt-1 text-xs text-rose-700 dark:text-rose-300">{error}</span>}
     </span>

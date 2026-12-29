@@ -188,7 +188,7 @@ Una cantidad que quedó entre corchetes sale igual en el Excel, y el equipo la c
 enviarlo. Si Hugo cita una relación de sedes recortada a unos municipios y armó también la completa,
 el código pone la completa (`tablaSinRecortar`).
 
-*Paquete en zip* (`/api/proyectos/[id]/certificados/paquete`) baja el paquete como se envía a la
+*Descargar ZIP* (`/api/proyectos/[id]/certificados/paquete`) baja el paquete como se envía a la
 entidad: un número por tipo en el orden del catálogo, contando solo los que tienen Word. Un tipo
 con un documento va en la raíz y uno con varios en su carpeta con subnúmeros
 (`6. Certificados de los alcaldes/6.01 Certificado del alcalde de Apía.docx`). Los de proyecto
@@ -266,6 +266,28 @@ caracteres de entrada se avisa al equipo para que complete la revisión manualme
 La revisión queda ligada a las versiones del paquete y se oculta si cambia un Word o una fuente
 de la ficha o del anexo.
 No comprueba la maquetación ni reemplaza la revisión de los soportes originales por el equipo.
+
+## La tarjeta de estado
+
+Lo primero de la carpeta dice en qué va el paquete y ofrece una sola acción principal. El momento lo
+elige `momentoDelPaquete` (`domain/momento.ts`). Cuando varias cosas son ciertas a la vez, manda la
+primera de esta lista y las demás se siguen leyendo en la misma tarjeta:
+
+1. Hugo está preparando o redactando: ver el avance y *Detener*.
+2. Hay un cambio de alcance por confirmar: *Revisar el alcance*.
+3. El paquete está desactualizado: *Preparar nueva propuesta*. No se puede agregar, pedir cambios ni
+   redactar lo que falta hasta hacerlo.
+4. La preparación falló, se detuvo o se cayó, o no hay propuesta: prepararla.
+5. La propuesta espera confirmación: *Revisar la propuesta*.
+6. Hay documentos en espera de Claude: *Recargar*, o redactarlos con Hugo.
+7. Faltan documentos: *Redactar los que faltan*, de todas las categorías.
+8. Quedan puntos, controles, diferencias u observaciones: revisarlos.
+9. No queda nada por revisar: *Descargar ZIP*.
+
+El ZIP se ofrece siempre que haya Word que entren en él y Hugo no esté trabajando, y dice cuántos lleva. Un
+Word reemplazado a mano no entra (`vaEnElZip`). Si junta Word anteriores con otro anexo, o va sin
+anexo, la tarjeta lo avisa. El diseño se ajusta al ancho del panel y no al de la ventana, porque el
+chat ocupa parte de la pantalla.
 
 ## Control antes del envío
 

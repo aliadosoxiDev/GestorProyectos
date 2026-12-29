@@ -3,6 +3,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { certificados as tablaCertificados, proyectos, versionesDocumento } from "@/db/schema";
 import { esDepartamental } from "../domain/catalogo";
+import { vaEnElZip } from "../domain/momento";
 import { libroCotizacion } from "../domain/libro-cotizacion";
 import { listarCertificados } from "./listar-certificados";
 
@@ -15,7 +16,7 @@ export async function archivosDelPaquete(proyectoId: string) {
   if (!proyecto) return null;
   const { plan, control, certificados } = paquete;
   const anexo = plan?.anexo;
-  const activos = certificados.filter(c => !c.descartado && c.estado === "listo" && c.documento && c.documento.versionId === c.versionGeneradaId);
+  const activos = certificados.filter(vaEnElZip);
   const ids = activos.map(c => c.documento!.versionId);
   if (anexo) ids.push(anexo.versionId);
   const cotizaciones = activos.filter(c => c.tipo === "cotizacion").map(c => c.id);
