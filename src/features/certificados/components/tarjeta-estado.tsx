@@ -10,11 +10,12 @@ import { DETENIDO_POR_EL_EQUIPO } from "@/lib/detencion";
 import { cn } from "@/lib/utils";
 import { detenerCertificados } from "../actions";
 import type { PaqueteCertificados } from "../data/listar-certificados";
+import { quitadoQueFalta } from "../domain/control";
 import { revisionReciente } from "../domain/estados";
 import { cuentasDelPaquete, type Momento } from "../domain/momento";
 import { IlustracionPaquete } from "./ilustracion-paquete";
 import { BOTON_PRIMARIO, BOTON_SECUNDARIO } from "./clases-boton";
-import { RecargarPagina, RedactarCertificados, RedactarFaltantes } from "./redactar-certificados";
+import { QuitarCertificado, RecargarPagina, RedactarCertificados, RedactarFaltantes } from "./redactar-certificados";
 
 type Cuentas = ReturnType<typeof cuentasDelPaquete>;
 type Tono = "alerta" | "listo" | "curso";
@@ -157,6 +158,11 @@ export function TarjetaEstado({
   // Sin propuesta confirmada todavía no hay un paquete que controlar.
   const bloqueos = !activo && confirmado ? paquete.control.bloqueos : [];
   const hallazgos = !activo ? (paquete.plan?.revision?.hallazgos.filter((h) => !paquete.control.bloqueos.includes(h)) ?? []) : [];
+  const devolver = (aviso: string) => {
+    const falta = paquete.control.faltantes.find((f) => f.aviso === aviso);
+    const quitado = falta && quitadoQueFalta(paquete.certificados, falta);
+    return quitado ? <QuitarCertificado proyectoId={proyectoId} certificadoId={quitado.id} quitar={false} /> : null;
+  };
   const hechos = hechosDe(momento, paquete, n);
   const avisoZip = avisoDelZip(momento, paquete, n);
 
@@ -245,7 +251,7 @@ export function TarjetaEstado({
               ))}
             </ul>
           )}
-          {bloqueos.length > 0 && <Lista titulo="Por resolver antes de enviar" puntos={bloqueos} abierta={momento === "por_revisar"} tono="bloqueo" />}
+          {bloqueos.length > 0 && <Lista titulo="Por resolver antes de enviar" puntos={bloqueos} abierta={momento === "por_revisar"} tono="bloqueo" accion={devolver} />}
           {hallazgos.length > 0 && <Lista titulo="Diferencias que encontró la revisión" puntos={hallazgos} abierta={momento === "por_revisar"} tono="aviso" />}
         </div>
       )}
@@ -262,7 +268,7 @@ function Aviso({ children }: { children: ReactNode }) {
   );
 }
 
-function Lista({ titulo, puntos, abierta, tono }: { titulo: string; puntos: string[]; abierta: boolean; tono: "bloqueo" | "aviso" }) {
+function Lista({ titulo, puntos, abierta, tono, accion }: { titulo: string; puntos: string[]; abierta: boolean; tono: "bloqueo" | "aviso"; accion?: (punto: string) => ReactNode }) {
   return (
     <details className="group" open={abierta}>
       <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded font-semibold text-slate-800 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:text-slate-100 [&::-webkit-details-marker]:hidden">
@@ -272,7 +278,15 @@ function Lista({ titulo, puntos, abierta, tono }: { titulo: string; puntos: stri
         <ChevronDown size={14} className="shrink-0 text-slate-400 transition-transform group-open:rotate-180" aria-hidden />
       </summary>
       <ul className="mt-2 list-disc space-y-1.5 pl-9 leading-relaxed">
-        {puntos.map((p) => <li key={p} className="break-words [overflow-wrap:anywhere]">{p}</li>)}
+        {puntos.map((p) => {
+          const boton = accion?.(p);
+          return (
+            <li key={p} className="break-words [overflow-wrap:anywhere]">
+              {p}
+              {boton && <div className="mt-1.5">{boton}</div>}
+            </li>
+          );
+        })}
       </ul>
     </details>
   );

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { FichaMaestra } from "@/db/schema";
-import { controlEnvio } from "./control";
+import { controlEnvio, quitadoQueFalta } from "./control";
 import { conDatoDelEquipo } from "./ficha-maestra";
 import { seleccionarDocumentos } from "./seleccion";
 
@@ -49,4 +49,16 @@ it("conserva la identidad confirmada y bloquea cualquier documento aprobado que 
   for (const fila of documentos) {
     expect(controlEnvio(documentos.filter(f => f !== fila), fichaMaestra, true, revision).bloqueos.length).toBeGreaterThan(0);
   }
+});
+
+it("dice qué documento falta en cada aviso y encuentra solo el que quitó el equipo", () => {
+  const { fichaMaestra, filas } = seleccionarDocumentos(ficha, entrada);
+  const documentos = filas.map(f => ({ ...f, descartado: f.tipo === "alcalde" || f.tipo === "cotizacion", pendientes: [] }));
+  const { bloqueos, faltantes } = controlEnvio(documentos, fichaMaestra, true, { clave: "r", hallazgos: [], error: false });
+  expect(faltantes.map(f => [f.tipo, f.ambito])).toEqual([["cotizacion", "Gerencia"], ["alcalde", "Apía"]]);
+  expect(faltantes.map(f => f.aviso)).toEqual(bloqueos);
+  expect(faltantes.map(f => quitadoQueFalta(documentos, f)?.tipo)).toEqual(["cotizacion", "alcalde"]);
+  expect(quitadoQueFalta(documentos, { tipo: "alcalde", ambito: "APIA" })?.ambito).toBe("Apía");
+  expect(quitadoQueFalta(documentos, { tipo: "cotizacion", ambito: "Interventoría" })).toBeNull();
+  expect(quitadoQueFalta(documentos, { tipo: "sectorial", ambito: "Educación" })).toBeNull();
 });
