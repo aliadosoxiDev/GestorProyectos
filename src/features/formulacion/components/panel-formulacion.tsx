@@ -2,7 +2,8 @@ import { AlertCircle, CheckCircle2, Circle, Download, ExternalLink, FileCode2, I
 import { AutoRefresco } from "@/components/estado/auto-refresco";
 import { BotonDetener } from "@/components/hugo/boton-detener";
 import { DictamenValidador } from "@/components/hugo/dictamen-validador";
-import { CLASE_TARJETA_HUGO, HaloHugo } from "@/components/hugo/hugo-identidad";
+import { CLASE_TARJETA_HUGO } from "@/components/hugo/clase-tarjeta";
+import { HaloHugo } from "@/components/hugo/hugo-identidad";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import type { Formulacion } from "@/db/schema";
 import { BotonAbrirHugo } from "@/features/proyectos/components/espacio-proyecto";

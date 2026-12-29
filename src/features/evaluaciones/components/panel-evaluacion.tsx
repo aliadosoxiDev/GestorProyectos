@@ -18,7 +18,8 @@ import {
 } from "lucide-react";
 import { EstadoBadge } from "@/components/estado/estado-badge";
 import { BotonDetener } from "@/components/hugo/boton-detener";
-import { CLASE_TARJETA_HUGO, HaloHugo } from "@/components/hugo/hugo-identidad";
+import { CLASE_TARJETA_HUGO } from "@/components/hugo/clase-tarjeta";
+import { HaloHugo } from "@/components/hugo/hugo-identidad";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { MagicBento, type MagicBentoItem } from "@/components/ui/magic-bento";
 import type { RiesgoEvaluacion, SeveridadRiesgo } from "@/db/schema";

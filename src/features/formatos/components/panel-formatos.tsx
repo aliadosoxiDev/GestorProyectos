@@ -1,7 +1,8 @@
 import { AlertCircle, CheckCircle2, ChevronDown, CircleDashed, Clock, Download, Loader2, PencilLine } from "lucide-react";
 import { AutoRefresco } from "@/components/estado/auto-refresco";
 import { BotonDetener } from "@/components/hugo/boton-detener";
-import { CLASE_TARJETA_HUGO, HaloHugo, MarcaHugo } from "@/components/hugo/hugo-identidad";
+import { CLASE_TARJETA_HUGO } from "@/components/hugo/clase-tarjeta";
+import { HaloHugo, MarcaHugo } from "@/components/hugo/hugo-identidad";
 import { IconoDocumento } from "@/components/documentos/icono-documento";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { ThoughtLine } from "@/components/ui/thought-line";

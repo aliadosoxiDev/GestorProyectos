@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { AlertCircle, ChevronDown, Globe, Loader2, MessageCircleQuestion, ShieldCheck, Sparkles } from "lucide-react";
-import { CLASE_TARJETA_HUGO, HaloHugo } from "@/components/hugo/hugo-identidad";
+import { CLASE_TARJETA_HUGO } from "@/components/hugo/clase-tarjeta";
+import { HaloHugo } from "@/components/hugo/hugo-identidad";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import type { Ideacion, MensajeHilo } from "@/db/schema";
 import { BotonAbrirHugo, useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
