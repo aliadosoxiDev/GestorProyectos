@@ -66,6 +66,8 @@ ya no está. Si había alternativas, la de la idea no se agrega otra vez. Lo que
 ejemplo) no sigue. El panel avisa cuando la idea, el documento técnico o el presupuesto cambiaron
 después del último armado.
 
+Las metas que cuentan sedes o unidades salen del [alcance](alcance.md#al-volver-a-armar-el-modelo-mga) confirmado.
+
 ## Integridad
 
 Antes de cada guardado, `guardarModeloMga` valida el modelo con `modeloMgaSchema` y con

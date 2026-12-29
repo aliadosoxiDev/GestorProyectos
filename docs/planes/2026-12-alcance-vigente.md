@@ -53,6 +53,8 @@ trabajando en Claude. El 28 de diciembre se comprobó en producción:
 - Hecho: el presupuesto y la MGA toman sus cantidades y metas del alcance al volver a armarlos.
 - Hecho: el documento técnico y los formatos reciben el alcance al volver a hacerlos.
 - Hecho: en cada pieza, el aviso con lo que cambió y los botones para actualizarla o darla por revisada.
+- Falta probar: el presupuesto con DeepSeek (con Qwen los computadores tomaron las cantidades del alcance), una
+  corrida real del documento técnico y de los formatos, y los botones del aviso dentro de la app.
 - Falta: un documento se puede marcar como antecedente: se busca en él, pero no es fuente de cifras.
 
 ### Fase 3: varios proyectos de un mismo expediente

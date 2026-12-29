@@ -112,6 +112,9 @@ fuentes, pero los datos que el expediente no trae quedan como *por confirmar*.
    [revalida el documento completo](agentes-de-fase.md) antes de recompilar. Si alguien editó y recompiló mientras tanto, se pide revisar el PDF vigente.
    Al aprobar se toma una [foto del modelo MGA](modelo-mga.md#fotos).
 
+El formulador y el validador reciben el [alcance](alcance.md#al-redactar-el-documento-técnico) confirmado, que
+manda sobre el expediente y la idea.
+
 ## Documento al día con los datos
 
 La huella del dictamen (`validacion.huella`) es la del documento resuelto con los datos. Cuando

@@ -65,6 +65,8 @@ Una idea rechazada no quita la marca.
 - Hugo dice a qué componente del alcance corresponde cada ítem. El código pone la cantidad y el reparto por
   municipio (`src/features/presupuesto/domain/alcance-presupuesto.ts`). La cifra queda con origen *Del alcance
   confirmado* y no cuenta como estimada, salvo que alguna sede esté por confirmar.
+- Si Hugo escribe un nombre que no está en el alcance, el código busca el componente en el concepto del ítem y lo
+  toma solo si coincide con uno (`bienDePropuesta`).
 - Si a una sede le falta la cantidad, el total no se usa. Tampoco si varios ítems se reparten un componente y no
   suman su total. En los dos casos queda un aviso.
 - Una cantidad que escribió el equipo **antes** de que cambiara ese componente cede ante la del alcance. La suya

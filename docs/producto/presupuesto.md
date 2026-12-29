@@ -18,6 +18,12 @@ extensión, porque aparece en cualquier frase.
 Lo que Hugo propone sin documento no se usa, y se dice en las observaciones. Los ítems que quedan sin
 precio se buscan después con su fuente.
 
+## Cantidades del alcance
+
+Si el equipo confirmó un alcance, las cantidades de lo que está en él salen de ahí y no de los documentos.
+Las reglas, y qué pasa con lo que se corrigió a mano, están en
+[Alcance](alcance.md#al-volver-a-armar-el-presupuesto).
+
 ## Ítems que faltan
 
 Antes de armar los componentes, Hugo lista todo lo que hay que pagar (`porPresupuestar`). El código compara

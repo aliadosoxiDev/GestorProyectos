@@ -90,6 +90,8 @@ de costos y certificado de precios unitarios.
 4. Al terminar se pide la extracción del texto de los documentos nuevos, para que el chat y el
    evaluador los lean.
 
+Hugo también recibe el [alcance](alcance.md#al-llenar-los-formatos) confirmado, que manda sobre la idea.
+
 ## Cómo se escribe sin dañar el formato
 
 - **Excel** (`server/xlsx.ts` lee y filtra, `src/lib/documentos/escribir-xlsx.ts` escribe): se lee con SheetJS y se escribe editando el XML de cada hoja, porque
