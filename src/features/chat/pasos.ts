@@ -77,6 +77,28 @@ export function pasosDe(mensaje: UIMessage | undefined): string[] {
         return "Cambiando el documento";
       case "generarExcel":
         return "Armando el Excel";
+      case "generarLatex":
+        return "Diseñando el documento";
+      case "editarLatex":
+        return "Corrigiendo el diseño";
+      case "verDocumento":
+        return "Mirando cómo quedó";
+      case "calcular":
+        return "Haciendo las cuentas";
+      case "comparar_precios":
+        return "Comparando precios";
+      case "leer_pagina": {
+        const url = texto(campo(entrada, "url"));
+        return url && URL.canParse(url) ? `Leyendo ${new URL(url).hostname.replace(/^www\./, "")}` : "Leyendo una página";
+      }
+      case "web_search":
+      case "buscar_web":
+      case "consultar_datos_abiertos":
+      case "consultar_inversion_publica":
+      case "consultar_unspsc": {
+        const consulta = descripcionBusqueda(getToolName(parte), entrada);
+        return consulta ? `Buscando "${consulta}" en internet` : "Buscando en internet";
+      }
       case "leerDocumentoGenerado":
         return "Revisando el documento";
       case "buscarEnReferencia": {

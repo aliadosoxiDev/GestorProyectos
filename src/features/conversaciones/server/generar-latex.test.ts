@@ -108,9 +108,22 @@ describe("generarLatex", () => {
 
   const enviado = (llamada: number) => JSON.parse(fetchMock.mock.calls[llamada][1].body).archivos as Record<string, string>;
 
-  it("solo está en los hilos de un proyecto", () => {
+  it("está en los chats de un proyecto y en el personal, que no puede volver a entregar un archivo", () => {
     expect(documentosDelTurno({ proyectoId: PROYECTO }).herramientas).toHaveProperty("generarLatex");
-    expect(documentosDelTurno({ usuarioId: "u" }).herramientas).not.toHaveProperty("generarLatex");
+    const personal = documentosDelTurno({ usuarioId: "u" }).herramientas;
+    expect(personal).toHaveProperty("generarLatex");
+    expect(personal).not.toHaveProperty("entregarArchivo");
+  });
+
+  it("en el chat personal guarda el PDF de cada persona y lo deja editable otro día", async () => {
+    fetchMock.mockImplementation(async () => pdf());
+    const salida = (await documentosDelTurno({ usuarioId: "ana" }).generarLatex.execute!(fuente, contexto)) as { archivos: { carpeta: string; archivo: string }[] };
+    const [{ carpeta, archivo }] = salida.archivos;
+    expect(carpeta).toBe("personal");
+    expect([...guardado.keys()]).toContain(`generados/ana/${archivo}`);
+    const leer = (usuarioId: string) => documentosDelTurno({ usuarioId }).leerDocumentoGenerado.execute!({ archivo }, contexto);
+    expect(await leer("ana")).toHaveProperty("latex");
+    expect(await leer("beto")).toHaveProperty("error");
   });
 
   it("compila con membrete, entrega el PDF y lo deja editable otro día", async () => {

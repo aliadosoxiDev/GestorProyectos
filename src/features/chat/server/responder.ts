@@ -1,4 +1,5 @@
 import "server-only";
+import { REGLA_LATEX } from "@/features/conversaciones/server/generar-latex";
 import { documentosDelTurno, MAX_SALIDA_CON_DOCUMENTOS, REGLAS_DOCUMENTOS } from "@/features/conversaciones/server/generar-documento";
 import { despertarCompilador } from "@/lib/documentos/compilador-latex";
 import { propagateAttributes } from "@langfuse/tracing";
@@ -6,13 +7,14 @@ import {
   consumeStream,
   convertToModelMessages,
   createUIMessageStreamResponse,
-  isStepCount,
   streamText,
   toUIMessageStream,
   type ModelMessage,
   type UIMessage,
 } from "ai";
-import { CACHE, opcionesAnthropic } from "@/lib/ai/models";
+import { herramientaCalcular } from "@/lib/ai/herramientas/calculadora";
+import { herramientaCompararPrecios } from "@/lib/ai/herramientas/comparar-precios";
+import { busquedaWeb, CACHE, opcionesAnthropic } from "@/lib/ai/models";
 import { errorDeContexto } from "@/lib/ai/partes-documento";
 import { esSinSaldo, mensajeSinSaldo } from "@/lib/ai/sin-saldo";
 import { hayCorreoAlertas } from "@/lib/correo-alertas";
@@ -20,27 +22,54 @@ import { avisarRespuestaCortada, conAvisoRespuestaCortada, MENSAJE_FALLIDO, sinL
 import { guardarMensaje } from "../data/guardar-mensaje";
 import { respuestaDetenida } from "../data/respuesta-detenida";
 import { herramientasCartera, INSTRUCCIONES_CARTERA } from "./cartera";
+import { REGLAS_CARTERA_DOCUMENTOS, reglasCuentasEInternet } from "./reglas-herramientas";
 import { modeloChat } from "./modelo-chat";
 import { pasoFinal } from "./paso-final";
+import { sinEnlacesDocumento } from "@/features/conversaciones/documentos";
+import { textoDe } from "../texto-mensaje";
 import type { Esfuerzo } from "@/lib/esfuerzos";
 
 /** Mensajes previos que se le pasan al modelo: bastan para seguir el hilo sin inflar el contexto. */
 export const MAX_HISTORIAL = 20;
 
-/**
- * Pasos por turno: cada lectura o búsqueda en la biblioteca es uno. Seis dejan
- * buscar, leer dos o tres tramos y responder.
- */
-export const MAX_PASOS = 6;
+/** Pasos por turno: cada lectura, búsqueda o cuenta es uno. Una pregunta con internet busca, abre dos o tres páginas y calcula. */
+export const MAX_PASOS = 12;
+
+/** Pasos de más cuando arma un diseño: escribe, compila, mira y corrige varias veces. */
+const PASOS_DE_DISENO = 10;
+
+/** Búsquedas en internet por turno: cada una se cobra aparte de los tokens. */
+const MAX_BUSQUEDAS = 4;
+
+/** Los últimos mensajes de la persona con que se revisa un diseño: el pedido suele venir en varios. */
+const MENSAJES_DEL_PEDIDO = 3;
+
+/** La ruta se corta a los 300 segundos y la respuesta se perdería: desde aquí contesta con lo que tenga. */
+const HASTA_CONSULTAR_MS = 230_000;
 
 /**
- * Las respuestas anteriores van solo con su texto. Lo que leyó de la
+ * Las respuestas anteriores van solo con su texto, sin enlaces de descarga:
+ * al verlos, el modelo escribía uno inventado y decía que ya había hecho el
+ * cambio. Los archivos van aparte, en `notaArchivos`. Lo que leyó de la
  * biblioteca en turnos pasados (hasta 30.000 caracteres por lectura) inflaría
  * cada turno siguiente. Si lo necesita otra vez, lo vuelve a leer.
  */
 export function soloTexto(m: UIMessage): UIMessage {
   if (m.role !== "assistant") return m;
-  return { ...m, parts: m.parts.filter((p) => p.type === "text") };
+  const text = m.parts.flatMap((p) => (p.type === "text" ? [sinEnlacesDocumento(p.text)] : [])).filter(Boolean).join("\n\n");
+  return { ...m, parts: text ? [{ type: "text", text }] : [] };
+}
+
+/** Los archivos que Hugo entregó en el chat, para que cambie el que le pidan. Va después de la pregunta. */
+export function notaArchivos(mensajes: readonly UIMessage[]): string | null {
+  const archivos = mensajes
+    .filter((m) => m.role === "assistant")
+    .flatMap((m) => [...textoDe(m).matchAll(/\/api\/documentos-hugo\/personal\/([^)\s]+)\)/g)].map((e) => e[1]));
+  if (!archivos.length) return null;
+  return `[Nota del sistema, no la escribió la persona ni se menciona en la respuesta]
+Archivos que entregaste en este chat, del más viejo al más nuevo:
+${[...new Set(archivos)].map((a) => `- ${a}`).join("\n")}
+Si piden un cambio en uno, no está hecho hasta que en este turno llames a la herramienta que lo cambia (editarLatex, editarDocumento o generarExcel, y antes leerDocumentoGenerado si necesitas ver su contenido) y salga bien. No digas que quedó sin haberlo hecho ni escribas enlaces: la descarga la pone la aplicación.`;
 }
 
 /** Lo que llega a un turno del chat de cartera: el contexto, el historial y la elección de la barra. */
@@ -73,27 +102,42 @@ function vigilarDetencion(preguntaId: string) {
   return { signal: corte.signal, parar: () => clearInterval(reloj) };
 }
 
-/** Lo que se le manda al modelo en un turno, sin `generarDocumento` (sube archivos a Storage). */
-export async function turnoChat({ contexto, mensajes, modelo: modeloElegido, esfuerzo: esfuerzoElegido }: EntradaTurno) {
+/** Lo que se le manda al modelo en un turno, sin las herramientas de documentos (suben archivos a Storage). */
+export async function turnoChat(
+  { contexto, mensajes, modelo: modeloElegido, esfuerzo: esfuerzoElegido }: EntradaTurno,
+  /** Si se está armando un diseño en LaTeX, que toma más pasos que una respuesta. */
+  disenando: () => boolean = () => false,
+) {
+  const inicio = Date.now();
+  const tope = () => MAX_PASOS + (disenando() ? PASOS_DE_DISENO : 0);
+  const web = busquedaWeb({ maxUses: MAX_BUSQUEDAS });
   const { id: idModelo, modelo, esfuerzo } = await modeloChat(modeloElegido, esfuerzoElegido);
-  const instrucciones = `${INSTRUCCIONES_CARTERA}\n\n${REGLAS_DOCUMENTOS}`;
+  const instrucciones = [INSTRUCCIONES_CARTERA, reglasCuentasEInternet(web.conBusquedaWeb), REGLAS_DOCUMENTOS, REGLA_LATEX, REGLAS_CARTERA_DOCUMENTOS].join("\n\n");
   const historial = await convertToModelMessages(mensajes.slice(-MAX_HISTORIAL).map(soloTexto));
   // Segundo punto de caché: la conversación hasta aquí, para el turno siguiente.
   const ultimo = historial.at(-1);
   if (ultimo) ultimo.providerOptions = CACHE;
+  // Después de la caché: cambia con cada archivo que entrega.
+  const nota = notaArchivos(mensajes);
+  if (nota) historial.push({ role: "user", content: nota });
   return {
     idModelo,
-    herramientas: herramientasCartera(),
+    herramientas: {
+      ...herramientasCartera(),
+      ...web.herramientas,
+      calcular: herramientaCalcular,
+      comparar_precios: herramientaCompararPrecios(web.registro.fuentes),
+    },
     opciones: {
       model: modelo,
       instructions: instrucciones,
       messages: [contexto, ...historial],
-      stopWhen: isStepCount(MAX_PASOS),
+      stopWhen: ({ steps }: { steps: readonly unknown[] }) => steps.length >= tope(),
       // El último paso va sin herramientas: si el modelo se gastó los demás
       // consultando, igual responde con lo que leyó en vez de terminar sin
       // texto (lo que en pantalla parecía un chat bloqueado).
       prepareStep: ({ stepNumber, messages }: { stepNumber: number; messages: ModelMessage[] }) =>
-        stepNumber === MAX_PASOS - 1 ? pasoFinal(instrucciones, messages) : {},
+        stepNumber >= tope() - 1 || Date.now() - inicio > HASTA_CONSULTAR_MS ? pasoFinal(instrucciones, messages) : {},
       maxOutputTokens: MAX_SALIDA_CON_DOCUMENTOS[esfuerzo],
       // `reasoning` llega a DeepInfra y al worker local como `reasoning_effort`.
       // En Claude manda el `effort` de providerOptions, que tiene el mismo valor.
@@ -125,8 +169,9 @@ export async function responder({
 }) {
   despertarCompilador();
   const { mensajes } = entrada;
-  const { idModelo, herramientas, opciones } = await turnoChat(entrada);
-  const documentos = documentosDelTurno({ usuarioId });
+  const pedido = mensajes.filter((m) => m.role === "user").slice(-MENSAJES_DEL_PEDIDO).map((m) => textoDe(m).slice(0, 2_000)).join("\n\n");
+  const documentos = documentosDelTurno({ usuarioId }, { pedido });
+  const { idModelo, herramientas, opciones } = await turnoChat(entrada, documentos.disenando);
 
   const detencion = vigilarDetencion(preguntaId);
   const result = propagateAttributes(

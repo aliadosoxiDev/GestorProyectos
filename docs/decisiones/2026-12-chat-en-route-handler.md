@@ -24,7 +24,8 @@ siguen guardadas en `mensajes_chat`, privadas y de solo lectura.
 
 ## Cómo se cubre lo que Inngest daba
 
-- **Duración**: `maxDuration = 300` en la ruta.
+- **Duración**: `maxDuration = 300` en la ruta. Desde los 230 segundos el turno ya no consulta más y contesta con lo
+  que tenga, porque al cortarse la ruta se perdería la respuesta.
 - **Que la respuesta no se pierda si la persona cierra la pantalla**: `consumeSseStream` consume
   una copia del stream en el servidor y `after()` mantiene viva la función hasta que la respuesta
   queda guardada en `mensajes_chat`.
@@ -41,7 +42,8 @@ El primer mensaje lleva un resumen de cada proyecto (datos, estado en el
 tablero, nombres de documentos y conteo de veredictos de la última evaluación vigente) y el índice
 de la biblioteca de todas las modalidades. El detalle de un proyecto se trae bajo demanda con la
 herramienta `consultarProyecto`. No lee el contenido de los documentos: para eso están los hilos del
-proyecto. Sus conversaciones se guardan con `proyecto_id` nulo.
+proyecto. Además hace cuentas, busca en internet y arma documentos, también con LaTeX propio
+(`server/reglas-herramientas.ts`). Sus conversaciones se guardan con `proyecto_id` nulo.
 
 ## Código
 

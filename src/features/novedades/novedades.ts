@@ -17,6 +17,29 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 25,
+    fecha: "2026-12-29",
+    cambios: [
+      {
+        tipo: "nuevo",
+        titulo: "Diseños a tu gusto en el chat de inicio",
+        texto: "Pídele a Hugo un afiche, un cronograma, un organigrama o una carta con otro diseño sin entrar a un proyecto. Sale en PDF, Hugo revisa cómo quedó y lo puedes seguir cambiando en el mismo chat.",
+        destacado: true,
+      },
+      {
+        tipo: "mejora",
+        titulo: "El chat de inicio busca en internet y hace cuentas exactas",
+        texto: "Hugo ya puede consultar normas recientes, precios y datos oficiales desde la página de inicio, y usa una calculadora para las cifras.",
+        destacado: true,
+      },
+      {
+        tipo: "arreglo",
+        titulo: "Hugo cambia los documentos que ya te entregó en el chat de inicio",
+        texto: "Antes, en el mensaje siguiente ya no sabía cuál archivo era. Ahora le puedes pedir el cambio en la misma conversación.",
+      },
+    ],
+  },
+  {
     numero: 24,
     fecha: "2026-12-29",
     cambios: [

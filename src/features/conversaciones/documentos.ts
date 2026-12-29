@@ -37,6 +37,9 @@ export function graficaMencionada(texto: string): string | null {
   return texto.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-[a-z0-9-]{1,80}\.png/)?.[0] ?? null;
 }
 
+/** Con este nombre edita Hugo lo último que escribió en LaTeX en el turno. */
+export const BORRADOR = "borrador";
+
 /** El nombre sin el UUID que lo hace único. */
 export const nombreVisible = (archivo: string) => archivo.slice(37);
 

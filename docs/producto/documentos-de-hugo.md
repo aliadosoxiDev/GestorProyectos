@@ -27,9 +27,9 @@ una carta y un acta, y cómo se redactan.
 | `generarExcel` | Arma un libro de hasta 8 hojas y 200 filas por hoja, con fórmulas, celdas amarillas para llenar y total |
 | `editarDocumento` | Cambia un documento ya generado: Hugo solo escribe lo que cambia y sale un archivo nuevo |
 | `leerDocumentoGenerado` | Devuelve el contenido guardado de un documento o de un Excel, para cambiarlo con precisión |
-| `generarLatex` | Arma un PDF con LaTeX escrito por Hugo. Solo en los chats de un proyecto |
+| `generarLatex` | Arma un PDF con LaTeX escrito por Hugo |
 | `editarLatex` | Cambia trozos de ese LaTeX, o corrige el que no compiló, sin reescribirlo |
-| `verDocumento` | Dice cómo se ve un PDF o una imagen, generado o del expediente. Solo en los chats de un proyecto |
+| `verDocumento` | Dice cómo se ve un PDF o una imagen, generado o del expediente. En el chat personal, solo los generados |
 | `entregarArchivo` | Vuelve a ofrecer la descarga de un archivo de cualquier chat del proyecto, si todavía existe. Solo en los chats de un proyecto |
 
 Cada llamada guarda junto a los archivos un `.json` con el contenido como lo escribió Hugo
@@ -135,8 +135,8 @@ Python. Para copiar o cruzar cientos de filas de los libros del expediente sigue
   PNG que Hugo hizo con `ejecutarCodigo` en el mismo turno. La gráfica no se entrega además suelta. La explicación va debajo, en `textoDespues`.
 - Los nombres se buscan sin tildes, mayúsculas ni extensión, o por un trozo que solo tenga una
   imagen (`buscarImagen`). Si una no está, no se genera nada y Hugo recibe la lista de imágenes
-  disponibles para decírselo al equipo. En el chat personal no hay expediente, así que solo va el
-  logo de Aliados.
+  disponibles para decírselo al equipo. En el chat personal no hay expediente, así que solo van los
+  logos institucionales.
 
 ## Adjuntar desde el compositor
 

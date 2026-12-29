@@ -5,7 +5,7 @@ import { env } from "@/env";
 /** Lo que se le agrega a las instrucciones en el último paso. */
 export const CIERRE = `
 
-Ya no puedes usar herramientas en este turno. Responde ahora con lo que leíste: di qué encontraste con su cita y qué no apareció en la biblioteca.`;
+Ya no puedes usar herramientas en este turno. Responde ahora con lo que leíste: di qué encontraste con su cita y qué no apareció en la biblioteca. Si armaste un documento, di cómo quedó y qué faltó.`;
 
 /** Lo que se le pide al modelo local al final, después de lo que leyó. */
 export const PEDIDO_CIERRE =

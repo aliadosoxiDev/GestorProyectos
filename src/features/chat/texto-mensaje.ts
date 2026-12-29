@@ -1,21 +1,29 @@
 import { getToolName, isToolUIPart, type UIMessage } from "ai";
-import { archivosDeSalida, descargasDelTurno } from "@/features/conversaciones/documentos";
+import { archivosDeSalida, BORRADOR, descargasDelTurno } from "@/features/conversaciones/documentos";
 import { sinLlamadasEscritas } from "./pasos";
 
-const ENTREGAN_ARCHIVOS = new Set(["generarDocumento", "editarDocumento", "generarExcel"]);
+const ENTREGAN_ARCHIVOS = new Set(["generarDocumento", "editarDocumento", "generarExcel", "generarLatex", "editarLatex"]);
 
 /**
  * Texto de una respuesta del chat, con las descargas de los documentos que
  * generó al final. Si Hugo rehizo el mismo documento en el turno, deja solo la
- * última versión y quita los enlaces que haya escrito por su cuenta.
+ * última versión, también si al corregir un diseño le cambió el título, y quita los enlaces que haya escrito por su cuenta.
  */
 export function textoDe(m: UIMessage): string {
   const descargas = descargasDelTurno();
   const textos: string[] = [];
+  let ultimoLatex: string | undefined;
 
   for (const p of m.parts) {
     if (isToolUIPart(p) && ENTREGAN_ARCHIVOS.has(getToolName(p)) && p.state === "output-available") {
-      descargas.agregar(archivosDeSalida(p.output));
+      const archivos = archivosDeSalida(p.output);
+      const herramienta = getToolName(p);
+      if (archivos.length && (herramienta === "generarLatex" || herramienta === "editarLatex")) {
+        const corrige = herramienta === "editarLatex" && (p.input as { archivo?: unknown } | undefined)?.archivo === BORRADOR;
+        if (corrige && ultimoLatex) descargas.quitar(ultimoLatex);
+        ultimoLatex = archivos[0].archivo;
+      }
+      descargas.agregar(archivos);
       continue;
     }
     if (p.type === "text") {

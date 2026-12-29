@@ -11,11 +11,11 @@ import { sinRayas } from "@/lib/texto";
 import { crearUrlDeDescarga, descargarDocumento, subirArchivo } from "@/lib/storage";
 import type { Esfuerzo } from "@/lib/esfuerzos";
 import { listarImagenesExpediente } from "../data/listar-imagenes-expediente";
-import { archivoHugo, archivoMencionado, descargasDelTurno, graficaMencionada, nombreVisible, rutaArchivo, rutaFuente, type ArchivoHugo } from "../documentos";
+import { archivoHugo, archivoMencionado, BORRADOR, descargasDelTurno, graficaMencionada, nombreVisible, rutaArchivo, rutaFuente, type ArchivoHugo } from "../documentos";
 import { pasajesInternos } from "../domain/uso-externo";
 import { COLOR } from "./figuras-latex";
 import { herramientaExcel, libroEntrada, MIME_XLSX, type LibroGuardado } from "./generar-excel";
-import { AVISO_FUENTE, BORRADOR, herramientasLatex, latexGuardado, type LatexGuardado } from "./generar-latex";
+import { AVISO_FUENTE, herramientasLatex, latexGuardado, type LatexGuardado } from "./generar-latex";
 import { MAX_PAGINAS_VISIBLES, revisarVisualmente, type ArchivoVisible } from "./ver-documento";
 import { archivosLatex, plantillaLatex, type Diagramacion } from "./plantilla-latex";
 import {
@@ -779,8 +779,8 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
     editarDocumento,
     leerDocumentoGenerado,
     ...latex,
-    /** Las herramientas de documentos, para sumarlas al turno. En los chats de un proyecto van además entregar uno de antes, porque se pueden buscar, y el LaTeX propio. */
-    herramientas: { generarDocumento, generarExcel, editarDocumento, leerDocumentoGenerado, ...("proyectoId" in destino ? { entregarArchivo, ...latex } : {}) },
+    /** Las herramientas de documentos, para sumarlas al turno. En los chats de un proyecto va además entregar uno de antes, porque se pueden buscar. */
+    herramientas: { generarDocumento, generarExcel, editarDocumento, leerDocumentoGenerado, ...latex, ...("proyectoId" in destino ? { entregarArchivo } : {}) },
     hayDescargas: descargas.hay,
     /** Si en el turno se está armando un diseño en LaTeX, que toma más pasos que una respuesta. */
     disenando,

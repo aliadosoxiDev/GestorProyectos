@@ -6,7 +6,7 @@ import { compilarPdfConAvisos, DocumentoNoCompilaError } from "@/lib/documentos/
 import { solapesPdf } from "@/lib/documentos/solapes-pdf";
 import { contarPaginasPdf, paginasPdf } from "@/lib/documentos/texto-pdf";
 import { MUCHAS_SIN_TILDE, palabrasSinTilde } from "@/lib/tildes";
-import type { ArchivoHugo } from "../documentos";
+import { BORRADOR, type ArchivoHugo } from "../documentos";
 import { pasajesInternos } from "../domain/uso-externo";
 import type { RecursosDocumento } from "./docx-hugo";
 import { comandosFiguras, figurasEntrada, problemaFiguras } from "./figuras-latex";
@@ -33,10 +33,7 @@ const ESPERA_MS = 100_000;
 export const AVISO_FUENTE =
   `Esto es lo que se escribió, no cómo se ve. Si el equipo pide algo que ya parece estar aquí, es que no se ve: míralo con verDocumento, quita lo que no hizo efecto y cámbialo con editarLatex de otra forma.`;
 
-/** Con este nombre edita Hugo lo último que escribió en el turno y no salió. */
-export const BORRADOR = "borrador";
-
-/** Cuándo usa Hugo `generarLatex`. Va solo en los hilos de un proyecto. */
+/** Cuándo usa Hugo `generarLatex`. */
 export const REGLA_LATEX = `Diseño propio en LaTeX. generarDocumento sirve para cartas, informes, actas y fichas corrientes: sale también en Word y se edita por secciones. Usa generarLatex cuando el diseño no cabe ahí (cronograma en barras, organigrama, diagrama, línea de tiempo, plegable, afiche, portada, matriz con celdas combinadas, fórmulas) o cuando piden algo a su gusto: otra distribución, otra letra, otro membrete, copiar un formato. No contestes que un diseño no se puede: escríbelo. Solo sale en PDF: si necesitan editarlo en Word, usa generarDocumento y di qué parte del diseño se pierde. Le aplican las mismas reglas de los demás documentos: a quién va, qué no se afirma sin soporte, los [corchetes] para lo que falta y los certificados con paquete, que no haces tú.
 
 Cuánto controlas, de menos a más:

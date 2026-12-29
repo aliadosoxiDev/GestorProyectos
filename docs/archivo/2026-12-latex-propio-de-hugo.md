@@ -70,4 +70,7 @@ salieron verdes, en 24 a 53 segundos. En 4 de esas 8 cambió también el color d
 - Comprobarlo en producción con un pedido real: al publicarlo solo se verificó el despliegue.
 - Medir con otro expediente, y `verDocumento` copiando el diseño de un archivo, que solo tiene pruebas automáticas.
 - Llevar la libertad de diseño a Word, que sigue con las secciones de `generarDocumento`.
-- Decidir si va también al chat personal, después de ver cómo lo usa el equipo en los proyectos.
+- Medir con DeepSeek el chat personal, donde está desde el 2026-12-29. Con Qwen local, un afiche tomó 193 s y salió como
+  se pidió, salvo dos íconos negros sobre azul oscuro que el revisor no vio. Con los enlaces en el historial, Hugo se
+  inventó un archivo y dijo que ya lo había cambiado. Con los nombres en una nota aparte (`notaArchivos`), 3 de 3 cambios
+  salieron, en 33 a 38 s.

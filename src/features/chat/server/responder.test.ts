@@ -1,4 +1,4 @@
-import { simulateReadableStream } from "ai";
+import { simulateReadableStream, type UIMessage } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -9,12 +9,12 @@ vi.mock("@/env", () => ({ env: {} }));
 vi.mock("./modelo-chat", () => ({ modeloChat: m.modeloChat }));
 vi.mock("./cartera", () => ({ herramientasCartera: () => ({}), INSTRUCCIONES_CARTERA: "" }));
 vi.mock("@/features/conversaciones/server/generar-documento", () => ({
-  documentosDelTurno: () => ({ herramientas: {}, hayDescargas: () => false }),
+  documentosDelTurno: () => ({ herramientas: {}, hayDescargas: () => false, disenando: () => false }),
   MAX_SALIDA_CON_DOCUMENTOS: { low: 1000 },
   REGLAS_DOCUMENTOS: "",
 }));
 
-const { responder } = await import("./responder");
+const { notaArchivos, responder, soloTexto, turnoChat } = await import("./responder");
 
 const USO = { inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 1, text: 1, reasoning: 0 } };
 
@@ -71,4 +71,34 @@ it("si la persona la detiene, corta el modelo y guarda lo que alcanzó a escribi
   expect(texto).not.toContain("cinco");
   // El reloj queda apagado: no sigue consultando la base.
   expect(m.respuestaDetenida).toHaveBeenCalledTimes(2);
+});
+
+it("los archivos entregados van en una nota y no como enlaces que el modelo pueda imitar", () => {
+  const archivo = "11111111-1111-4111-8111-111111111111-ficha.pdf";
+  const entregado: UIMessage = {
+    id: "m", role: "assistant",
+    parts: [
+      { type: "tool-generarLatex", toolCallId: "t", state: "output-available", input: {}, output: { archivos: [{ carpeta: "personal", archivo }] } },
+      { type: "text", text: `Lista.\n\n[Descargar ficha.pdf](/api/documentos-hugo/personal/${archivo})` },
+    ],
+  };
+  expect(soloTexto(entregado).parts).toEqual([{ type: "text", text: "Lista." }]);
+  expect(notaArchivos([entregado])).toContain(`- ${archivo}`);
+  expect(notaArchivos([{ id: "p", role: "user", parts: [{ type: "text", text: "Hola" }] }])).toBeNull();
+});
+
+it("tiene cuentas e internet, da más pasos a un diseño y contesta antes de que se corte la ruta", async () => {
+  let disenando = false;
+  const entrada = { contexto: { role: "user" as const, content: "cartera" }, mensajes: [] };
+  const { herramientas, opciones } = await turnoChat(entrada, () => disenando);
+  expect(herramientas).toHaveProperty("calcular");
+  expect(herramientas).toHaveProperty("leer_pagina");
+  const paso = (stepNumber: number) => opciones.prepareStep({ stepNumber, messages: [] });
+  expect(paso(3)).toEqual({});
+  expect(paso(11)).toMatchObject({ toolChoice: "none" });
+  disenando = true;
+  expect(paso(11)).toEqual({});
+  expect(paso(21)).toMatchObject({ toolChoice: "none" });
+  await vi.advanceTimersByTimeAsync(231_000);
+  expect(paso(3)).toMatchObject({ toolChoice: "none" });
 });

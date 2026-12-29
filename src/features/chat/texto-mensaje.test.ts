@@ -47,6 +47,19 @@ describe("textoDe", () => {
     );
   });
 
+  it("al corregir un diseño quita la versión anterior aunque cambie el título", () => {
+    const latex = (herramienta: string, archivo: string, input: object) =>
+      ({ type: `tool-${herramienta}`, toolCallId: archivo, state: "output-available", input, output: { archivos: [{ carpeta: "personal", archivo }], paginas: 1 } }) as UIMessage["parts"][number];
+    const [viejo, nuevo] = [`${UUID_1}-afiche.pdf`, `${UUID_2}-plegable.pdf`];
+    const enlace = (a: string) => `(/api/documentos-hugo/personal/${a})`;
+    const corregido = textoDe(mensaje([latex("generarLatex", viejo, {}), latex("editarLatex", nuevo, { archivo: "borrador" })]));
+    expect(corregido).toContain(enlace(nuevo));
+    expect(corregido).not.toContain(viejo);
+    const dos = textoDe(mensaje([latex("generarLatex", viejo, {}), latex("generarLatex", nuevo, {})]));
+    expect(dos).toContain(enlace(viejo));
+    expect(dos).toContain(enlace(nuevo));
+  });
+
   it("deja solo la última versión si Hugo rehízo el mismo documento en el turno", () => {
     const viejo = `${UUID_1}-ficha.pdf`;
     const nuevo = `${UUID_2}-ficha.pdf`;

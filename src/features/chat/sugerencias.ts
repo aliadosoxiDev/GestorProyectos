@@ -34,7 +34,7 @@ export const TEXTOS_CARTERA = {
   sugerencias: SUGERENCIAS_CARTERA,
   // Al empezar todavía no se sabe qué va a consultar.
   leyendo: "Pensando…",
-  leyo: "Consultó la biblioteca en",
+  leyo: "Trabajó durante",
   sinConsultas: "Pensó durante",
   ariaPregunta: "Pregunta sobre los proyectos",
   placeholder: "Escribe tu pregunta o / para ver sugerencias",
