@@ -1,0 +1,69 @@
+# Alcance vigente: lo que decidió el equipo manda sobre los documentos viejos
+
+Al 28 de diciembre de 2026 nada de esto está en el código.
+
+## El problema
+
+Hugo no distingue entre lo que dicen los documentos y lo que decidió el equipo. En la dotación TIC de
+Risaralda (ID MGA 1897046) el equipo sacó a Balboa y una sede de La Virginia, y ajustó cantidades
+trabajando en Claude. El 28 de diciembre se comprobó en producción:
+
+| Dato | Ficha e idea en Hugo | Contexto que subió el equipo |
+|---|---|---|
+| Municipios | 12 | 11 |
+| Sedes con computadores | 176 | 175 |
+| Equipos | 2.300 | 2.294 |
+| Sedes con conectividad | 306 | 273, por confirmar |
+
+- La mayoría de los documentos del Drive son anteriores y traen las 306 sedes. Son la prueba de cada
+  sede, pero ya no dicen qué cubre el proyecto.
+- La regla de la memoria (`REGLAS_MEMORIA`, en `src/features/conversaciones/server/memoria.ts`) hace
+  prevalecer la ficha y el expediente. Una nota guardada desde Claude no cambia la ficha.
+- Rehacer la idea no corrige los municipios ni la necesidad de la ficha.
+- El anexo de certificados ya filtra sedes, pero ese filtro vive solo en su propuesta.
+
+## Qué se construye
+
+1. **Alcance vigente por proyecto.** La lista de sedes o activos por código (DANE en educación), con
+   municipio, componente, cantidad, concepto y soporte, y si está dentro o fuera. Un dato sin confirmar
+   se guarda como tal.
+2. **Registro de decisiones.** Qué cambió, por qué, quién lo confirmó, cuándo y de dónde salió. No se
+   borra: una decisión nueva reemplaza a la anterior.
+3. **Una regla para Hugo.** El alcance dice qué cubre el proyecto. Los documentos dicen qué está
+   probado. Si se contradicen, Hugo usa el alcance y lo avisa.
+
+## Fases
+
+### Fase 1: guardar y proponer
+
+- Tablas del alcance y de las decisiones, y una feature propia.
+- Hugo propone cambios desde el chat, y Claude desde el conector. Los dos dejan una propuesta: nada
+  cambia hasta que una persona la confirma en la app.
+- Un Excel nuevo se compara por código contra el alcance y el código calcula la diferencia: entran,
+  salen, cambian de concepto o de cantidad. El modelo solo dice qué columna es cada dato.
+- Los municipios de la ficha se corrigen con la misma confirmación.
+
+### Fase 2: que todo lo use
+
+- El alcance entra al contexto de Hugo, del ideador, del presupuesto, de los certificados y de la MGA.
+- El anexo de certificados sale del alcance y no de un filtro escrito en las indicaciones.
+- Al cambiar el alcance se marca como desactualizado lo que se hizo con el anterior. No se rehace solo.
+- Un documento se puede marcar como antecedente: se busca en él, pero no es fuente de cifras.
+
+### Fase 3: varios proyectos de un mismo expediente
+
+- Cruce por código y tipo de bien entre proyectos, para no financiar lo mismo dos veces. Hoy la
+  dotación TIC y la de mobiliario de Risaralda comparten sedes, y los muebles de carga aparecen en las dos.
+- Compartir una carpeta entre proyectos se decide después: con alcances separados, repetir los
+  documentos es ruido, pero no cambia las cifras.
+
+## Por decidir
+
+- **Quién confirma.** Propuesta: cualquiera del equipo, con su nombre en el registro.
+- **Balboa en mobiliario.** Salió de TIC porque ya estaba dotado. Falta saber si también sale del otro.
+
+## Cómo se sabe que funciona
+
+Con el contexto y el Excel de verificación de Risaralda, Hugo debe responder 11 municipios, 175 sedes
+con computadores y 2.294 equipos aunque los documentos digan 12, 176 y 2.300. También con DeepSeek, que
+es el modelo de producción.
