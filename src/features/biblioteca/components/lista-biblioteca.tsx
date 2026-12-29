@@ -18,20 +18,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RubberSegment } from "@/components/ui/rubber-segment";
 import { buscarTextoBiblioteca } from "../actions";
-import { CATEGORIAS, esCategoriaDeProyecto, type CategoriaBiblioteca } from "../domain/categorias";
+import { CATEGORIAS, esCategoriaDeProyecto } from "../domain/categorias";
 import {
-  FORMATOS_FILTRO,
-  filtroBibliotecaSchema,
   hrefBiblioteca,
   hrefDocumentoBiblioteca,
   type FiltroBiblioteca,
   type FiltroServidor,
-  type FormatoFiltro,
-  type OrdenBiblioteca,
-  type VistaBiblioteca,
 } from "../schemas";
 import type { ArchivoBiblioteca, GrupoBiblioteca } from "../server/biblioteca";
 import type { FuenteHugo } from "../server/fuentes-hugo";
+import { RAIZ, filtroDeVista, leerVista, type EstadoVista, type Lugar } from "../vista";
 import { FormularioDocumento } from "./formulario-documento";
 import { PanelConsultas, TarjetasFuentes } from "./fuentes-hugo";
 import { NuevaCarpetaProyecto } from "./nueva-carpeta-proyecto";
@@ -54,63 +50,10 @@ const PESTANAS = [
   { value: "consultas", label: "Consultas" },
 ] as const;
 
-/** Dónde se está. Cada cambio de lugar es una entrada del historial: el botón Atrás vuelve al anterior. */
-type Lugar = {
-  seccion?: "consultas";
-  /** Fuente abierta en la pestaña Consultas. */
-  consulta?: string;
-  /** Todos los archivos, sin carpeta. */
-  ver?: "todos";
-  categoria?: CategoriaBiblioteca;
-  /** Subcarpeta abierta dentro de una categoría de proyectos. */
-  proyecto?: string;
-};
-
-type EstadoVista = Lugar & {
-  formato: string;
-  vista: VistaBiblioteca;
-  orden: OrdenBiblioteca;
-  busqueda: string;
-};
-
-const RAIZ: Lugar = {
-  seccion: undefined,
-  consulta: undefined,
-  ver: undefined,
-  categoria: undefined,
-  proyecto: undefined,
-};
-
 const CLASE_RUTA =
   "cursor-pointer rounded-lg px-2 py-1 font-medium text-slate-500 transition-colors hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white";
 const CLASE_ACTUAL =
   "max-w-[28rem] truncate rounded-lg bg-slate-200/70 px-2.5 py-1 font-semibold text-slate-900 dark:bg-white/10 dark:text-white";
-
-/** La vista que describe la URL. */
-function leerVista(parametros: URLSearchParams): EstadoVista {
-  const f = filtroBibliotecaSchema.parse(Object.fromEntries(parametros));
-  return {
-    seccion: f.seccion,
-    consulta: f.consulta,
-    ver: f.ver,
-    categoria: f.categoria,
-    proyecto: f.categoria && esCategoriaDeProyecto(f.categoria) ? f.proyecto : undefined,
-    formato: f.formato ?? "todos",
-    vista: f.vista ?? "cuadricula",
-    orden: f.orden ?? "asc",
-    busqueda: f.q ?? "",
-  };
-}
-
-function filtroDeVista({ busqueda, formato, vista, orden, ...lugar }: EstadoVista): FiltroBiblioteca {
-  return {
-    ...lugar,
-    formato: FORMATOS_FILTRO.includes(formato as FormatoFiltro) ? (formato as FormatoFiltro) : undefined,
-    vista: vista === "cuadricula" ? undefined : vista,
-    orden: orden === "asc" ? undefined : orden,
-    q: busqueda.trim() || undefined,
-  };
-}
 
 function normalizar(texto: string) {
   return texto

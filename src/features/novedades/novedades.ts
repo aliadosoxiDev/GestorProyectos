@@ -17,6 +17,24 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 15,
+    fecha: "2026-12-28",
+    cambios: [
+      {
+        tipo: "mejora",
+        titulo: "Distingue más fácil los documentos de la Biblioteca",
+        texto: "Las carpetas de la Biblioteca se abren en lista, con el título más completo y la modalidad, la vinculación y la fase de cada documento. Si prefieres la cuadrícula, la cambias arriba a la derecha.",
+        destacado: true,
+      },
+      {
+        tipo: "mejora",
+        titulo: "Te avisa si la fuente retiró un documento",
+        texto: "Si la ART o el DNP dejan de publicar un documento, lo ves marcado como Retirado de la fuente antes de abrirlo o descargarlo.",
+        destacado: true,
+      },
+    ],
+  },
+  {
     numero: 14,
     fecha: "2026-12-28",
     cambios: [

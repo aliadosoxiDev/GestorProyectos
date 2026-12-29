@@ -17,6 +17,11 @@ pestaña, la carpeta y la consulta abierta van en la URL y en el historial del n
 botón Atrás vuelve al lugar anterior. El estado de la sincronización con la ART y el DNP es una
 línea junto a las pestañas (`estado-fuentes.tsx`) que se abre para ver el detalle.
 
+Los archivos se abren en lista, con toda la modalidad, la vinculación y la fase a la vista: la fase
+es lo que distingue anexos casi iguales. La cuadrícula es opcional y, si se elige, va en la URL
+(`vista.ts`). Los que la fuente retiró llevan el aviso en la lista, la cuadrícula, los resultados y
+los recientes, porque desde ahí se pueden descargar sin pasar por el detalle.
+
 Las fichas de `src/features/biblioteca/server/fuentes-hugo.ts` reúnen los
 catálogos de consulta y enlazan las publicaciones originales. Al incorporar una fuente
 estructurada a Hugo, incluye su ficha y comprueba que la consulta use los mismos datos.

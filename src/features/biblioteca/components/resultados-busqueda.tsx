@@ -8,7 +8,7 @@ import { esHojaDeCalculo } from "@/lib/hojas-calculo";
 import { hrefDocumentoBiblioteca, type FiltroBiblioteca } from "../schemas";
 import type { ArchivoBiblioteca } from "../server/biblioteca";
 import type { CoincidenciaBiblioteca } from "../server/buscar-en-textos";
-import { EstadoArchivoBadge, MenuArchivo, estadoTarjeta } from "./tarjeta-archivo-drive";
+import { AvisosArchivo, MenuArchivo } from "./tarjeta-archivo-drive";
 
 /**
  * Los archivos que coinciden con la búsqueda, separados por el motivo: la
@@ -89,7 +89,7 @@ export function ResultadosBusqueda({
                       </span>
                     </span>
                   </Link>
-                  <EstadoArchivoBadge estado={estadoTarjeta(a)} compacto />
+                  <AvisosArchivo archivo={a} compacto />
                   <MenuArchivo archivo={a} href={href} admin={admin} onEditar={onEditar} onRetirado={onRetirado} />
                 </li>
               );

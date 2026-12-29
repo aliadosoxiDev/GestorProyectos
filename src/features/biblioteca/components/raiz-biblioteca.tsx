@@ -7,7 +7,7 @@ import { ORIGENES, type OrigenBiblioteca } from "../domain/categorias";
 import { archivosRecientes } from "../domain/recientes";
 import { hrefDocumentoBiblioteca, type FiltroBiblioteca } from "../schemas";
 import type { ArchivoBiblioteca } from "../server/biblioteca";
-import { EstadoArchivoBadge, TarjetaCarpetaDrive, estadoTarjeta, type CarpetaDrive } from "./tarjeta-archivo-drive";
+import { AvisosArchivo, TarjetaCarpetaDrive, type CarpetaDrive } from "./tarjeta-archivo-drive";
 
 const RECIENTES = 6;
 const ORDEN_ORIGENES = Object.keys(ORIGENES) as OrigenBiblioteca[];
@@ -73,7 +73,7 @@ export function RaizBiblioteca({
                     <span className="block truncate text-[13.5px] font-medium text-slate-800 dark:text-slate-100">{a.titulo}</span>
                     <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{a.categoriaNombre}</span>
                   </span>
-                  <EstadoArchivoBadge estado={estadoTarjeta(a)} compacto />
+                  <AvisosArchivo archivo={a} compacto />
                   {a.fecha && (
                     <span className="shrink-0 text-xs tabular-nums text-slate-500 dark:text-slate-400">{formatoFechaCorta(a.fecha)}</span>
                   )}

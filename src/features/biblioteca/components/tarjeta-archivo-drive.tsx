@@ -9,6 +9,7 @@ import {
   FolderIcon,
   PencilLineIcon,
   Trash2Icon,
+  TriangleAlertIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -38,7 +39,42 @@ export function estadoTarjeta(a: ArchivoBiblioteca): EstadoTarjeta {
   return a.subido.ubicacionPendiente ? "revisar" : null;
 }
 
-export function EstadoArchivoBadge({ estado, compacto = false }: { estado: EstadoTarjeta; compacto?: boolean }) {
+/** La ART o el DNP dejaron de publicarlo. Hugo lo sigue usando, pero puede no estar vigente. */
+export function RetiradoBadge() {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10.5px] font-medium text-amber-800 ring-1 ring-amber-200/70 dark:bg-amber-950 dark:text-amber-300 dark:ring-amber-400/20">
+      <TriangleAlertIcon className="size-3 shrink-0" aria-hidden />
+      Retirado de la fuente
+    </span>
+  );
+}
+
+/** Lo que conviene saber de un archivo antes de abrirlo o descargarlo: si se retiró y cómo va su lectura. */
+export function AvisosArchivo({ archivo, compacto = false }: { archivo: ArchivoBiblioteca; compacto?: boolean }) {
+  const estado = estadoTarjeta(archivo);
+  const retirado = archivo.sincronizacion?.retirado ?? false;
+  if (!estado && !retirado) return null;
+  return (
+    <span className="inline-flex max-w-full flex-wrap items-center gap-1">
+      {retirado && <RetiradoBadge />}
+      <EstadoArchivoBadge estado={estado} compacto={compacto} />
+    </span>
+  );
+}
+
+/** Modalidad, vinculación y fase a las que aplica. Van todas: la fase es lo que distingue anexos casi iguales. */
+export function EtiquetasAlcance({ archivo }: { archivo: ArchivoBiblioteca }) {
+  return archivo.aplicaA.map((item) => (
+    <span
+      key={item}
+      className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200/70 dark:bg-white/8 dark:text-slate-300 dark:ring-white/10"
+    >
+      {MODALIDAD_CORTA[item] ?? item}
+    </span>
+  ));
+}
+
+function EstadoArchivoBadge({ estado, compacto = false }: { estado: EstadoTarjeta; compacto?: boolean }) {
   if (estado === "ubicando") {
     return (
       <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-blue-200/90 bg-white px-2 py-0.5 shadow-2xs dark:border-blue-400/25 dark:bg-[#1e2027]">
@@ -230,9 +266,6 @@ export function TarjetaArchivoDrive({
   onEditar: (archivo: ArchivoBiblioteca) => void;
   onRetirado: () => void;
 }) {
-  const etiquetas = a.aplicaA.map((item) => MODALIDAD_CORTA[item] ?? item);
-  const visibles = etiquetas.slice(0, 2);
-  const sobrantes = etiquetas.length - visibles.length;
   const estado = estadoTarjeta(a);
 
   return (
@@ -243,12 +276,12 @@ export function TarjetaArchivoDrive({
           : "border-slate-200/80 bg-[#f3f6fc]/85 hover:border-slate-300 hover:bg-[#eaf0f8] dark:border-white/10 dark:bg-[#141b29] dark:hover:border-white/20 dark:hover:bg-[#192234]"
       }`}
     >
-      <div className="flex items-center gap-2 px-1 pb-2">
-        <IconoDocumento nombre={a.archivo} className="size-4 shrink-0" />
+      <div className="flex flex-1 items-start gap-2 px-1 pb-2">
+        <IconoDocumento nombre={a.archivo} className="mt-0.5 size-4 shrink-0" />
         <Link
           href={href}
           title={a.titulo}
-          className="min-w-0 flex-1 truncate text-[13px] font-medium text-slate-800 hover:text-slate-950 dark:text-slate-100 dark:hover:text-white"
+          className="line-clamp-2 min-w-0 flex-1 text-[13px] font-medium text-slate-800 hover:text-slate-950 dark:text-slate-100 dark:hover:text-white"
         >
           {a.titulo}
         </Link>
@@ -272,31 +305,15 @@ export function TarjetaArchivoDrive({
       >
         <MiniaturaDocumento id={a.id} titulo={a.titulo} versionVista={a.versionVista} />
 
-        {estado && (
-          <div className="pointer-events-none absolute top-2 left-2 z-10 max-w-[calc(100%-1rem)]">
-            <EstadoArchivoBadge estado={estado} compacto />
-          </div>
-        )}
+        <div className="pointer-events-none absolute top-2 left-2 z-10 max-w-[calc(100%-1rem)]">
+          <AvisosArchivo archivo={a} compacto />
+        </div>
       </Link>
 
       <div className="mt-2 flex items-center justify-between gap-2 px-0.5">
         <div className="flex min-w-0 flex-wrap items-center gap-1">
-          {visibles.length > 0 ? (
-            <>
-              {visibles.map((etiqueta) => (
-                <span
-                  key={etiqueta}
-                  className="max-w-28 truncate rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 ring-1 ring-slate-200/70 dark:bg-white/8 dark:text-slate-300 dark:ring-white/10"
-                >
-                  {etiqueta}
-                </span>
-              ))}
-              {sobrantes > 0 && (
-                <span className="rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-slate-500 ring-1 ring-slate-200/70 dark:bg-white/8 dark:text-slate-400 dark:ring-white/10">
-                  +{sobrantes}
-                </span>
-              )}
-            </>
+          {a.aplicaA.length > 0 ? (
+            <EtiquetasAlcance archivo={a} />
           ) : mostrarCarpeta ? (
             <span className="truncate rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 ring-1 ring-slate-200/70 dark:bg-white/8 dark:text-slate-300 dark:ring-white/10">
               {a.categoriaNombre}

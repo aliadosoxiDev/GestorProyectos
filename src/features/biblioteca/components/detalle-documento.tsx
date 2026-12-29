@@ -63,7 +63,13 @@ export function DetalleDocumento({
 
         <div className="flex flex-wrap items-center gap-2">
           {archivo.sincronizacion && (
-            <span className="rounded-full bg-emerald-100/80 px-3 py-1 text-xs font-medium text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-medium ${
+                archivo.sincronizacion.retirado
+                  ? "bg-amber-100/80 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300"
+                  : "bg-emerald-100/80 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300"
+              }`}
+            >
               {archivo.sincronizacion.retirado ? "Retirado de la fuente" : archivo.sincronizacion.fuente === "dnp-mga" ? "Sincronizado con el DNP" : "Sincronizado con la ART"}
             </span>
           )}

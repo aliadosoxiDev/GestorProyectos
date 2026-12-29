@@ -7,8 +7,7 @@ import { Button } from "@/components/ui/button";
 import type { CategoriaBiblioteca } from "../domain/categorias";
 import { hrefDocumentoBiblioteca, type FiltroBiblioteca, type OrdenBiblioteca } from "../schemas";
 import type { ArchivoBiblioteca } from "../server/biblioteca";
-import { MODALIDAD_CORTA } from "./selector-biblioteca";
-import { EstadoArchivoBadge, MenuArchivo, cantidadArchivos, estadoTarjeta, type CarpetaDrive } from "./tarjeta-archivo-drive";
+import { AvisosArchivo, EtiquetasAlcance, MenuArchivo, cantidadArchivos, estadoTarjeta, type CarpetaDrive } from "./tarjeta-archivo-drive";
 
 /**
  * Vista de tabla compacta al estilo de Google Drive: carpetas arriba (categorías,
@@ -44,7 +43,7 @@ export function VistaListaDrive({
         <table className="w-full border-collapse text-left">
           <thead>
             <tr className="border-b border-slate-200/80 text-xs font-medium text-slate-500 dark:border-white/10 dark:text-slate-400">
-              <th className="py-2.5 pr-3 pl-4">
+              <th className="w-full py-2.5 pr-3 pl-4 sm:w-3/5 lg:w-1/2">
                 <button
                   type="button"
                   onClick={onAlternarOrden}
@@ -111,9 +110,6 @@ export function VistaListaDrive({
             {archivos.map((a) => {
               const href = hrefDocumentoBiblioteca(a.id, filtro);
               const estado = estadoTarjeta(a);
-              const etiquetas = a.aplicaA.map((item) => MODALIDAD_CORTA[item] ?? item);
-              const visibles = etiquetas.slice(0, 2);
-              const sobrantes = etiquetas.length - visibles.length;
 
               return (
                 <tr
@@ -128,13 +124,19 @@ export function VistaListaDrive({
                         <IconoDocumento nombre={a.archivo} className="size-4.5" />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="truncate text-[13.5px] font-medium text-slate-900 dark:text-slate-100">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="line-clamp-2 text-[13.5px] font-medium text-slate-900 dark:text-slate-100">
                             {a.titulo}
                           </span>
-                          <EstadoArchivoBadge estado={estado} />
+                          <AvisosArchivo archivo={a} />
                         </div>
                         <p className="truncate text-xs text-slate-500 dark:text-slate-400">{a.descripcion}</p>
+                        {/* Sin espacio para la columna Alcance, va debajo del título. */}
+                        {a.aplicaA.length > 0 && (
+                          <div className="mt-1 flex flex-wrap items-center gap-1 lg:hidden">
+                            <EtiquetasAlcance archivo={a} />
+                          </div>
+                        )}
                       </div>
                     </Link>
                   </td>
@@ -153,21 +155,9 @@ export function VistaListaDrive({
                   )}
 
                   <td className="hidden px-3 py-2.5 lg:table-cell">
-                    {visibles.length > 0 ? (
+                    {a.aplicaA.length > 0 ? (
                       <div className="flex flex-wrap items-center gap-1">
-                        {visibles.map((etiqueta) => (
-                          <span
-                            key={etiqueta}
-                            className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-white/8 dark:text-slate-300"
-                          >
-                            {etiqueta}
-                          </span>
-                        ))}
-                        {sobrantes > 0 && (
-                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-slate-500 dark:bg-white/8 dark:text-slate-400">
-                            +{sobrantes}
-                          </span>
-                        )}
+                        <EtiquetasAlcance archivo={a} />
                       </div>
                     ) : (
                       <span className="text-xs text-slate-400 dark:text-slate-500">General</span>
@@ -190,7 +180,7 @@ export function VistaListaDrive({
                         title={`Descargar original ${a.extension}`}
                         render={<a href={`/api/referencia/${a.id}`} />}
                         nativeButton={false}
-                        className="rounded-full text-slate-400 opacity-0 transition-opacity group-hover:opacity-100 hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-500 dark:hover:bg-white/10 dark:hover:text-white"
+                        className="rounded-full text-slate-400 opacity-0 transition-opacity group-hover:opacity-100 hover:bg-slate-200/70 focus-visible:opacity-100 hover:text-slate-900 dark:text-slate-500 dark:hover:bg-white/10 dark:hover:text-white"
                       >
                         <DownloadIcon className="size-3.5" />
                       </Button>
