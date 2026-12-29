@@ -51,6 +51,12 @@ export const NOVEDADES: readonly Publicacion[] = [
         texto: "Primero revisas las sedes del anexo, luego ajustas los documentos y al final verificas el nombre y el ID MGA. El total y los botones para confirmar quedan siempre a la vista.",
         lugar: { carpeta: "certificados" },
       },
+      {
+        tipo: "arreglo",
+        titulo: "Una sola barra de desplazamiento",
+        texto: "En Certificados aparecían dos barras de desplazamiento juntas. Ahora cada pantalla muestra solo la suya.",
+        lugar: { carpeta: "certificados" },
+      },
     ],
   },
   {

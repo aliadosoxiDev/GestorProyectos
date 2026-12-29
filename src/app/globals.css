@@ -147,6 +147,11 @@
   html {
     @apply font-sans;
   }
+  /* Todo contenedor que desplaza contiene sus `absolute`. Sin esto los `sr-only`
+     escapan de su recorte, alargan el contenedor de afuera y sale una segunda barra. */
+  :where(.scroll-sutil, .overflow-auto, .overflow-x-auto, .overflow-y-auto) {
+    position: relative;
+  }
   /* Oculta el triángulo nativo de <summary> en todos los navegadores. */
   summary {
     list-style: none;

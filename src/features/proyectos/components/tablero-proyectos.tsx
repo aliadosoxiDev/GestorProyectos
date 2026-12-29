@@ -272,8 +272,8 @@ function Columna({
           )}
         </span>
       </header>
-      {/* Cada columna desplaza sus tarjetas por dentro. `relative` contiene los `sr-only` (absolutos) de las tarjetas: sin él escapan del recorte y alargan la página. */}
-      <ul className="scroll-sutil relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
+      {/* Cada columna desplaza sus tarjetas por dentro. */}
+      <ul className="scroll-sutil flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
         {proyectos.length === 0 ? (
           <li className="flex flex-1 items-center justify-center px-2 py-6 text-center text-xs text-slate-400 dark:text-slate-500">
             {VACIO_COLUMNA[id] ?? "Sin proyectos"}
