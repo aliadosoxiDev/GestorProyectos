@@ -16,6 +16,7 @@ activarlo, ver [la guía](../operaciones/conector-claude.md). El porqué está e
 | Qué herramientas expone | `herramientas.ts`, `herramientas-lectura.ts` y `herramientas-certificados.ts`, en `src/features/mcp/server/` |
 | Validación del token | `src/features/mcp/server/autenticar.ts` |
 | Descubrimiento de OAuth | `src/app/api/mcp/recurso/route.ts`, publicado en `/.well-known/` por `next.config.ts` |
+| Guía para conectarse, con los datos para copiar | `src/app/(app)/conectar-claude/page.tsx` |
 | Pantalla de permiso | `src/app/conectar/page.tsx` |
 
 ## Cómo entra una persona

@@ -9,7 +9,8 @@ conector está apagado y rechaza todas las llamadas.
    autorización. Deja apagado el registro dinámico. La *Site URL* debe ser el dominio de producción.
 2. En *Authentication → OAuth Apps*, crea un cliente **público** llamado `Claude` con la URL de
    retorno `https://claude.ai/api/mcp/auth_callback`. Copia su id.
-3. En Vercel, agrega `MCP_CLIENTES` con ese id en Production y vuelve a desplegar.
+3. En Vercel, agrega `MCP_CLIENTES` con ese id en Production y vuelve a desplegar. Si hay varios ids, el
+   de Claude va primero: es el que muestra `/conectar-claude`.
 4. Comprueba que Claude pueda llegar: `curl -i -X POST https://<dominio>/api/mcp` debe responder 401
    con `WWW-Authenticate` y `resource_metadata`. Si sale una página de Vercel, Deployment Protection
    está cubriendo el dominio.
@@ -17,9 +18,11 @@ conector está apagado y rechaza todas las llamadas.
 
 ## Conectar a una persona
 
-1. En Claude, *Configuración → Conectores → Agregar conector personalizado*.
-2. Nombre `Hugo` y dirección `https://<dominio>/api/mcp`.
-3. En la autenticación, elige usar un cliente OAuth propio y pega el id del cliente. El secreto va vacío.
+1. La persona entra a la app y abre **Conectar con Claude** en el menú de su cuenta (`/conectar-claude`).
+   Ahí están los pasos, la dirección y el id del cliente para copiar.
+2. En los [conectores de Claude](https://claude.ai/customize/connectors) agrega un conector personalizado
+   con esa dirección, `https://<dominio>/api/mcp`.
+3. En la forma de iniciar sesión elige OAuth con su propio cliente y pega el id. El secreto va vacío.
 4. Al conectar, entra con su cuenta del Gestor y pulsa **Permitir**.
 5. En los permisos del conector, deja que pidan aprobación las tres herramientas que escriben: «Guardar una
    nota en el proyecto», «Preparar el paquete de certificados» y «Entregar un certificado al proyecto».

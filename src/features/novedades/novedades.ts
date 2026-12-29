@@ -17,6 +17,18 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 18,
+    fecha: "2026-12-29",
+    cambios: [
+      {
+        tipo: "nuevo",
+        titulo: "Conecta a Hugo con Claude",
+        texto: "En el menú de tu cuenta, abajo a la izquierda, abre Conectar con Claude. Ahí están los pasos y los dos datos que debes pegar, listos para copiar.",
+        destacado: true,
+      },
+    ],
+  },
+  {
     numero: 17,
     fecha: "2026-12-29",
     cambios: [
