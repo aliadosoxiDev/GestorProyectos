@@ -38,6 +38,11 @@ export const NOVEDADES: readonly Publicacion[] = [
         texto: "Si la ART o el DNP dejan de publicar un documento, lo ves marcado como Retirado de la fuente antes de abrirlo o descargarlo.",
         destacado: true,
       },
+      {
+        tipo: "mejora",
+        titulo: "Busca en la Biblioteca con palabras sueltas",
+        texto: "Ya no tienes que escribir el nombre exacto: matriz riesgos encuentra la matriz de análisis de riesgos. También puedes buscar por etiquetas como OxI ordinaria.",
+      },
     ],
   },
   {

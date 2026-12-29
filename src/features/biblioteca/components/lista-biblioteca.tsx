@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { RubberSegment } from "@/components/ui/rubber-segment";
 import { buscarTextoBiblioteca } from "../actions";
 import { CATEGORIAS, esCategoriaDeProyecto } from "../domain/categorias";
+import { coincideFicha, normalizar } from "../domain/coincide-ficha";
 import {
   hrefBiblioteca,
   hrefDocumentoBiblioteca,
@@ -34,7 +35,7 @@ import { PanelConsultas, TarjetasFuentes } from "./fuentes-hugo";
 import { NuevaCarpetaProyecto } from "./nueva-carpeta-proyecto";
 import { RaizBiblioteca } from "./raiz-biblioteca";
 import { ResultadosBusqueda } from "./resultados-busqueda";
-import { SelectorBiblioteca } from "./selector-biblioteca";
+import { MODALIDAD_CORTA, SelectorBiblioteca } from "./selector-biblioteca";
 import { TarjetaArchivoDrive, TarjetaCarpetaDrive, type CarpetaDrive } from "./tarjeta-archivo-drive";
 import { VistaListaDrive } from "./vista-lista-drive";
 
@@ -56,19 +57,10 @@ const CLASE_RUTA =
 const CLASE_ACTUAL =
   "max-w-[28rem] truncate rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring bg-slate-200/70 px-2.5 py-1 font-semibold text-slate-900 dark:bg-white/10 dark:text-white";
 
-function normalizar(texto: string) {
-  return texto
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase();
-}
-
-function coincideBusqueda(a: ArchivoBiblioteca, termino: string) {
-  if (!termino) return true;
-  const pajar = normalizar(
-    [a.titulo, a.descripcion, a.archivo, a.categoriaNombre, ...a.entregables, ...a.aplicaA].join(" "),
-  );
-  return pajar.includes(termino);
+/** Por lo que dice la ficha, con el alcance también como se ve en las etiquetas. */
+function coincideBusqueda(a: ArchivoBiblioteca, busqueda: string) {
+  const etiquetas = a.aplicaA.map((item) => MODALIDAD_CORTA[item] ?? item);
+  return coincideFicha([a.titulo, a.descripcion, a.archivo, a.categoriaNombre, ...a.entregables, ...a.aplicaA, ...etiquetas], busqueda);
 }
 
 /** Con los números por su valor: el Anexo 5 va antes del Anexo 10. */
