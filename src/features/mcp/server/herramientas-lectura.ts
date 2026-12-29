@@ -171,7 +171,7 @@ export function lecturasDelProyecto(): HerramientaMcp[] {
         }
         return junto(
           seccion("PAQUETE DE CERTIFICADOS", {
-            desactualizado: paquete.desactualizado, cambiosEnElExpediente: paquete.cambiosExpediente, control: paquete.control,
+            desactualizado: paquete.desactualizado, alcance: paquete.alcance, cambiosEnElExpediente: paquete.cambiosExpediente, control: paquete.control,
             plan: plan && { estado: plan.estado, error: plan.error, indicaciones: plan.indicaciones, resumen: plan.resumen, avisos: plan.avisos, anexo: plan.anexo?.nombre ?? null, fichaMaestra: plan.fichaMaestra && fichaParaLeer(plan.fichaMaestra), revision: plan.revision },
           }),
           seccion("DOCUMENTOS", documentos.map((d) => ({ ...d, id: undefined }))),

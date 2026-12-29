@@ -113,7 +113,10 @@ Un paquete ya redactado no se corrige solo, porque sus cifras salieron del anexo
    decidió que el proyecto cubre solo una parte de los activos del libro (las sedes habitables, por ejemplo),
    se escribe en las indicaciones y el anexo lleva solo esas filas (`filtro` en `FuenteAnexo`). De ahí salen
    las cifras de todos los documentos. La carpeta dice qué filas entraron, y un valor que no está en el libro
-   es un error. Una propuesta que nadie ha decidido no filtra: queda como pendiente. Después Hugo
+   es un error. Una propuesta que nadie ha decidido no filtra: queda como pendiente.
+   Si el proyecto tiene un [alcance](alcance.md) confirmado, no hay filtro: el código deja solo sus activos,
+   agrega una columna por componente con su cantidad y también recorta las tablas que salen de otro libro
+   (`domain/alcance-anexo.ts`). Si al libro le falta una sede del alcance, no se arma el anexo. En `armarTabla`, el valor `(con dato)` cuenta las sedes que reciben un componente. Después Hugo
    propone los documentos que dependen del expediente con su ámbito y su motivo. El código descarta
    los que no aplican (alcaldes en un proyecto municipal), normaliza el municipio a como está en la
    ficha y los suma al paquete. Si el anexo trae instituciones indígenas o

@@ -32,12 +32,17 @@ function pieDePagina(ficha: { dato: string; detalle: string }[], nombreProyecto:
   return id ? `Proyecto ID MGA ${id}` : nombreProyecto.slice(0, 120);
 }
 
+/** Los documentos con cantidades y valores que salen del presupuesto. */
+const CON_PRESUPUESTO: ReadonlySet<string> = new Set(["precios", "cotizacion"]);
+
+const PRESUPUESTO_ATRASADO = "El presupuesto se armó antes del último cambio de alcance. Confirma que sus cantidades y valores siguen vigentes antes de firmar o enviar.";
+
 /** Los documentos cuya nota lista las sedes no habitables o de uso restringido. */
 const CON_RESTRICCIONES: ReadonlySet<string> = new Set(["planeacion", "alcalde"]);
 
 /** Las tablas y la lista de sedes que el código saca del presupuesto o del anexo para un documento. */
 async function datosDeCodigo(insumos: InsumosCertificados, tipo: TipoCertificado, ambito: string, leerLibro: ReturnType<typeof lectorDeLibros>) {
-  const anexo = insumos.plan?.anexo ? await tablaDelAnexo(insumos.plan.anexo, leerLibro, insumos.proyecto.municipios) : null;
+  const anexo = insumos.plan?.anexo ? await tablaDelAnexo(insumos.plan.anexo, leerLibro, insumos.cobertura) : null;
   const codigos = new Set(anexo && !("error" in anexo) ? anexo.filas.flat().map((v) => String(v ?? "").trim()).filter((v) => /^\d{12}$/.test(v)) : []);
   if (tipo.id === "precios") {
     const presupuesto = insumos.presupuesto?.presupuesto;
@@ -134,7 +139,7 @@ export async function controlDelDocumento({ insumos, tipo, pedido, tablas: armad
   // El de precios no lleva tablas del Excel: si Hugo las ve, cita una de sedes en vez de escribir los componentes.
   const tablas = tipo.id === "precios" ? {} : armadas;
   const { proyecto, documentos } = insumos;
-  const armar = armadorDeTablas(leerLibro, insumos.plan?.anexo ?? null, proyecto.municipios);
+  const armar = armadorDeTablas(leerLibro, insumos.plan?.anexo ?? null, insumos.cobertura);
   const municipal = tipo.alcance === "municipio" && !!pedido.ambito;
   const { fijas, restricciones, codigos, otras } = await datosDeCodigo(insumos, tipo, pedido.ambito, leerLibro);
   const deCodigo = [textoDeCodigo(tipo, { fijas, restricciones }), textoCruces(insumos.plan?.fichaMaestra?.cruces ?? [], municipal ? pedido.ambito : ""), textoOtrasFuentes(tipo.id, otras)].filter(Boolean).join("\n\n");
@@ -210,6 +215,7 @@ export async function controlDelDocumento({ insumos, tipo, pedido, tablas: armad
       // Una cotización la firma quien estructura el proyecto: lleva sus logos, no el membrete de la entidad.
       const logos = estructurador ? await logosDelEstructurador(documentos, deLogos) : [];
       const pendientes = pendientesDelDocumento([
+        ...(insumos.presupuestoAtrasado && CON_PRESUPUESTO.has(tipo.id) ? [{ texto: PRESUPUESTO_ATRASADO, clase: "firma" as const }] : []),
         ...(otras?.lista.length ? [{ texto: pendienteDeOtrasFuentes(otras), clase: "firma" as const }] : []),
         ...(otras?.lista.length ? propios.filter((p) => !esDeOtrasFuentes(p.texto)) : propios),
         ...[...erroresTablas, ...sinCorregir, ...deLogos].map((texto) => ({ texto, clase: "equipo" as const })),

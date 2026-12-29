@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { obtenerAtrasados } from "@/features/alcance/data/obtener-atrasados";
 import { listarCertificados } from "@/features/certificados/data/listar-certificados";
 import { obtenerVistaFormatos } from "@/features/formatos/server/obtener-vista-formatos";
 import { obtenerUltimaFormulacion } from "@/features/formulacion/data/obtener-ultima-formulacion";
@@ -16,3 +17,4 @@ export const obtenerFormulacionPagina = cache(obtenerUltimaFormulacion);
 export const obtenerIdeacionPagina = cache(obtenerUltimaIdeacion);
 export const obtenerCertificadosPagina = cache(listarCertificados);
 export const obtenerPresupuestoPagina = cache(obtenerVistaPresupuesto);
+export const obtenerAtrasadosPagina = cache(obtenerAtrasados);

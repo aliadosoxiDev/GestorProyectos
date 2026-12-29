@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { rutaEscritorio } from "@/features/proyectos/domain/escritorio";
 import {
   AlertCircle,
   AlertTriangle,
@@ -203,6 +205,19 @@ export function PanelCertificados({
                 : "Hugo lee el expediente una vez por tipo de documento y redacta en paralelo los de varios municipios."}
             </p>
           </div>
+        )}
+
+        {!activo && paquete.alcance.cambios.length > 0 && (
+          <Aviso>
+            {porConfirmar ? "Esta propuesta se hizo" : "Estos documentos se hicieron"} antes de cambiar el alcance, y sus sedes o cantidades pueden no ser las de ahora. Mira{" "}
+            <Link href={rutaEscritorio(proyectoId, "alcance")} className="font-medium text-blue-700 hover:underline dark:text-blue-300">
+              qué cambió
+            </Link>{" "}
+            y prepara una nueva propuesta.
+          </Aviso>
+        )}
+        {!activo && paquete.alcance.porConfirmar && (
+          <Aviso>Hay un cambio de alcance por confirmar en la carpeta Alcance. Resuélvelo antes de preparar o firmar los certificados.</Aviso>
         )}
 
         {/* Bloque del Anexo A, resumen plegable, ficha maestra y avisos */}
@@ -663,10 +678,12 @@ function Estado({ certificado: c }: { certificado: CertificadoListado | null }) 
 }
 
 function RevisionDelPaquete({ paquete }: { paquete: PaqueteCertificados }) {
-  const { plan, clave, desactualizado, cambiosExpediente } = paquete;
+  const { plan, clave, desactualizado, cambiosExpediente, alcance } = paquete;
   const revision = plan?.revision;
   let estado = "Hugo comparará los documentos cuando estén todos redactados y vigentes.";
-  if (desactualizado) {
+  if (desactualizado && alcance.cambios.length > 0) {
+    estado = "Los documentos se hicieron con el alcance anterior. Prepara una nueva propuesta antes de firmar o enviar.";
+  } else if (desactualizado) {
     estado = "Cambió el proyecto, la idea, el presupuesto o una fuente del paquete. Prepara una nueva propuesta antes de enviar.";
   } else if (!plan?.fichaMaestra) {
     estado = "Prepara una nueva propuesta para revisar la ficha y los documentos.";

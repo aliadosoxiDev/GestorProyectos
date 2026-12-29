@@ -652,6 +652,13 @@
       "when": 1798509024272,
       "tag": "0092_alcance-vigente",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1798510657490,
+      "tag": "0093_alcance-al-dia",
+      "breakpoints": true
     }
   ]
 }

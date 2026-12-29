@@ -1,7 +1,7 @@
 # Alcance vigente: lo que decidió el equipo manda sobre los documentos viejos
 
-La fase 1 está hecha y se describe en [alcance](../producto/alcance.md). Las fases 2 y 3 no están en el
-código.
+La fase 1 y las dos primeras partes de la fase 2 están hechas y se describen en
+[alcance](../producto/alcance.md) y [certificados](../producto/certificados.md). Lo demás no está en el código.
 
 ## El problema
 
@@ -46,10 +46,10 @@ trabajando en Claude. El 28 de diciembre se comprobó en producción:
 
 ### Fase 2: que todo lo use
 
-- El alcance ya entra al contexto de los chats del proyecto. Falta el del ideador, del presupuesto, de los certificados y de la MGA.
-- El anexo de certificados sale del alcance y no de un filtro escrito en las indicaciones.
-- Al cambiar el alcance se marca como desactualizado lo que se hizo con el anterior. No se rehace solo.
-- Un documento se puede marcar como antecedente: se busca en él, pero no es fuente de cifras.
+- Hecho: el anexo de certificados y sus tablas salen del alcance y no de un filtro escrito en las indicaciones.
+- Hecho: al cambiar el alcance se marca lo que se hizo con el anterior. No se rehace solo.
+- Falta: que la idea, el presupuesto y la MGA tomen sus cifras del alcance.
+- Falta: un documento se puede marcar como antecedente: se busca en él, pero no es fuente de cifras.
 
 ### Fase 3: varios proyectos de un mismo expediente
 
@@ -74,4 +74,13 @@ es el modelo de producción.
 
 El 28 de diciembre pasó en local con DeepSeek V4.1, en los chats de Ideación: el alcance se armó con los dos
 listados del expediente, se sacaron Balboa y la sede de La Virginia, y Hugo respondió las tres cifras.
-Falta repetirlo en producción.
+Ese día también salieron de ahí los certificados: anexo de 175 sedes en 11 municipios, y una solicitud de
+cotización con 1.600 equipos de escritorio en 37 sedes y 694 portátiles en 138. Falta repetirlo en producción.
+
+Se redactaron tres documentos sin guardarlos (afectación, un alcalde y la cotización), no el paquete completo.
+La prueba mostró tres fallos que ahora evita el código o la instrucción:
+
+- Hugo pedía confirmar por qué salió Balboa. Se le dice que el alcance es una decisión tomada.
+- Una tabla salía de un listado viejo, con 139 sedes y 700 portátiles. El código recorta también los otros libros.
+- La ficha maestra decía 12 municipios. Los pone el código con la ficha del proyecto. Esto se comprobó con una
+  prueba automática, no con otra redacción.

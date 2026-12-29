@@ -1,6 +1,7 @@
 import "server-only";
 import { contarCambiosPendientes } from "@/features/alcance/data/contar-cambios-pendientes";
 import { obtenerAlcance } from "@/features/alcance/data/obtener-alcance";
+import { PIEZAS_DEL_ALCANCE } from "@/features/alcance/domain/atrasados";
 import { obtenerProyectoCertificados } from "@/features/certificados/data/obtener-proyecto-certificados";
 import { certificadosDelProyecto } from "@/features/certificados/domain/catalogo";
 import { paqueteEnProceso } from "@/features/certificados/domain/estados";
@@ -24,6 +25,7 @@ import { obtenerInsumosRadicacion } from "@/features/radicacion/data/obtener-ins
 import { coberturaOxiR } from "@/features/radicacion/domain/cobertura-oxi-r";
 import { revisarRadicacion } from "@/features/radicacion/domain/controles";
 import {
+  conAlcanceNuevo,
   estadoAlcance,
   estadoArboles,
   estadoCertificados,
@@ -37,7 +39,7 @@ import {
   estadoProgramacion,
   type EstadoEscritorio,
 } from "../domain/estados";
-import { obtenerCertificadosPagina, obtenerFormatosPagina, obtenerFormulacionPagina, obtenerIdeacionPagina, obtenerPresupuestoPagina } from "./consultas-pagina";
+import { obtenerAtrasadosPagina, obtenerCertificadosPagina, obtenerFormatosPagina, obtenerFormulacionPagina, obtenerIdeacionPagina, obtenerPresupuestoPagina } from "./consultas-pagina";
 
 type Piezas = Record<string, EstadoEscritorio>;
 
@@ -52,8 +54,8 @@ const ESTADOS: Record<IdCarpeta, (proyecto: ProyectoDetalle) => Promise<EstadoEs
     };
   },
   async alcance(proyecto) {
-    const [alcance, pendientes] = await Promise.all([obtenerAlcance(proyecto.id), contarCambiosPendientes(proyecto.id)]);
-    return estadoAlcance({ pendientes, activos: alcance?.activos.length ?? 0 });
+    const [alcance, pendientes, atrasados] = await Promise.all([obtenerAlcance(proyecto.id), contarCambiosPendientes(proyecto.id), obtenerAtrasadosPagina(proyecto.id)]);
+    return estadoAlcance({ pendientes, activos: alcance?.activos.length ?? 0, atrasados: atrasados.length });
   },
   async expediente(proyecto) {
     if (proyecto.documentos.length === 0 && proyecto.estado === "ideacion") return { estado: "pendiente", detalle: "Opcional para empezar" };
@@ -140,12 +142,20 @@ const ESTADOS: Record<IdCarpeta, (proyecto: ProyectoDetalle) => Promise<EstadoEs
 
 const esEstado = (e: EstadoEscritorio | Piezas): e is EstadoEscritorio => typeof e.estado === "string";
 
+/** El estado de una carpeta, con la alerta en lo que se hizo con el alcance anterior. */
+async function estadosDe(proyecto: ProyectoDetalle, id: IdCarpeta): Promise<EstadoEscritorio | Piezas> {
+  const [estados, atrasados] = await Promise.all([ESTADOS[id](proyecto), obtenerAtrasadosPagina(proyecto.id)]);
+  const atrasada = (pieza?: string) => atrasados.some((a) => PIEZAS_DEL_ALCANCE[a.pieza].carpeta === id && PIEZAS_DEL_ALCANCE[a.pieza].pieza === pieza);
+  if (esEstado(estados)) return conAlcanceNuevo(estados, atrasada());
+  return Object.fromEntries(Object.entries(estados).map(([pieza, e]) => [pieza, conAlcanceNuevo(e, atrasada(pieza))]));
+}
+
 export type CarpetaConEstado = CarpetaEscritorio & EstadoEscritorio;
 export type PiezaConEstado = PiezaEscritorio & EstadoEscritorio;
 
 /** Las piezas de una carpeta que aplican al proyecto, cada una con su estado. */
 export async function obtenerPiezas(proyecto: ProyectoDetalle, carpeta: CarpetaEscritorio): Promise<PiezaConEstado[]> {
-  const estados = await ESTADOS[carpeta.id](proyecto);
+  const estados = await estadosDe(proyecto, carpeta.id);
   if (esEstado(estados)) return [];
   return carpeta.piezas.flatMap((p) => (estados[p.id] ? [{ ...p, ...estados[p.id] }] : []));
 }
@@ -155,7 +165,7 @@ export function obtenerCarpetas(proyecto: ProyectoDetalle): Promise<CarpetaConEs
   return Promise.all(
     CARPETAS.map(async (carpeta) => {
       if (motivoSinEmpezar(carpeta.id, proyecto.estado)) return { ...carpeta, estado: "pendiente" as const, detalle: "Más adelante" };
-      const estados = await ESTADOS[carpeta.id](proyecto);
+      const estados = await estadosDe(proyecto, carpeta.id);
       return { ...carpeta, ...(esEstado(estados) ? estados : estadoDeCarpeta(Object.values(estados), carpeta.piezas.map((p) => estados[p.id]).find(Boolean))) };
     }),
   );

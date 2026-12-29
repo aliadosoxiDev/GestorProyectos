@@ -10,6 +10,7 @@ import { hayEjecutorCodigo } from "@/lib/codigo/ejecutor";
 import type { InsumosCertificados } from "../data/obtener-insumos-certificados";
 import { claveDelAnexo, hojasCruzables, unidadDe } from "../domain/cruce-activos";
 import { lectorDeLibros } from "@/features/expediente/server/lector-libros";
+import { columnasDelAlcance } from "../domain/alcance-anexo";
 import { herramientasCruce, tablaDelAnexo } from "./anexo-excel";
 
 const MAX_PASOS = 12;
@@ -58,9 +59,10 @@ export type CrucesEncontrados = {
  * qué columnas unir: el cruce lo hace el código, que da lo mismo cada vez.
  */
 export async function buscarCruces({ insumos, anexo, abortSignal }: { insumos: InsumosCertificados; anexo: FuenteAnexo; abortSignal?: AbortSignal }): Promise<CrucesEncontrados> {
-  const { proyecto, documentos } = insumos;
+  const { proyecto, documentos, cobertura } = insumos;
+  const entrega = columnasDelAlcance(cobertura.alcance);
   const leer = lectorDeLibros(documentos);
-  const tabla = await tablaDelAnexo(anexo, leer, proyecto.municipios);
+  const tabla = await tablaDelAnexo(anexo, leer, cobertura);
   if ("error" in tabla) throw new Error(tabla.error);
   const identidad = claveDelAnexo(tabla);
   if (!identidad) return { fuentes: [], usage: { entrada: 0, salida: 0 }, sinClave: true };
@@ -91,7 +93,7 @@ export async function buscarCruces({ insumos, anexo, abortSignal }: { insumos: I
         role: "user",
         content: [
           textoFicha(proyecto),
-          `=== ANEXO ===\nSale de ${anexo.documento}${anexo.complemento ? ` y ${anexo.complemento.documento}` : ""}. Tiene ${tabla.filas.length} ${unidadDe(tabla.columnas).varios} y cada fila se identifica por ${identidad.columnas.join(" y ")}. Columnas: ${tabla.columnas.join(", ")}.`,
+          `=== ANEXO ===\nSale de ${anexo.documento}${anexo.complemento ? ` y ${anexo.complemento.documento}` : ""}. Tiene ${tabla.filas.length} ${unidadDe(tabla.columnas).varios} y cada fila se identifica por ${identidad.columnas.join(" y ")}. Columnas: ${tabla.columnas.join(", ")}.${entrega.length ? ` Lo que entrega este proyecto ya está en ${entrega.join(", ")}, según el alcance que confirmó el equipo: no unas otro libro con clase entrega.` : ""}`,
           `=== HOJAS QUE CRUZAN CON EL ANEXO ===\n${panorama.join("\n\n") || "Ninguna trae esos códigos o nombres."}`,
           `=== TODOS LOS LIBROS DEL EXPEDIENTE ===\n${textoInventario(libros)}`,
         ].join("\n\n"),
@@ -118,7 +120,7 @@ export async function buscarCruces({ insumos, anexo, abortSignal }: { insumos: I
     try {
       await pedir();
       // Lo que entrega el proyecto es lo que se compara con todo lo demás: si no quedó, se pide una vez más.
-      const faltan = (["financiacion", "entrega"] as const).filter((c) => !cruce.fuentes().some((f) => f.clase === c));
+      const faltan = (["financiacion", "entrega"] as const).filter((c) => !(c === "entrega" && entrega.length) && !cruce.fuentes().some((f) => f.clase === c));
       if (panorama.length && faltan.length && LIMITE_MS - (Date.now() - inicio) > MIN_PARA_REPASO_MS) {
         mensajes.push({
           role: "user",

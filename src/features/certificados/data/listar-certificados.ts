@@ -2,6 +2,9 @@ import "server-only";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { certificados, documentos, planesCertificados } from "@/db/schema";
+import { listarCambiosAlcance } from "@/features/alcance/data/listar-cambios-alcance";
+import { resumenDiferencia } from "@/features/alcance/domain/alcance";
+import { cambiaCobertura } from "@/features/alcance/domain/atrasados";
 import { contextoCertificados } from "./contexto-certificados";
 import { controlEnvio } from "../domain/control";
 import { conClase } from "../domain/pendientes";
@@ -20,7 +23,7 @@ const vigente = (d: DocumentoFila) => (d && !d.eliminadoEn && d.versionActual ? 
 
 /** El paquete del proyecto: el plan con su anexo y cada documento con el Word que dejó en el expediente. */
 export async function listarCertificados(proyectoId: string) {
-  const [filas, plan, archivos] = await Promise.all([
+  const [filas, plan, archivos, cambios] = await Promise.all([
     db.query.certificados.findMany({
       where: eq(certificados.proyectoId, proyectoId),
       orderBy: [asc(certificados.ambito), asc(certificados.createdAt)],
@@ -35,6 +38,7 @@ export async function listarCertificados(proyectoId: string) {
     }),
     db.select({ id: documentos.id, version: documentos.versionActualId }).from(documentos)
       .where(and(eq(documentos.proyectoId, proyectoId), isNull(documentos.eliminadoEn))),
+    listarCambiosAlcance(proyectoId),
   ]);
   const lista = filas.map(({ documento, ...c }) => ({ ...c, pendientes: conClase(c.pendientes), documento: vigente(documento) }));
   const salidas = new Set(filas.map(c => c.documentoId));
@@ -45,6 +49,7 @@ export async function listarCertificados(proyectoId: string) {
   const contexto = huella ? await contextoCertificados(proyectoId) : null;
   const desactualizado = !!vigencia?.desactualizado || (!!huella && huella !== contexto?.huellaInterna);
   if (plan?.fichaMaestra && contexto) plan.fichaMaestra = conIdDelProyecto(plan.fichaMaestra, contexto.proyecto.idMga);
+  const hecho = plan?.finalizadoEn;
   const seleccion = plan?.fichaMaestra?.seleccion;
   const clave = seleccion && !seleccion.aprobadas ? null : claveRevision(lista);
   const revision = !desactualizado && plan?.revision?.clave === clave ? plan.revision : null;
@@ -53,6 +58,12 @@ export async function listarCertificados(proyectoId: string) {
     control: controlEnvio(lista, plan?.fichaMaestra ?? null, completo, revision),
     certificados: lista,
     desactualizado,
+    alcance: {
+      /** Los cambios confirmados después de preparar la propuesta: por qué quedó desactualizada. */
+      cambios: desactualizado && hecho ? cambios.filter((c) => c.estado === "confirmado" && c.resueltoEn && c.resueltoEn > hecho && cambiaCobertura(c.diferencia)).map((c) => `${c.motivo} ${resumenDiferencia(c.diferencia)}`) : [],
+      /** Si hay un cambio sin confirmar que dejaría vieja una propuesta hecha hoy. */
+      porConfirmar: cambios.some((c) => c.estado === "pendiente" && cambiaCobertura(c.diferencia)),
+    },
     /** Archivos nuevos o cambiados desde la planificación que no son fuente de la ficha ni del anexo. */
     cambiosExpediente: vigencia?.cambios ?? 0,
     clave,

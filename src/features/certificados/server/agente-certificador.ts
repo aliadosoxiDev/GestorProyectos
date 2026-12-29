@@ -24,6 +24,7 @@ import { detectorDeBlancos } from "../domain/estructura";
 import { errorDeNota } from "../domain/forma";
 import { certificadoSinCuerpo } from "../domain/redactado";
 import { type lectorDeLibros } from "@/features/expediente/server/lector-libros";
+import { columnasDelAlcance, textoCobertura } from "../domain/alcance-anexo";
 import { herramientasTablas } from "./anexo-excel";
 
 /** Pasos de lectura del expediente: cada búsqueda, tabla o lectura es uno. */
@@ -57,21 +58,22 @@ function hoy() {
 }
 
 /** Lo que pidió el equipo, la ficha maestra y el anexo del paquete. */
-export function seccionesPaquete(plan: InsumosCertificados["plan"], instrucciones: string | null | undefined): string[] {
+export function seccionesPaquete({ plan, cobertura: { alcance } }: Pick<InsumosCertificados, "plan" | "cobertura">, instrucciones: string | null | undefined): string[] {
   return [
+    textoCobertura(alcance),
     instrucciones ? `=== INSTRUCCIONES DEL EQUIPO PARA EL PROYECTO ===\n${instrucciones}` : "",
     plan?.indicaciones ? `=== INDICACIONES DEL EQUIPO PARA ESTOS DOCUMENTOS ===\n${plan.indicaciones}` : "",
     plan?.fichaMaestra ? `=== FICHA MAESTRA DEL PAQUETE ===\nUsa estos valores comunes y sus fuentes en todos los documentos. No confundas totales del proyecto con cifras municipales. Señala las contradicciones en pendientes.\n${JSON.stringify(plan.fichaMaestra.datos)}` : "",
     plan?.fichaMaestra?.pendientes?.length ? `=== PENDIENTES DE TODO EL PROYECTO ===\nEl equipo ya los tiene anotados una vez para todo el paquete. No los repitas en los pendientes de un documento.\n${plan.fichaMaestra.pendientes.map((p) => `- ${p}`).join("\n")}` : "",
     plan?.anexo
-      ? `=== ANEXO DEL PROYECTO ===\n${plan.anexo.titulo}. Sale de ${plan.anexo.documento} con las columnas ${[...plan.anexo.columnas, ...(plan.anexo.complemento?.columnas ?? [])].map((c) => c.titulo).join(", ")}${plan.anexo.columnaParaLaEntidad ? ` y ${plan.anexo.columnaParaLaEntidad}` : ""}.${plan.anexo.filtro?.length ? ` Trae solo los activos que cubre el proyecto (${textoFiltro(plan.anexo)}). El libro tiene más filas: no uses sus totales como cifra del proyecto.` : ""} Es el origen null de armarTabla y todos los documentos remiten a él.${plan.resumen ? `\nLo que Hugo vio al armarlo: ${plan.resumen}` : ""}`
+      ? `=== ANEXO DEL PROYECTO ===\n${plan.anexo.titulo}. Sale de ${plan.anexo.documento} con las columnas ${[...plan.anexo.columnas, ...(plan.anexo.complemento?.columnas ?? [])].map((c) => c.titulo).concat(columnasDelAlcance(alcance)).join(", ")}${plan.anexo.columnaParaLaEntidad ? ` y ${plan.anexo.columnaParaLaEntidad}` : ""}.${plan.anexo.filtro?.length ? ` Trae solo los activos que cubre el proyecto (${textoFiltro(plan.anexo)}). El libro tiene más filas: no uses sus totales como cifra del proyecto.` : ""} Es el origen null de armarTabla y todos los documentos remiten a él.${plan.resumen ? `\nLo que Hugo vio al armarlo: ${plan.resumen}` : ""}`
       : "El proyecto no tiene anexo definido: arma las tablas con los libros del expediente como origen.",
   ];
 }
 
 /** Lo que Hugo sabe del proyecto: la ficha, la idea, el presupuesto, el expediente, la biblioteca y el anexo del paquete. */
 export async function contextoProyecto(insumos: InsumosCertificados) {
-  const { proyecto, documentos, idea, presupuesto, plan } = insumos;
+  const { proyecto, documentos, idea, presupuesto } = insumos;
   const [memoria, indice] = await Promise.all([leerMemoria(proyecto.id), obtenerIndice()]);
   return [
     textoFicha(proyecto),
@@ -79,7 +81,7 @@ export async function contextoProyecto(insumos: InsumosCertificados) {
     presupuesto?.presupuesto
       ? `=== PRESUPUESTO ARMADO ===\n${textoPresupuesto({ presupuesto: presupuesto.presupuesto, cronograma: presupuesto.cronograma, opcion: proyecto.opcion, fase: proyecto.fase, tipologia: proyecto.tipologia })}`
       : "El proyecto todavía no tiene presupuesto armado en la app.",
-    ...seccionesPaquete(plan, memoria.instrucciones),
+    ...seccionesPaquete(insumos, memoria.instrucciones),
     `=== EXPEDIENTE (inventario) ===\n${textoInventario(documentos)}`,
     `=== BIBLIOTECA (índice) ===\n${indiceParaPrompt(indice, { uso: "chat", modalidad: proyecto.modalidad, catalogo: catalogoDe(proyecto), linea: proyecto.lineaInversion })}`,
   ]
@@ -112,7 +114,7 @@ type Lector = ReturnType<typeof lectorDeLibros>;
 function herramientasDe(insumos: InsumosCertificados, leerLibro: Lector) {
   const { proyecto, documentos, plan } = insumos;
   const web = busquedaWeb({ maxUses: MAX_BUSQUEDAS });
-  const tablas = herramientasTablas(leerLibro, plan?.anexo ?? null, proyecto.municipios);
+  const tablas = herramientasTablas(leerLibro, plan?.anexo ?? null, insumos.cobertura);
   const herramientas: ToolSet = {
     ...herramientasBusquedaExpediente(expedienteBuscable(documentos)),
     leerDocumentoExpediente: herramientaLeerDocumento(documentos),

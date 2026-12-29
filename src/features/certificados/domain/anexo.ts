@@ -1,5 +1,6 @@
-import type { ColumnaAnexo, FuenteAnexo } from "@/db/schema";
+import type { ActivoAlcance, ColumnaAnexo, FuenteAnexo } from "@/db/schema";
 import { claveEncabezado, filasDeDatos, ubicarTabla, valorAnexo, valorClave, type Hoja, type Valor } from "@/lib/libros";
+import { conComponentes, soloDelAlcance } from "./alcance-anexo";
 
 export type TablaAnexo = { titulo: string; columnas: string[]; filas: (string | number | Date | null)[][]; avisos: string[] };
 
@@ -75,9 +76,11 @@ export function textoFiltro(fuente: Pick<FuenteAnexo, "filtro" | "columnas" | "c
 /**
  * Arma el anexo: copia las filas de la hoja principal, todas o las del filtro,
  * con las columnas pedidas, les agrega las del complemento por la columna clave y deja al
- * final una columna vacía para la entidad. Lo que no cuadra va en avisos.
+ * final una columna vacía para la entidad. Lo que no cuadra va en avisos. Con un
+ * alcance confirmado entran sus activos y no los del filtro, con lo que recibe cada uno.
  */
-export function armarAnexo(pedida: FuenteAnexo, principal: readonly Hoja[], complemento: readonly Hoja[] | null): TablaAnexo | { error: string } {
+export function armarAnexo(definida: FuenteAnexo, principal: readonly Hoja[], complemento: readonly Hoja[] | null, alcance: readonly ActivoAlcance[] = []): TablaAnexo | { error: string } {
+  const pedida = alcance.length > 0 ? { ...definida, filtro: undefined } : definida;
   let fuente: FuenteAnexo = { ...pedida, columnas: conTitulosDeCodigo(pedida.columnas, false) };
   const comp = fuente.complemento;
   if (comp && (!comp.clave.length || comp.clave.length !== comp.claveComplemento.length)) {
@@ -104,8 +107,10 @@ export function armarAnexo(pedida: FuenteAnexo, principal: readonly Hoja[], comp
   const perdido = delComplemento.find((f) => f.i < 0);
   if (perdido) return { error: `El filtro usa "${perdido.columna}", que no es una columna del anexo. Agrégala en columnas.` };
   // Las propias se filtran antes de unir el complemento: así no avisa de filas que no van.
-  const datos = filtrarFilas(todas, filtros.filter((f) => f.propia >= 0).map((f) => ({ ...f, de: (fila: Valor[]) => valorAnexo(fila[ubicada.posiciones[f.propia]]) })));
-  if ("error" in datos) return datos;
+  const filtradas = filtrarFilas(todas, filtros.filter((f) => f.propia >= 0).map((f) => ({ ...f, de: (fila: Valor[]) => valorAnexo(fila[ubicada.posiciones[f.propia]]) })));
+  if ("error" in filtradas) return filtradas;
+  const datos = soloDelAlcance(filtradas, ubicada.posiciones.slice(0, n), alcance);
+  if ("error" in datos) return { error: `${fuente.documento}: ${datos.error}` };
   const avisos: string[] = [];
 
   let agregar: (f: Valor[]) => (string | number | Date | null)[] = () => [];
@@ -148,7 +153,7 @@ export function armarAnexo(pedida: FuenteAnexo, principal: readonly Hoja[], comp
       const filas = datos.map((f) => [...ubicada.posiciones.slice(0, n).map((p) => valorAnexo(f[p])), ...agregar(f)]);
       if (sinPareja > 0) avisos.push(`${sinPareja} filas no tienen pareja en ${comp.documento}: sus columnas quedaron vacías.`);
       const pasan = filtrarFilas(filas, delComplemento.map((f) => ({ ...f, de: (fila) => fila[n + f.i] })));
-      return "error" in pasan ? pasan : terminar(fuente, pasan, avisos);
+      return "error" in pasan ? pasan : terminar(fuente, pasan, avisos, alcance);
     }
   } else if (comp) {
     avisos.push(`No se encontró en el expediente el libro ${comp.documento}: el anexo va sin sus columnas.`);
@@ -157,16 +162,17 @@ export function armarAnexo(pedida: FuenteAnexo, principal: readonly Hoja[], comp
   // Sin el libro del complemento, un filtro sobre sus columnas dejaría entrar todas las filas.
   if (delComplemento.length) return { error: `No se pudo filtrar el anexo por ${delComplemento.map((f) => f.columna).join(", ")}. ${avisos.join(" ")}` };
   const filas = datos.map((f) => ubicada.posiciones.slice(0, n).map((p) => valorAnexo(f[p])));
-  return terminar({ ...fuente, complemento: null }, filas, avisos);
+  return terminar({ ...fuente, complemento: null }, filas, avisos, alcance);
 }
 
-function terminar(fuente: FuenteAnexo, filas: Celda[][], avisos: string[]): TablaAnexo {
+function terminar(fuente: FuenteAnexo, filas: Celda[][], avisos: string[], alcance: readonly ActivoAlcance[]): TablaAnexo {
   const columnas = ["No.", ...fuente.columnas.map((c) => c.titulo), ...(fuente.complemento?.columnas.map((c) => c.titulo) ?? [])];
   const conEntidad = fuente.columnaParaLaEntidad ? [...columnas, fuente.columnaParaLaEntidad] : columnas;
-  return {
+  const tabla = {
     titulo: fuente.titulo,
     columnas: conEntidad,
     filas: filas.map((f, i) => [i + 1, ...f, ...(fuente.columnaParaLaEntidad ? [null] : [])]),
     avisos,
   };
+  return conComponentes(tabla, alcance, !!fuente.columnaParaLaEntidad);
 }

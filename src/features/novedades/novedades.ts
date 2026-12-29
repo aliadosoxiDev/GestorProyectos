@@ -17,6 +17,26 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 13,
+    fecha: "2026-12-28",
+    cambios: [
+      {
+        tipo: "mejora",
+        titulo: "Los certificados salen con las sedes del alcance",
+        texto: "Si el proyecto tiene un alcance confirmado, el anexo, los certificados y las cotizaciones llevan solo esas sedes y sus cantidades. Ya no tienes que escribirle a Hugo cuáles sacar.",
+        lugar: { carpeta: "certificados" },
+        destacado: true,
+      },
+      {
+        tipo: "nuevo",
+        titulo: "Te avisa qué quedó hecho con el alcance anterior",
+        texto: "Cuando confirmas un cambio, la carpeta Alcance te muestra qué se hizo antes, como la idea o el presupuesto. Puedes rehacerlo o marcar que ya lo revisaste.",
+        lugar: { carpeta: "alcance" },
+        destacado: true,
+      },
+    ],
+  },
+  {
     numero: 12,
     fecha: "2026-12-28",
     cambios: [

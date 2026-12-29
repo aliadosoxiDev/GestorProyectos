@@ -86,7 +86,7 @@ const tablasDe = (...datos: Parameters<typeof herramientasTablas>) => herramient
 
 async function tablasDelProyecto(proyectoId: string) {
   const insumos = await obtenerInsumosCertificados({ proyectoId });
-  return insumos && tablasDe(lectorDeLibros(insumos.documentos), insumos.plan?.anexo ?? null, insumos.proyecto.municipios);
+  return insumos && tablasDe(lectorDeLibros(insumos.documentos), insumos.plan?.anexo ?? null, insumos.cobertura);
 }
 
 type Entrega = SalidaCertificado & { documento: string; tablas: (TablaDeDatos & { id: string })[]; reemplazar?: boolean; aceptarAvisos?: boolean };

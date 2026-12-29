@@ -39,12 +39,20 @@ export type DiferenciaAlcance = {
   municipios: { antes: string[]; despues: string[] } | null;
 };
 
+/** Lo que se hace con el alcance y queda atrás cuando cambia. */
+export type PiezaDelAlcance = "idea" | "formatos" | "presupuesto" | "mga" | "documento";
+
+/** Quién revisó una pieza que se hizo con el alcance anterior, y cuándo (fecha ISO). */
+export type AlDiaAlcance = Partial<Record<PiezaDelAlcance, { en: string; por: string }>>;
+
 /** Qué cubre hoy el proyecto, según lo último que confirmó el equipo. Sin fila, nadie lo ha definido. */
 export const alcances = pgTable("alcances", {
   proyectoId: uuid("proyecto_id").primaryKey().references(() => proyectos.id, { onDelete: "cascade" }),
   activos: jsonb("activos").$type<ActivoAlcance[]>().notNull(),
   /** Sube con cada cambio confirmado: así se sabe si una propuesta se hizo sobre otro alcance. */
   revision: integer("revision").notNull(),
+  /** Lo que alguien dio por revisado después de un cambio, aunque no se haya rehecho. */
+  alDia: jsonb("al_dia").$type<AlDiaAlcance>().notNull().default({}),
   ...timestamps,
 }).enableRLS();
 

@@ -33,6 +33,11 @@ function texto(v: Valor): string {
 /** Clave de comparación de un valor: el mismo municipio con o sin tilde, o el mismo código como número o texto, coinciden. */
 const clave = (v: Valor) => claveEncabezado(v === null || v === undefined || String(v).trim() === "" ? "(vacío)" : typeof v === "number" ? String(v) : (v as string));
 
+/** El valor que cuenta o filtra las celdas con algo: un portátil asignado, no un vacío ni un cero. */
+export const CON_DATO = "(con dato)";
+
+const coincide = (valores: ReadonlySet<string>, v: Valor) => valores.has(clave(v)) || (valores.has(clave(CON_DATO)) && clave(v) !== clave(null) && cifra(v) !== 0);
+
 const comparar = new Intl.Collator("es", { numeric: true, sensitivity: "base" }).compare;
 
 /**
@@ -114,7 +119,7 @@ export function armarTablaDeDatos(fuente: Fuente, spec: TablaDeDatos, ambito: st
   if (faltan.size > 0) return { error: `La fuente no tiene las columnas ${[...faltan].join(", ")}. Columnas: ${fuente.columnas.join(", ")}.` };
   if (columnas.length === 0) return { error: "La tabla no tiene columnas." };
 
-  const filas = fuente.filas.filter((f) => filtros.every(({ i, valores }) => valores.has(clave(f[i]))));
+  const filas = fuente.filas.filter((f) => filtros.every(({ i, valores }) => coincide(valores, f[i])));
   const ordenar = (a: readonly Valor[], b: readonly Valor[]) => {
     for (const i of orden) {
       const c = comparar(texto(a[i]), texto(b[i]));
@@ -151,7 +156,7 @@ export function armarTablaDeDatos(fuente: Fuente, spec: TablaDeDatos, ambito: st
       case "contar":
         return numero.format(filasGrupo.length);
       case "contarSi":
-        return numero.format(filasGrupo.filter((f) => c.valores.has(clave(f[c.i]))).length);
+        return numero.format(filasGrupo.filter((f) => coincide(c.valores, f[c.i])).length);
       case "sumar":
         return numero.format(filasGrupo.reduce((s, f) => s + (cifra(f[c.i]) ?? 0), 0));
       case "distintos":

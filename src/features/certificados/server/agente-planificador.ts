@@ -9,6 +9,7 @@ import { modelo, nombreModelo, opcionesAnthropic } from "@/lib/ai/models";
 import type { FuenteAnexo } from "@/db/schema";
 import type { InsumosCertificados } from "../data/obtener-insumos-certificados";
 import { CERTIFICADOS_OXI_R, esDepartamental } from "../domain/catalogo";
+import { fichaConAlcance } from "../domain/alcance-anexo";
 import { camposFaltantes, completarFicha, construirFicha } from "../domain/ficha-maestra";
 import { propuestosValidos, sinLista } from "../domain/propuestas";
 import { fichaMaestraSchema, listaPlanSchema, planCertificadosSchema, type SalidaPlan } from "../schemas";
@@ -61,7 +62,7 @@ function pedidoFicha(avisos: readonly string[], faltan: readonly string[], inter
   ].join("\n\n");
 }
 
-export type PlanDeHugo = SalidaPlan & { anexo: FuenteAnexo | null; modelo: string; usage: { entrada: number; salida: number } };
+export type PlanDeHugo = SalidaPlan & { anexo: FuenteAnexo | null; /** Por qué no quedó un anexo, si el último intento falló. */ motivoSinAnexo?: string | null; modelo: string; usage: { entrada: number; salida: number } };
 
 /**
  * Hugo prepara el paquete: lee el expediente, define el anexo compartido con
@@ -80,8 +81,8 @@ export async function planificarConHugo({
   leerLibro: ReturnType<typeof lectorDeLibros>;
   abortSignal?: AbortSignal;
 }): Promise<PlanDeHugo> {
-  const { proyecto, documentos } = insumos;
-  const anexo = herramientasAnexo(leerLibro);
+  const { proyecto, documentos, cobertura: { alcance } } = insumos;
+  const anexo = herramientasAnexo(leerLibro, alcance);
   const herramientas: ToolSet = {
     ...herramientasBusquedaExpediente(expedienteBuscable(documentos)),
     leerDocumentoExpediente: herramientaLeerDocumento(documentos),
@@ -191,7 +192,7 @@ export async function planificarConHugo({
     // Un modelo puede dejar la ficha vacía y contar los datos solo en el resumen: se le piden una vez más, con lo que falló.
     let { ficha } = salida.output;
     const { pendientes } = salida.output;
-    const revisada = construirFicha(ficha, documentos, internas, null);
+    const revisada = construirFicha(fichaConAlcance(ficha, insumos.cobertura, "sedes o activos"), documentos, internas, null);
     const faltan = camposFaltantes(revisada.fichaMaestra.datos);
     if (faltan.length > 0) {
       try {
@@ -216,6 +217,6 @@ export async function planificarConHugo({
       }
     }
 
-    return { ficha, propuestos, resumen, pendientes, anexo: anexo.definido(), modelo: await nombreModelo("formulador"), usage };
+    return { ficha, propuestos, resumen, pendientes, anexo: anexo.definido(), motivoSinAnexo: anexo.definido() ? null : anexo.motivo(), modelo: await nombreModelo("formulador"), usage };
   });
 }

@@ -98,7 +98,9 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // en cualquier etapa: lee la ficha y la idea aprobada, el presupuesto si
   // existe, el expediente con sus herramientas, la memoria del proyecto y la
   // biblioteca de referencia.
-  certificados: ["catalogos", "conversaciones", "expediente", "ideacion", "presupuesto", "referencia"],
+  // El alcance que confirmó el equipo decide qué sedes y cantidades van en el anexo.
+  // El enlace a la carpeta Alcance usa las rutas del escritorio, que están en proyectos.
+  certificados: ["alcance", "catalogos", "conversaciones", "expediente", "ideacion", "presupuesto", "proyectos", "referencia"],
   // Controles para declarar un proyecto listo para radicar: el dictamen de la
   // formulación y las alertas del presupuesto (la revisión de requisitos la lee
   // de la base). Mueve el proyecto con el cambio de estado de proyectos. Con

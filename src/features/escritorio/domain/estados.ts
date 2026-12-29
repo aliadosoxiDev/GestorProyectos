@@ -22,11 +22,16 @@ export function estadoDeCarpeta(piezas: readonly EstadoEscritorio[], principal: 
   return principal ?? { estado: "pendiente", detalle: "Sin contenido" };
 }
 
-export function estadoAlcance({ pendientes, activos }: { pendientes: number; activos: number }): EstadoEscritorio {
+export function estadoAlcance({ pendientes, activos, atrasados }: { pendientes: number; activos: number; atrasados: number }): EstadoEscritorio {
   if (pendientes > 0) return { estado: "alerta", detalle: cuenta(pendientes, "cambio por confirmar", "cambios por confirmar") };
+  if (atrasados > 0) return { estado: "alerta", detalle: cuenta(atrasados, "cosa por revisar tras el cambio", "cosas por revisar tras el cambio") };
   if (activos > 0) return { estado: "hecho", detalle: cuenta(activos, "sede o activo", "sedes o activos") };
   return { estado: "pendiente", detalle: "Sin definir" };
 }
+
+/** Lo que parecía al día se hizo con el alcance anterior. Si ya pedía algo, eso va primero. */
+export const conAlcanceNuevo = (e: EstadoEscritorio, atrasada: boolean): EstadoEscritorio =>
+  atrasada && e.estado === "hecho" ? { estado: "alerta", detalle: "Cambió el alcance" } : e;
 
 const ELEGIBILIDAD: Record<VeredictoElegibilidad, EstadoEscritorio> = {
   cumple: { estado: "hecho", detalle: "Elegible en el régimen" },

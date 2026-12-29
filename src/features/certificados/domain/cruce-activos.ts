@@ -1,6 +1,6 @@
 import type { CruceActivos, FuenteCruce, NumeralCertificado, UnidadAnexo } from "@/db/schema";
 import { GENERICAS } from "@/features/expediente/domain/cruce-tablas";
-import { claveEncabezado, fuenteDeLibro, type Hoja, type Valor } from "@/lib/libros";
+import { claveEncabezado, codigoComparable, fuenteDeLibro, type Hoja, type Valor } from "@/lib/libros";
 import { type TablaAnexo } from "./anexo";
 import { columnaDane, columnasSedes } from "./consolidar";
 
@@ -24,9 +24,6 @@ export const unidadDe = (columnas: readonly string[]): UnidadAnexo =>
 /** "las sedes", "los predios". */
 export const losActivos = (u: UnidadAnexo) => `${u.femenino ? "las" : "los"} ${u.varios}`;
 
-/** El mismo código escrito como número, con guiones o sin los ceros de adelante, que Excel quita. */
-const normalCodigo = (v: Valor) => claveEncabezado(v).replace(/\.0+$/, "").replace(/[\s.\-_/]/g, "").replace(/^0+/, "");
-
 /** El tipo de activo, que un cuadro escribe y otro no. "Hospital" no está: distingue el hospital del puesto de salud del mismo pueblo. */
 const DE_TIPO = new Set("acueducto sistema predio lote finca vereda puesto salud".split(" "));
 
@@ -41,14 +38,14 @@ const MIN_CODIGO = 4;
 
 /** Si los valores son códigos: con cifras en su mayoría y del largo de un identificador. */
 function sonCodigos(valores: readonly Valor[]) {
-  const llenos = valores.map(normalCodigo).filter(Boolean);
+  const llenos = valores.map(codigoComparable).filter(Boolean);
   const codigos = llenos.filter((v) => v.length >= MIN_CODIGO && (v.match(/\d/g)?.length ?? 0) >= v.length / 2);
   return llenos.length > 0 && codigos.length >= llenos.length * 0.9;
 }
 
 /** La fila como una sola clave, o null si le falta alguna parte. */
 function claveDe(partes: readonly Valor[], porCodigo: boolean) {
-  const normales = partes.map(porCodigo ? normalCodigo : normalNombre);
+  const normales = partes.map(porCodigo ? codigoComparable : normalNombre);
   return normales.every(Boolean) ? normales.join("|") : null;
 }
 
@@ -173,7 +170,7 @@ export function claveDelAnexo(anexo: TablaAnexo): { por: "codigo" | "nombre"; co
   const total = anexo.filas.length;
   if (!total) return null;
   const candidatas = anexo.columnas.flatMap((c, i) => (i !== municipio && TITULO_CODIGO.test(titulo(c)) ? [i] : []));
-  const codigo = [...(dane >= 0 ? [dane] : []), ...candidatas].find((i) => distintos(i, normalCodigo) === total && sonCodigos(anexo.filas.map((f) => f[i])));
+  const codigo = [...(dane >= 0 ? [dane] : []), ...candidatas].find((i) => distintos(i, codigoComparable) === total && sonCodigos(anexo.filas.map((f) => f[i])));
   if (codigo !== undefined) return { por: "codigo", columnas: [anexo.columnas[codigo]] };
   const nombres = anexo.columnas
     .flatMap((c, i) => (i !== municipio && !candidatas.includes(i) && TITULO_NOMBRE.test(titulo(c)) ? [{ i, n: distintos(i, normalNombre) }] : []))
@@ -203,7 +200,7 @@ export function hojasCruzables(anexo: TablaAnexo, hojas: readonly Hoja[]): HojaC
   const identidad = claveDelAnexo(anexo);
   if (!identidad) return [];
   const { por, columnas: claveAnexo } = identidad;
-  const normal = por === "codigo" ? normalCodigo : normalNombre;
+  const normal = por === "codigo" ? codigoComparable : normalNombre;
   const propio = posicionDe(anexo.columnas, claveAnexo.at(-1)!);
   const conMunicipio = claveAnexo.length > 1;
   const propios = new Set(anexo.filas.map((f) => normal(f[propio])).filter(Boolean));

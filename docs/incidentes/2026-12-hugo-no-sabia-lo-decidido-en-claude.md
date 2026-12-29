@@ -48,7 +48,7 @@ Se probó en local con DeepSeek y los listados reales del proyecto: tras confirm
   referencia no están en el expediente. El alcance guarda decisiones, no documentos.
 - **Hugo no se entera solo.** Alguien debe pedirle a Claude que proponga el cambio. Falta probarlo con el
   conector en producción.
-- **La idea, el presupuesto, los certificados y la MGA** todavía no toman sus cifras del alcance. Es la fase 2
+- **La idea, el presupuesto y la MGA** todavía no toman sus cifras del alcance. Los certificados sí. Es la fase 2
   del [plan](../planes/2026-12-alcance-vigente.md).
 - **Balboa en mobiliario.** Salió de TIC porque ya estaba dotado. Falta decidir si sale también del otro
   proyecto, que comparte sedes.

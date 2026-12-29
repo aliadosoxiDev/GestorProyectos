@@ -1,0 +1,1 @@
+ALTER TABLE "alcances" ADD COLUMN "al_dia" jsonb DEFAULT '{}'::jsonb NOT NULL;

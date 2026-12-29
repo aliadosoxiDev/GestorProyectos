@@ -35,10 +35,28 @@ Al confirmar también se corrigen los municipios de la ficha, si la propuesta lo
 - Las decisiones no se borran. La carpeta muestra qué cambió, por qué, de dónde salió y quién decidió.
 - Con el proyecto listo ya no se cambia. Los municipios de la ficha tampoco, si ya hay una evaluación.
 
+## Lo que se hizo con el alcance anterior
+
+Cuando un cambio confirmado mueve sedes, municipios o cantidades, la carpeta muestra qué piezas son
+anteriores (`PIEZAS_DEL_ALCANCE`: idea, formatos, presupuesto, MGA y documento técnico) y el escritorio las
+marca con *Cambió el alcance*. Los certificados llevan su propio aviso en su carpeta.
+
+Nada se rehace solo. El equipo rehace la pieza o, si sus cifras siguen sirviendo, la cierra con *Ya lo
+revisé*, que vale hasta el siguiente cambio. Un concepto o un soporte nuevos no marcan nada.
+
+## Lo que hay que saber al usarlo
+
+- **Debe tener todos los componentes.** El anexo de certificados lleva solo las sedes del alcance. Si se
+  cargan los computadores y falta la conectividad o los muebles, esas sedes no salen. Hugo lo deja como
+  primer pendiente. Se corrige con otro listado en modo `agregar`.
+- **No cambia el nombre del proyecto.** Si el nombre menciona un municipio que salió, el equipo decide si se
+  corrige.
+
 ## Qué lo usa hoy
 
-Hugo lo lee en todos los chats del proyecto, y Claude con `leerAlcance`. La idea, el presupuesto, los
-certificados y el modelo MGA todavía no salen de aquí: ver el
+Hugo lo lee en todos los chats del proyecto, y Claude con `leerAlcance`. Los
+[certificados](certificados.md) toman de aquí sus sedes y cantidades. La idea, el presupuesto y el modelo
+MGA todavía no: ver el
 [plan del alcance vigente](../planes/2026-12-alcance-vigente.md).
 
 El código está en `src/features/alcance/`.

@@ -5,6 +5,7 @@ import { codigosEnPdf } from "../data/codigos-en-pdf";
 import { guardarPlanCertificados } from "../data/guardar-plan-certificados";
 import type { InsumosCertificados } from "../data/obtener-insumos-certificados";
 import { ambitoNormalizado, esDepartamental } from "../domain/catalogo";
+import { FUENTE_ALCANCE, fichaConAlcance } from "../domain/alcance-anexo";
 import { textoFiltro } from "../domain/anexo";
 import type { sedesEtnicas } from "../domain/consolidar";
 import { construirFicha } from "../domain/ficha-maestra";
@@ -27,12 +28,15 @@ function fuentesInternas(insumos: InsumosCertificados) {
   if (insumos.plan?.indicaciones) internas.push("Indicaciones del equipo");
   if (insumos.idea) internas.push("Idea aprobada");
   if (insumos.presupuesto?.presupuesto) internas.push("Presupuesto armado");
+  if (insumos.cobertura.alcance.length > 0) internas.push(FUENTE_ALCANCE);
   return internas;
 }
 
 /** Hugo lee el expediente, define el anexo compartido y dice qué documentos propone. No guarda nada. */
-export const proponerPaquete = (insumos: InsumosCertificados, abortSignal?: AbortSignal) =>
-  planificarConHugo({ insumos, internas: fuentesInternas(insumos), leerLibro: lectorDeLibros(insumos.documentos), abortSignal });
+export async function proponerPaquete(insumos: InsumosCertificados, abortSignal?: AbortSignal) {
+  const hugo = await planificarConHugo({ insumos, internas: fuentesInternas(insumos), leerLibro: lectorDeLibros(insumos.documentos), abortSignal });
+  return { ...hugo, huella: insumos.huellaInterna };
+}
 
 /** Lo que encontró el paso del cruce. `fallo` si no terminó: la propuesta sigue y lo avisa. */
 export type CrucesDelPlan = CrucesEncontrados & { fallo?: boolean };
@@ -58,8 +62,8 @@ export function avisosDelCruce({ fallo, sinClave }: Pick<CrucesDelPlan, "fallo" 
  * expediente, y suma al paquete los documentos que propuso Hugo. Devuelve las
  * versiones creadas para extraer su texto.
  */
-export async function guardarPropuesta(insumos: InsumosCertificados, { hugo, cruces, corrida }: { hugo: PlanDeHugo; cruces: CrucesDelPlan; corrida: Date }) {
-  const { proyecto, documentos } = insumos;
+export async function guardarPropuesta(insumos: InsumosCertificados, { hugo, cruces, corrida }: { hugo: PlanDeHugo & { huella?: string }; cruces: CrucesDelPlan; corrida: Date }) {
+  const { proyecto, documentos, cobertura } = insumos;
   const leerLibro = lectorDeLibros(documentos);
   const internas = fuentesInternas(insumos);
 
@@ -70,18 +74,20 @@ export async function guardarPropuesta(insumos: InsumosCertificados, { hugo, cru
   let municipios = proyecto.municipios;
   let fuentesPdf: string[] = [];
   let filasAnexo: number | null = null;
+  let unidad = "sedes o activos";
   let etnicas: ReturnType<typeof sedesEtnicas> = [];
   let archivo: { nombre: string; storagePath: string; mimeType: string; tamanoBytes: number } | null = null;
   if (!hugo.anexo) {
-    avisos.push("El anexo no se armó: Hugo no encontró en el expediente un libro de Excel con una fila por activo o sede.");
+    avisos.push(hugo.motivoSinAnexo ? `El anexo no se armó. ${hugo.motivoSinAnexo}` : "El anexo no se armó: Hugo no encontró en el expediente un libro de Excel con una fila por activo o sede.");
   } else {
-    const armado = await anexoDelExpediente(hugo.anexo, leerLibro, () => codigosEnPdf(documentos), proyecto.municipios, cruces.fuentes);
+    const armado = await anexoDelExpediente(hugo.anexo, leerLibro, () => codigosEnPdf(documentos), cobertura, cruces.fuentes);
     if (!armado.bytes) {
       avisos.push(armado.error);
     } else {
       filasAnexo = armado.filas;
       etnicas = armado.etnicas;
       hechos = armado.cruces;
+      unidad = unidadDe(armado.columnas).varios;
       avisos.push(...avisosDelCruce(cruces, hechos, losActivos(unidadDe(armado.columnas))));
       fuentesPdf = armado.fuentes;
       errores.push(...armado.errores);
@@ -96,7 +102,7 @@ export async function guardarPropuesta(insumos: InsumosCertificados, { hugo, cru
   }
 
   const delAnexo = archivo && hugo.anexo ? [hugo.anexo.documento, ...(hugo.anexo.complemento ? [hugo.anexo.complemento.documento] : []), ...hechos.map((c) => c.fuente.documento)] : [];
-  const ficha = construirFicha(hugo.ficha, documentos, internas, filasAnexo, delAnexo);
+  const ficha = construirFicha(fichaConAlcance(hugo.ficha, cobertura, unidad), documentos, internas, filasAnexo, delAnexo);
   avisos.push(...ficha.avisos);
   if (!archivo) errores.push("Falta el anexo de sedes o activos.");
   const propuestas = propuestosValidos(hugo.propuestos, proyecto).filter(p => p.tipo !== "alcalde");
@@ -113,10 +119,11 @@ export async function guardarPropuesta(insumos: InsumosCertificados, { hugo, cru
   avisos.push(...completas.avisos);
   ficha.fichaMaestra.fuentes = [...new Set([...(ficha.fichaMaestra.fuentes ?? []), ...fuentesPdf])].sort();
   ficha.fichaMaestra.control = { municipios, errores, departamental };
-  ficha.fichaMaestra.filtroAnexo = archivo && hugo.anexo ? textoFiltro(hugo.anexo) : undefined;
+  ficha.fichaMaestra.filtroAnexo = !archivo || !hugo.anexo ? undefined : cobertura.alcance.length > 0 ? "Las del alcance que confirmó el equipo" : textoFiltro(hugo.anexo);
   ficha.fichaMaestra.cruces = hechos;
   ficha.fichaMaestra.pendientes = pendientesDelProyecto(hugo.pendientes);
-  ficha.fichaMaestra.huellaInterna = insumos.huellaInterna;
+  // La de cuando Hugo leyó: si algo cambió mientras trabajaba, la propuesta nace desactualizada.
+  ficha.fichaMaestra.huellaInterna = hugo.huella ?? insumos.huellaInterna;
   ficha.fichaMaestra.seleccion = { propuestas: completas.propuestas };
   return guardarPlanCertificados({
     corrida,

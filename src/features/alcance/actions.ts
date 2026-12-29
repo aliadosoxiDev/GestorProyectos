@@ -5,8 +5,9 @@ import type { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { confirmarCambioAlcance, type ResultadoConfirmar } from "./data/confirmar-cambio-alcance";
 import { descartarCambioAlcance } from "./data/descartar-cambio-alcance";
+import { marcarAlDia } from "./data/marcar-al-dia";
 import { MOTIVO_CERRADO } from "./domain/estados";
-import { resolverCambioSchema } from "./schemas";
+import { darPorRevisadoSchema, resolverCambioSchema } from "./schemas";
 
 const MOTIVOS: Record<Exclude<ResultadoConfirmar, "confirmado">, string> = {
   ya_resuelto: "Alguien ya confirmó o descartó este cambio.",
@@ -29,4 +30,11 @@ export async function descartarCambio(input: z.input<typeof resolverCambioSchema
   const descartado = await descartarCambioAlcance({ ...resolverCambioSchema.parse(input), usuario });
   refresh();
   return descartado ? null : { error: MOTIVOS.ya_resuelto };
+}
+
+/** Una persona revisó algo que se hizo con el alcance anterior y no hace falta rehacerlo. */
+export async function darPorRevisado(input: z.input<typeof darPorRevisadoSchema>): Promise<void> {
+  const { nombre } = await requireUser();
+  await marcarAlDia({ ...darPorRevisadoSchema.parse(input), nombre });
+  refresh();
 }

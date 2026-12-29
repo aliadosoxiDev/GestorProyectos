@@ -4,6 +4,8 @@ import { AvisoAgente } from "@/components/hugo/agente-hugo";
 import { formatoFechaCorta } from "@/lib/formato";
 import type { AlcanceProyecto } from "../data/obtener-alcance";
 import { conteoDe, municipiosSinSedes, porMunicipio, resumenDiferencia, sigueVigente, totalesPorComponente } from "../domain/alcance";
+import type { Atrasado } from "../domain/atrasados";
+import { AtrasadosAlcance } from "./atrasados-alcance";
 import { DetalleDiferencia } from "./detalle-diferencia";
 import { ResolverCambio } from "./resolver-cambio";
 
@@ -15,7 +17,7 @@ const cifra = (n: number) => n.toLocaleString("es-CO");
 const ORIGEN: Record<CambioAlcance["origen"], string> = { hugo: "Lo propuso Hugo en un chat", claude: "Lo propuso el equipo desde Claude" };
 
 /** Lo que cubre el proyecto, los cambios por confirmar y las decisiones que lo dejaron así. */
-export function PanelAlcance({ proyectoId, alcance, cambios }: { proyectoId: string; alcance: AlcanceProyecto; cambios: CambioAlcance[] }) {
+export function PanelAlcance({ proyectoId, alcance, cambios, atrasados }: { proyectoId: string; alcance: AlcanceProyecto; cambios: CambioAlcance[]; atrasados: Atrasado[] }) {
   const pendientes = cambios.filter((c) => c.estado === "pendiente");
   const decisiones = cambios.filter((c) => c.estado === "confirmado");
   return (
@@ -23,6 +25,15 @@ export function PanelAlcance({ proyectoId, alcance, cambios }: { proyectoId: str
       {pendientes.map((c) => (
         <CambioPendiente key={c.id} proyectoId={proyectoId} cambio={c} vigente={sigueVigente(c, alcance)} />
       ))}
+      {atrasados.length > 0 && (
+        <div className={`${TARJETA} space-y-2`}>
+          <h3 className={TITULO}>Hecho con el alcance anterior</h3>
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            El alcance cambió el {formatoFechaCorta(atrasados[0].cambioEn)} y esto es de antes, así que puede traer cifras viejas. Rehazlo en su carpeta o márcalo como revisado si sigue bien.
+          </p>
+          <AtrasadosAlcance proyectoId={proyectoId} atrasados={atrasados} />
+        </div>
+      )}
       {alcance.activos.length > 0 ? <Vigente alcance={alcance} /> : pendientes.length === 0 && <SinDefinir />}
       {decisiones.length > 0 && (
         <div className={`${TARJETA} space-y-3`}>
@@ -107,6 +118,7 @@ function Vigente({ alcance: { activos, proyecto } }: { alcance: AlcanceProyecto 
       <h3 className={TITULO}>
         {cifra(activos.length)} sedes o activos en {cifra(municipios.length)} {municipios.length === 1 ? "municipio" : "municipios"}
       </h3>
+      <p className="text-sm text-slate-600 dark:text-slate-300">Los certificados salen solo con estas sedes y cantidades. Si el proyecto entrega algo más, pídele a Hugo que lo agregue con su listado.</p>
       {vacios.length > 0 && <AvisoAgente tono="alerta">La ficha tiene municipios sin sedes en el alcance: {vacios.join(", ")}. Si ya no van, pídele a Hugo que los saque.</AvisoAgente>}
       <div className="grid gap-5 sm:grid-cols-3">
         <div>

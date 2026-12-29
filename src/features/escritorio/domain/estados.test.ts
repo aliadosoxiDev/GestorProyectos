@@ -16,9 +16,9 @@ describe("estado de una carpeta", () => {
 });
 
 it("el alcance pone primero lo que falta confirmar", () => {
-  expect(estadoAlcance({ pendientes: 1, activos: 175 })).toEqual({ estado: "alerta", detalle: "1 cambio por confirmar" });
-  expect(estadoAlcance({ pendientes: 0, activos: 175 })).toEqual({ estado: "hecho", detalle: "175 sedes o activos" });
-  expect(estadoAlcance({ pendientes: 0, activos: 0 }).estado).toBe("pendiente");
+  expect(estadoAlcance({ pendientes: 1, activos: 175, atrasados: 2 })).toEqual({ estado: "alerta", detalle: "1 cambio por confirmar" });
+  expect(estadoAlcance({ pendientes: 0, activos: 175, atrasados: 0 })).toEqual({ estado: "hecho", detalle: "175 sedes o activos" });
+  expect(estadoAlcance({ pendientes: 0, activos: 0, atrasados: 0 }).estado).toBe("pendiente");
 });
 
 describe("los árboles en la carpeta MGA", () => {

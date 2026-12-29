@@ -103,3 +103,6 @@ export function fuenteDeLibro(hojas: readonly Hoja[], hoja: string | null, encab
   const filas = filasDeDatos(ubicada.hoja, ubicada.fila, todas).map((f) => todas.map((i) => valorAnexo(f[i])));
   return { columnas, filas };
 }
+
+/** El mismo código escrito como número, con guiones o sin los ceros de adelante, que Excel quita. */
+export const codigoComparable = (v: Valor) => claveEncabezado(v).replace(/\.0+$/, "").replace(/[\s.\-_/]/g, "").replace(/^0+/, "");

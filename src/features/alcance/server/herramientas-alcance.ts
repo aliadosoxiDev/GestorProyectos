@@ -8,6 +8,7 @@ import { lectorDeLibros, verHojasExcel } from "@/features/expediente/server/lect
 import { claveEncabezado } from "@/lib/libros";
 import { listarCambiosAlcance } from "../data/listar-cambios-alcance";
 import { obtenerAlcance, type AlcanceProyecto } from "../data/obtener-alcance";
+import { obtenerAtrasados } from "../data/obtener-atrasados";
 import { proponerCambioAlcance } from "../data/proponer-cambio-alcance";
 import { aplicarDiferencia, compararAlcances, municipioOficial, municipiosSinSedes, porMunicipio, resumenDiferencia, sinCambios, totalesPorComponente } from "../domain/alcance";
 import { alcanceDesdeLibro } from "../domain/desde-libro";
@@ -96,12 +97,12 @@ export function herramientasAlcance(proyectoId: string, autor: Autor) {
         "Manda sobre los documentos para decir qué cubre el proyecto. Con `municipio` lista solo sus sedes.",
       inputSchema: z.object({ municipio: z.string().trim().min(2).max(80).optional() }),
       execute: async ({ municipio }) => {
-        const [alcance, cambios] = await Promise.all([obtenerAlcance(proyectoId), listarCambiosAlcance(proyectoId)]);
+        const [alcance, cambios, atrasados] = await Promise.all([obtenerAlcance(proyectoId), listarCambiosAlcance(proyectoId), obtenerAtrasados(proyectoId)]);
         if (!alcance) return DESAPARECIO;
         const activos = municipio ? alcance.activos.filter((a) => claveEncabezado(a.municipio) === claveEncabezado(municipio)) : alcance.activos;
         return {
           ...(alcance.activos.length === 0 && { nota: "El equipo todavía no ha definido las sedes del alcance. Se puede proponer con proponerAlcanceDesdeLibro." }),
-          ...resumenAlcance(alcance, cambios),
+          ...resumenAlcance(alcance, cambios, atrasados),
           ...(municipio && activos.length === 0 && { aviso: `El alcance no tiene sedes en ${municipio}.` }),
           sedes: activos,
         };

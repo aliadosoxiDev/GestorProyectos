@@ -3,6 +3,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { expedienteConMetadatos } from "@/db/expediente";
 import { certificados, planesCertificados } from "@/db/schema";
+import { obtenerAtrasados } from "@/features/alcance/data/obtener-atrasados";
 import { contextoCertificados } from "./contexto-certificados";
 import { conIdDelProyecto, PaqueteDesactualizadoError, vigenciaFicha } from "../domain/ficha-maestra";
 
@@ -13,7 +14,7 @@ import { conIdDelProyecto, PaqueteDesactualizadoError, vigenciaFicha } from "../
  * piden (`ids`). Null si el proyecto no existe.
  */
 export async function obtenerInsumosCertificados({ proyectoId, ids = [] }: { proyectoId: string; ids?: readonly string[] }) {
-  const [contexto, expediente, plan, pedidos, generados] = await Promise.all([
+  const [contexto, expediente, plan, pedidos, generados, atrasados] = await Promise.all([
     contextoCertificados(proyectoId),
     expedienteConMetadatos(proyectoId),
     db.query.planesCertificados.findFirst({
@@ -27,6 +28,7 @@ export async function obtenerInsumosCertificados({ proyectoId, ids = [] }: { pro
           .where(and(eq(certificados.proyectoId, proyectoId), inArray(certificados.id, [...ids])))
       : Promise.resolve([]),
     db.select({ id: certificados.documentoId }).from(certificados).where(eq(certificados.proyectoId, proyectoId)),
+    obtenerAtrasados(proyectoId),
   ]);
   if (!contexto) return null;
   const excluir = new Set(generados.map(d => d.id));
@@ -41,7 +43,7 @@ export async function obtenerInsumosCertificados({ proyectoId, ids = [] }: { pro
   if (ids.length && plan?.fichaMaestra && ((plan.fichaMaestra.huellaInterna && plan.fichaMaestra.huellaInterna !== contexto.huellaInterna) || vigenciaFicha(plan.fichaMaestra, documentos.map(d => d.versionId), versionAnexo).desactualizado)) {
     throw new PaqueteDesactualizadoError();
   }
-  return { ...contexto, documentos, plan: plan ?? null, pedidos };
+  return { ...contexto, documentos, plan: plan ?? null, pedidos, presupuestoAtrasado: atrasados.some((a) => a.pieza === "presupuesto") };
 }
 
 export type InsumosCertificados = NonNullable<Awaited<ReturnType<typeof obtenerInsumosCertificados>>>;

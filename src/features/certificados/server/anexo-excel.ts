@@ -6,9 +6,10 @@ import type { FuenteAnexo, FuenteCruce, TablaDeDatos } from "@/db/schema";
 import { columnasSedes, consolidar, sedesEtnicas, type Evidencia } from "../domain/consolidar";
 import { verHojasExcel, type lectorDeLibros } from "@/features/expediente/server/lector-libros";
 import { claveEncabezado, encabezadosDelLibro, fuenteDeLibro } from "@/lib/libros";
+import { SIN_COBERTURA, libroDelAlcance, type Cobertura } from "../domain/alcance-anexo";
 import { armarAnexo, type TablaAnexo } from "../domain/anexo";
 import { cruzarLibro, hojaCruce, type CruceHecho } from "../domain/cruce-activos";
-import { armarTablaDeDatos, type Fuente, type TablaArmada } from "../domain/tablas";
+import { CON_DATO, armarTablaDeDatos, type Fuente, type TablaArmada } from "../domain/tablas";
 import { municipioDeLaFicha } from "../domain/forma";
 
 /** El libro de Excel del anexo: título, encabezado con filtro y las filas, con anchos según el contenido. */
@@ -69,11 +70,11 @@ function conMunicipiosDeLaFicha(tabla: TablaAnexo, municipios: readonly string[]
 }
 
 /** Arma la tabla del anexo con los libros del expediente, o dice qué no cuadró. */
-export async function tablaDelAnexo(fuente: FuenteAnexo, leer: Lector, municipios: readonly string[] = []): Promise<TablaAnexo | { error: string }> {
+export async function tablaDelAnexo(fuente: FuenteAnexo, leer: Lector, { municipios, alcance }: Cobertura = SIN_COBERTURA): Promise<TablaAnexo | { error: string }> {
   const principal = await leer(fuente.documento);
   if ("error" in principal) return principal;
   const comp = fuente.complemento ? await leer(fuente.complemento.documento) : null;
-  const tabla = armarAnexo({ ...fuente, documento: principal.documento.nombre }, principal.hojas, comp && !("error" in comp) ? comp.hojas : null);
+  const tabla = armarAnexo({ ...fuente, documento: principal.documento.nombre }, principal.hojas, comp && !("error" in comp) ? comp.hojas : null, alcance);
   if ("error" in tabla) return tabla;
   if (tabla.filas.length === 0) return { error: `La tabla de ${principal.documento.nombre} no tiene filas.` };
   return conMunicipiosDeLaFicha(tabla, municipios);
@@ -134,10 +135,10 @@ export async function anexoDelExpediente(
   fuente: FuenteAnexo,
   leer: Lector,
   leerPdf: () => Promise<Evidencia[]>,
-  municipios: readonly string[] = [],
+  cobertura: Cobertura = SIN_COBERTURA,
   fuentesCruce: readonly FuenteCruce[] = [],
 ) {
-  const tabla = await tablaDelAnexo(fuente, leer, municipios);
+  const tabla = await tablaDelAnexo(fuente, leer, cobertura);
   if ("error" in tabla) return { error: `No se armó el anexo. ${tabla.error}` };
   const { dane, municipio } = columnasSedes(tabla);
   const pdf = dane >= 0 ? await leerPdf() : [];
@@ -171,23 +172,26 @@ const columnasNombradas = (spec: TablaDeDatos) => [
  * Arma las tablas de un documento con las filas del anexo del proyecto o de
  * un libro del expediente. Cada libro se lee una vez.
  */
-export function armadorDeTablas(leer: Lector, anexo: FuenteAnexo | null, municipios: readonly string[] = []) {
+export function armadorDeTablas(leer: Lector, anexo: FuenteAnexo | null, cobertura: Cobertura = SIN_COBERTURA) {
   let delAnexo: Promise<TablaAnexo | { error: string }> | null = null;
-  const fuente = async (spec: TablaDeDatos): Promise<Fuente | { error: string }> => {
+  const fuente = async (spec: TablaDeDatos): Promise<(Fuente & { fuera?: number }) | { error: string }> => {
     if (!spec.origen) {
       if (!anexo) return { error: "El proyecto no tiene anexo definido: usa un libro del expediente como origen." };
-      delAnexo ??= tablaDelAnexo(anexo, leer, municipios);
+      delAnexo ??= tablaDelAnexo(anexo, leer, cobertura);
       return delAnexo;
     }
     const libro = await leer(spec.origen.documento);
     if ("error" in libro) return libro;
-    return fuenteDeLibro(libro.hojas, spec.origen.hoja, columnasNombradas(spec));
+    const tabla = fuenteDeLibro(libro.hojas, spec.origen.hoja, columnasNombradas(spec));
+    if ("error" in tabla) return tabla;
+    const { libro: delAlcance, fuera } = libroDelAlcance(tabla, cobertura.alcance);
+    return { ...delAlcance, fuera };
   };
-  return async (spec: TablaDeDatos, ambito: string): Promise<TablaArmada | { error: string; columnas?: string[] }> => {
+  return async (spec: TablaDeDatos, ambito: string): Promise<(TablaArmada & { fuera?: number }) | { error: string; columnas?: string[] }> => {
     const f = await fuente(spec);
     if ("error" in f) return f;
     const tabla = armarTablaDeDatos(f, spec, ambito);
-    return "error" in tabla ? { ...tabla, columnas: [...f.columnas] } : tabla;
+    return "error" in tabla ? { ...tabla, columnas: [...f.columnas] } : { ...tabla, fuera: f.fuera };
   };
 }
 
@@ -196,10 +200,10 @@ const columnaTabla = z.object({
   tipo: z
     .enum(["valor", "numero", "contar", "contarSi", "sumar", "distintos", "vacia"])
     .describe(
-      "valor: el de la columna de la fuente (agrupando, el de la primera fila del grupo). numero: consecutivo. contar: filas. contarSi: filas cuya columna está en valores. sumar: suma de la columna. distintos: valores distintos de la columna. vacia: celda para que la entidad la llene.",
+      "valor: el de la columna de la fuente (agrupando, el de la primera fila del grupo). numero: consecutivo. contar: filas. contarSi: filas cuya columna está en valores, no una suma. sumar: suma de la columna. distintos: valores distintos de la columna. vacia: celda para que la entidad la llene.",
     ),
   columna: z.string().nullable().describe("Encabezado exacto de la columna de la fuente. Null en numero, contar y vacia."),
-  valores: z.array(z.string()).nullable().describe('Solo en contarSi: los valores que se cuentan, p. ej. ["Urbana"] o ["(vacío)"].'),
+  valores: z.array(z.string()).nullable().describe(`Solo en contarSi: los valores que se cuentan, p. ej. ["Urbana"], ["(vacío)"] o ["${CON_DATO}"] para las que tienen algo distinto de cero.`),
 });
 
 const MAX_FILAS_MUESTRA = 40;
@@ -210,8 +214,8 @@ const MAX_FILAS_MUESTRA = 40;
  * las filas reales. Las tablas quedan con un ID que Hugo cita en el numeral,
  * y el código las vuelve a armar al escribir cada documento con su ámbito.
  */
-export function herramientasTablas(leer: Lector, anexo: FuenteAnexo | null, municipios: readonly string[] = []) {
-  const armar = armadorDeTablas(leer, anexo, municipios);
+export function herramientasTablas(leer: Lector, anexo: FuenteAnexo | null, cobertura: Cobertura = SIN_COBERTURA) {
+  const armar = armadorDeTablas(leer, anexo, cobertura);
   const tablas: Record<string, TablaDeDatos> = {};
   const herramientas = {
     verHojasExcel: verHojasExcel(leer),
@@ -243,6 +247,7 @@ export function herramientasTablas(leer: Lector, anexo: FuenteAnexo | null, muni
           filas,
           ...(filas.length < tabla.filas.length ? { aviso: `Se muestran ${filas.length - 1} de ${tabla.filas.length} filas y la última. El documento lleva todas.` } : {}),
           filasDeLaFuente: tabla.filasDeDatos,
+          ...(tabla.fuera ? { fueraDelAlcance: `${tabla.fuera} filas del libro no están en el alcance que confirmó el equipo y quedaron por fuera.` } : {}),
         };
       },
     }),
@@ -254,9 +259,12 @@ export function herramientasTablas(leer: Lector, anexo: FuenteAnexo | null, muni
  * Las herramientas con que Hugo define el anexo del proyecto en el plan: ver
  * las hojas y encabezados reales de un libro, probar la definición y contar
  * sobre el anexo ya definido. La última definición que funcionó es la que se
- * usa: Hugo no puede entregar un anexo que el código no pudo armar.
+ * usa: Hugo no puede entregar un anexo que el código no pudo armar. Si ninguna
+ * funcionó, `motivo` dice por qué para contárselo al equipo.
  */
-export function herramientasAnexo(leer: Lector) {
+export function herramientasAnexo(leer: Lector, alcance: Cobertura["alcance"] = []) {
+  const cobertura: Cobertura = { municipios: [], alcance };
+  let motivo: string | null = null;
   let definido: FuenteAnexo | null = null;
   let armar: ReturnType<typeof armadorDeTablas> | null = null;
   const herramientas = {
@@ -273,7 +281,7 @@ export function herramientasAnexo(leer: Lector) {
         filtro: z
           .array(z.object({ columna: z.string().describe("Una columna del anexo, por su título."), valores: z.array(z.string()).min(1).describe('Los valores que entran, escritos como en el libro, p. ej. ["Habitable (Verde)"].') }))
           .optional()
-          .describe("Vacío: entran todas las filas. Solo si el equipo decidió que el proyecto cubre una parte de los activos del libro. La fila entra si cumple todos."),
+          .describe("Vacío: entran todas las filas. Con un alcance confirmado no se usa: el código deja sus activos. Sin él, solo si el equipo decidió que el proyecto cubre una parte de los activos del libro. La fila entra si cumple todos."),
         complemento: z
           .object({
             documento: z.string(),
@@ -286,14 +294,16 @@ export function herramientasAnexo(leer: Lector) {
         columnaParaLaEntidad: z.string().nullable().describe("Título de una columna vacía al final para que la entidad valide cada fila."),
       }),
       execute: async (fuente) => {
-        const tabla = await tablaDelAnexo(fuente, leer);
+        const tabla = await tablaDelAnexo(fuente, leer, cobertura);
         if ("error" in tabla) {
+          motivo = tabla.error;
           const libro = await leer(fuente.documento);
           return { error: tabla.error, ...("error" in libro ? {} : { hojas: encabezadosDelLibro(libro.hojas) }) };
         }
         const validacion = consolidar(tabla, []);
         if (validacion.errores.length || tabla.avisos.length) {
-          return { error: [...validacion.errores, ...tabla.avisos].join(" "), sugerencia: "Verifica los códigos de sede, las claves y la cobertura del complemento." };
+          motivo = [...validacion.errores, ...tabla.avisos].join(" ");
+          return { error: motivo, sugerencia: "Verifica los códigos de sede, las claves y la cobertura del complemento." };
         }
         const principal = await leer(fuente.documento);
         if ("error" in principal) return principal;
@@ -304,11 +314,12 @@ export function herramientasAnexo(leer: Lector) {
           fuente.complemento.documento = comp.documento.nombre;
         }
         // El filtro se guarda por el encabezado de la hoja: el título puede cambiar en la línea siguiente.
-        fuente.filtro = fuente.filtro?.map((f) => ({ ...f, columna: fuente.columnas.find((c) => claveEncabezado(c.titulo) === claveEncabezado(f.columna))?.origen ?? f.columna }));
+        // Con un alcance confirmado no hay filtro: entran sus activos.
+        fuente.filtro = alcance.length > 0 ? undefined : fuente.filtro?.map((f) => ({ ...f, columna: fuente.columnas.find((c) => claveEncabezado(c.titulo) === claveEncabezado(f.columna))?.origen ?? f.columna }));
         // Los títulos como quedaron en la tabla: los demás pasos buscan las columnas por ese nombre.
         fuente.columnas = fuente.columnas.map((c, i) => ({ ...c, titulo: tabla.columnas[i + 1] }));
         definido = fuente;
-        armar = armadorDeTablas(leer, fuente);
+        armar = armadorDeTablas(leer, fuente, cobertura);
         return { ok: true, filas: tabla.filas.length, columnas: tabla.columnas, muestra: tabla.filas.slice(0, 3), avisos: tabla.avisos };
       },
     }),
@@ -342,5 +353,5 @@ export function herramientasAnexo(leer: Lector) {
       },
     }),
   };
-  return { herramientas, definido: () => definido };
+  return { herramientas, definido: () => definido, motivo: () => motivo };
 }

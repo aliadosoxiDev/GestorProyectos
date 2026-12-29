@@ -119,7 +119,7 @@ export type ColumnaTablaDeDatos = {
   titulo: string;
   /**
    * valor: el de la columna (en una tabla agrupada, el de la primera fila del grupo). numero: consecutivo.
-   * contar: filas. contarSi: filas cuya columna está en valores. sumar: suma de la columna.
+   * contar: filas. contarSi: filas cuya columna está en valores, con "(con dato)" para las que traen algo distinto de cero. sumar: suma de la columna.
    * distintos: valores distintos de la columna. vacia: celda para que la entidad la llene.
    */
   tipo: "valor" | "numero" | "contar" | "contarSi" | "sumar" | "distintos" | "vacia";

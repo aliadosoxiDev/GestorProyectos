@@ -147,3 +147,10 @@ it("cambia una relación recortada a unos municipios por la completa, salvo que 
   expect(tablaSinRecortar("T1", tablas, ["T1"])).toBe("T1");
   expect(tablaSinRecortar("T2", { T2: tablas.T2 }, ["T2"])).toBe("T2");
 });
+
+it("cuenta y filtra las sedes que reciben un componente, sin las vacías ni las de cero", () => {
+  const fuente: Fuente = { columnas: ["Municipio", "Portátiles"], filas: [["Apía", 4], ["Apía", 4], ["Apía", null], ["Guática", 0], ["Guática", "Cantidad por confirmar"]] };
+  const columnas = [col("Municipio", "valor", "Municipio"), col("Sedes", "contarSi", "Portátiles", ["(con dato)"]), col("Portátiles", "sumar", "Portátiles")];
+  expect(armarTablaDeDatos(fuente, spec({ agruparPor: ["Municipio"], columnas, total: true }), "")).toMatchObject({ filas: [["Apía", "2", "8"], ["Guática", "1", "0"], ["Total", "3", "8"]] });
+  expect(armarTablaDeDatos(fuente, spec({ filtro: [{ columna: "Portátiles", valores: ["(con dato)"] }], columnas }), "")).toMatchObject({ filasDeDatos: 3 });
+});

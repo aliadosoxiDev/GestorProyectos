@@ -40,7 +40,7 @@ export async function guiaParaClaude({ proyectoId, id }: { proyectoId: string; i
     tipo.numerales ? `Lleva estos numerales, en este orden y con su número en el título: ${tipo.numerales.map((n, i) => `${i + 1}. ${n}`).join(", ")}.` : "",
     datos.length ? `=== DATOS CONFIRMADOS QUE LLEVA ===\n${datos.map((d) => `- ${d}`).join("\n")}` : "",
     control.deCodigo,
-    ...seccionesPaquete(insumos.plan, memoria.instrucciones),
+    ...seccionesPaquete(insumos, memoria.instrucciones),
   ].filter(Boolean).join("\n\n");
 }
 
