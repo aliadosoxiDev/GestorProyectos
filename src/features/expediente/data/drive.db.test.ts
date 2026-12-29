@@ -6,6 +6,7 @@ import { archivosDrive, carpetasDrive, documentos, formatosLlenados } from "@/db
 import { citarVersion, crearDocumentoConVersion, crearEvaluacion, crearProyecto, crearUsuario } from "@test/db/fixtures";
 import { copiandoPorPrimeraVez, planSincronizacion } from "../domain/drive";
 import { actualizarArchivosDrive } from "./actualizar-archivos-drive";
+import { cambiarEstadoCarpetaDrive } from "./cambiar-estado-carpeta-drive";
 import { decidirEliminadoEnOrigen } from "./decidir-eliminado-en-origen";
 import { desvincularCarpetaDrive } from "./desvincular-carpeta-drive";
 import { eliminarDocumento } from "./eliminar-documento";
@@ -221,6 +222,15 @@ describe("carpeta de Google Drive contra Postgres", () => {
     await db.update(carpetasDrive).set({ estado: "pausada" }).where(eq(carpetasDrive.proyectoId, proyecto.id));
     await terminarSincronizacionDrive(proyecto.id, { error: null, omitidos: [] });
     expect(await obtenerCarpetaDrive(proyecto.id)).toMatchObject({ estado: "pausada" });
+  });
+
+  it("reanudar borra el error anterior y pausar lo conserva", async () => {
+    const proyecto = await proyectoConCarpeta();
+    await terminarSincronizacionDrive(proyecto.id, { error: "Falló", sinAcceso: false });
+    await cambiarEstadoCarpetaDrive(proyecto.id, "pausada");
+    expect(await obtenerCarpetaDrive(proyecto.id)).toMatchObject({ estado: "pausada", ultimoError: "Falló" });
+    await cambiarEstadoCarpetaDrive(proyecto.id, "activa");
+    expect(await obtenerCarpetaDrive(proyecto.id)).toMatchObject({ estado: "activa", ultimoError: null });
   });
 
   it("una tanda de una carpeta grande no la da por copiada", async () => {

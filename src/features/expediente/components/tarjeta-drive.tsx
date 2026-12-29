@@ -1,21 +1,21 @@
 "use client";
 
-import { AlertTriangle, EllipsisVerticalIcon, ExternalLink, Loader2, Pause, Play, RefreshCw, Unlink } from "lucide-react";
-import { useState, useTransition } from "react";
+import { AlertTriangle, Check, ChevronDown, CircleCheck, Clock, Copy, EllipsisVerticalIcon, ExternalLink, FolderOpen, Loader2, Pause, RefreshCw, Unlink, type LucideIcon } from "lucide-react";
+import { useId, useRef, useState, useTransition } from "react";
 import { AutoRefresco } from "@/components/estado/auto-refresco";
 import { DarAccesoDrive } from "./dar-acceso-drive";
 import { IconoDrive } from "./icono-drive";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { desvincularCarpetaDrive, pausarCarpetaDrive, sincronizarCarpetaDrive, vincularCarpetaDrive, type ResultadoDrive } from "../actions";
 import { avanceDrive, type PorAtender } from "../domain/avance-drive";
 import { enlaceCarpeta } from "../domain/drive";
+import { veredictoDrive, type VeredictoDrive } from "../domain/veredicto-drive";
 import { useGoogleDrivePicker } from "../hooks/use-google-drive-picker";
 import type { DocumentoVisor, DriveExpediente } from "../types";
-
-const fecha = new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Bogota" });
 
 const marco = "space-y-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm dark:border-white/10 dark:bg-[#121824]";
 
@@ -169,10 +169,21 @@ export function VincularCarpeta({ vinculo }: { vinculo: VinculoDrive }) {
   );
 }
 
+const SENAL: Record<VeredictoDrive["senal"], { Icono: LucideIcon; color: string }> = {
+  pausa: { Icono: Pause, color: "text-slate-500 dark:text-slate-400" },
+  actividad: { Icono: Loader2, color: "text-blue-600 motion-safe:animate-spin dark:text-blue-400" },
+  error: { Icono: AlertTriangle, color: "text-red-600 dark:text-red-400" },
+  aviso: { Icono: Clock, color: "text-amber-600 dark:text-amber-400" },
+  espera: { Icono: Clock, color: "text-slate-500 dark:text-slate-400" },
+  vacia: { Icono: FolderOpen, color: "text-slate-500 dark:text-slate-400" },
+  revisada: { Icono: Check, color: "text-slate-500 dark:text-slate-400" },
+  al_dia: { Icono: CircleCheck, color: "text-emerald-600 dark:text-emerald-400" },
+};
+
 /**
- * La carpeta de Google Drive vinculada, en una línea: cuándo se copió por
- * última vez y sus acciones en un menú. Lo que cambia en Drive se copia al
- * expediente solo, en un solo sentido, y se ve cuánto de eso ya puede leer Hugo.
+ * La carpeta de Google Drive vinculada. Dos cosas con sitio fijo: cómo está la
+ * carpeta, en una frase, y lo que el equipo tiene que atender, si hay algo. Las
+ * cuentas van en el detalle: sueltas hacían parecer incompleta una carpeta al día.
  */
 export function CarpetaVinculada({
   proyectoId,
@@ -187,6 +198,9 @@ export function CarpetaVinculada({
 }) {
   const { pendiente, error, ejecutar } = useAccionDrive();
   const [desvinculando, setDesvinculando] = useState(false);
+  const [abierto, setAbierto] = useState(false);
+  const idDetalle = useId();
+  const menu = useRef<HTMLButtonElement>(null);
   /** Último estado visto al pedir sincronizar a mano: cuando cambia, la corrida terminó. */
   const [esperandoDesde, setEsperandoDesde] = useState<{
     ultimaSincronizacion: string | null;
@@ -204,60 +218,79 @@ export function CarpetaVinculada({
     carpeta.ultimoError === esperandoDesde.ultimoError &&
     (esperandoDesde.actualizadaEn === null || carpeta.actualizadaEn === esperandoDesde.actualizadaEn);
   const sincronizando = copiandoPrimeraVez || sincronizandoManual;
+  const veredicto = veredictoDrive(carpeta, avance, sincronizandoManual && !copiandoPrimeraVez);
+  const { Icono, color } = SENAL[veredicto.senal];
+  const atender = avance.porAtender.length;
+  const hayDetalle = avance.enDrive > 0 || atender > 0 || veredicto.errorOriginal !== null;
 
-  const marcarEsperando = () =>
-    setEsperandoDesde({ ultimaSincronizacion: carpeta.ultimaSincronizacion, ultimoError: carpeta.ultimoError, actualizadaEn: pausada ? null : carpeta.actualizadaEn });
+  const sincronizar = () =>
+    ejecutar(
+      () => sincronizarCarpetaDrive(proyectoId),
+      () => setEsperandoDesde({ ultimaSincronizacion: carpeta.ultimaSincronizacion, ultimoError: carpeta.ultimoError, actualizadaEn: carpeta.actualizadaEn }),
+    );
+  // Reanudar borra el error anterior, así que cualquier error que llegue es de la corrida nueva.
+  const reanudar = () =>
+    ejecutar(
+      () => pausarCarpetaDrive(proyectoId, false),
+      () => setEsperandoDesde({ ultimaSincronizacion: carpeta.ultimaSincronizacion, ultimoError: null, actualizadaEn: null }),
+    );
+
+  const verDetalle = hayDetalle && (
+    <button
+      type="button"
+      aria-expanded={abierto}
+      aria-controls={abierto ? idDetalle : undefined}
+      onClick={() => setAbierto(!abierto)}
+      className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-sm font-medium text-slate-600 outline-none hover:text-slate-900 focus-visible:ring-3 focus-visible:ring-ring/50 dark:text-slate-400 dark:hover:text-slate-100"
+    >
+      {abierto ? "Ocultar" : atender > 0 ? "Ver cuáles" : "Ver detalle"}
+      <ChevronDown size={12} aria-hidden className={cn("motion-safe:transition-transform", abierto && "rotate-180")} />
+    </button>
+  );
 
   return (
-    <section className={cn(marco, "py-1.5 pr-2 pl-3")} aria-label="Carpeta de Google Drive">
+    <section className={cn(marco, "space-y-0 py-2 pr-2 pl-3")} aria-label="Carpeta de Google Drive">
       <AutoRefresco activo={sincronizando} cadaMs={2000} />
       {/* Más lento: la comprobación dura minutos y cada refresco repite las consultas de la página. */}
       <AutoRefresco activo={!sincronizando && !pausada && (carpeta.comprobando > 0 || carpeta.porCopiar > 0 || (avance.leyendo > 0 && carpeta.recienRevisada))} cadaMs={10_000} />
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <IconoDrive className="size-4 shrink-0" />
-          <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
-            <p className="max-w-full truncate font-medium text-slate-900 dark:text-slate-100" title={carpeta.nombre}>
-              {carpeta.nombre}
-            </p>
-            <p className="flex flex-wrap items-center gap-x-3 text-xs text-slate-500 dark:text-slate-400">
-              {sincronizando ? (
-                <span className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
-                  <Loader2 size={12} className="animate-spin" />
-                  {carpeta.ultimaSincronizacion ? "Sincronizando" : "Copiando por primera vez"}
-                </span>
-              ) : (
-                <span>
-                  {carpeta.ultimaSincronizacion
-                    ? `Revisada el ${fecha.format(new Date(carpeta.ultimaSincronizacion))}`
-                    : "Copiando por primera vez"}
-                </span>
-              )}
-              {pausada && <span className="font-medium text-slate-700 dark:text-slate-300">Pausada</span>}
-            </p>
-          </div>
-        </div>
+      <div className="flex items-center gap-2">
+        <IconoDrive className="size-4 shrink-0" />
+        <a
+          href={carpeta.enlace}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={carpeta.nombre}
+          className="group flex min-w-0 items-center gap-1.5 rounded-sm font-medium text-slate-900 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 dark:text-slate-100"
+        >
+          <span className="truncate">{carpeta.nombre}</span>
+          <ExternalLink size={12} aria-hidden className="shrink-0 text-slate-400 group-hover:text-slate-600 dark:text-slate-500 dark:group-hover:text-slate-300" />
+          <span className="sr-only">, abrir en Drive</span>
+        </a>
         <DropdownMenu>
           <DropdownMenuTrigger
-            render={<Button size="icon-sm" variant="ghost" aria-label="Acciones de la carpeta de Drive" disabled={pendiente} className="text-slate-500 dark:text-slate-400" />}
+            ref={menu}
+            render={<Button size="icon-sm" variant="ghost" aria-label="Acciones de la carpeta de Drive" disabled={pendiente} className="ml-auto text-slate-500 dark:text-slate-400" />}
           >
-            {pendiente ? <Loader2 className="animate-spin" /> : <EllipsisVerticalIcon />}
+            {pendiente ? <Loader2 className="motion-safe:animate-spin" /> : <EllipsisVerticalIcon />}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-auto">
             <DropdownMenuItem render={<a href={carpeta.enlace} target="_blank" rel="noopener noreferrer" />}>
               <ExternalLink />
               Abrir en Drive
             </DropdownMenuItem>
-            <DropdownMenuItem disabled={pausada || sincronizando} onClick={() => ejecutar(() => sincronizarCarpetaDrive(proyectoId), marcarEsperando)}>
-              <RefreshCw />
-              Sincronizar ahora
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => ejecutar(() => pausarCarpetaDrive(proyectoId, !pausada), pausada ? marcarEsperando : () => setEsperandoDesde(null))}
-            >
-              {pausada ? <Play /> : <Pause />}
-              {pausada ? "Reanudar la sincronización" : "Pausar la sincronización"}
-            </DropdownMenuItem>
+            {/* En pausa, Reanudar está a la vista en la tarjeta. */}
+            {!pausada && (
+              <>
+                <DropdownMenuItem disabled={sincronizando} onClick={sincronizar}>
+                  <RefreshCw />
+                  Sincronizar ahora
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => ejecutar(() => pausarCarpetaDrive(proyectoId, true), () => setEsperandoDesde(null))}>
+                  <Pause />
+                  Pausar la sincronización
+                </DropdownMenuItem>
+              </>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => setDesvinculando(true)}>
               <Unlink />
@@ -267,96 +300,152 @@ export function CarpetaVinculada({
         </DropdownMenu>
       </div>
 
-      {carpeta.ultimoError && (
-        <p className="flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-800 dark:bg-red-500/10 dark:text-red-200">
-          <AlertTriangle size={14} className="mt-0.5 shrink-0" />
-          <span>
-            {carpeta.ultimoError}
-            {carpeta.estado === "sin_acceso" && correo && ` La carpeta tiene que estar compartida con ${correo}.`}
-          </span>
-        </p>
-      )}
-
-      {carpeta.ultimaSincronizacion && avance.enDrive > 0 && (
-        <p className="flex flex-wrap gap-x-3 gap-y-0.5 pl-6 text-xs text-slate-600 dark:text-slate-400">
-          <span>{avance.enDrive} en Drive</span>
-          <span>{avance.listos === 1 ? "1 listo para Hugo" : `${avance.listos} listos para Hugo`}</span>
-          {avance.leyendo > 0 && (
-            <span className="inline-flex items-center gap-1.5">
-              <Loader2 size={12} className="motion-safe:animate-spin" aria-hidden />
-              {avance.leyendo} por leer
-            </span>
+      <div className="space-y-1.5 pr-2 pb-0.5 pl-6 text-xs text-slate-600 dark:text-slate-400">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
+            <p role="status" className="flex items-start gap-1.5 font-medium text-slate-800 dark:text-slate-200">
+              <Icono size={14} aria-hidden className={cn("mt-px shrink-0", color)} />
+              {veredicto.titular}
+            </p>
+            {veredicto.apoyo && <span>{veredicto.apoyo}</span>}
+            {carpeta.revisada && veredicto.senal !== "actividad" && veredicto.senal !== "revisada" && (
+              <span className="text-slate-500 dark:text-slate-400">{veredicto.senal === "error" ? "Última revisión completa" : "Revisada"} {carpeta.revisada}</span>
+            )}
+          </div>
+          {veredicto.accion ? (
+            <Button size="xs" variant="outline" className="-my-1" disabled={pendiente} onClick={veredicto.accion === "reanudar" ? reanudar : sincronizar}>
+              {veredicto.accion === "reanudar" ? "Reanudar" : "Revisar ahora"}
+            </Button>
+          ) : (
+            atender === 0 && verDetalle
           )}
-          {avance.imagenes > 0 && <span>{avance.imagenes === 1 ? "1 imagen sin texto" : `${avance.imagenes} imágenes sin texto`}</span>}
-        </p>
-      )}
-      {carpeta.porCopiar > 0 && (
-        <p role="status" className="flex items-center gap-1.5 pl-6 text-xs text-slate-600 dark:text-slate-400">
-          <Loader2 size={12} className="shrink-0 motion-safe:animate-spin" aria-hidden />
-          {carpeta.porCopiar === 1 ? "Falta 1 archivo por copiar" : `Faltan ${carpeta.porCopiar} archivos por copiar`}
-        </p>
-      )}
-      {carpeta.comprobando > 0 && !pausada && (
-        <p role="status" className="flex items-center gap-1.5 pl-6 text-xs text-slate-600 dark:text-slate-400">
-          <Loader2 size={12} className="shrink-0 motion-safe:animate-spin" aria-hidden />
-          {carpeta.comprobando === 1
-            ? "1 archivo ya no aparece en Drive. Comprobando antes de avisarte"
-            : `${carpeta.comprobando} archivos ya no aparecen en Drive. Comprobando antes de avisarte`}
-        </p>
-      )}
-      <ArchivosPlegados
-        titulo={avance.porAtender.length === 1 ? "1 archivo requiere atención" : `${avance.porAtender.length} archivos requieren atención`}
-        archivos={avance.porAtender}
-        destacado
-      />
-      <ArchivosPlegados
-        titulo={avance.sinImportancia.length === 1 ? "1 repetido o de sistema, no se copia" : `${avance.sinImportancia.length} repetidos o de sistema, no se copian`}
-        archivos={avance.sinImportancia}
-      />
+        </div>
+        {(veredicto.ayuda || (veredicto.accion && atender === 0 && hayDetalle)) && (
+          <div className="flex items-start justify-between gap-3">
+            <p>{veredicto.ayuda}</p>
+            {veredicto.accion && atender === 0 && verDetalle}
+          </div>
+        )}
+        {carpeta.estado === "sin_acceso" && correo && veredicto.senal === "error" && <CorreoParaCompartir correo={correo} />}
+        {atender > 0 && (
+          <div className="flex items-center justify-between gap-3">
+            <p className="flex items-start gap-1.5 font-medium text-amber-800 dark:text-amber-300">
+              <AlertTriangle size={14} aria-hidden className="mt-px shrink-0" />
+              {atender === 1 ? "1 archivo requiere atención" : `${atender} archivos requieren atención`}
+            </p>
+            {verDetalle}
+          </div>
+        )}
+        {hayDetalle && abierto && (
+          <div id={idDetalle} className="space-y-3 border-t border-slate-100 pt-2.5 pb-1 dark:border-white/10">
+            <ListaArchivos archivos={avance.porAtender} />
+            <Cuentas avance={avance} conTotal={veredicto.totalConocido} />
+            {veredicto.errorOriginal && <p className="wrap-anywhere">Detalle del error: {veredicto.errorOriginal}</p>}
+          </div>
+        )}
+        {error && !desvinculando && <p role="alert" className="text-red-600 dark:text-red-400">{error}</p>}
+      </div>
 
-      {desvinculando && (
-        <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-white/10 dark:bg-white/5">
-          <p className="text-slate-800 dark:text-slate-200">¿Qué hacemos con los documentos que vinieron de la carpeta?</p>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" disabled={pendiente} onClick={() => ejecutar(() => desvincularCarpetaDrive(proyectoId, true))}>
-              Conservarlos en el expediente
+      <Dialog open={desvinculando} onOpenChange={setDesvinculando}>
+        <DialogContent finalFocus={menu} className="max-w-md">
+          <DialogHeader className="pr-12">
+            <DialogTitle>¿Desvincular la carpeta de Drive?</DialogTitle>
+            <DialogDescription>
+              Decide qué pasa con los documentos que trajo. En Drive no se borra nada, y las versiones que leyó una evaluación se conservan siempre.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-2 p-4">
+            <Button disabled={pendiente} onClick={() => ejecutar(() => desvincularCarpetaDrive(proyectoId, true))}>
+              Desvincular y conservar los documentos
             </Button>
-            <Button size="sm" variant="destructive" disabled={pendiente} onClick={() => ejecutar(() => desvincularCarpetaDrive(proyectoId, false))}>
-              Quitarlos del expediente
+            <Button variant="destructive" disabled={pendiente} onClick={() => ejecutar(() => desvincularCarpetaDrive(proyectoId, false))}>
+              Desvincular y quitarlos del expediente
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setDesvinculando(false)}>
+            <Button variant="ghost" disabled={pendiente} onClick={() => setDesvinculando(false)}>
               Cancelar
             </Button>
+            {error && <p role="alert" className="text-xs text-red-600 dark:text-red-400">{error}</p>}
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400">Las versiones que leyó una evaluación se conservan siempre.</p>
-        </div>
-      )}
-
-      {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
 
-/** Una lista de archivos con su motivo, plegada. Nada si está vacía. */
-function ArchivosPlegados({ titulo, archivos, destacado = false }: { titulo: string; archivos: readonly PorAtender[]; destacado?: boolean }) {
+/** A quién darle acceso para que el gestor vuelva a ver la carpeta. */
+function CorreoParaCompartir({ correo }: { correo: string }) {
+  const [copiado, setCopiado] = useState(false);
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span>
+        Dale acceso de lector a <span className="font-medium wrap-anywhere text-slate-800 select-all dark:text-slate-200">{correo}</span>
+      </span>
+      <Button
+        size="xs"
+        variant="ghost"
+        onClick={() => void navigator.clipboard.writeText(correo).then(() => setCopiado(true), () => setCopiado(false))}
+      >
+        {copiado ? <Check /> : <Copy />}
+        <span aria-live="polite">{copiado ? "Copiado" : "Copiar correo"}</span>
+      </Button>
+    </p>
+  );
+}
+
+/** Cuántos archivos hay en cada punto. Las filas suman el total, que solo sale si ya se conoce. */
+function Cuentas({ avance, conTotal }: { avance: ReturnType<typeof avanceDrive>; conTotal: boolean }) {
+  const filas = [
+    [avance.listos, "Listos para Hugo"],
+    [avance.leyendo, "Pendientes de lectura"],
+    [avance.imagenes, "Imágenes sin texto, no hay nada que corregir"],
+    // Los que ya no están en Drive piden atención, pero no son archivos de la carpeta.
+    [avance.porAtender.length - avance.eliminados, "Requieren atención"],
+    [avance.sinImportancia.length, "Repetidos o de sistema, no hace falta copiarlos"],
+  ] as const;
+  if (avance.enDrive === 0) return null;
+  return (
+    <div className="space-y-1.5">
+      <dl className="grid w-fit grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+        {filas.map(([cantidad, nombre]) =>
+          cantidad > 0 ? <Cuenta key={nombre} cantidad={cantidad} nombre={nombre} /> : null,
+        )}
+        {conTotal && <Cuenta cantidad={avance.enDrive} nombre="En total" />}
+      </dl>
+      {avance.sinImportancia.length > 0 && (
+        <details className="group">
+          <summary className="w-fit cursor-pointer list-none rounded-sm font-medium outline-none hover:text-slate-900 focus-visible:ring-3 focus-visible:ring-ring/50 dark:hover:text-slate-100 [&::-webkit-details-marker]:hidden">
+            <span className="group-open:hidden">Ver los que no se copian</span>
+            <span className="hidden group-open:inline">Ocultar los que no se copian</span>
+          </summary>
+          <div className="mt-2">
+            <ListaArchivos archivos={avance.sinImportancia} />
+          </div>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function Cuenta({ cantidad, nombre }: { cantidad: number; nombre: string }) {
+  return (
+    <div className="col-span-2 grid grid-cols-subgrid">
+      <dt className="order-2">{nombre}</dt>
+      <dd className="order-1 text-right font-medium text-slate-800 tabular-nums dark:text-slate-200">{cantidad}</dd>
+    </div>
+  );
+}
+
+/** Archivos con su motivo. Nada si no hay. */
+function ListaArchivos({ archivos }: { archivos: readonly PorAtender[] }) {
   if (archivos.length === 0) return null;
   return (
-    <details className="group pb-1 text-xs text-slate-500 dark:text-slate-400">
-      <summary className="flex w-fit cursor-pointer list-none items-center gap-x-2 pl-6 [&::-webkit-details-marker]:hidden">
-        <span className={cn(destacado && "text-amber-800 dark:text-amber-300")}>{titulo}</span>
-        <span className="font-medium text-blue-700 hover:underline dark:text-blue-300">
-          <span className="group-open:hidden">Ver</span>
-          <span className="hidden group-open:inline">Ocultar</span>
-        </span>
-      </summary>
-      <ul className="mt-2 max-h-64 space-y-1.5 overflow-y-auto pr-2 pl-6 wrap-anywhere">
-        {archivos.map((a, i) => (
-          // En Drive dos archivos pueden tener la misma ruta.
-          <li key={`${a.nombre}-${i}`}>
-            <span className="text-slate-800 dark:text-slate-200">{a.nombre}</span>. {a.motivo}
-          </li>
-        ))}
-      </ul>
-    </details>
+    <ul className="max-h-64 space-y-1.5 overflow-y-auto pr-2 wrap-anywhere">
+      {archivos.map((a, i) => (
+        // En Drive dos archivos pueden tener la misma ruta.
+        <li key={`${a.nombre}-${i}`}>
+          <span className="text-slate-800 dark:text-slate-200">{a.nombre}</span>. {a.motivo}
+        </li>
+      ))}
+    </ul>
   );
 }

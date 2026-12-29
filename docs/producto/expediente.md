@@ -166,7 +166,13 @@ metadatos, y compara con `archivos_drive` (`planSincronizacion` en `features/exp
   exportación a unos 10 MB.
 - Mientras se comprueba lo que ya no aparece (2 minutos, o 15 si falta buena parte de la carpeta), la
   tarjeta lo dice y se actualiza sola hasta que haya algo que decidir.
-- La tarjeta cuenta los archivos que hay en Drive, los listos para Hugo (con el texto extraído), los
+- La tarjeta dice en una frase cómo está la carpeta y cuántos archivos tiene listos Hugo
+  (`veredictoDrive` en `features/expediente/domain/veredicto-drive.ts`). Si se dan varios estados a la
+  vez gana el primero de esa función. «Al día» solo sale si no queda nada por copiar, leer, comprobar
+  ni atender, y la última revisión tiene menos de 3 horas. Los errores técnicos se guardan completos
+  y se ven en el detalle.
+- Lo que requiere atención va en su propia línea, sin importar el estado de la carpeta.
+- El detalle cuenta los archivos listos para Hugo (con el texto extraído), los
   que faltan por leer y los que requieren atención con su motivo: los que no se copiaron, los que no
   tienen texto legible y los que ya no están en Drive (`avanceDrive` en
   `features/expediente/domain/avance-drive.ts`). Los repetidos y los de sistema van aparte.

@@ -55,6 +55,8 @@ export type DriveExpediente = {
     estado: EstadoCarpetaDrive;
     documentos: number;
     ultimaSincronizacion: string | null;
+    /** La última sincronización en palabras: «hoy, 9:11 p. m.». Se calcula en el servidor, que sabe qué día es. */
+    revisada: string | null;
     ultimoError: string | null;
     /** Cambia cada vez que termina una sincronización, aunque el error sea el mismo de antes. */
     actualizadaEn: string;
@@ -65,6 +67,8 @@ export type DriveExpediente = {
     porCopiar: number;
     /** Terminó hace poco: los textos de lo copiado pueden estar extrayéndose. */
     recienRevisada: boolean;
+    /** Activa y sin error, pero las revisiones programadas dejaron de llegar. */
+    atrasada: boolean;
   } | null;
 };
 

@@ -44,4 +44,15 @@ describe("driveExpediente", () => {
     expect(conTanda({ estado: "pausada" })).toMatchObject({ porCopiar: 0 });
     expect(conTanda({ ultimoError: "falló" })).toMatchObject({ porCopiar: 0 });
   });
+
+  it("marca atrasada la carpeta activa que lleva más de tres horas sin revisarse", () => {
+    const atrasada = (ultima: string, cambios: object = {}) => {
+      const { carpetaDrive } = carpeta("2026-12-26T02:59:00Z", new Date(ultima));
+      return driveExpediente({ carpetaDrive: { ...(carpetaDrive as object), ...cambios } as never }, AHORA).carpeta?.atrasada;
+    };
+    expect(atrasada("2026-12-26T01:00:00Z")).toBe(false);
+    expect(atrasada("2026-12-25T23:00:00Z")).toBe(true);
+    expect(atrasada("2026-12-25T23:00:00Z", { estado: "pausada" })).toBe(false);
+    expect(atrasada("2026-12-25T23:00:00Z", { ultimoError: "falló" })).toBe(false);
+  });
 });

@@ -17,6 +17,19 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 14,
+    fecha: "2026-12-28",
+    cambios: [
+      {
+        tipo: "mejora",
+        titulo: "La carpeta de Drive te dice si está al día",
+        texto: "En el expediente ves en una frase si la carpeta está al día y cuántos archivos tiene listos Hugo. Si algún archivo requiere atención, aparece aparte con su motivo.",
+        lugar: { carpeta: "expediente" },
+        destacado: true,
+      },
+    ],
+  },
+  {
     numero: 13,
     fecha: "2026-12-28",
     cambios: [

@@ -27,6 +27,15 @@ describe("avanceDrive", () => {
 
   it("lo que ya no está en Drive pide una decisión y no cuenta como archivo de la carpeta", () => {
     const a = avanceDrive([doc("viejo.pdf", { eliminadoEnDrive: true })], []);
-    expect(a).toMatchObject({ enDrive: 0, listos: 0, porAtender: [{ nombre: "viejo.pdf" }] });
+    expect(a).toMatchObject({ enDrive: 0, listos: 0, eliminados: 1, porAtender: [{ nombre: "viejo.pdf" }] });
+  });
+
+  it("no muestra la respuesta técnica de Google cuando una descarga falla", () => {
+    const fallo = { archivoId: "1", version: "1", reintentarDesde: "2026-12-29T00:00:00Z" };
+    const a = avanceDrive([], [
+      { ruta: "a.pdf", motivo: "Drive respondió 500: backendError", fallo },
+      { ruta: "b.gdoc", motivo: "Drive respondió 403: El archivo es muy grande para exportarlo desde Google", fallo },
+    ]);
+    expect(a.porAtender.map((p) => p.motivo)).toEqual(["No se pudo copiar. Se volverá a intentar", "El archivo es muy grande para exportarlo desde Google"]);
   });
 });

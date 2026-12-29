@@ -3,6 +3,7 @@ import type { DocumentoExpediente } from "@/db/expediente";
 import type { obtenerCarpetaDrive } from "../data/obtener-carpeta-drive";
 import { clasificacionDisponible as puedeClasificar } from "./clasificacion-disponible";
 import { enlaceCarpeta } from "../domain/drive";
+import { cuandoSeReviso } from "../domain/veredicto-drive";
 import type { DocumentoVisor, DriveExpediente } from "../types";
 import { correoCuentaServicio } from "./google-drive";
 import { pickerDriveDisponible } from "./google-drive-oauth";
@@ -41,6 +42,9 @@ export function documentosExpediente(proyecto: ConExpediente): DocumentoVisor[] 
 /** Cuánto se espera que tarde en leerse lo último que se copió. Después, la página deja de refrescarse sola. */
 const PLAZO_LECTURA_MS = 10 * 60_000;
 
+/** La revisión programada corre al menos cada hora: tres sin una es que algo falló. */
+const PLAZO_REVISION_MS = 3 * 60 * 60_000;
+
 /** La carpeta de Drive del proyecto y el correo con que se comparte, para la tarjeta del expediente. */
 export function driveExpediente(
   proyecto: { carpetaDrive: Awaited<ReturnType<typeof obtenerCarpetaDrive>> },
@@ -57,6 +61,7 @@ export function driveExpediente(
           estado: c.estado,
           documentos: c.documentos,
           ultimaSincronizacion: c.ultimaSincronizacion?.toISOString() ?? null,
+          revisada: c.ultimaSincronizacion ? cuandoSeReviso(c.ultimaSincronizacion, ahora) : null,
           ultimoError: c.ultimoError,
           actualizadaEn: c.updatedAt.toISOString(),
           omitidos: c.omitidos.filter((o) => !o.comprobando && !o.porCopiar),
@@ -64,6 +69,8 @@ export function driveExpediente(
           // Con error o en pausa no hay otra tanda en camino.
           porCopiar: c.estado === "activa" && !c.ultimoError ? c.omitidos.reduce((n, o) => n + (o.porCopiar ?? 0), 0) : 0,
           recienRevisada: c.ultimaSincronizacion !== null && ahora.getTime() - c.ultimaSincronizacion.getTime() < PLAZO_LECTURA_MS,
+          atrasada:
+            c.estado === "activa" && !c.ultimoError && c.ultimaSincronizacion !== null && ahora.getTime() - c.ultimaSincronizacion.getTime() > PLAZO_REVISION_MS,
         }
       : null,
   };
