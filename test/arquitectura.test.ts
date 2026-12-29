@@ -71,14 +71,14 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // Estructuración, y la coherencia del modelo entra en la validación. Al
   // aprobar el documento guarda una foto del modelo.
   // La elegibilidad del proyecto entra en la validación como observación del código.
-  formulacion: ["catalogos", "elegibilidad", "evaluacion-economica", "expediente", "mga", "presupuesto", "proyectos", "referencia"],
+  formulacion: ["alcance", "catalogos", "elegibilidad", "evaluacion-economica", "expediente", "mga", "presupuesto", "proyectos", "referencia"],
   // Formatos de la ART que Hugo llena con la idea aprobada: lee la idea y la
   // ficha de ideación y descarga los originales de la biblioteca de referencia.
   // Al aprobar la idea arma el modelo MGA. No llena los certificados que ya
   // redacta la sección Certificados (su catálogo decide cuáles).
   // La cadena de valor de la plantilla MGA lleva los costos transversales del presupuesto,
   // y la carta su valor y su plazo. Cada formato se llena en su etapa, que sale de proyectos.
-  formatos: ["certificados", "ideacion", "mga", "presupuesto", "proyectos", "referencia"],
+  formatos: ["alcance", "certificados", "ideacion", "mga", "presupuesto", "proyectos", "referencia"],
   // Presupuesto y cronograma que Hugo arma en Estructuración: las cuentas de
   // la plantilla, las alertas de los Anexos 13 y 23 y lo que el equipo corrigió.
   // El agente lee el expediente y la biblioteca de referencia como el formulador.

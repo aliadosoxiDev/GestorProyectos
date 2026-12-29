@@ -22,7 +22,8 @@ import { herramientasReferencia } from "@/features/referencia/server/herramienta
 import { herramientaCatalogoDnp } from "@/features/mga/server/herramienta-catalogo-dnp";
 import type { LlamadaHerramienta } from "@/features/conversaciones/trabajo-hilo";
 import { VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
-import { textoAlcanceIdeador, type AlcanceIdea } from "../domain/alcance-idea";
+import type { AlcanceConfirmado } from "@/features/alcance/domain/confirmado";
+import { textoAlcanceIdeador } from "../domain/alcance-idea";
 import { documentosClave } from "../domain/documentos-clave";
 import { coberturaDeLectura } from "../domain/lectura";
 import { herramientasLecturaExpediente } from "./consultar-sin-idea";
@@ -181,7 +182,7 @@ export type EntradaIdeador = {
   indicaciones: string | null;
   anterior: { perfil: PerfilIdea; comentario: string | null } | null;
   /** Qué cubre el proyecto según el equipo. Null si no lo ha confirmado. */
-  alcance: AlcanceIdea | null;
+  alcance: AlcanceConfirmado | null;
   /** Observaciones del validador a la ronda anterior de esta ideación. */
   observaciones: string | null;
   /** Decisiones del equipo ante preguntas de Hugo, de esta ideación y de las anteriores. */

@@ -24,6 +24,7 @@ const base = {
   idea: null,
   evaluacion: null,
   presupuesto: { presupuesto: presupuestoCompleto, cronograma: cronogramaCompleto },
+  alcance: null,
 } as unknown as Datos;
 
 describe("insumosCambiados", () => {
@@ -46,6 +47,13 @@ describe("insumosCambiados", () => {
       presupuesto: { ...base.presupuesto!, cronograma: [] },
     } as unknown as Datos;
     expect(insumosCambiados(huellasInsumos(base), huellasInsumos(cambiado))).toEqual(["ficha", "presupuesto"]);
+  });
+
+  it("señala un alcance nuevo, y una corrida que no guardó su huella no lo compara", () => {
+    const conAlcance = { ...base, alcance: { texto: "161 sedes" } } as unknown as Datos;
+    const { alcance: _alcance, ...deAntes } = huellasInsumos(base);
+    expect(insumosCambiados(huellasInsumos(base), huellasInsumos(conAlcance))).toEqual(["alcance"]);
+    expect(_alcance && insumosCambiados(deAntes, huellasInsumos(conAlcance))).toEqual([]);
   });
 
   it("señala un documento nuevo en el expediente", () => {

@@ -19,8 +19,8 @@ import { textoFicha } from "@/features/ideacion/server/ficha";
 import { herramientasFicha } from "@/features/ideacion/server/herramientas-ficha";
 import { documentosConsultables, indiceParaPrompt } from "@/features/referencia/server/consulta-referencia";
 import { obtenerIndice } from "@/features/referencia/server/indice";
-import { DOCUMENTO_ALCANCE } from "@/features/ideacion/domain/alcance-idea";
-import { obtenerAlcanceIdea } from "@/features/ideacion/server/alcance-idea";
+import { DOCUMENTO_ALCANCE } from "@/features/alcance/domain/confirmado";
+import { obtenerAlcanceConfirmado } from "@/features/alcance/data/obtener-alcance-confirmado";
 import { soloComunes } from "../trabajo";
 import type { certificadosEnIdeacion } from "./agente-certificados";
 import { responderEnFase, type registroAccion, type SalidaFase } from "./conversar-fase";
@@ -221,7 +221,7 @@ export async function responderSobreIdea({
   /** Corta el turno: el equipo detuvo la respuesta. */
   abortSignal?: AbortSignal;
 }): Promise<SalidaHilo> {
-  const [indice, alcance] = await Promise.all([obtenerIndice(), obtenerAlcanceIdea(proyecto.id)]);
+  const [indice, alcance] = await Promise.all([obtenerIndice(), obtenerAlcanceConfirmado(proyecto.id)]);
   const biblioteca = documentosConsultables(indice, "chat", proyecto.modalidad).map((d) => d.titulo);
   const urlsBase = [...urlsEnTexto(investigacion), ...perfil.fuentes.flatMap((f) => (f.url ? [f.url] : []))];
 

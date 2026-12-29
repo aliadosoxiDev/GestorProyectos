@@ -15,7 +15,7 @@ import { obtenerInsumosIdeacion } from "@/features/ideacion/data/obtener-insumos
 import { ValidacionCortadaError, validarPerfil } from "@/features/ideacion/server/agente-validador";
 import { IdeaCortadaError, idearPerfil, type LecturaPrevia } from "@/features/ideacion/server/agente-ideador";
 import { repararForma } from "@/features/ideacion/server/reparar-forma";
-import { obtenerAlcanceIdea } from "@/features/ideacion/server/alcance-idea";
+import { obtenerAlcanceConfirmado } from "@/features/alcance/data/obtener-alcance-confirmado";
 import { corregirCitasConExpediente } from "@/features/ideacion/server/cotejo-expediente";
 import { faltaExtraer, sinCopias } from "@/features/ideacion/domain/lectura";
 import { investigarTerritorio } from "@/features/ideacion/server/investigar";
@@ -108,7 +108,7 @@ export const idearProyectoFn = inngest.createFunction(
     // Los criterios aprobados de la línea del proyecto: se fijan al empezar, como las preferencias.
     const criterios = await step.run("criterios-linea", () => criteriosParaProyecto(proyectoId));
     // El alcance también se fija: si cambia durante la corrida, la idea queda marcada como anterior.
-    const alcance = await step.run("alcance-vigente", () => obtenerAlcanceIdea(proyectoId));
+    const alcance = await step.run("alcance-vigente", () => obtenerAlcanceConfirmado(proyectoId));
     // Modelo y esfuerzo para el ideador. Al responder las preguntas el equipo puede cambiarlos.
     let eleccion = { modelo: event.data.modelo, esfuerzo: event.data.esfuerzo };
 

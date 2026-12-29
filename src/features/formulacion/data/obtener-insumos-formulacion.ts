@@ -3,13 +3,14 @@ import { and, asc, desc, eq, isNotNull, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { expedienteConTexto, expedienteVigente } from "@/db/expediente";
 import { evaluaciones, formulaciones, ideaciones, modelosMga, presupuestos, proyectos, resultadosRequisito, type DatosDocumento } from "@/db/schema";
+import { obtenerAlcanceConfirmado } from "@/features/alcance/data/obtener-alcance-confirmado";
 import { obtenerParametrosDelModelo } from "./obtener-parametros-del-modelo";
 
 /**
  * Lo que necesita el agente formulador: la ficha del proyecto, el expediente
  * (sin el contenido, que está en Storage), la última idea aprobada, la última
  * evaluación aprobada con los requisitos que no se cumplen del todo, el
- * presupuesto y el cronograma de Estructuración, el modelo MGA, lo que pidió la persona y,
+ * presupuesto y el cronograma de Estructuración, el modelo MGA, el alcance confirmado, lo que pidió la persona y,
  * si se piden ajustes, el documento anterior con su revisión. Devuelve null si la formulación o el proyecto no existen.
  */
 export const obtenerInsumosFormulacion = (formulacionId: string) => leerInsumos(formulacionId, expedienteConTexto);
@@ -25,7 +26,7 @@ async function leerInsumos<D>(formulacionId: string, leerExpediente: (proyectoId
   if (!formulacion) return null;
   const { proyectoId } = formulacion;
 
-  const [proyecto, docs, idea, evaluacion, presupuesto, modelo, anterior] = await Promise.all([
+  const [proyecto, docs, idea, evaluacion, presupuesto, modelo, alcance, anterior] = await Promise.all([
     db.query.proyectos.findFirst({ where: eq(proyectos.id, proyectoId) }),
     leerExpediente(proyectoId),
     db.query.ideaciones.findFirst({
@@ -50,6 +51,7 @@ async function leerInsumos<D>(formulacionId: string, leerExpediente: (proyectoId
       columns: { presupuesto: true, cronograma: true },
     }),
     db.query.modelosMga.findFirst({ where: eq(modelosMga.proyectoId, proyectoId), columns: { modelo: true } }),
+    obtenerAlcanceConfirmado(proyectoId),
     formulacion.basadaEn
       ? db.query.formulaciones.findFirst({
           where: eq(formulaciones.id, formulacion.basadaEn),
@@ -64,6 +66,8 @@ async function leerInsumos<D>(formulacionId: string, leerExpediente: (proyectoId
     documentos: docs,
     idea: idea?.perfil ?? null,
     evaluacion: evaluacion ?? null,
+    /** Qué cubre el proyecto según el equipo. Null si nadie lo ha confirmado. */
+    alcance,
     // Mientras Hugo arma por primera vez la fila existe sin presupuesto.
     presupuesto: presupuesto?.presupuesto ? { presupuesto: presupuesto.presupuesto, cronograma: presupuesto.cronograma } : null,
     /** Con lo que se resuelven las vistas, las cifras marcadas y los árboles del documento. */

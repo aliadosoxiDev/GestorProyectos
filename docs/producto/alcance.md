@@ -77,6 +77,20 @@ Una idea rechazada no quita la marca.
 - El modelo sale de la idea y del presupuesto, así que se arma después de ellos. Sigue marcado con *Cambió el
   alcance* mientras su idea sea anterior.
 
+## Al redactar el documento técnico
+
+- El formulador y el validador reciben el alcance, que manda sobre el expediente, la idea y la versión anterior.
+  Las tablas lo citan como *Alcance confirmado por el equipo*.
+- Si el alcance cambia mientras se redacta, la corrida se detiene, como con los demás insumos.
+- El código deja una observación media si faltan los totales confirmados, si los objetivos nombran un municipio
+  que salió o si una tabla todavía le da una fila (`revisarAlcanceDocumento`). En la prosa sí se puede contar que
+  salió.
+
+## Al llenar los formatos
+
+Hugo recibe el alcance con la idea aprobada. Si lo que escribió nombra un municipio que salió, queda como primer
+pendiente del formato. Las cantidades no las revisa el código.
+
 ## Lo que hay que saber al usarlo
 
 - **Debe tener todos los componentes.** El anexo de certificados lleva solo las sedes del alcance. Si se
@@ -89,8 +103,8 @@ Una idea rechazada no quita la marca.
 
 Hugo lo lee en todos los chats del proyecto, y Claude con `leerAlcance`. Los
 [certificados](certificados.md) toman de aquí sus sedes y cantidades, y también la idea, el
-[presupuesto](presupuesto.md) y el [modelo MGA](modelo-mga.md) al rehacerlos. El documento técnico y los formatos
-todavía no: ver el
+[presupuesto](presupuesto.md), el [modelo MGA](modelo-mga.md), el [documento técnico](formulacion.md) y los
+[formatos](formatos.md) al rehacerlos. Lo que falta está en el
 [plan del alcance vigente](../planes/2026-12-alcance-vigente.md).
 
 El código está en `src/features/alcance/`.

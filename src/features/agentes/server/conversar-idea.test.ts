@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("./conversar-fase", () => ({ responderEnFase: vi.fn() }));
-vi.mock("@/features/ideacion/server/alcance-idea", () => ({ obtenerAlcanceIdea: vi.fn() }));
+vi.mock("@/features/alcance/data/obtener-alcance-confirmado", () => ({ obtenerAlcanceConfirmado: vi.fn() }));
 vi.mock("@/features/ideacion/server/agente-validador", () => ({ validarPerfil: vi.fn() }));
 vi.mock("@/features/ideacion/server/consultar-sin-idea", () => ({ herramientasLecturaExpediente: vi.fn() }));
 vi.mock("@/features/referencia/server/indice", () => ({ obtenerIndice: vi.fn() }));

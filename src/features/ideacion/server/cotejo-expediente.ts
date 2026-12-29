@@ -1,18 +1,18 @@
 import "server-only";
 import type { CalculoIdea, ObservacionIdea, PerfilIdea } from "@/db/schema";
 import { textosDeVersiones } from "@/features/expediente/data/textos-de-versiones";
-import { DOCUMENTO_ALCANCE, type AlcanceIdea } from "../domain/alcance-idea";
+import { DOCUMENTO_ALCANCE, type AlcanceConfirmado } from "@/features/alcance/domain/confirmado";
 import { cifrasCitadas, corregirCitas, cotejarCifras, observacionSinRespaldo, textoCotejo, textoSinCotejar } from "../domain/cotejo-cifras";
 import { documentoDeFuente } from "../domain/documento-de-fuente";
 
 type Documento = { nombre: string; versionId: string };
 
 /** El alcance confirmado se coteja como un archivo más, con su texto a la mano. */
-const conAlcance = (expediente: readonly Documento[], alcance: AlcanceIdea | null): readonly Documento[] =>
+const conAlcance = (expediente: readonly Documento[], alcance: AlcanceConfirmado | null): readonly Documento[] =>
   alcance ? [...expediente, { nombre: DOCUMENTO_ALCANCE, versionId: DOCUMENTO_ALCANCE }] : expediente;
 
 /** El texto de cada versión. Solo lee de Postgres las del expediente. */
-async function textosPorVersion(ids: readonly string[], alcance: AlcanceIdea | null): Promise<Map<string, string | null>> {
+async function textosPorVersion(ids: readonly string[], alcance: AlcanceConfirmado | null): Promise<Map<string, string | null>> {
   const guardadas = ids.filter((id) => id !== DOCUMENTO_ALCANCE);
   const textos = new Map<string, string | null>(guardadas.length ? (await textosDeVersiones(guardadas)).map((t) => [t.versionId, t.texto]) : []);
   if (alcance) textos.set(DOCUMENTO_ALCANCE, alcance.texto);
@@ -37,7 +37,7 @@ export async function cotejoConExpediente(
   perfil: PerfilIdea,
   archivos: readonly Documento[],
   calculos: readonly CalculoIdea[] = [],
-  alcance: AlcanceIdea | null = null,
+  alcance: AlcanceConfirmado | null = null,
 ): Promise<{ texto: string | null; observaciones: ObservacionIdea[] }> {
   const expediente = conAlcance(archivos, alcance);
   const porNombre = new Map(expediente.map((d) => [d.nombre, d.versionId]));
@@ -63,7 +63,7 @@ export async function cotejoConExpediente(
  * de las fuentes sí las trae. Lee de Postgres solo los documentos de la lista
  * de fuentes que están en el expediente.
  */
-export async function corregirCitasConExpediente(original: PerfilIdea, archivos: readonly Documento[], alcance: AlcanceIdea | null = null) {
+export async function corregirCitasConExpediente(original: PerfilIdea, archivos: readonly Documento[], alcance: AlcanceConfirmado | null = null) {
   const expediente = conAlcance(archivos, alcance);
   const perfil = conNombresExactos(original, expediente);
   const porNombre = new Map(expediente.map((d) => [d.nombre, d.versionId]));

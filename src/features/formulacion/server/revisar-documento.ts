@@ -7,6 +7,7 @@ import { codigosDnp, revisarCoherencia } from "@/features/mga/domain/coherencia"
 import { municipiosConSoporte } from "@/features/mga/server/municipios-con-soporte";
 import { GRUPOS } from "../domain/capitulos";
 import type { InsumosFormulacion } from "../data/obtener-insumos-formulacion";
+import { revisarAlcanceDocumento } from "../domain/alcance-documento";
 import { observacionesDelModelo, revisarMarcadores } from "../domain/coherencia-modelo";
 import { revisarElegibilidadDocumento } from "../domain/elegibilidad";
 import { revisarFuentes } from "../domain/fuentes";
@@ -51,6 +52,7 @@ export async function revisarDocumento(
     ...validacion.observaciones,
     ...revisarElegibilidadDocumento({ ...datos.proyecto, municipiosSustentados: await municipiosConSoporte(datos.proyecto) }),
     ...(await coherenciaDelModelo(datos)),
+    ...revisarAlcanceDocumento(resuelto, datos.alcance),
     ...revisarMarcadores(resuelto, marcadoresDesconocidos),
     ...revisarFuentes(resuelto, fuentesConocidas(datos, await obtenerIndice())),
     ...revisarPorConfirmar(salidas),

@@ -12,6 +12,7 @@ export const PARTES_INSUMOS = {
   idea: "la idea aprobada",
   evaluacion: "la evaluación aprobada",
   presupuesto: "el presupuesto o el cronograma",
+  alcance: "el alcance del proyecto",
 } as const;
 
 export type ParteInsumos = keyof typeof PARTES_INSUMOS;
@@ -30,7 +31,7 @@ const sha256 = (valor: unknown) => createHash("sha256").update(JSON.stringify(va
  * documento cambie.
  */
 export function huellasInsumos(
-  datos: Pick<InsumosFormulacion, "proyecto" | "idea" | "evaluacion" | "presupuesto"> & {
+  datos: Pick<InsumosFormulacion, "proyecto" | "idea" | "evaluacion" | "presupuesto" | "alcance"> & {
     documentos: readonly Pick<DocumentoExpediente, "id" | "nombre" | "mimeType" | "storagePath" | "tamanoBytes">[];
   },
 ): HuellasInsumos {
@@ -58,12 +59,13 @@ export function huellasInsumos(
     idea: sha256(datos.idea),
     evaluacion: sha256(datos.evaluacion),
     presupuesto: sha256(datos.presupuesto),
+    alcance: sha256(datos.alcance),
   };
 }
 
-/** Los insumos cuya huella ya no es la que se fijó al empezar. */
-export function insumosCambiados(fijadas: HuellasInsumos, actuales: HuellasInsumos): ParteInsumos[] {
-  return (Object.keys(PARTES_INSUMOS) as ParteInsumos[]).filter((k) => fijadas[k] !== actuales[k]);
+/** Los insumos cuya huella ya no es la que se fijó al empezar. Una corrida de antes de que se guardara la de un insumo no la compara. */
+export function insumosCambiados(fijadas: Partial<HuellasInsumos>, actuales: HuellasInsumos): ParteInsumos[] {
+  return (Object.keys(PARTES_INSUMOS) as ParteInsumos[]).filter((k) => fijadas[k] !== undefined && fijadas[k] !== actuales[k]);
 }
 
 /** El aviso que ve el equipo cuando la formulación se detiene por un cambio. */

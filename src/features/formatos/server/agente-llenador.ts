@@ -3,6 +3,7 @@ import { propagateAttributes } from "@langfuse/tracing";
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import type { PerfilIdea, Proyecto } from "@/db/schema";
+import { textoAlcanceConfirmado, type AlcanceConfirmado } from "@/features/alcance/domain/confirmado";
 import { perfilSinCitas } from "@/features/ideacion/domain/citas";
 import { textoFicha } from "@/features/ideacion/server/ficha";
 import { modelo, muestreoDeterminista, nombreModelo, opcionesAnthropic } from "@/lib/ai/models";
@@ -13,7 +14,8 @@ import { GUIAS } from "./guias";
 const INSTRUCCIONES = `Eres Hugo, de Aliados Oxi (firma que estructura proyectos de Obras por Impuestos en Colombia bajo la MGA). Estás armando el expediente de un proyecto: llenas un formato oficial de la ART con la idea que el equipo ya aprobó.
 
 Reglas:
-- Usa solo lo que dicen la idea aprobada, la ficha del proyecto, la investigación y el presupuesto si viene. No inventes cifras, nombres de funcionarios, códigos, fechas ni documentos. Un dato que no está ahí se deja sin llenar y va en "pendientes".
+- Usa solo lo que dicen la idea aprobada, la ficha del proyecto, la investigación, y el alcance y el presupuesto si vienen. No inventes cifras, nombres de funcionarios, códigos, fechas ni documentos. Un dato que no está ahí se deja sin llenar y va en "pendientes".
+- Si viene el alcance vigente, los municipios, las sedes, los componentes y las cantidades son los de ahí. La idea y la investigación pueden traer un alcance anterior: no copies sus totales ni los municipios que salieron. Si una cifra de población cuenta sedes que ya no están, déjala en "pendientes".
 - Escribe como se escribe en un documento oficial colombiano: español formal, frases completas, sin rayas ni punto y coma.
 - "pendientes" es la lista de lo que el equipo debe completar o conseguir para cerrar el formato, cada uno en una frase corta que diga qué falta y dónde va (p. ej. "Nombre del alcalde que firma"). Si llenaste todo, déjala vacía.
 - No repitas en "pendientes" lo que sí llenaste.`;
@@ -71,6 +73,7 @@ export async function llenarConIdea({
   perfil,
   investigacion,
   presupuesto = null,
+  alcance = null,
   formato,
   contenido,
   abortSignal,
@@ -80,6 +83,8 @@ export async function llenarConIdea({
   investigacion: string | null;
   /** El presupuesto y el cronograma como texto, para los formatos que llevan el valor y el plazo. */
   presupuesto?: string | null;
+  /** Qué cubre el proyecto según el equipo. */
+  alcance?: AlcanceConfirmado | null;
   formato: Formato;
   contenido: string;
   abortSignal?: AbortSignal;
@@ -101,6 +106,7 @@ export async function llenarConIdea({
             content: [
               ...(investigacion ? [{ type: "text" as const, text: `=== INVESTIGACIÓN DEL TERRITORIO ===\n${investigacion}` }] : []),
               { type: "text" as const, text: `${textoFicha(proyecto)}\n\n${textoIdea(perfil)}` },
+              ...(alcance ? [{ type: "text" as const, text: textoAlcanceConfirmado(alcance) }] : []),
               ...(presupuesto ? [{ type: "text" as const, text: `=== PRESUPUESTO Y CRONOGRAMA ===\n${presupuesto}` }] : []),
               { type: "text" as const, text: `=== CÓMO SE LLENA ===\n${GUIAS[formato.id as keyof typeof GUIAS]}\n\n${presentacion}\n\nLlena el formato.` },
             ],

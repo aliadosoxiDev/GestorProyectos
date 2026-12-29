@@ -34,6 +34,12 @@ export const NOVEDADES: readonly Publicacion[] = [
         lugar: { carpeta: "mga" },
       },
       {
+        tipo: "mejora",
+        titulo: "El documento técnico y los formatos usan el alcance",
+        texto: "Al volver a hacerlos, Hugo toma los municipios, las sedes y las cantidades de la carpeta Alcance. Si todavía nombran un municipio que salió, te lo dice en las observaciones del documento o en los pendientes del formato.",
+        lugar: { carpeta: "documento" },
+      },
+      {
         tipo: "nuevo",
         titulo: "Hugo lee presentaciones de PowerPoint",
         texto: "Ya puedes subir archivos .pptx al expediente o dejarlos en la carpeta de Drive. Hugo lee los textos, las tablas, las notas y lo que dicen las imágenes de cada diapositiva. Los que ya estaban en Drive entran solos en la próxima revisión.",

@@ -1,14 +1,14 @@
 import { expect, it, vi } from "vitest";
 import type { PerfilIdea } from "@/db/schema";
 import { perfilBase } from "@test/fixtures/perfil-idea";
-import { DOCUMENTO_ALCANCE, type AlcanceIdea } from "../domain/alcance-idea";
+import { DOCUMENTO_ALCANCE, type AlcanceConfirmado } from "@/features/alcance/domain/confirmado";
 import { corregirCitasConExpediente, cotejoConExpediente } from "./cotejo-expediente";
 
 vi.mock("@/features/expediente/data/textos-de-versiones", () => ({
   textosDeVersiones: async (ids: string[]) => ids.map((versionId) => ({ versionId, texto: "Se entregan 2.300 equipos en 306 sedes" })),
 }));
 
-const alcance: AlcanceIdea = { texto: "Sedes o activos: 161.\n- Portátil: 1517 unidades", sedes: 161, componentes: [], municipios: [], municipiosQueSalieron: [] };
+const alcance: AlcanceConfirmado = { texto: "Sedes o activos: 161.\n- Portátil: 1517 unidades", sedes: 161, componentes: [], municipios: [], municipiosQueSalieron: [] };
 const expediente = [{ nombre: "Listado viejo.xlsx", versionId: "v1" }];
 const fuente = (documento: string) => ({ titulo: documento, url: null, documento, aporta: "Sedes" });
 const perfil = (cita: string): PerfilIdea => ({

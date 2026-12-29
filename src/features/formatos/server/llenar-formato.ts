@@ -3,6 +3,8 @@ import type { PerfilIdea, Proyecto } from "@/db/schema";
 import { descargarOriginal } from "@/features/referencia/server/descarga-original";
 import { buscarDocumento } from "@/features/referencia/server/indice";
 import { rutaDocumento, subirArchivo } from "@/lib/storage";
+import { obtenerAlcanceConfirmado } from "@/features/alcance/data/obtener-alcance-confirmado";
+import { municipiosDeMas } from "@/features/alcance/domain/confirmado";
 import { obtenerFuentesModelo } from "@/features/mga/data/obtener-fuentes-modelo";
 import { obtenerModeloMga } from "@/features/mga/data/obtener-modelo-mga";
 import { obtenerPresupuesto } from "@/features/presupuesto/data/obtener-presupuesto";
@@ -34,7 +36,7 @@ async function original(formato: Formato) {
 }
 
 /**
- * Llena un formato con la idea aprobada y lo deja en el expediente: descarga
+ * Llena un formato con la idea aprobada y el alcance confirmado y lo deja en el expediente: descarga
  * el original, Hugo decide qué escribir, se escribe sobre el original (sin
  * perder su formato), se sube y se registra. Reemplaza el documento de una
  * corrida anterior.
@@ -54,10 +56,11 @@ export async function llenarFormato({
   corrida: Date;
   abortSignal?: AbortSignal;
 }) {
-  const bytes = await original(formato);
+  const [bytes, alcance] = await Promise.all([original(formato), obtenerAlcanceConfirmado(proyecto.id)]);
 
   let archivo: Uint8Array;
   let llenados: number;
+  let escrito: string[];
   let pendientes: string[];
   let consumo: Awaited<ReturnType<typeof llenarConIdea>>;
 
@@ -68,7 +71,7 @@ export async function llenarFormato({
         `La versión vigente del formato ${formato.nombre} no tiene las hojas ${faltan.join(", ")}: la ART pudo cambiar el formato. Revisa su configuración antes de llenarlo.`,
       );
     }
-    consumo = await llenarConIdea({ abortSignal, proyecto, perfil, investigacion, formato, contenido: textoCuadricula(bytes, formato.hojas) });
+    consumo = await llenarConIdea({ abortSignal, proyecto, perfil, investigacion, alcance, formato, contenido: textoCuadricula(bytes, formato.hojas) });
     if (consumo.resultado.archivo !== "xlsx") throw new Error("El llenador devolvió párrafos para un Excel");
     // En la plantilla MGA, lo que tiene el modelo va después y pisa lo del llenador: el modelo manda.
     // Se lee al terminar Hugo, porque el modelo se arma al aprobar la idea, a la vez que empieza el llenado.
@@ -82,6 +85,7 @@ export async function llenarFormato({
       console.warn(`llenarFormato ${formato.id}: ${rechazadas.length} celdas rechazadas`, rechazadas.slice(0, 10));
     }
     archivo = await escribirXlsx(bytes, aceptadas);
+    escrito = aceptadas.map((e) => e.valor);
     llenados = aceptadas.filter((e) => e.valor.trim()).length;
     pendientes = [...consumo.resultado.salida.pendientes, ...(modelo ? sobrantesDelModelo(modelo, costos) : [])];
   } else {
@@ -90,13 +94,18 @@ export async function llenarFormato({
     const presupuesto = fila?.presupuesto
       ? textoPresupuesto({ presupuesto: fila.presupuesto, cronograma: fila.cronograma, opcion: proyecto.opcion, fase: proyecto.fase, tipologia: proyecto.tipologia })
       : null;
-    consumo = await llenarConIdea({ abortSignal, proyecto, perfil, investigacion, presupuesto, formato, contenido: textoParrafos(await parrafosDocx(bytes)) });
+    consumo = await llenarConIdea({ abortSignal, proyecto, perfil, investigacion, alcance, presupuesto, formato, contenido: textoParrafos(await parrafosDocx(bytes)) });
     if (consumo.resultado.archivo !== "docx") throw new Error("El llenador devolvió celdas para un Word");
-    const escrito = await escribirDocx(bytes, consumo.resultado.salida.parrafos);
-    archivo = escrito.bytes;
-    llenados = escrito.aplicados;
+    const word = await escribirDocx(bytes, consumo.resultado.salida.parrafos);
+    archivo = word.bytes;
+    escrito = consumo.resultado.salida.parrafos.map((p) => p.texto);
+    llenados = word.aplicados;
     pendientes = consumo.resultado.salida.pendientes;
   }
+
+  // El modelo recibe el alcance y aun así puede copiar un municipio viejo de la idea: el código lo mira en lo que escribió.
+  const deMas = alcance ? municipiosDeMas(escrito, alcance) : [];
+  if (deMas.length > 0) pendientes = [`Revisar por qué nombra ${deMas.join(", ")}, que ${deMas.length === 1 ? "salió" : "salieron"} del alcance`, ...pendientes];
 
   const nota = notaFormato(formato.id as IdFormato, datosFormatos(proyecto, perfil));
   const nombre = `${formato.nombre}.${formato.archivo}`;

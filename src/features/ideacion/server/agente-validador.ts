@@ -4,7 +4,8 @@ import { generateText, NoObjectGeneratedError, Output, type ModelMessage } from 
 import type { CalculoIdea, ObservacionIdea, PerfilIdea, Proyecto, RespuestaIdea } from "@/db/schema";
 import { modelo, muestreoDeterminista, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
 import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
-import { DOCUMENTO_ALCANCE, observacionesDeAlcance, textoAlcanceValidador, type AlcanceIdea } from "../domain/alcance-idea";
+import { DOCUMENTO_ALCANCE, type AlcanceConfirmado } from "@/features/alcance/domain/confirmado";
+import { observacionesDeAlcance, textoAlcanceValidador } from "../domain/alcance-idea";
 import { textoDecisiones } from "../domain/preguntas";
 import { enLista, salidaValidadorSchema } from "../schemas";
 import { observacionesQueSiguen, porSeguir, textoDictamenAnterior, type DictamenAnterior } from "../domain/dictamen-anterior";
@@ -92,7 +93,7 @@ export async function validarPerfil({
   /** Lo que dijo en la revisión anterior de esta misma idea. */
   anterior?: DictamenAnterior | null;
   /** Qué cubre el proyecto según el equipo. Null si no lo ha confirmado. */
-  alcance: AlcanceIdea | null;
+  alcance: AlcanceConfirmado | null;
 }) {
   // El validador lee la sección del Anexo 1 de la línea que propuso la idea.
   const presupuesto = await presupuestoExpediente();

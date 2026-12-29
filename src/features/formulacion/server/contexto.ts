@@ -24,6 +24,8 @@ import { costosDeCadena } from "@/features/presupuesto/domain/costos-cadena";
 import { textoModelo } from "@/features/mga/texto-agentes";
 import { descargarDocumento } from "@/lib/storage";
 import type { InsumosFormulacion } from "../data/obtener-insumos-formulacion";
+import { DOCUMENTO_ALCANCE } from "@/features/alcance/domain/confirmado";
+import { textoAlcanceFormulacion } from "../domain/alcance-documento";
 import { capituloPorId } from "../domain/capitulos";
 import { MARCADORES, VISTAS, vistasDisponibles } from "../vistas";
 
@@ -166,7 +168,7 @@ export async function contextoFormulacion(
       ...expediente,
       {
         type: "text",
-        text: `${textoProyecto(proyecto)}\n\n${textoAntecedentes(insumos)}\n\n${textoPresupuestoFormulacion(insumos)}\n\n${textoModeloFormulacion(insumos)}`,
+        text: [textoProyecto(proyecto), insumos.alcance && textoAlcanceFormulacion(insumos.alcance), textoAntecedentes(insumos), textoPresupuestoFormulacion(insumos), textoModeloFormulacion(insumos)].filter(Boolean).join("\n\n"),
         providerOptions: CACHE,
       },
     ],
@@ -179,18 +181,19 @@ const TIPOS_NO_CITABLES = new Set<DocumentoReferencia["tipo"]>(["ejemplo", "plan
 
 /**
  * Lo que una tabla del documento puede citar como fuente: los documentos del
- * expediente, las fuentes de la idea aprobada y la normativa de la biblioteca.
+ * expediente, el alcance confirmado, las fuentes de la idea aprobada y la normativa de la biblioteca.
  * Ver `revisarFuentes`.
  *
  * Los ejemplos y las plantillas no cuentan: los ejemplos traen cifras de otro
  * proyecto, y una tabla armada sobre una plantilla es elaboración propia.
  */
 export function fuentesConocidas(
-  { documentos, idea }: Pick<InsumosFormulacion, "documentos" | "idea">,
+  { documentos, idea, alcance }: Pick<InsumosFormulacion, "documentos" | "idea" | "alcance">,
   indice: IndiceReferencia,
 ): string[] {
   return [
     ...documentos.map((d) => d.nombre),
+    ...(alcance ? [DOCUMENTO_ALCANCE] : []),
     ...(idea?.fuentes ?? []).flatMap((f) => [f.titulo, f.url, f.documento].filter((x): x is string => Boolean(x))),
     ...indice.documentos.filter((d) => !TIPOS_NO_CITABLES.has(d.tipo)).flatMap((d) => [d.titulo, nombreReferencia(d)]),
   ];
