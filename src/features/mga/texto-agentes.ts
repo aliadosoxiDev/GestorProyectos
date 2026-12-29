@@ -1,5 +1,6 @@
 import type { Dato, IndicadorSeguimientoMga, ModeloMga, Respaldo } from "@/db/schema/modelos-mga";
 import { NOMBRE_TIPO_RIESGO } from "./domain/riesgos";
+import { medidaEnTexto } from "./domain/alcance-modelo";
 import type { ObservacionModelo } from "./domain/coherencia";
 import { NOMBRE_FACTOR } from "./domain/localizacion";
 import type { CostosCadena } from "./domain/costos-cadena";
@@ -180,6 +181,7 @@ function respaldo(r: Respaldo): string {
     case "con_fuente":
       return `con fuente: ${cita(r.cita)}`;
     case "confirmado":
+      if (r.alcance) return `del alcance que confirmó el equipo: ${medidaEnTexto(r.alcance)}`;
       return r.cita ? `confirmado por el equipo con ${cita(r.cita)}` : "confirmado por el equipo";
     case "sin_respaldo":
       return r.nota ? `sin respaldo, nota: ${r.nota}` : "sin respaldo";

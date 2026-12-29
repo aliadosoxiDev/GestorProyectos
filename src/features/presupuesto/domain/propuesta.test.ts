@@ -29,6 +29,7 @@ const partida = (datos: Partial<PropuestaPresupuesto["componentes"][number]["par
   cantidad: 10,
   cantidadEstimada: false,
   referenciaCantidad: "Estudio de necesidades.pdf, pág. 4",
+  bienDelAlcance: null,
   tablaPorMunicipio: null,
   valorUnitario: 2_000_000,
   referenciaPrecio: "Cotización Tecnoandina.pdf, fila 3",

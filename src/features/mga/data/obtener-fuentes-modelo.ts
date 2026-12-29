@@ -3,16 +3,17 @@ import { and, desc, eq, isNotNull, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { formulaciones, ideaciones, presupuestos, proyectos } from "@/db/schema";
 import type { FuentesArmado } from "../domain/armado";
+import { obtenerAlcanceModelo } from "./obtener-alcance-modelo";
 
 /**
  * Lo que ya existe del proyecto para armar el modelo: los municipios, la
  * última idea aprobada, los árboles de la formulación (la última aprobada o,
- * si no hay, la última con documento que no falló) y el presupuesto con su
- * cronograma. Null si el proyecto no existe.
+ * si no hay, la última con documento que no falló), el presupuesto con su
+ * cronograma y las sedes del alcance confirmado. Null si el proyecto no existe.
  */
 export async function obtenerFuentesModelo(proyectoId: string): Promise<FuentesArmado | null> {
   const conDocumento = and(eq(formulaciones.proyectoId, proyectoId), isNotNull(formulaciones.documento));
-  const [proyecto, idea, aprobada, ultima, presupuesto] = await Promise.all([
+  const [proyecto, idea, aprobada, ultima, presupuesto, alcance] = await Promise.all([
     db.query.proyectos.findFirst({ where: eq(proyectos.id, proyectoId), columns: { municipios: true, otrosTerritorios: true, lineaInversion: true } }),
     db.query.ideaciones.findFirst({
       where: and(eq(ideaciones.proyectoId, proyectoId), eq(ideaciones.estado, "aprobada"), isNotNull(ideaciones.perfil)),
@@ -33,6 +34,7 @@ export async function obtenerFuentesModelo(proyectoId: string): Promise<FuentesA
       where: eq(presupuestos.proyectoId, proyectoId),
       columns: { version: true, presupuesto: true, cronograma: true },
     }),
+    obtenerAlcanceModelo(proyectoId),
   ]);
   if (!proyecto) return null;
 
@@ -45,5 +47,6 @@ export async function obtenerFuentesModelo(proyectoId: string): Promise<FuentesA
       ? { id: formulacion.id, arbolProblemas: formulacion.documento.arbolProblemas, arbolObjetivos: formulacion.documento.arbolObjetivos }
       : null,
     presupuesto: presupuesto ?? null,
+    alcance,
   };
 }

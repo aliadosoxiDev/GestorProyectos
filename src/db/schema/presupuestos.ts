@@ -10,8 +10,9 @@ import { proyectos } from "./proyectos";
  * `estimado`: Hugo llenó un vacío con un estimado porque el equipo se lo
  * pidió en el hilo. Queda por confirmar: mientras haya uno, el proyecto no
  * pasa a Formulación ni sale el certificado de precios.
+ * `alcance`: la cantidad es la del alcance que confirmó el equipo.
  */
-export type OrigenCifra = "expediente" | "equipo" | "calculado" | "estimado";
+export type OrigenCifra = "expediente" | "equipo" | "calculado" | "estimado" | "alcance";
 
 export type FuenteCifra = {
   origen: OrigenCifra;
@@ -19,10 +20,13 @@ export type FuenteCifra = {
    * `expediente`: el documento con la fila o la página. `calculado`: la página
    * de precios, la lista oficial o el acuerdo marco. `equipo`: quién la escribió.
    * `estimado`: la base del estimado (procesos parecidos, supuesto de cantidad).
+   * `alcance`: el componente y en cuántas sedes va.
    */
   referencia: string | null;
   /** Fecha ISO de la consulta o de la edición. */
   fecha: string | null;
+  /** `equipo`: el momento exacto, para saber si fue antes o después de un cambio del alcance. Las ediciones viejas no lo tienen. */
+  en?: string;
 };
 
 /**
@@ -57,6 +61,10 @@ export type PartidaPresupuesto = {
   cantidadEstimada: boolean;
   fuentePrecio: FuenteCifra | null;
   fuenteCantidad: FuenteCifra | null;
+  /** El componente del alcance que cuenta este ítem. Su cantidad sale de ahí. */
+  componenteAlcance?: string;
+  /** Lo que el equipo había puesto antes de que cambiara el alcance, por si lo quiere recuperar. */
+  cantidadDesplazada?: Pick<PartidaPresupuesto, "cantidad" | "distribucion"> & { fuente: FuenteCifra };
   /** Quién cotizó el precio que lleva, si había varias cotizaciones. */
   proveedor?: string;
   /** Las demás cotizaciones del ítem que trae el expediente, para que el equipo pueda cambiar de proveedor. */

@@ -46,7 +46,7 @@ const editarPresupuestoSchema = z.object({ proyectoId: z.uuid(), edicion: edicio
 export async function editarPresupuesto(input: z.input<typeof editarPresupuestoSchema>) {
   const usuario = await requireUser();
   const { proyectoId, edicion } = editarPresupuestoSchema.parse(input);
-  const fuente = { origen: "equipo" as const, referencia: usuario.nombre, fecha: hoyEnColombia() };
+  const fuente = { origen: "equipo" as const, referencia: usuario.nombre, fecha: hoyEnColombia(), en: new Date().toISOString() };
 
   for (let intento = 0; intento < INTENTOS_EDICION; intento++) {
     const fila = await obtenerPresupuesto(proyectoId);

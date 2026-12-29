@@ -48,7 +48,7 @@ export function CabeceraModelo({ proyectoId, vista, editable }: { proyectoId: st
         {desactualizado && (
           <p className="flex items-start gap-1.5 text-amber-700 dark:text-amber-400">
             <CircleAlert size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
-            La idea, el documento técnico o el presupuesto cambiaron después del último armado.
+            La idea, el documento técnico, el presupuesto o el alcance cambiaron después del último armado.
           </p>
         )}
       </div>
@@ -57,11 +57,12 @@ export function CabeceraModelo({ proyectoId, vista, editable }: { proyectoId: st
   );
 }
 
-function fuentesTexto(fuentes: { ideacionId: string | null; formulacionId: string | null; presupuestoVersion: number | null }) {
+function fuentesTexto(fuentes: { ideacionId: string | null; formulacionId: string | null; presupuestoVersion: number | null; alcance?: string | null }) {
   const partes = [
     fuentes.ideacionId && "la idea aprobada",
     fuentes.formulacionId && "los árboles del documento técnico",
     fuentes.presupuestoVersion !== null && "el presupuesto",
+    fuentes.alcance && "el alcance confirmado",
   ].filter((p): p is string => Boolean(p));
   return partes.length === 0 ? "lo que había" : enumerar(partes);
 }

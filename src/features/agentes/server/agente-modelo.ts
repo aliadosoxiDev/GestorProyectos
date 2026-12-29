@@ -10,7 +10,8 @@ import { datoEn, nombreDato, valorTexto, type OperacionModelo } from "@/features
 import { operarModelo } from "@/features/mga/operar";
 import { herramientaCatalogoDnp } from "@/features/mga/server/herramienta-catalogo-dnp";
 import { NOMBRE_RESPALDO, numeroDe } from "@/features/mga/domain/respaldo";
-import { operacionEstructuralSchema, rutaDatoSchema, valorDatoSchema } from "@/features/mga/schemas";
+import { contarAlcance, medidaEnTexto } from "@/features/mga/domain/alcance-modelo";
+import { medidaAlcanceSchema, operacionEstructuralSchema, rutaDatoSchema, valorDatoSchema } from "@/features/mga/schemas";
 import { costosDeCadena } from "@/features/presupuesto/domain/costos-cadena";
 import { textoModelo } from "@/features/mga/texto-agentes";
 import { listarParametrosEvaluacion } from "@/features/evaluacion-economica/data/listar-parametros-evaluacion";
@@ -55,6 +56,7 @@ async function coherenciaDe(modelo: ModeloMga, contexto: ContextoFase) {
     linea: contexto.proyecto.lineaInversion,
     presupuesto: contexto.presupuesto?.presupuesto ?? null,
     catalogo,
+    alcance: contexto.alcanceModelo,
   });
 }
 
@@ -179,16 +181,17 @@ export function herramientasModelo({
     fijarDatoModelo: tool({
       description:
         "Fija una cifra del modelo MGA con su respaldo: la magnitud del problema (cantidad, unidad y año), la población afectada u objetivo, los beneficiarios de un sitio (con el id del sitio), la meta de un indicador (con el id del indicador), el costo de una alternativa que no se eligió, el costo anual de operación, la oferta o la demanda de una necesidad en un año, la cantidad o el valor unitario de un beneficio en un año (con el id y el año), el aporte de una fuente de financiación los beneficiarios de una categoría de focalización, las personas de una característica de la población o la meta de un indicador del objetivo general o de gestión (meta_seguimiento), con su id. " +
-        "Con `cita` (documento y frase literal de leerDocumentoExpediente en este turno, que traiga el número) queda con fuente. Con `dichoPorEquipo` queda confirmada por quien la dijo en el chat. Sin ninguna, queda sin respaldo con tu `nota`. " +
+        "Con `cita` (documento y frase literal de leerDocumentoExpediente en este turno, que traiga el número) queda con fuente. Con `dichoPorEquipo` queda confirmada por quien la dijo en el chat. Con `delAlcance` la meta sale del alcance confirmado y se actualiza con él al volver a armar el modelo: úsala siempre que un indicador cuente sedes o unidades del alcance. Sin ninguna, queda sin respaldo con tu `nota`. " +
         "`valor` null la deja vacía. Lo confirmado o con fuente no se cambia a otro valor salvo que el equipo lo diga.",
       inputSchema: z.object({
         dato: rutaDatoSchema,
         valor: valorDatoSchema.nullable(),
         cita: z.object({ documento: z.string(), fragmento: z.string().max(500) }).optional(),
         dichoPorEquipo: z.boolean().optional().describe("El equipo te dijo esta cifra en el chat."),
+        delAlcance: medidaAlcanceSchema.optional().describe("Solo para la meta de un indicador de producto que cuenta sedes o unidades del alcance confirmado. El código la cuenta."),
         nota: z.string().max(500).optional().describe("Sin cita: de dónde sale la cifra, en una frase."),
       }),
-      execute: async ({ dato, valor, cita, dichoPorEquipo, nota }) => {
+      execute: async ({ dato, valor, cita, dichoPorEquipo, delAlcance, nota }) => {
         const ruta = sinCorchetes(dato);
         const editable = modeloEditable();
         if ("error" in editable) return editable;
@@ -196,6 +199,20 @@ export function herramientasModelo({
         const actual = datoEn(modelo, ruta);
         const nombre = nombreDato(modelo, ruta);
         if (!actual || !nombre) return { error: "Esa cifra no está en el modelo. Usa los ids del modelo tal como vienen." };
+
+        if (delAlcance) {
+          if (ruta.dato !== "meta") return { error: "Del alcance solo sale la meta de un indicador de producto." };
+          const { alcanceModelo } = contexto;
+          if (!alcanceModelo) return { error: "El equipo no ha confirmado qué sedes cubre el proyecto." };
+          const cuenta = contarAlcance(alcanceModelo, delAlcance);
+          if (cuenta === null) return { error: "Eso no se puede contar en el alcance: revisa los nombres de los componentes en leerAlcance, o falta una cantidad o está por confirmar." };
+          if (cuenta !== valor) return { error: `El alcance confirmado tiene ${cuenta} ${medidaEnTexto(delAlcance)}, no ${valorTexto(valor)}. Usa esa cifra o revisa qué cuenta el indicador.` };
+          const suya = actual.respaldo.tipo === "sin_respaldo" || (actual.respaldo.tipo === "confirmado" && actual.respaldo.alcance);
+          if (actual.valor !== valor && !suya && !dichoPorEquipo) {
+            return { error: `${nombre} está ${NOMBRE_RESPALDO[actual.respaldo.tipo]} en ${valorTexto(actual.valor)}. Dile al equipo que el alcance tiene ${cuenta} y que decida.` };
+          }
+          return aplicarYAnotar(modelo, [{ op: "fijarDato", ruta, valor, respaldo: { tipo: "confirmado", por: alcanceModelo.confirmo, cita: null, alcance: delAlcance } }]);
+        }
 
         const porEquipo = Boolean(dichoPorEquipo && autor);
         const cambiaValor = JSON.stringify(actual.valor) !== JSON.stringify(valor);

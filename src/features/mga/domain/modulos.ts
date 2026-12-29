@@ -33,6 +33,7 @@ const DE_OBSERVACION: Record<CodigoCoherencia, ModuloMga> = {
   producto_sin_objetivo: "preparacion",
   producto_sin_indicador: "preparacion",
   indicador_sin_meta: "preparacion",
+  meta_distinta_alcance: "preparacion",
   producto_sin_actividades: "preparacion",
   producto_sin_componente: "preparacion",
   componente_sin_producto: "preparacion",

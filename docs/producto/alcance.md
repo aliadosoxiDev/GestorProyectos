@@ -56,6 +56,27 @@ Una idea rechazada no quita la marca.
   salió, o si la idea no escribe los totales confirmados (`observacionesDeAlcance`). Los totales con cantidades
   sin definir o por confirmar no se exigen.
 
+## Al volver a armar el presupuesto
+
+- Hugo dice a qué componente del alcance corresponde cada ítem. El código pone la cantidad y el reparto por
+  municipio (`src/features/presupuesto/domain/alcance-presupuesto.ts`). La cifra queda con origen *Del alcance
+  confirmado* y no cuenta como estimada, salvo que alguna sede esté por confirmar.
+- Si a una sede le falta la cantidad, el total no se usa. Tampoco si varios ítems se reparten un componente y no
+  suman su total. En los dos casos queda un aviso.
+- Una cantidad que escribió el equipo **antes** de que cambiara ese componente cede ante la del alcance. La suya
+  queda al lado con *Recuperar*. Si la escribió **después**, se respeta y una alerta dice que no coincide.
+- Los precios y lo que no está en el alcance se conservan como siempre.
+- Las ediciones de antes de este cambio solo guardan el día. Si son del mismo día que el alcance, se respetan.
+
+## Al volver a armar el modelo MGA
+
+- Las metas que cuentan sedes o unidades salen del alcance (`src/features/mga/domain/alcance-modelo.ts`). El código
+  reconoce los indicadores que empiezan por *Sedes* y cuenta las que reciben lo que costea su producto. En los
+  demás, Hugo dice qué cuentan al fijar la meta en el chat.
+- La que fijó una persona o trae cita no cambia: la coherencia avisa si dice otra cifra.
+- El modelo sale de la idea y del presupuesto, así que se arma después de ellos. Sigue marcado con *Cambió el
+  alcance* mientras su idea sea anterior.
+
 ## Lo que hay que saber al usarlo
 
 - **Debe tener todos los componentes.** El anexo de certificados lleva solo las sedes del alcance. Si se
@@ -67,8 +88,9 @@ Una idea rechazada no quita la marca.
 ## Qué lo usa hoy
 
 Hugo lo lee en todos los chats del proyecto, y Claude con `leerAlcance`. Los
-[certificados](certificados.md) toman de aquí sus sedes y cantidades, y la idea al rehacerla. El presupuesto,
-el modelo MGA y el documento técnico todavía no: ver el
+[certificados](certificados.md) toman de aquí sus sedes y cantidades, y también la idea, el
+[presupuesto](presupuesto.md) y el [modelo MGA](modelo-mga.md) al rehacerlos. El documento técnico y los formatos
+todavía no: ver el
 [plan del alcance vigente](../planes/2026-12-alcance-vigente.md).
 
 El código está en `src/features/alcance/`.

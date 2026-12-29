@@ -1,8 +1,20 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
+import type { AlDiaAlcance } from "@/db/schema";
 import { alcances, cambiosAlcance, formatosLlenados, formulaciones, ideaciones, modelosMga, presupuestos } from "@/db/schema";
 import { atrasadosPorAlcance, type Atrasado } from "../domain/atrasados";
+
+/**
+ * De cuándo es el modelo MGA. El problema, los objetivos y la población salen
+ * de su idea: volver a armarlo no lo pone al día si la idea sigue atrás,
+ * salvo que alguien la haya revisado.
+ */
+function conSuIdea({ en, ideaEn }: { en: Date; ideaEn: Date | null }, alDia: AlDiaAlcance): Date {
+  if (!ideaEn) return en;
+  const revisada = alDia.idea ? new Date(alDia.idea.en) : ideaEn;
+  return new Date(Math.min(en.getTime(), Math.max(ideaEn.getTime(), revisada.getTime())));
+}
 
 /**
  * Lo que se hizo con un alcance anterior. Cuenta desde que empezó la corrida:
@@ -25,13 +37,17 @@ export async function obtenerAtrasados(proyectoId: string): Promise<Atrasado[]> 
       .select({ en: sql`case when ${presupuestos.estado} = 'listo' then coalesce(${presupuestos.armandoDesde}, ${presupuestos.finalizadoEn}, ${presupuestos.createdAt}) else ${presupuestos.createdAt} end`.mapWith(presupuestos.createdAt) })
       .from(presupuestos)
       .where(and(eq(presupuestos.proyectoId, proyectoId), isNotNull(presupuestos.presupuesto), inArray(presupuestos.estado, ["listo", "fallido"]))),
-    // El modelo se vuelve a armar sobre la misma fila: es tan reciente como la idea de donde salió.
+    // El modelo se vuelve a armar sobre la misma fila y guarda cuándo. Los de antes de guardarlo son tan recientes como la idea de donde salieron.
     db
-      .select({ en: sql`greatest(${modelosMga.createdAt}, ${ideaciones.createdAt})`.mapWith(modelosMga.createdAt) })
+      .select({
+        en: sql`coalesce((${modelosMga.fuentes}->>'armadoEn')::timestamptz, greatest(${modelosMga.createdAt}, ${ideaciones.createdAt}))`.mapWith(modelosMga.createdAt),
+        ideaEn: ideaciones.createdAt,
+      })
       .from(modelosMga)
       .leftJoin(ideaciones, sql`${ideaciones.id}::text = ${modelosMga.fuentes}->>'ideacionId'`)
       .where(eq(modelosMga.proyectoId, proyectoId)),
     db.select({ en: formulaciones.createdAt }).from(formulaciones).where(and(eq(formulaciones.proyectoId, proyectoId), isNotNull(formulaciones.documento))).orderBy(desc(formulaciones.createdAt)).limit(1),
   ]);
-  return atrasadosPorAlcance({ idea: idea?.en, formatos: formato?.en, presupuesto: presupuesto?.en, mga: mga?.en, documento: documento?.en }, cambios, alcance?.alDia ?? {});
+  const alDia = alcance?.alDia ?? {};
+  return atrasadosPorAlcance({ idea: idea?.en, formatos: formato?.en, presupuesto: presupuesto?.en, mga: mga && conSuIdea(mga, alDia), documento: documento?.en }, cambios, alDia);
 }

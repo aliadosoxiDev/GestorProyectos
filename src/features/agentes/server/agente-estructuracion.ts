@@ -106,7 +106,7 @@ function textoEvaluacion(evaluacion: ContextoFase["evaluacion"], aviso: string, 
     .join("\n");
 }
 
-export function textoPresupuestoFase({ proyecto, presupuesto, idea }: ContextoFase): string {
+export function textoPresupuestoFase({ proyecto, presupuesto, idea, alcance }: ContextoFase): string {
   const fila = conEstadoVigente(presupuesto, new Date());
   const cabecera = "=== PRESUPUESTO Y CRONOGRAMA ===";
   if (!fila) return `${cabecera}\nNadie los ha armado todavía.`;
@@ -123,6 +123,7 @@ export function textoPresupuestoFase({ proyecto, presupuesto, idea }: ContextoFa
       fase: proyecto.fase,
       tipologia: proyecto.tipologia,
       costoEstimado: idea?.costoEstimado?.rango ?? null,
+      alcance,
     }),
   ]
     .filter(Boolean)

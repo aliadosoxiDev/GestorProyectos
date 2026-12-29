@@ -8,6 +8,7 @@ import type {
   PartidaPresupuesto,
   Presupuesto,
 } from "@/db/schema";
+import { bienDePropuesta, ponerCantidadesDelAlcance, type AlcancePresupuesto } from "./alcance-presupuesto";
 import { calcularPresupuesto, TARIFA_IVA } from "./calculo";
 import { citaDelExpediente } from "./cita-expediente";
 import { cotizacionesDePropuesta, precioSinIva } from "./cotizaciones";
@@ -55,6 +56,10 @@ const partidaPropuestaSchema = z.object({
     .boolean()
     .describe("true si la cantidad sale de los productos de la ficha o de un supuesto tuyo, y no de estudios, diseños ni un presupuesto recibido."),
   referenciaCantidad: referencia("la cantidad"),
+  bienDelAlcance: z
+    .string()
+    .nullable()
+    .describe("Si te dieron el alcance vigente y este ítem lleva una unidad por cada unidad de uno de sus bienes, el nombre de ese bien, copiado de la lista del alcance. No es el nombre del componente del presupuesto ni el del producto. null si no hay alcance o el ítem se cuenta de otra forma."),
   tablaPorMunicipio: z
     .object({
       documento: z.string().describe("Nombre exacto del archivo."),
@@ -368,6 +373,7 @@ export function presupuestoDePropuesta(
     anterior,
     documentos,
     textos = [],
+    alcance = null,
     fecha,
     nuevoId,
   }: {
@@ -376,6 +382,8 @@ export function presupuestoDePropuesta(
     documentos: readonly string[];
     /** Su texto extraído, para contar en código lo que va a cada municipio. */
     textos?: readonly { nombre: string; texto: string | null }[];
+    /** Las cantidades que confirmó el equipo: mandan sobre las de los documentos. */
+    alcance?: AlcancePresupuesto | null;
     fecha: string;
     nuevoId: () => string;
   },
@@ -392,6 +400,7 @@ export function presupuestoDePropuesta(
         const cantidad = noNegativo(p.cantidad);
         const porMunicipio = repartirPorMunicipio(textos, p.tablaPorMunicipio, cantidad);
         const cotizaciones = cotizacionesDePropuesta(p.cotizaciones, documentos, nuevoId);
+        const delAlcance = bienDePropuesta(alcance, p.bienDelAlcance, p.concepto);
         const conDocumento = !p.cantidadEstimada && ctx.delExpediente(p.referenciaCantidad);
         const impreso = ctx.delExpediente(p.referenciaPrecio) ? noNegativo(p.valorUnitario) : null;
         // El precio de obra con AIU es costo directo: no trae IVA.
@@ -411,6 +420,7 @@ export function presupuestoDePropuesta(
           cantidadEstimada: cantidad !== null && !conDocumento,
           fuentePrecio: valorUnitario === null ? null : fuenteCifra("expediente", p.referenciaPrecio, fecha),
           ...(porMunicipio && { porMunicipio }),
+          ...(delAlcance && { componenteAlcance: delAlcance.nombre }),
           fuenteCantidad: cantidad === null ? null : fuenteCifra(conDocumento ? "expediente" : "calculado", p.referenciaCantidad, fecha),
         };
       }),
@@ -429,7 +439,8 @@ export function presupuestoDePropuesta(
       }
     : null;
 
-  const componentes = ctx.delExpediente(propuesta.aiu?.referencia ?? null) ? marcarObra(propuestos, propuesta.aiu) : propuestos;
+  // La obra se reconoce con las cantidades del documento del ingeniero: las del alcance van después.
+  const componentes = ponerCantidadesDelAlcance(ctx.delExpediente(propuesta.aiu?.referencia ?? null) ? marcarObra(propuestos, propuesta.aiu) : propuestos, alcance);
   const aiu = convertirAiu(propuesta.aiu, componentes, ctx);
   return {
     componentes,

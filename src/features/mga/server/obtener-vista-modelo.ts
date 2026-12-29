@@ -45,6 +45,7 @@ export async function obtenerVistaModelo(proyectoId: string) {
           linea: fuentes?.proyecto.lineaInversion,
           presupuesto: fuentes?.presupuesto?.presupuesto ?? null,
           catalogo,
+          alcance: fuentes?.alcance,
         })
       : [],
   };

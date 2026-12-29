@@ -83,7 +83,7 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // la plantilla, las alertas de los Anexos 13 y 23 y lo que el equipo corrigió.
   // El agente lee el expediente y la biblioteca de referencia como el formulador.
   // Reparte el total en los productos del modelo MGA, con los costos transversales en el principal.
-  presupuesto: ["catalogos", "expediente", "mga", "proyectos", "referencia"],
+  presupuesto: ["alcance", "catalogos", "expediente", "mga", "proyectos", "referencia"],
   // Hilos de los agentes de Estructuración y Formulación: reutilizan los hilos
   // y las piezas de conversación, leen la ficha de la idea, el expediente, la
   // evaluación, el presupuesto y el documento técnico, lanzan sus corridas y

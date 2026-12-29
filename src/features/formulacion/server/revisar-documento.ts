@@ -1,6 +1,7 @@
 import "server-only";
 import { municipiosDelProyecto } from "@/features/catalogos/territorios";
 import type { DocumentoTecnico, ValidacionFormulacion } from "@/db/schema";
+import { obtenerAlcanceModelo } from "@/features/mga/data/obtener-alcance-modelo";
 import { obtenerProductosDnp } from "@/features/mga/data/obtener-productos-dnp";
 import { codigosDnp, revisarCoherencia } from "@/features/mga/domain/coherencia";
 import { municipiosConSoporte } from "@/features/mga/server/municipios-con-soporte";
@@ -22,8 +23,8 @@ export const PROPORCION_REFERENCIA = 0.4;
 /** La coherencia del modelo MGA como observaciones del documento. Sin modelo, ninguna. */
 async function coherenciaDelModelo({ datos, proyecto }: InsumosFormulacion) {
   if (!datos.modelo) return [];
-  const catalogo = await obtenerProductosDnp(codigosDnp(datos.modelo));
-  return observacionesDelModelo(revisarCoherencia(datos.modelo, { municipios: municipiosDelProyecto(proyecto), linea: proyecto.lineaInversion, presupuesto: datos.presupuesto, catalogo }));
+  const [catalogo, alcance] = await Promise.all([obtenerProductosDnp(codigosDnp(datos.modelo)), obtenerAlcanceModelo(proyecto.id)]);
+  return observacionesDelModelo(revisarCoherencia(datos.modelo, { municipios: municipiosDelProyecto(proyecto), linea: proyecto.lineaInversion, presupuesto: datos.presupuesto, catalogo, alcance }));
 }
 
 /**

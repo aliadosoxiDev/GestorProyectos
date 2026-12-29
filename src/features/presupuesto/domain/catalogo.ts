@@ -6,6 +6,7 @@ export const ORIGENES: Record<OrigenCifra, string> = {
   equipo: "Del equipo",
   calculado: "Calculado por Hugo",
   estimado: "Estimado por Hugo, por confirmar",
+  alcance: "Del alcance confirmado",
 };
 
 export const ORIGENES_CIFRA = Object.keys(ORIGENES) as [OrigenCifra, ...OrigenCifra[]];

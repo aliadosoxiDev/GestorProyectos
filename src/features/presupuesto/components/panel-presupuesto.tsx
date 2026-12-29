@@ -10,7 +10,7 @@ import { calcularPresupuesto, TARIFA_GMF, TARIFA_IVA, type AiuCalculado, type Eq
 import { resumenCronograma } from "../domain/cronograma";
 import { pesos, porcentaje } from "../domain/pesos";
 import type { VistaPresupuesto } from "../data/obtener-vista-presupuesto";
-import { AgregarPartida, CeldaIva, OtrasCotizaciones, QuitarPartida } from "./acciones-partida";
+import { AgregarPartida, CeldaIva, OtrasCotizaciones, QuitarPartida, RecuperarCantidad } from "./acciones-partida";
 import { BotonArmarPresupuesto } from "./boton-armar";
 import { CeldaCifra } from "./celda-cifra";
 import { CronogramaProyecto } from "./cronograma-proyecto";
@@ -139,6 +139,7 @@ function TablaComponentes({
                     etiqueta={`Cantidad de ${p.concepto}`}
                     falta={conAlerta.has(`${p.id}:sin_cantidad`)}
                   />
+                  {p.cantidadDesplazada && <RecuperarCantidad proyectoId={proyectoId} partidaId={p.id} concepto={p.concepto} desplazada={p.cantidadDesplazada} />}
                 </td>
                 <td className={cn(TD, "text-right")}>
                   <CeldaCifra
@@ -407,7 +408,7 @@ function Vacio({ proyectoId }: { proyectoId: string }) {
 
 /** El paso de presupuesto y cronograma de Estructuración. */
 export function PanelPresupuesto({ proyecto, vista }: { proyecto: Proyecto; vista: VistaPresupuesto }) {
-  const { fila, costoEstimado } = vista;
+  const { fila, costoEstimado, alcance } = vista;
   const armando = fila?.estado === "armando";
   const presupuesto = fila?.presupuesto ?? null;
 
@@ -447,7 +448,7 @@ export function PanelPresupuesto({ proyecto, vista }: { proyecto: Proyecto; vist
   const cronograma = fila?.cronograma ?? { actividades: [] };
   const calculado = calcularPresupuesto(presupuesto);
   const alertas = proyecto.opcion && proyecto.fase
-    ? alertasPresupuesto({ presupuesto, cronograma, opcion: proyecto.opcion, fase: proyecto.fase, tipologia: proyecto.tipologia, costoEstimado })
+    ? alertasPresupuesto({ presupuesto, cronograma, opcion: proyecto.opcion, fase: proyecto.fase, tipologia: proyecto.tipologia, costoEstimado, alcance })
     : [];
   const transversales = calculado.subtotalTransversales;
   const meses = resumenCronograma(cronograma).proyecto?.meses ?? null;

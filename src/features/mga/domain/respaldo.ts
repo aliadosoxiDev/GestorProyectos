@@ -86,6 +86,8 @@ export function coincidencias(fragmento: string, palabras: readonly string[]): n
  */
 export function respaldoAlEditar(anterior: Dato<unknown>, valorNuevo: unknown, por: string): Respaldo {
   const mismo = JSON.stringify(anterior.valor) === JSON.stringify(valorNuevo);
+  // Confirmar la que salió del alcance no la suelta de ahí: si el alcance cambia, se vuelve a contar.
+  if (mismo && anterior.respaldo.tipo === "confirmado" && anterior.respaldo.alcance) return { ...anterior.respaldo, por };
   const cita = anterior.respaldo.tipo === "sin_respaldo" ? null : anterior.respaldo.cita;
   return { tipo: "confirmado", por, cita: mismo ? cita : null };
 }
@@ -99,7 +101,8 @@ export function fuenteEnTexto(d: Dato<unknown>): string | null {
   if (d.valor === null) return null;
   const cita = d.respaldo.tipo === "sin_respaldo" ? null : d.respaldo.cita;
   if (cita) return `${cita.documento}${cita.pagina ? `, pág. ${cita.pagina}` : ""}`;
-  return d.respaldo.tipo === "confirmado" ? "Confirmado por el equipo" : null;
+  if (d.respaldo.tipo !== "confirmado") return null;
+  return d.respaldo.alcance ? "Alcance confirmado por el equipo" : "Confirmado por el equipo";
 }
 
 /** Los tres estados de respaldo, como los lee el equipo. */

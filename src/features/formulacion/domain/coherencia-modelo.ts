@@ -21,6 +21,7 @@ const CAPITULO: Record<CodigoCoherencia, string> = {
   producto_sin_objetivo: "cadena",
   producto_sin_indicador: "cadena",
   indicador_sin_meta: "cadena",
+  meta_distinta_alcance: "cadena",
   producto_sin_actividades: "cadena",
   producto_sin_componente: "cadena",
   componente_sin_producto: "cadena",

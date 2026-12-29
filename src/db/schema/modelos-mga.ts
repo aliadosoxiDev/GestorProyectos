@@ -24,9 +24,18 @@ export type CitaRespaldo = {
  * lo propuso Hugo sin cita o falta. "Contradictorio" no es un respaldo: lo
  * calcula el código comparando datos.
  */
+/** Qué cuenta una meta en el alcance: las sedes que reciben unos componentes (sin ninguno, todas) o sus unidades. */
+export type MedidaAlcance = { mide: "sedes" | "unidades"; componentes: string[] };
+
 export type Respaldo =
   | { tipo: "con_fuente"; cita: CitaRespaldo }
-  | { tipo: "confirmado"; por: string; cita: CitaRespaldo | null }
+  | {
+      tipo: "confirmado";
+      por: string;
+      cita: CitaRespaldo | null;
+      /** La cifra la contó el código en el alcance que confirmó el equipo, y se vuelve a contar al armar. */
+      alcance?: MedidaAlcance;
+    }
   /** `nota`: lo que se sabe de su origen sin poder citarlo (p. ej. la fuente que escribió Hugo en la idea). */
   | { tipo: "sin_respaldo"; nota: string | null };
 
@@ -318,6 +327,10 @@ export type FuentesModeloMga = {
   ideacionId: string | null;
   formulacionId: string | null;
   presupuestoVersion: number | null;
+  /** Los conteos del alcance confirmado (`huellaAlcance`). Sin el campo, el modelo no los leyó. */
+  alcance?: string | null;
+  /** Cuándo empezó el último armado, en ISO. Sin el campo, es de antes de que se guardara. */
+  armadoEn?: string;
 };
 
 /** El modelo MGA vigente del proyecto. Una fila por proyecto. */

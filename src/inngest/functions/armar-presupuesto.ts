@@ -13,6 +13,8 @@ import { MINUTOS_PARA_ARMAR } from "@/features/presupuesto/domain/estado";
 import { hoyEnColombia } from "@/features/presupuesto/domain/fecha";
 import { armadoSigue } from "@/features/presupuesto/data/armado-sigue";
 import { marcarFallido } from "@/features/presupuesto/data/marcar-fallido";
+import { obtenerAlcancePresupuesto } from "@/features/presupuesto/data/obtener-alcance-presupuesto";
+import { observacionesDelAlcance, textoAlcancePresupuestador } from "@/features/presupuesto/domain/alcance-presupuesto";
 import { obtenerInsumosPresupuesto } from "@/features/presupuesto/data/obtener-insumos-presupuesto";
 import { obtenerProyectoDelPresupuesto } from "@/features/presupuesto/data/obtener-proyecto-del-presupuesto";
 import { obtenerPresupuesto } from "@/features/presupuesto/data/obtener-presupuesto";
@@ -86,7 +88,9 @@ export const armarPresupuestoFn = inngest.createFunction(
     const preferencias = await step.run("preferencias-proyecto", () => preferenciasProyecto(proyectoId));
     // Los criterios aprobados de la línea del proyecto: se fijan al empezar, como las preferencias.
     const criterios = await step.run("criterios-linea", () => criteriosParaProyecto(proyectoId));
-    const indicaciones = [preferencias, criterios].filter(Boolean).join("\n\n");
+    // Un cambio del alcance confirmado mientras Hugo trabaja no entra: el presupuesto queda marcado para actualizar.
+    const alcance = await step.run("alcance-vigente", () => obtenerAlcancePresupuesto(proyectoId));
+    const indicaciones = [preferencias, criterios, textoAlcancePresupuestador(alcance)].filter(Boolean).join("\n\n");
 
     // La fecha sale del paso para que sea la misma si Inngest repite la función.
     const proponer = async (faltantes: string[] = []) => {
@@ -104,6 +108,7 @@ export const armarPresupuestoFn = inngest.createFunction(
             anterior: insumos.anterior,
             documentos,
             textos,
+            alcance,
             fecha,
             nuevoId: randomUUID,
           }),
@@ -150,7 +155,7 @@ export const armarPresupuestoFn = inngest.createFunction(
           conHonorarios,
           lugar: { departamento: insumos.proyecto.departamento, municipios: insumos.proyecto.municipios },
           fecha,
-          observaciones: [...observacionSinPresupuestar(resultado.propuesta), ...observacionRepetidos(repetidos), ...observacionPosiblesRepetidos(presupuesto, resultado.propuesta.observaciones), ...observacionPreciosSinDocumento(propuesta, documentos), ...conIva.observaciones, ...elegido.observaciones, ...observacionesDobleConteo(presupuesto, textos), ...observacionPaquetesConSusPartes(presupuesto, textos), ...observacionPreciosSinComprobar(propuesta, textos), ...observacionAiu(propuesta, elegido.presupuesto, documentos), ...resultado.propuesta.observaciones],
+          observaciones: [...observacionesDelAlcance(presupuesto, alcance), ...observacionSinPresupuestar(resultado.propuesta), ...observacionRepetidos(repetidos), ...observacionPosiblesRepetidos(presupuesto, resultado.propuesta.observaciones), ...observacionPreciosSinDocumento(propuesta, documentos), ...conIva.observaciones, ...elegido.observaciones, ...observacionesDobleConteo(presupuesto, textos), ...observacionPaquetesConSusPartes(presupuesto, textos), ...observacionPreciosSinComprobar(propuesta, textos), ...observacionAiu(propuesta, elegido.presupuesto, documentos), ...resultado.propuesta.observaciones],
           modelo: resultado.modelo,
           omitidos: resultado.omitidos,
           usage: { entrada: resultado.usage.entrada + revision.usage.entrada, salida: resultado.usage.salida + revision.usage.salida },
@@ -251,7 +256,7 @@ export const armarPresupuestoFn = inngest.createFunction(
       const cronograma = conservarCronogramaDelEquipo(actual?.cronograma ?? null, cronogramaValido);
       const nuevo = completarMeses(valido, cronograma);
       // Lo del equipo se queda, y los estimados que pidió, solo donde la corrida dejó el vacío.
-      const conservado = actual?.presupuesto ? conservarEstimados(actual.presupuesto, conservarEdicionesDelEquipo(actual.presupuesto, nuevo)) : nuevo;
+      const conservado = actual?.presupuesto ? conservarEstimados(actual.presupuesto, conservarEdicionesDelEquipo(actual.presupuesto, nuevo, alcance)) : nuevo;
       // El simulador va al final: el proveedor depende de todo el pedido, con las cantidades que dejó el equipo.
       return { actual, cronograma, cotizado: cotizarAcuerdoMarco(conservado, lugar) };
     };

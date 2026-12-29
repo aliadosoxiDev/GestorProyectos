@@ -12,20 +12,23 @@ import { citaDesdeFuente, formasDeNumero } from "../domain/respaldo";
 /**
  * Arma o vuelve a armar el modelo MGA con lo que ya existe del proyecto (la
  * idea aprobada, los árboles de la formulación y el presupuesto), conservando
- * ids y lo que una persona fijó. Sin modelo y sin ninguna fuente no crea nada.
+ * ids y lo que una persona fijó. Las metas que cuentan sedes o unidades salen
+ * del alcance confirmado. Sin modelo y sin ninguna fuente no crea nada.
  * Si alguien guardó en el medio, vuelve a leer y lo intenta otra vez.
  * Devuelve la versión guardada, o null si no había de donde armarlo.
  */
 export async function armarModeloMga(proyectoId: string): Promise<number | null> {
   for (let intento = 0; intento < 2; intento++) {
+    // Desde antes de leer: un cambio del alcance confirmado mientras se arma no alcanza a entrar.
+    const ahora = new Date();
     const [fuentes, actual] = await Promise.all([obtenerFuentesModelo(proyectoId), obtenerModeloMga(proyectoId)]);
     if (!fuentes || (!actual && !hayFuentes(fuentes))) return null;
 
-    const modelo = await respaldarPoblacionDeLaIdea(proyectoId, armarModelo(fuentes, actual?.modelo ?? null, new Date()), fuentes);
+    const modelo = await respaldarPoblacionDeLaIdea(proyectoId, armarModelo(fuentes, actual?.modelo ?? null, ahora), fuentes);
     const resultado = await guardarModeloMga({
       proyectoId,
       modelo,
-      fuentes: fuentesDe(fuentes),
+      fuentes: { ...fuentesDe(fuentes), armadoEn: ahora.toISOString() },
       version: actual?.version ?? 0,
       actualizadoPor: null,
     });

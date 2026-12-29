@@ -19,6 +19,7 @@ export const fuenteCifraSchema = z.object({
   origen: z.enum(ORIGENES_CIFRA),
   referencia: z.string().trim().min(1).nullable(),
   fecha: z.string().nullable(),
+  en: z.string().optional(),
 });
 
 export const distribucionSchema = z.array(z.object({ sitioId: id, cantidad: valor.positive() }))
@@ -39,6 +40,8 @@ export const partidaSchema = z.object({
   codigoAcuerdo: z.string().regex(/^\d{3}$/).optional(),
   fuentePrecio: fuenteCifraSchema.nullable(),
   fuenteCantidad: fuenteCifraSchema.nullable(),
+  componenteAlcance: texto.optional(),
+  cantidadDesplazada: z.object({ cantidad: valor.nullable(), distribucion: distribucionSchema.optional(), fuente: fuenteCifraSchema }).optional(),
   proveedor: texto.optional(),
   cotizaciones: z
     .array(z.object({ id, proveedor: texto, valorUnitario: valor.positive(), aplicaIva: z.boolean(), cumple: z.boolean(), motivo: texto.nullable(), referencia: texto }))

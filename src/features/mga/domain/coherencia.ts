@@ -3,6 +3,7 @@ import type { SeveridadObservacion } from "@/db/schema/ideaciones";
 import type { ModeloMga } from "@/db/schema/modelos-mga";
 import type { Presupuesto } from "@/db/schema/presupuestos";
 import { NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
+import { contarAlcance, medidaDelAlcance, medidaEnTexto, type AlcanceModelo } from "./alcance-modelo";
 import { esDeSectores, sectoresDeLinea } from "@/features/catalogos/sectores-linea";
 
 /**
@@ -29,6 +30,7 @@ export type CodigoCoherencia =
   | "producto_sin_objetivo"
   | "producto_sin_indicador"
   | "indicador_sin_meta"
+  | "meta_distinta_alcance"
   | "producto_sin_actividades"
   | "producto_sin_componente"
   | "componente_sin_producto"
@@ -112,6 +114,8 @@ export type ContextoCoherencia = {
    * no se consultó: no se comprueban los códigos.
    */
   catalogo?: ReadonlyMap<string, ProductoDnp> | null;
+  /** Las sedes del alcance confirmado. Sin él no se comparan las metas. */
+  alcance?: AlcanceModelo | null;
 };
 
 /** Los códigos de producto del DNP que usa el modelo, para consultarlos en el catálogo. */
@@ -126,6 +130,7 @@ export function revisarCoherencia(modelo: ModeloMga, contexto: ContextoCoherenci
   const observaciones = [
     ...identificacion(modelo),
     ...cadenaDeValor(modelo, contexto),
+    ...metasDelAlcance(modelo, contexto),
     ...(contexto.catalogo ? codigosDelCatalogo(modelo, contexto.catalogo, contexto.linea ?? null) : []),
     ...sitios(modelo, contexto),
     ...poblacion(modelo),
@@ -188,6 +193,29 @@ function identificacion({ identificacion: ident }: ModeloMga): ObservacionModelo
     }
   }
   return resultado;
+}
+
+/** Las metas que cuentan algo del alcance confirmado y dicen otra cifra. */
+function metasDelAlcance(modelo: ModeloMga, { alcance, presupuesto }: ContextoCoherencia): ObservacionModelo[] {
+  if (!alcance) return [];
+  return modelo.preparacion.productos.flatMap((p) =>
+    p.indicadores.flatMap((i) => {
+      const medida = medidaDelAlcance(i, p, modelo, presupuesto);
+      const cuenta = medida && contarAlcance(alcance, medida);
+      const { valor, respaldo } = i.meta;
+      if (!medida || cuenta === null || valor === null || valor === cuenta) return [];
+      const fijada = respaldo.tipo === "con_fuente" || (respaldo.tipo === "confirmado" && !respaldo.alcance);
+      return [
+        obs(
+          "meta_distinta_alcance",
+          "media",
+          `La meta del indicador "${i.nombre}" es ${cifra(valor)} y el alcance confirmado tiene ${cifra(cuenta)} ${medidaEnTexto(medida)}.`,
+          fijada ? "La fijó el equipo o un documento y no cambia sola. Corregirla si es del alcance anterior." : "Volver a armar el modelo para tomarla del alcance.",
+          i.id,
+        ),
+      ];
+    }),
+  );
 }
 
 function cadenaDeValor({ identificacion: ident, preparacion }: ModeloMga, { presupuesto }: ContextoCoherencia): ObservacionModelo[] {

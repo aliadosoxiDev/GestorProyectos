@@ -21,6 +21,19 @@ export const NOVEDADES: readonly Publicacion[] = [
     fecha: "2026-12-29",
     cambios: [
       {
+        tipo: "mejora",
+        titulo: "El presupuesto toma las cantidades del alcance",
+        texto: "Al volver a armarlo, los ítems que están en la carpeta Alcance llevan esa cantidad y su reparto por municipio. Si alguien había escrito otra antes del cambio, queda al lado con un botón para recuperarla. Las que escribas después se respetan.",
+        lugar: { carpeta: "presupuesto" },
+        destacado: true,
+      },
+      {
+        tipo: "mejora",
+        titulo: "Las metas de la MGA cuentan las sedes del alcance",
+        texto: "Al volver a armar el modelo, las metas que cuentan sedes o unidades salen de la carpeta Alcance. Si una meta que fijó el equipo dice otra cifra, te lo avisa en las observaciones.",
+        lugar: { carpeta: "mga" },
+      },
+      {
         tipo: "nuevo",
         titulo: "Hugo lee presentaciones de PowerPoint",
         texto: "Ya puedes subir archivos .pptx al expediente o dejarlos en la carpeta de Drive. Hugo lee los textos, las tablas, las notas y lo que dicen las imágenes de cada diapositiva. Los que ya estaban en Drive entran solos en la próxima revisión.",

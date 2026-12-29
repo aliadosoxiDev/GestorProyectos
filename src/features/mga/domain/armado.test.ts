@@ -133,7 +133,7 @@ describe("armarModelo", () => {
     expect(productos[0].actividades).toEqual([{ id: expect.any(String), nombre: "Entrega del mobiliario", etapa: "inversion", cronogramaId: "a1" }]);
     expect(productos[1].actividades).toEqual([]);
     expect(revisarReferencias(modelo)).toEqual([]);
-    expect(fuentesDe(fuentes)).toEqual({ ideacionId: "idea-1", formulacionId: "f1", presupuestoVersion: 3 });
+    expect(fuentesDe(fuentes)).toEqual({ ideacionId: "idea-1", formulacionId: "f1", presupuestoVersion: 3, alcance: null });
   });
 
   it("al volver a armar conserva lo editado que sigue teniendo sentido", () => {

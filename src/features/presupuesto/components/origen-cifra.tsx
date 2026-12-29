@@ -8,6 +8,7 @@ const COLOR: Record<FuenteCifra["origen"], string> = {
   equipo: "bg-blue-500",
   calculado: "bg-violet-500",
   estimado: "bg-amber-500",
+  alcance: "bg-teal-500",
 };
 
 /** El texto que explica de dónde sale una cifra. */

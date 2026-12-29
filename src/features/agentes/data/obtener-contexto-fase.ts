@@ -4,6 +4,8 @@ import { db } from "@/db";
 import { detenidasAlFinal } from "@/db/detenidas";
 import { expedienteConMetadatos } from "@/db/expediente";
 import { listarCertificados } from "@/features/certificados/data/listar-certificados";
+import { obtenerAlcanceModelo } from "@/features/mga/data/obtener-alcance-modelo";
+import { obtenerAlcancePresupuesto } from "@/features/presupuesto/data/obtener-alcance-presupuesto";
 import { evaluaciones, formulaciones, ideaciones, modelosMga, presupuestos, proyectos } from "@/db/schema";
 
 /**
@@ -14,7 +16,7 @@ import { evaluaciones, formulaciones, ideaciones, modelosMga, presupuestos, proy
  * paquete de certificados. Null si el proyecto no existe.
  */
 export async function obtenerContextoFase(proyectoId: string) {
-  const [proyecto, docs, idea, evaluacion, presupuesto, formulacion, modelo, certificados] = await Promise.all([
+  const [proyecto, docs, idea, evaluacion, presupuesto, formulacion, modelo, certificados, alcance, alcanceModelo] = await Promise.all([
     db.query.proyectos.findFirst({ where: eq(proyectos.id, proyectoId) }),
     expedienteConMetadatos(proyectoId),
     db.query.ideaciones.findFirst({
@@ -39,6 +41,8 @@ export async function obtenerContextoFase(proyectoId: string) {
     }),
     db.query.modelosMga.findFirst({ where: eq(modelosMga.proyectoId, proyectoId) }),
     listarCertificados(proyectoId),
+    obtenerAlcancePresupuesto(proyectoId),
+    obtenerAlcanceModelo(proyectoId),
   ]);
   if (!proyecto) return null;
   return {
@@ -50,6 +54,10 @@ export async function obtenerContextoFase(proyectoId: string) {
     formulacion: formulacion ?? null,
     modelo: modelo ?? null,
     certificados,
+    /** Las cantidades del alcance confirmado, para comparar el presupuesto. */
+    alcance,
+    /** Las sedes del alcance confirmado, para las metas de la MGA que las cuentan. */
+    alcanceModelo,
   };
 }
 

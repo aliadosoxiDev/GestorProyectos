@@ -6,7 +6,7 @@ import { BOTON_AGENTE } from "@/components/hugo/agente-hugo";
 import { cn } from "@/lib/utils";
 import { editarPresupuesto } from "../actions";
 import type { EdicionCifra } from "../domain/edicion";
-import type { CotizacionPartida } from "@/db/schema";
+import type { CotizacionPartida, PartidaPresupuesto } from "@/db/schema";
 import { esPromedio } from "../domain/cotizaciones";
 import { pesos } from "../domain/pesos";
 
@@ -81,6 +81,29 @@ export function OtrasCotizaciones({ proyectoId, partidaId, proveedor, cotizacion
       </ul>
       {error && <span className="text-[11px] text-rose-600 dark:text-rose-300">{error}</span>}
     </details>
+  );
+}
+
+/** La cantidad que el equipo había puesto antes de que cambiara el alcance, para volver a ella. */
+export function RecuperarCantidad({ proyectoId, partidaId, concepto, desplazada }: { proyectoId: string; partidaId: string; concepto: string; desplazada: NonNullable<PartidaPresupuesto["cantidadDesplazada"]> }) {
+  const { pendiente, error, enviar } = useCambio(proyectoId);
+  const { cantidad, fuente } = desplazada;
+  // Lo que se dijo en el chat guarda la frase, no el nombre.
+  const quien = !fuente.referencia || fuente.referencia.startsWith("Lo dijo el equipo") ? "El equipo" : fuente.referencia;
+  return (
+    <span className="mt-1 flex flex-col items-end gap-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+      <span>{cantidad === null ? `${quien} la había dejado vacía` : `${quien} había puesto ${cantidad.toLocaleString("es-CO", { maximumFractionDigits: 2 })}`}</span>
+      <button
+        type="button"
+        disabled={pendiente}
+        onClick={() => enviar({ campo: "recuperar_cantidad", partidaId })}
+        aria-label={`Recuperar la cantidad anterior de ${concepto}`}
+        className="font-medium text-blue-700 underline-offset-2 hover:underline disabled:opacity-60 dark:text-blue-300"
+      >
+        {pendiente ? "Recuperando…" : "Recuperar"}
+      </button>
+      {error && <span className="text-rose-600 dark:text-rose-300">{error}</span>}
+    </span>
   );
 }
 

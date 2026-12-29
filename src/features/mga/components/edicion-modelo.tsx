@@ -6,6 +6,7 @@ import type { Dato, Respaldo } from "@/db/schema/modelos-mga";
 import { leerCifra } from "@/lib/leer-cifra";
 import { cn } from "@/lib/utils";
 import { buscarProductosDnp, buscarRespaldoCifra, editarModeloMga, fijarCifraModeloMga, indicadoresProductoDnp, respaldarCifraModeloMga } from "../actions";
+import { medidaEnTexto } from "../domain/alcance-modelo";
 import { citaVigente, type DocumentoMga } from "../domain/evidencia";
 import type { RutaDato, ValorMagnitud } from "../domain/operaciones";
 import type { OperacionEstructural } from "../schemas";
@@ -717,7 +718,7 @@ export function respaldoTexto(respaldo: Respaldo): { color: string; texto: strin
     case "con_fuente":
       return { color: "bg-emerald-500", texto: `Con fuente: ${cita(respaldo.cita)}` };
     case "confirmado":
-      return { color: "bg-sky-500", texto: respaldo.cita ? `Confirmado con ${cita(respaldo.cita)}` : "Confirmado por el equipo" };
+      return { color: "bg-sky-500", texto: respaldo.cita ? `Confirmado con ${cita(respaldo.cita)}` : respaldo.alcance ? `Del alcance confirmado: ${medidaEnTexto(respaldo.alcance)}` : "Confirmado por el equipo" };
     case "sin_respaldo":
       return { color: "bg-amber-500", texto: respaldo.nota ? `Sin respaldo. Nota: ${respaldo.nota}` : "Sin respaldo" };
   }

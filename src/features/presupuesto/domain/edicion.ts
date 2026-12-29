@@ -38,6 +38,7 @@ export const edicionCifraSchema = z.discriminatedUnion("campo", [
   z.object({ campo: z.literal("usar_cotizacion"), partidaId: id, cotizacionId: id }),
   z.object({ campo: z.literal("agregar_partida"), componenteId: id, concepto: texto(300), unidad: texto(40) }),
   z.object({ campo: z.literal("quitar_partida"), partidaId: id }),
+  z.object({ campo: z.literal("recuperar_cantidad"), partidaId: id }),
 ]);
 
 export type EdicionCifra = z.infer<typeof edicionCifraSchema>;
@@ -206,6 +207,20 @@ function cambiarCifra(presupuesto: Presupuesto, edicion: EdicionCifra, fuente: F
         quitadas: [...(presupuesto.quitadas ?? []), { id: partida.id, concepto: partida.concepto, componenteId: componente.id }],
       };
     }
+    case "recuperar_cantidad": {
+      let encontrada = false;
+      const componentes = presupuesto.componentes.map((c) => ({
+        ...c,
+        partidas: c.partidas.map((p) => {
+          if (p.id !== edicion.partidaId || !p.cantidadDesplazada) return p;
+          encontrada = true;
+          const previa = p.cantidadDesplazada;
+          // Queda con la fecha de hoy: es posterior al alcance y ya no cede al volver a armar.
+          return { ...p, cantidad: previa.cantidad, cantidadEstimada: false, fuenteCantidad: fuente, distribucion: previa.distribucion, cantidadDesplazada: undefined };
+        }),
+      }));
+      return encontrada ? { ...presupuesto, componentes } : null;
+    }
     case "partida_precio":
     case "partida_cantidad": {
       let encontrada = false;
@@ -214,9 +229,8 @@ function cambiarCifra(presupuesto: Presupuesto, edicion: EdicionCifra, fuente: F
         partidas: c.partidas.map((p) => {
           if (p.id !== edicion.partidaId) return p;
           encontrada = true;
-          return edicion.campo === "partida_precio"
-            ? { ...p, valorUnitario: edicion.valor, fuentePrecio: fuente }
-            : { ...p, cantidad: edicion.valor, cantidadEstimada: false, fuenteCantidad: fuente };
+          if (edicion.campo === "partida_precio") return { ...p, valorUnitario: edicion.valor, fuentePrecio: fuente };
+          return { ...p, cantidad: edicion.valor, cantidadEstimada: false, fuenteCantidad: fuente, cantidadDesplazada: undefined };
         }),
       }));
       return encontrada ? { ...presupuesto, componentes } : null;

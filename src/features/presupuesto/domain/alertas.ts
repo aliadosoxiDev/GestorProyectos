@@ -1,6 +1,7 @@
 import type { Cronograma, FaseProyecto, OpcionVinculacion, Presupuesto, SeveridadObservacion } from "@/db/schema";
 import { admiteHonorariosDeReferencia } from "@/features/catalogos/tipologias";
 import { aiuIncompleto, calcularPresupuesto, equipoIncompleto, TOPE_CONTINGENTE, type PresupuestoCalculado } from "./calculo";
+import { cantidadesDistintas, type AlcancePresupuesto } from "./alcance-presupuesto";
 import { cifrasEstimadas } from "./estimados";
 import { finDe, mesesDe, resumenCronograma, SEMANAS_EN_PLANTILLA } from "./cronograma";
 import { pesos, porcentaje } from "./pesos";
@@ -26,6 +27,7 @@ export type CodigoAlerta =
   | "sin_cantidad"
   | "precio_sin_soporte"
   | "cantidad_estimada"
+  | "distinta_del_alcance"
   | "cifras_estimadas"
   | "contingente_excede"
   | "matriz_incompleta"
@@ -66,6 +68,8 @@ export type DatosAlertas = {
   tipologia: string | null;
   /** `costoEstimado.rango` de la idea aprobada. */
   costoEstimado: string | null;
+  /** Las cantidades del alcance confirmado. Sin él no se comparan. */
+  alcance?: AlcancePresupuesto | null;
 };
 
 /** Holgura frente al rango de Ideación: es un orden de magnitud, no una cotización. */
@@ -76,6 +80,7 @@ export function alertasPresupuesto(datos: DatosAlertas): AlertaPresupuesto[] {
   return [
     ...alertasPartidas(datos),
     ...alertasEstimados(datos.presupuesto),
+    ...alertasAlcance(datos),
     ...auditarPartidas(datos.presupuesto),
     ...alertasTransversales(datos.presupuesto),
     ...alertasEstructura(datos, calculado),
@@ -96,6 +101,19 @@ function alertasEstimados(presupuesto: Presupuesto): AlertaPresupuesto[] {
       mensaje: `${n === 1 ? "Hay una cifra estimada" : `Hay ${n} cifras estimadas`} por Hugo sin confirmar. Confírmalas o cámbialas en la tabla antes de pasar a Formulación.`,
     },
   ];
+}
+
+/** Las cantidades que no son las del alcance: las dejó así el equipo o el alcance cambió después. */
+function alertasAlcance({ presupuesto, alcance }: DatosAlertas): AlertaPresupuesto[] {
+  return cantidadesDistintas(presupuesto, alcance).flatMap(({ componente, partidas }) =>
+    partidas.map((p) => ({
+      codigo: "distinta_del_alcance" as const,
+      severidad: "media" as const,
+      mensaje: `"${p.concepto}" lleva ${p.cantidad?.toLocaleString("es-CO") ?? "la cantidad vacía"} y el alcance confirmado dice ${componente.cantidad.toLocaleString("es-CO")} de ${componente.nombre}. ${
+        p.fuenteCantidad?.origen === "equipo" ? "La escribió el equipo y se respeta. Corrígela en la tabla si ya no va." : "Vuelve a armar el presupuesto para tomarla del alcance."
+      }`,
+    })),
+  );
 }
 
 /** La revisión avisa sin corregir diferencias que podrían corresponder a condiciones locales. */

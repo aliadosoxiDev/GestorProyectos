@@ -1,4 +1,5 @@
 import type { Cronograma, EquipoCosteado, FaseProyecto, FuenteCifra, OpcionVinculacion, Presupuesto } from "@/db/schema";
+import type { AlcancePresupuesto } from "./domain/alcance-presupuesto";
 import { alertasPresupuesto } from "./domain/alertas";
 import { aiuIncompleto, calcularPresupuesto, directosIncompletos, equipoIncompleto, partidaIncompleta, presupuestoIncompleto, TARIFA_GMF, type EquipoCalculado } from "./domain/calculo";
 import { ETAPAS, ETAPAS_CRONOGRAMA } from "./domain/catalogo";
@@ -20,6 +21,8 @@ export type DatosPresupuestoAgentes = {
   tipologia: string | null;
   /** `costoEstimado.rango` de la idea aprobada, para la alerta de rango. */
   costoEstimado?: string | null;
+  /** Para avisar qué cantidades no son las del alcance confirmado. */
+  alcance?: AlcancePresupuesto | null;
 };
 
 /** De dónde sale una cifra, dicho para el modelo. */
@@ -30,6 +33,8 @@ export function origenCifra(fuente: FuenteCifra | null): string {
       return `del expediente (${fuente.referencia?.trim().replace(/\.+$/, "") ?? "sin cita"})`;
     case "equipo":
       return "la escribió el equipo";
+    case "alcance":
+      return `del alcance que confirmó el equipo (${fuente.referencia ?? "sin detalle"})`;
     case "calculado":
       return fuente.referencia ? `la calculó Hugo (${fuente.referencia.trim().replace(/\.+$/, "")})` : "la estimó Hugo, sin soporte";
     case "estimado":
@@ -154,6 +159,7 @@ export function textoPresupuesto(datos: DatosPresupuestoAgentes): string {
     fase: datos.fase,
     tipologia: datos.tipologia,
     costoEstimado: datos.costoEstimado ?? null,
+    alcance: datos.alcance,
   });
   lineas.push(
     "",

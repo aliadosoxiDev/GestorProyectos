@@ -13,6 +13,7 @@ import type {
 } from "@/db/schema/modelos-mga";
 import type { Cronograma, Presupuesto } from "@/db/schema/presupuestos";
 import { borrarCitas } from "@/lib/citas-fuente";
+import { huellaAlcance, ponerMetasDelAlcance, type AlcanceModelo } from "./alcance-modelo";
 
 /** Lo que ya existe del proyecto y de donde sale el modelo cuando nadie lo ha armado. */
 export type FuentesArmado = {
@@ -22,6 +23,8 @@ export type FuentesArmado = {
   /** La última formulación con documento: de ella salen los árboles. */
   formulacion: { id: string; arbolProblemas: ArbolDocumento | null; arbolObjetivos: ArbolDocumento | null } | null;
   presupuesto: { version: number; presupuesto: Presupuesto | null; cronograma: Cronograma | null } | null;
+  /** Las sedes que confirmó el equipo, para las metas que las cuentan. */
+  alcance?: AlcanceModelo | null;
 };
 
 /** Con qué fuentes queda armado el modelo, para saber después si alguna cambió. */
@@ -30,15 +33,17 @@ export function fuentesDe(fuentes: FuentesArmado): FuentesModeloMga {
     ideacionId: fuentes.idea?.id ?? null,
     formulacionId: fuentes.formulacion?.id ?? null,
     presupuestoVersion: fuentes.presupuesto?.presupuesto ? fuentes.presupuesto.version : null,
+    alcance: huellaAlcance(fuentes.alcance),
   };
 }
 
-/** Si alguna fuente cambió desde el último armado: hay una idea, una formulación o un presupuesto más nuevos. */
+/** Si alguna fuente cambió desde el último armado: hay una idea, una formulación o un presupuesto más nuevos, o el alcance cuenta otra cosa. */
 export function fuentesCambiaron(guardadas: FuentesModeloMga, actuales: FuentesModeloMga): boolean {
   return (
     guardadas.ideacionId !== actuales.ideacionId ||
     guardadas.formulacionId !== actuales.formulacionId ||
-    guardadas.presupuestoVersion !== actuales.presupuestoVersion
+    guardadas.presupuestoVersion !== actuales.presupuestoVersion ||
+    (guardadas.alcance ?? null) !== (actuales.alcance ?? null)
   );
 }
 
@@ -100,6 +105,8 @@ const normalizar = (texto: string) =>
  *   componente es un producto) con sus actividades del cronograma o, sin
  *   presupuesto, los productos de la idea. Se atan al objetivo de su misma
  *   posición cuando hay tantos productos como objetivos.
+ * - Metas: las que cuentan sedes o unidades del alcance confirmado
+ *   (`ponerMetasDelAlcance`).
  * - Alternativas: la de la idea, como la seleccionada. Necesidades, riesgos,
  *   operación, beneficios, evaluación y programación no salen de ninguna
  *   fuente: empiezan vacíos.
@@ -215,7 +222,8 @@ export function armarModelo(
     evaluacion: { metodo: null, anioInicio: null, horizonteAnios: null, parametros: null },
     programacion: { metasPorVigencia: [], fuentes: [], focalizacion: [] },
   };
-  return anterior ? conservarEdiciones(modelo, anterior, fuentes.proyecto.municipios) : modelo;
+  const conservado = anterior ? conservarEdiciones(modelo, anterior, fuentes.proyecto.municipios) : modelo;
+  return ponerMetasDelAlcance(conservado, fuentes.alcance, fuentes.presupuesto?.presupuesto ?? null, en);
 }
 
 /** Ramas del árbol a nodos: la rama es directa y sus hijos cuelgan de ella. */

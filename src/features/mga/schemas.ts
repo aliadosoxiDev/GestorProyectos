@@ -18,9 +18,15 @@ export const descripcionAfectacion = z.object({
   registro: textoAfectacion, intervencion: textoAfectacion, relacion: textoAfectacion,
 });
 
+/** Qué cuenta una meta en el alcance que confirmó el equipo. */
+export const medidaAlcanceSchema = z.object({
+  mide: z.enum(["sedes", "unidades"]).describe("sedes: cuántas sedes o activos reciben los componentes. unidades: cuántas unidades se entregan de ellos."),
+  componentes: z.array(z.string().trim().min(1).max(200)).max(20).describe("Los nombres de los componentes, como están en el alcance. Vacío con sedes: todas."),
+});
+
 const respaldoSchema = z.discriminatedUnion("tipo", [
   z.object({ tipo: z.literal("con_fuente"), cita: citaSchema }),
-  z.object({ tipo: z.literal("confirmado"), por: z.string(), cita: citaSchema.nullable() }),
+  z.object({ tipo: z.literal("confirmado"), por: z.string(), cita: citaSchema.nullable(), alcance: medidaAlcanceSchema.optional() }),
   z.object({ tipo: z.literal("sin_respaldo"), nota: z.string().nullable() }),
 ]);
 
