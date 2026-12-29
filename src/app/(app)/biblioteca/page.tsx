@@ -50,19 +50,25 @@ function Cargando() {
         <Skeleton className="h-6 w-56 rounded-full" />
       </div>
       <Skeleton className="h-12 w-full rounded-full" />
-      {[6, 4].map((carpetas) => (
-        <div key={carpetas} className="space-y-3">
-          <Skeleton className="h-5 w-56" />
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-            {Array.from({ length: carpetas }, (_, i) => (
-              <PanelCarga key={i} className="flex gap-3 rounded-xl px-3.5 py-3">
-                <Skeleton className="size-9 rounded-lg" />
-                <Lineas anchos={["60%", "88%", "30%"]} />
-              </PanelCarga>
-            ))}
+      <div className="grid gap-x-6 gap-y-7 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+        {[4, 2].map((carpetas) => (
+          <div key={carpetas} className="space-y-2.5">
+            <Skeleton className="h-5 w-56" />
+            <div className={`grid grid-cols-1 gap-2.5 ${carpetas === 4 ? "sm:grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-1"}`}>
+              {Array.from({ length: carpetas }, (_, i) => (
+                <PanelCarga key={i} className="flex gap-3 rounded-xl px-3.5 py-3">
+                  <Skeleton className="size-9 rounded-lg" />
+                  <Lineas anchos={["60%", "88%"]} />
+                </PanelCarga>
+              ))}
+            </div>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <Skeleton className="h-11 rounded-xl" />
+              <Skeleton className="h-11 rounded-xl" />
+            </div>
           </div>
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }

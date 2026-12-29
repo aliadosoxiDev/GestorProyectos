@@ -17,6 +17,12 @@ pestaña, la carpeta y la consulta abierta van en la URL y en el historial del n
 botón Atrás vuelve al lugar anterior. El estado de la sincronización con la ART y el DNP es una
 línea junto a las pestañas (`estado-fuentes.tsx`) que se abre para ver el detalle.
 
+La portada (`raiz-biblioteca.tsx`) pone lado a lado la normativa externa y el conocimiento de Aliados
+Oxi, con las columnas según cuántas carpetas tienen archivos. Las vacías van en pequeño al final de
+su origen y se abren para subir. Los resúmenes de las tarjetas son solo de la portada: las
+descripciones de `domain/categorias.ts` las usa Hugo para clasificar. "Ver todos los archivos" está
+junto al buscador.
+
 Los archivos se abren en lista, con toda la modalidad, la vinculación y la fase a la vista: la fase
 es lo que distingue anexos casi iguales. La cuadrícula es opcional y, si se elige, va en la URL
 (`vista.ts`). Los que la fuente retiró llevan el aviso en la lista, la cuadrícula, los resultados y

@@ -2,6 +2,7 @@
 
 import {
   ArrowDownIcon,
+  ArrowRightIcon,
   ArrowUpIcon,
   CheckIcon,
   ChevronRightIcon,
@@ -53,7 +54,7 @@ const PESTANAS = [
 const CLASE_RUTA =
   "cursor-pointer rounded-lg px-2 py-1 font-medium text-slate-500 transition-colors hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white";
 const CLASE_ACTUAL =
-  "max-w-[28rem] truncate rounded-lg bg-slate-200/70 px-2.5 py-1 font-semibold text-slate-900 dark:bg-white/10 dark:text-white";
+  "max-w-[28rem] truncate rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring bg-slate-200/70 px-2.5 py-1 font-semibold text-slate-900 dark:bg-white/10 dark:text-white";
 
 function normalizar(texto: string) {
   return texto
@@ -70,7 +71,8 @@ function coincideBusqueda(a: ArchivoBiblioteca, termino: string) {
   return pajar.includes(termino);
 }
 
-const comparar = (a: string, b: string) => a.localeCompare(b, "es", { sensitivity: "base" });
+/** Con los números por su valor: el Anexo 5 va antes del Anexo 10. */
+const comparar = (a: string, b: string) => a.localeCompare(b, "es", { sensitivity: "base", numeric: true });
 
 /**
  * Vista principal de la biblioteca, en dos pestañas: Documentos (buscador,
@@ -184,6 +186,16 @@ export function ListaBiblioteca({
   const hayFiltroEnArchivos = Boolean(termino || formato !== "todos" || hayFiltroServidor);
   const enRaiz = !categoria && !ver && !hayFiltroEnArchivos;
 
+  // Al salir de la portada desaparece el botón que se pulsó: el foco pasa a la ruta.
+  const rutaActual = useRef<HTMLSpanElement>(null);
+  const estabaEnRaiz = useRef(enRaiz);
+  useEffect(() => {
+    if (estabaEnRaiz.current && !enRaiz && document.activeElement === document.body) {
+      rutaActual.current?.focus({ preventScroll: true });
+    }
+    estabaEnRaiz.current = enRaiz;
+  }, [enRaiz]);
+
   const archivosDeCarpeta = useMemo(
     () =>
       categoria
@@ -201,36 +213,36 @@ export function ListaBiblioteca({
     [grupos, categoria],
   );
 
-  const carpetasVisibles = useMemo((): CarpetaDrive[] => {
-    if (conSubcarpetas && categoria) {
-      // Las creadas a mano se ven aunque estén vacías.
-      const conteos = new Map<string, number>(carpetasACategoria.map((nombre) => [nombre, 0]));
-      for (const a of archivosDeCarpeta) {
-        if (a.proyecto) conteos.set(a.proyecto, (conteos.get(a.proyecto) ?? 0) + 1);
-      }
-      return [...conteos]
-        .sort(([a], [b]) => comparar(a, b))
-        .map(([nombre, cantidad]) => ({
-          clave: `proyecto-${nombre}`,
-          nombre,
-          descripcion: `Archivos del proyecto ${nombre}`,
-          origen: CATEGORIAS[categoria].origen,
-          cantidad,
-          abrir: () => irA({ categoria, proyecto: nombre }),
-        }));
+  const subcarpetas = useMemo((): CarpetaDrive[] => {
+    if (!conSubcarpetas || !categoria) return [];
+    // Las creadas a mano se ven aunque estén vacías.
+    const conteos = new Map<string, number>(carpetasACategoria.map((nombre) => [nombre, 0]));
+    for (const a of archivosDeCarpeta) {
+      if (a.proyecto) conteos.set(a.proyecto, (conteos.get(a.proyecto) ?? 0) + 1);
     }
-    if (!enRaiz) return [];
-    return gruposFiltrados.map((g) => ({
-      clave: g.categoria,
-      nombre: g.nombre,
-      descripcion: g.descripcion,
-      origen: g.origen,
-      cantidad: g.archivos.length,
-      abrir: () => irA({ categoria: g.categoria }),
-    }));
+    return [...conteos]
+      .sort(([a], [b]) => comparar(a, b))
+      .map(([nombre, cantidad]) => ({
+        clave: `proyecto-${nombre}`,
+        nombre,
+        descripcion: `Archivos del proyecto ${nombre}`,
+        origen: CATEGORIAS[categoria].origen,
+        cantidad,
+        abrir: () => irA({ categoria, proyecto: nombre }),
+      }));
     // irA cambia en cada render: las carpetas dependen solo de lo que se ve.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conSubcarpetas, categoria, carpetasACategoria, archivosDeCarpeta, enRaiz, gruposFiltrados]);
+  }, [conSubcarpetas, categoria, carpetasACategoria, archivosDeCarpeta]);
+
+  const carpetasDeRaiz = grupos.map((g) => ({
+    clave: g.categoria,
+    nombre: g.nombre,
+    descripcion: g.descripcion,
+    origen: g.origen,
+    cantidad: g.archivos.length,
+    conSubcarpetas: g.carpetas.length > 0,
+    abrir: () => irA({ categoria: g.categoria }),
+  }));
 
   const archivosVisibles = useMemo(() => {
     const base = proyecto
@@ -285,7 +297,7 @@ export function ListaBiblioteca({
   });
   const sinArchivosEnFiltro = hayFiltroServidor && grupos.every((g) => g.archivos.length === 0);
   const enCarpetaVacia =
-    Boolean(categoria) && !hayFiltroEnArchivos && archivosVisibles.length === 0 && carpetasVisibles.length === 0;
+    Boolean(categoria) && !hayFiltroEnArchivos && archivosVisibles.length === 0 && subcarpetas.length === 0;
 
   const limpiarFiltros = () => {
     if (hayFiltroServidor) cambiarServidor({}, { ...estado, formato: "todos" });
@@ -349,24 +361,36 @@ export function ListaBiblioteca({
     <div ref={contenedor} className="space-y-5">
       {pestanas}
 
-      <div className="relative">
-        <SearchIcon size={18} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-slate-400" />
-        <Input
-          type="search"
-          value={busqueda}
-          onChange={(e) => cambiarVista({ busqueda: e.target.value })}
-          placeholder={infoCarpetaActual ? `Buscar en ${proyecto ?? infoCarpetaActual.nombre}` : "Busca un documento o tema"}
-          aria-label={infoCarpetaActual ? `Buscar en ${proyecto ?? infoCarpetaActual.nombre}` : "Buscar en la biblioteca"}
-          className="h-12 rounded-full border-slate-200/90 bg-white pr-11 pl-11 text-base shadow-2xs transition-[border-color,box-shadow] focus-visible:border-slate-400 focus-visible:shadow-sm focus-visible:ring-0 md:text-base dark:border-white/15 dark:focus-visible:border-white/40 dark:bg-[#121824] [&::-webkit-search-cancel-button]:hidden"
-        />
-        {busqueda && (
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+        <div className="relative flex-1">
+          <SearchIcon size={18} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-slate-400" />
+          <Input
+            type="search"
+            value={busqueda}
+            onChange={(e) => cambiarVista({ busqueda: e.target.value })}
+            placeholder={infoCarpetaActual ? `Buscar en ${proyecto ?? infoCarpetaActual.nombre}` : "Busca un documento, tema o fuente"}
+            aria-label={infoCarpetaActual ? `Buscar en ${proyecto ?? infoCarpetaActual.nombre}` : "Buscar en la biblioteca"}
+            className="h-12 rounded-full border-slate-200/90 bg-white pr-11 pl-11 text-base shadow-2xs transition-[border-color,box-shadow] focus-visible:border-slate-400 focus-visible:shadow-sm focus-visible:ring-0 md:text-base dark:border-white/15 dark:focus-visible:border-white/40 dark:bg-[#121824] [&::-webkit-search-cancel-button]:hidden"
+          />
+          {busqueda && (
+            <button
+              type="button"
+              onClick={() => cambiarVista({ busqueda: "" })}
+              aria-label="Limpiar búsqueda"
+              className="absolute top-1/2 right-3.5 -translate-y-1/2 cursor-pointer rounded-full p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+            >
+              <XIcon size={16} />
+            </button>
+          )}
+        </div>
+        {enRaiz && archivosVisibles.length > 0 && (
           <button
             type="button"
-            onClick={() => cambiarVista({ busqueda: "" })}
-            aria-label="Limpiar búsqueda"
-            className="absolute top-1/2 right-3.5 -translate-y-1/2 cursor-pointer rounded-full p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+            onClick={() => irA({ ver: "todos" })}
+            className="inline-flex h-12 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border border-slate-200/90 bg-white px-5 text-sm font-medium text-azul-marca shadow-2xs transition-colors hover:border-slate-300 hover:bg-[#f3f6fc] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:border-white/15 dark:bg-[#121824] dark:text-azul-claro-marca dark:hover:bg-white/5"
           >
-            <XIcon size={16} />
+            Ver todos los archivos ({archivosVisibles.length})
+            <ArrowRightIcon className="size-4" aria-hidden />
           </button>
         )}
       </div>
@@ -389,7 +413,7 @@ export function ListaBiblioteca({
                   <span aria-current="page" className={CLASE_ACTUAL}>{proyecto}</span>
                 </>
               ) : (
-                <span aria-current="page" className={CLASE_ACTUAL}>
+                <span ref={rutaActual} tabIndex={-1} aria-current="page" className={CLASE_ACTUAL}>
                   {infoCarpetaActual?.nombre ?? (hayFiltroEnArchivos ? "Resultados" : "Todos los archivos")}
                 </span>
               )}
@@ -468,7 +492,7 @@ export function ListaBiblioteca({
       )}
 
       {enRaiz ? (
-        <RaizBiblioteca carpetas={carpetasVisibles} archivos={archivosVisibles} filtro={filtro} onVerTodos={() => irA({ ver: "todos" })} />
+        <RaizBiblioteca carpetas={carpetasDeRaiz} archivos={archivosVisibles} filtro={filtro} />
       ) : sinArchivosEnFiltro ? (
         <div className="space-y-3 rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center dark:border-white/10 dark:bg-[#121824]">
           <p className="text-sm text-slate-500 dark:text-slate-400">Ningún archivo aplica a este filtro.</p>
@@ -497,11 +521,11 @@ export function ListaBiblioteca({
           onEditar={abrirEdicion}
           onRetirado={() => router.refresh()}
         />
-      ) : archivosVisibles.length === 0 && carpetasVisibles.length === 0 ? (
+      ) : archivosVisibles.length === 0 && subcarpetas.length === 0 ? (
         sinCoincidencias
       ) : vista === "lista" ? (
         <VistaListaDrive
-          carpetas={carpetasVisibles}
+          carpetas={subcarpetas}
           archivos={archivosVisibles}
           filtro={filtro}
           orden={orden}
@@ -514,19 +538,19 @@ export function ListaBiblioteca({
         />
       ) : (
         <div className="space-y-6">
-          {carpetasVisibles.length > 0 && (
+          {subcarpetas.length > 0 && (
             <section aria-label="Carpetas" className="space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
                   Carpetas
                 </h2>
                 <span className="text-xs tabular-nums text-slate-400 dark:text-slate-500">
-                  {carpetasVisibles.length} {carpetasVisibles.length === 1 ? "carpeta" : "carpetas"}
+                  {subcarpetas.length} {subcarpetas.length === 1 ? "carpeta" : "carpetas"}
                 </span>
               </div>
 
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-                {carpetasVisibles.map((c) => (
+                {subcarpetas.map((c) => (
                   <TarjetaCarpetaDrive key={c.clave} carpeta={c} />
                 ))}
               </div>

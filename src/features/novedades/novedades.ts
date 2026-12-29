@@ -22,6 +22,12 @@ export const NOVEDADES: readonly Publicacion[] = [
     cambios: [
       {
         tipo: "mejora",
+        titulo: "Portada nueva en la Biblioteca",
+        texto: "La normativa externa y el conocimiento de Aliados Oxi están lado a lado, y los archivos recientes dicen de dónde vienen. Ver todos los archivos ahora está junto al buscador.",
+        destacado: true,
+      },
+      {
+        tipo: "mejora",
         titulo: "Distingue más fácil los documentos de la Biblioteca",
         texto: "Las carpetas de la Biblioteca se abren en lista, con el título más completo y la modalidad, la vinculación y la fase de cada documento. Si prefieres la cuadrícula, la cambias arriba a la derecha.",
         destacado: true,
