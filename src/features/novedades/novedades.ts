@@ -17,7 +17,7 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
-    numero: 19,
+    numero: 20,
     fecha: "2026-12-29",
     cambios: [
       {
@@ -46,6 +46,12 @@ export const NOVEDADES: readonly Publicacion[] = [
         texto: "Al volver a hacerlos, Hugo toma los municipios, las sedes y las cantidades de la carpeta Alcance. Si todavía nombran un municipio que salió, te lo dice en las observaciones del documento o en los pendientes del formato.",
         lugar: { carpeta: "documento" },
       },
+    ],
+  },
+  {
+    numero: 19,
+    fecha: "2026-12-29",
+    cambios: [
       {
         tipo: "nuevo",
         titulo: "Hugo lee presentaciones de PowerPoint",
