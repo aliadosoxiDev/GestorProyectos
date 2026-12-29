@@ -17,6 +17,25 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 9,
+    fecha: "2026-12-28",
+    cambios: [
+      {
+        tipo: "mejora",
+        titulo: "Certificados solo con las sedes de tu proyecto",
+        texto: "Si el proyecto cubre una parte de las sedes del libro, escríbelo en las indicaciones al preparar la propuesta, por ejemplo: solo las sedes habitables. El anexo y las cifras de todos los documentos salen de esas sedes, y la carpeta te dice cuáles entraron.",
+        lugar: { carpeta: "certificados" },
+        destacado: true,
+      },
+      {
+        tipo: "arreglo",
+        titulo: "Las donaciones ya no cuentan como lo que entrega el proyecto",
+        texto: "Hugo las trata como otra fuente de financiación, para que las revises antes de firmar.",
+        lugar: { carpeta: "certificados" },
+      },
+    ],
+  },
+  {
     numero: 8,
     fecha: "2026-12-28",
     cambios: [

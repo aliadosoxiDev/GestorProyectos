@@ -5,6 +5,7 @@ import { codigosEnPdf } from "../data/codigos-en-pdf";
 import { guardarPlanCertificados } from "../data/guardar-plan-certificados";
 import type { InsumosCertificados } from "../data/obtener-insumos-certificados";
 import { ambitoNormalizado, esDepartamental } from "../domain/catalogo";
+import { textoFiltro } from "../domain/anexo";
 import type { sedesEtnicas } from "../domain/consolidar";
 import { construirFicha } from "../domain/ficha-maestra";
 import { pendientesDelProyecto } from "../domain/pendientes";
@@ -111,6 +112,7 @@ export async function guardarPropuesta(insumos: InsumosCertificados, { hugo, cru
   avisos.push(...completas.avisos);
   ficha.fichaMaestra.fuentes = [...new Set([...(ficha.fichaMaestra.fuentes ?? []), ...fuentesPdf])].sort();
   ficha.fichaMaestra.control = { municipios, errores, departamental };
+  ficha.fichaMaestra.filtroAnexo = archivo && hugo.anexo ? textoFiltro(hugo.anexo) : undefined;
   ficha.fichaMaestra.cruces = hechos;
   ficha.fichaMaestra.pendientes = pendientesDelProyecto(hugo.pendientes);
   ficha.fichaMaestra.huellaInterna = insumos.huellaInterna;

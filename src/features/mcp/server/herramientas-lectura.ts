@@ -7,6 +7,7 @@ import type { Catalogo } from "@/features/catalogos/catalogo";
 import { NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { listarCertificados } from "@/features/certificados/data/listar-certificados";
 import { nombreCertificado, tipoCertificado } from "@/features/certificados/domain/catalogo";
+import { fichaParaLeer } from "../ficha-certificados";
 import { esperaAClaude, redactadoEnClaude } from "@/features/certificados/domain/entrega";
 import { listarConversaciones } from "@/features/chat/data/listar-conversaciones";
 import { obtenerConversacion } from "@/features/chat/data/obtener-conversacion";
@@ -171,7 +172,7 @@ export function lecturasDelProyecto(): HerramientaMcp[] {
         return junto(
           seccion("PAQUETE DE CERTIFICADOS", {
             desactualizado: paquete.desactualizado, cambiosEnElExpediente: paquete.cambiosExpediente, control: paquete.control,
-            plan: plan && { estado: plan.estado, error: plan.error, indicaciones: plan.indicaciones, resumen: plan.resumen, avisos: plan.avisos, anexo: plan.anexo?.nombre ?? null, fichaMaestra: plan.fichaMaestra, revision: plan.revision },
+            plan: plan && { estado: plan.estado, error: plan.error, indicaciones: plan.indicaciones, resumen: plan.resumen, avisos: plan.avisos, anexo: plan.anexo?.nombre ?? null, fichaMaestra: plan.fichaMaestra && fichaParaLeer(plan.fichaMaestra), revision: plan.revision },
           }),
           seccion("DOCUMENTOS", documentos.map((d) => ({ ...d, id: undefined }))),
         );

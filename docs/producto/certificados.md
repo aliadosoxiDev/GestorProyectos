@@ -85,6 +85,17 @@ Word. Mientras esperan, Hugo también los puede redactar con los botones de siem
 agrega después o un cambio que se pide desde la carpeta lo redacta Hugo. Cómo funciona está en
 [el conector de Claude](../arquitectura/conector-claude.md#los-certificados).
 
+## Si el paquete salió sobre sedes de más
+
+Un paquete ya redactado no se corrige solo, porque sus cifras salieron del anexo con que se preparó.
+
+1. El equipo decide qué sedes cubre el proyecto. Hugo y Claude no lo deciden por él.
+2. Si la idea está por aprobarse, se aprueba antes: hacerlo después deja la propuesta desactualizada.
+3. En la carpeta se prepara otra propuesta con la indicación, por ejemplo «solo las sedes habitables». Desde
+   Claude no se puede reemplazar una propuesta vigente.
+4. Antes de confirmar se revisa en la carpeta qué filas entraron y cuántas son.
+5. Se confirma y se redactan de nuevo los documentos, con Hugo o con *Redactar en Claude*.
+
 ## Flujo
 
 1. *Redactar certificados* (`redactarCertificados` en `features/certificados/actions.ts`) deja en
@@ -98,7 +109,11 @@ agrega después o un cambio que se pide desde la carpeta lo redacta Hugo. Cómo 
    `definirAnexo` prueba de qué hoja y columnas se copian las filas y, si otro libro las completa,
    por qué columnas clave se unen. Se usa la última definición que funcionó, así que el anexo nunca
    sale con columnas inventadas. El código (`server/anexo-excel.ts` y `domain/anexo.ts`) lee el
-   Excel original, no el texto extraído, que redondea los códigos DANE de 12 cifras. Después Hugo
+   Excel original, no el texto extraído, que redondea los códigos DANE de 12 cifras. Si el equipo
+   decidió que el proyecto cubre solo una parte de los activos del libro (las sedes habitables, por ejemplo),
+   se escribe en las indicaciones y el anexo lleva solo esas filas (`filtro` en `FuenteAnexo`). De ahí salen
+   las cifras de todos los documentos. La carpeta dice qué filas entraron, y un valor que no está en el libro
+   es un error. Una propuesta que nadie ha decidido no filtra: queda como pendiente. Después Hugo
    propone los documentos que dependen del expediente con su ámbito y su motivo. El código descarta
    los que no aplican (alcaldes en un proyecto municipal), normaliza el municipio a como está en la
    ficha y los suma al paquete. Si el anexo trae instituciones indígenas o
@@ -112,7 +127,8 @@ agrega después o un cambio que se pide desde la carpeta lo redacta Hugo. Cómo 
 3. **Cruce con otros libros** (`server/agente-cruces.ts` y `domain/cruce-activos.ts`), en un paso
    propio y para cualquier sector. Hugo busca lo que otros libros dicen de cada fila del anexo: otra
    financiación, lo que entrega el proyecto y lo que ya existe. El código le da qué hojas cruzan
-   (`hojasCruzables`), Hugo dice con `cruzarConAnexo` qué columnas unir y el código une y cuenta por
+   (`hojasCruzables`). Una donación o la entrega de otro programa cuenta como otra financiación, no como lo
+   que entrega el proyecto. Hugo dice con `cruzarConAnexo` qué columnas unir y el código une y cuenta por
    municipio, así que da lo mismo cada vez. La clave es el código propio de cada activo (DANE de la
    sede, habilitación, matrícula inmobiliaria). Si no hay, el municipio y el nombre: ahí solo cuenta
    el que es igual y no se repite, y queda por verificar. Si falta la financiación o lo que entrega
@@ -219,6 +235,9 @@ La ubicación y la interpretación del contenido las propone Hugo y las confirma
 Los datos omitidos, duplicados o sin fuente identificable generan avisos. Todos los redactores
 reciben la misma ficha. El inventario excluye los Word y el Excel vinculados al paquete,
 incluso los de documentos descartados. Volver a planificar limpia la ficha y el anexo anteriores.
+
+El nombre del proyecto se guarda sin las aclaraciones de Hugo («Nombre tentativo: no hay nombre oficial»),
+que antes se copiaban en todos los documentos (`sinAclaracion` en `domain/ficha-maestra.ts`).
 
 Cada Word se presenta como borrador. Los pendientes incluyen los campos entre corchetes,
 el renglón de revisión de la entidad y la nota que se debe retirar antes de firmar, cuando aplican.

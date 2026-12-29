@@ -43,6 +43,7 @@ candidatos para preguntar.
 - **Cada carpeta del escritorio:** `leerIdea` (la última versión propuesta, aprobada o no, y la
   elegibilidad), `leerEvaluacion`, `leerPresupuesto`, `leerModeloMga`, `leerDocumentoTecnico`,
   `leerCertificados`, `leerFormatos`, `leerRadicacion`.
+  `leerCertificados` omite los identificadores de versión con que el código sabe si el paquete sigue vigente.
 - **Lo que se habló:** `leerChats`, `buscarEnChats`, `leerMemoria`, `leerMisChatsDeInicio`.
 - **Lo de antes:** `verHistorial` y `leerVersion`, con los archivos reemplazados o quitados del expediente.
 - **Drive:** `verDrive`. Muestra la última copia y, a diferencia de `revisarDrive`, no lanza otra.

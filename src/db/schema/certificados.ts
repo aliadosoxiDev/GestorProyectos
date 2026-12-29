@@ -80,6 +80,8 @@ export type FichaMaestra = {
   };
   datos: DatoMaestro[];
   filasAnexo: number | null;
+  /** Qué filas del libro entraron al anexo, si no entraron todas. */
+  filtroAnexo?: string;
   versionAnexo?: string | null;
   /** Todas las versiones del expediente al planificar. */
   versiones: string[];
@@ -159,6 +161,8 @@ export type FuenteAnexo = {
   documento: string;
   hoja: string | null;
   columnas: ColumnaAnexo[];
+  /** Solo entran las filas que cumplen todos. Falta o vacío: entran todas. La columna va por su título en el anexo o su encabezado en la hoja. */
+  filtro?: { columna: string; valores: string[] }[];
   complemento: {
     documento: string;
     hoja: string | null;

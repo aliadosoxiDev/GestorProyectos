@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FuenteAnexo } from "@/db/schema";
-import { armarAnexo, claveEncabezado, encabezadosDelLibro, fuenteDeLibro, ubicarTabla, valorAnexo, type Hoja } from "./anexo";
+import { armarAnexo, claveEncabezado, encabezadosDelLibro, fuenteDeLibro, textoFiltro, ubicarTabla, valorAnexo, type Hoja } from "./anexo";
 
 const seguimiento: Hoja = {
   nombre: "Hoja1",
@@ -127,4 +127,42 @@ it("evita confundir la institución con la sede en matrices con dos códigos DAN
     .toMatchObject({ columnas: ["No.", "Código DANE de la institución", "Código DANE sede", expect.anything()], filas: [[1, "166045000023", "166045000287", null]] });
   const cruzados = [{ titulo: "Código DANE sede", origen: "CODIGO_DANE" }, { titulo: "Código anterior", origen: "DANE_ANTERIOR" }];
   expect(armarAnexo({ ...fuente, columnas: cruzados }, hojas, null)).toMatchObject({ columnas: ["No.", "Código DANE institución", "Código DANE sede", expect.anything()] });
+});
+
+describe("filtro del anexo", () => {
+  const conUso: FuenteAnexo = {
+    ...fuente,
+    complemento: { documento: "Uso.xlsx", hoja: null, clave: ["CODIGO_DANE"], claveComplemento: ["CODIGO"], columnas: [{ titulo: "Zona", origen: "ZONA" }] },
+  };
+  const uso: Hoja = { nombre: "Uso", filas: [["CODIGO", "ZONA"], ["266075000456", "Rural"]] };
+
+  it("deja solo las filas pedidas, por el título o el encabezado, y las numera de nuevo", () => {
+    for (const columna of ["Habitabilidad", "HABITABILIDAD TRANSCRITA"]) {
+      const tabla = armarAnexo({ ...fuente, filtro: [{ columna, valores: ["habitable (verde)"] }] }, [seguimiento], null);
+      expect(tabla).toMatchObject({ filas: [[1, "BALBOA", "266075000456", "SE LA BODEGA", "Habitable (Verde)", null]] });
+    }
+    const porCodigo = armarAnexo({ ...fuente, filtro: [{ columna: "Código DANE", valores: ["166045000123"] }] }, [seguimiento], null);
+    expect(porCodigo).toMatchObject({ filas: [[1, "APIA", "166045000123", "SE GUARNE", "No habitable (Rojo)", null]] });
+  });
+
+  it("no avisa del complemento por filas que no entran, y filtra también por sus columnas", () => {
+    const verdes = armarAnexo({ ...conUso, filtro: [{ columna: "Habitabilidad", valores: ["Habitable (Verde)"] }] }, [seguimiento], [uso]);
+    expect(verdes).toMatchObject({ filas: [expect.arrayContaining(["BALBOA", "Rural"])], avisos: [] });
+    const rurales = { ...conUso, filtro: [{ columna: "Zona", valores: ["Rural"] }] };
+    expect(armarAnexo(rurales, [seguimiento], [uso])).toMatchObject({ filas: [expect.arrayContaining(["BALBOA", "Rural"])] });
+    expect(armarAnexo(rurales, [seguimiento], null)).toEqual({ error: expect.stringContaining("No se pudo filtrar") });
+  });
+
+  it("falla con los valores reales en vez de dejar sedes por fuera sin avisar", () => {
+    const con = (filtro: FuenteAnexo["filtro"]) => armarAnexo({ ...fuente, filtro }, [seguimiento], null);
+    expect(con([{ columna: "Habitabilidad", valores: ["Habitable (Verde)", "Verde"] }])).toEqual({ error: expect.stringMatching(/no están: Verde\. La columna tiene: No habitable \(Rojo\) \| Habitable \(Verde\)/) });
+    expect(con([{ columna: "Color", valores: ["Verde"] }])).toEqual({ error: expect.stringContaining('"Color"') });
+    expect(con([{ columna: "Municipio", valores: ["Apía"] }, { columna: "Habitabilidad", valores: ["Habitable (Verde)"] }])).toEqual({ error: expect.stringContaining("Ninguna fila") });
+    expect(con([])).toMatchObject({ filas: [expect.anything(), expect.anything()] });
+  });
+
+  it("dice con el título de la columna qué filas entraron", () => {
+    expect(textoFiltro({ ...fuente, filtro: [{ columna: "Habitabilidad transcrita", valores: ["Habitable (Verde)"] }] })).toBe("Habitabilidad: Habitable (Verde)");
+    expect(textoFiltro(fuente)).toBeUndefined();
+  });
 });

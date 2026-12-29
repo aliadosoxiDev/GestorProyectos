@@ -136,10 +136,11 @@ export function herramientasCertificadosMcp(): HerramientaMcp[] {
         titulo: "Preparar el paquete de certificados",
         descripcion:
           "Pide a Hugo que prepare el paquete de certificados de la entidad y solicitudes de cotización: lee el expediente, arma el anexo y propone qué documentos van. Tarda unos minutos y gasta del modelo de Hugo. " +
-          "Úsala solo cuando la persona pida hacer los certificados. No redacta ni reemplaza una propuesta vigente. Si el proyecto está en Ideación, avisa que aprobar la idea deja la propuesta desactualizada.",
+          "Úsala solo cuando la persona pida hacer los certificados. Las cifras de todos los documentos salen de las sedes o activos del anexo: si el proyecto cubre solo una parte y el equipo no lo ha decidido, pregúntalo antes y ponlo en indicaciones. " +
+          "No redacta ni reemplaza una propuesta vigente. Si el proyecto está en Ideación, avisa que aprobar la idea deja la propuesta desactualizada.",
         escribe: true,
         esquema: z.object({
-          indicaciones: redactarCertificadosSchema.shape.indicaciones.describe("Lo que la persona escribió para los certificados (quién firma, el nombre oficial), con sus palabras. Manda sobre el expediente: no pongas cifras ni conclusiones tuyas."),
+          indicaciones: redactarCertificadosSchema.shape.indicaciones.describe("Lo que la persona escribió para los certificados (quién firma, el nombre oficial, qué sedes cubre el proyecto), con sus palabras. Manda sobre el expediente: no pongas cifras ni conclusiones tuyas."),
         }),
       },
       (proyectoId, { indicaciones }) => preparar(proyectoId, (indicaciones as string | undefined) || null),

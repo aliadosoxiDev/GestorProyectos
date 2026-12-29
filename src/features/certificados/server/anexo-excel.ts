@@ -145,7 +145,7 @@ export function herramientasCruce(leer: Lector, tabla: TablaAnexo) {
         "Une un dato de un libro del expediente con las filas del anexo y lo cuenta por municipio. Por un código en común o, si no hay, por municipio y nombre. Una llamada por dato. Si la clave no identifica cada fila devuelve el error: corrige las columnas y vuelve a llamarla. Lo que funciona queda en la propuesta. Repetir un título reemplaza el anterior.",
       inputSchema: z.object({
         titulo: z.string().trim().min(3).max(60).describe("Nombre corto del dato en español claro, p. ej. Otra intervención, Portátiles asignados."),
-        clase: z.enum(["financiacion", "existente", "entrega", "otro"]).describe("financiacion: la columna nombra otra fuente, contrato u obra (gobernación, regalías, pólizas, cooperación). existente: bienes o servicios que ya tiene. entrega: lo que recibe de este proyecto. otro: lo demás."),
+        clase: z.enum(["financiacion", "existente", "entrega", "otro"]).describe("financiacion: la columna nombra otra fuente, contrato u obra (gobernación, regalías, pólizas, cooperación, donaciones de una empresa). existente: bienes o servicios que ya tiene. entrega: lo que recibe de este proyecto, nunca lo que dona o entrega otro. otro: lo demás."),
         documento: z.string().describe("Nombre exacto del libro."),
         hoja: z.string().nullable().describe("Nombre exacto de la hoja, o null para buscarla."),
         claveAnexo: z.array(z.string()).min(1).max(3).describe("Títulos EXACTOS de las columnas del anexo que identifican la fila: el código propio, o el municipio y el nombre."),
@@ -313,13 +313,17 @@ export function herramientasAnexo(leer: Lector) {
     verHojasExcel: verHojasExcel(leer),
     definirAnexo: tool({
       description:
-        "Define y prueba el anexo en Excel del proyecto: de qué libro y hoja se copian todas las filas, con qué columnas, y opcionalmente otro libro que completa cada fila unido por columnas clave. " +
+        "Define y prueba el anexo en Excel del proyecto: de qué libro y hoja se copian las filas, con qué columnas, cuáles filas entran si no son todas, y opcionalmente otro libro que completa cada fila unido por columnas clave. " +
         "Si algo no cuadra devuelve el error con los encabezados reales: corrige y vuelve a llamarla. Si funciona devuelve cuántas filas tiene y las primeras como muestra. Se usa la última definición que funcionó.",
       inputSchema: z.object({
         titulo: z.string().describe("Título del anexo, p. ej. Anexo A. Relación de sedes beneficiarias y estado de afectación."),
         documento: z.string().describe("Nombre exacto del libro principal del expediente."),
         hoja: z.string().nullable().describe("Nombre exacto de la hoja, o null para buscarla."),
         columnas: z.array(columna).min(1),
+        filtro: z
+          .array(z.object({ columna: z.string().describe("Una columna del anexo, por su título."), valores: z.array(z.string()).min(1).describe('Los valores que entran, escritos como en el libro, p. ej. ["Habitable (Verde)"].') }))
+          .optional()
+          .describe("Vacío: entran todas las filas. Solo si el equipo decidió que el proyecto cubre una parte de los activos del libro. La fila entra si cumple todos."),
         complemento: z
           .object({
             documento: z.string(),
@@ -349,6 +353,8 @@ export function herramientasAnexo(leer: Lector) {
           if ("error" in comp) return comp;
           fuente.complemento.documento = comp.documento.nombre;
         }
+        // El filtro se guarda por el encabezado de la hoja: el título puede cambiar en la línea siguiente.
+        fuente.filtro = fuente.filtro?.map((f) => ({ ...f, columna: fuente.columnas.find((c) => claveEncabezado(c.titulo) === claveEncabezado(f.columna))?.origen ?? f.columna }));
         // Los títulos como quedaron en la tabla: los demás pasos buscan las columnas por ese nombre.
         fuente.columnas = fuente.columnas.map((c, i) => ({ ...c, titulo: tabla.columnas[i + 1] }));
         definido = fuente;

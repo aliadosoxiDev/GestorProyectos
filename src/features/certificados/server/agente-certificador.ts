@@ -19,6 +19,7 @@ import type { TablaDeDatos } from "@/db/schema";
 import type { InsumosCertificados } from "../data/obtener-insumos-certificados";
 import { nombreCertificado, quienFirma, type TipoCertificado } from "../domain/catalogo";
 import { certificadoRedactadoSchema, type SalidaCertificado } from "../schemas";
+import { textoFiltro } from "../domain/anexo";
 import { detectorDeBlancos } from "../domain/estructura";
 import { errorDeNota } from "../domain/forma";
 import { certificadoSinCuerpo } from "../domain/redactado";
@@ -62,7 +63,7 @@ export function seccionesPaquete(plan: InsumosCertificados["plan"], instruccione
     plan?.fichaMaestra ? `=== FICHA MAESTRA DEL PAQUETE ===\nUsa estos valores comunes y sus fuentes en todos los documentos. No confundas totales del proyecto con cifras municipales. Señala las contradicciones en pendientes.\n${JSON.stringify(plan.fichaMaestra.datos)}` : "",
     plan?.fichaMaestra?.pendientes?.length ? `=== PENDIENTES DE TODO EL PROYECTO ===\nEl equipo ya los tiene anotados una vez para todo el paquete. No los repitas en los pendientes de un documento.\n${plan.fichaMaestra.pendientes.map((p) => `- ${p}`).join("\n")}` : "",
     plan?.anexo
-      ? `=== ANEXO DEL PROYECTO ===\n${plan.anexo.titulo}. Sale de ${plan.anexo.documento} con las columnas ${[...plan.anexo.columnas, ...(plan.anexo.complemento?.columnas ?? [])].map((c) => c.titulo).join(", ")}${plan.anexo.columnaParaLaEntidad ? ` y ${plan.anexo.columnaParaLaEntidad}` : ""}. Es el origen null de armarTabla y todos los documentos remiten a él.${plan.resumen ? `\nLo que Hugo vio al armarlo: ${plan.resumen}` : ""}`
+      ? `=== ANEXO DEL PROYECTO ===\n${plan.anexo.titulo}. Sale de ${plan.anexo.documento} con las columnas ${[...plan.anexo.columnas, ...(plan.anexo.complemento?.columnas ?? [])].map((c) => c.titulo).join(", ")}${plan.anexo.columnaParaLaEntidad ? ` y ${plan.anexo.columnaParaLaEntidad}` : ""}.${plan.anexo.filtro?.length ? ` Trae solo los activos que cubre el proyecto (${textoFiltro(plan.anexo)}). El libro tiene más filas: no uses sus totales como cifra del proyecto.` : ""} Es el origen null de armarTabla y todos los documentos remiten a él.${plan.resumen ? `\nLo que Hugo vio al armarlo: ${plan.resumen}` : ""}`
       : "El proyecto no tiene anexo definido: arma las tablas con los libros del expediente como origen.",
   ];
 }

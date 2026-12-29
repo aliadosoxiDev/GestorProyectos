@@ -84,6 +84,9 @@ export function ResumenPlan({
                 : "Revisa las fuentes y prepara una nueva propuesta."}
             </p>
           )}
+          {plan.fichaMaestra?.filtroAnexo && (
+            <p className="mt-0.5 break-words text-xs text-slate-500 dark:text-slate-400">No entran todas las filas del libro, solo estas. {plan.fichaMaestra.filtroAnexo}.</p>
+          )}
         </div>
         {plan.anexo && (
           <a

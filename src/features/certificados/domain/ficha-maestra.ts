@@ -6,8 +6,18 @@ export const camposMaestros = ["Nombre del proyecto", "ID MGA", "Entidad", "Muni
 /** Campos que son una lista: varios decretos o soportes no son un desacuerdo. */
 const CAMPOS_LISTA: ReadonlySet<string> = new Set(["Decretos", "Soportes"]);
 
+/**
+ * El nombre sin lo que Hugo aclara de él. "Mobiliario para 12 municipios. Nombre
+ * tentativo: no hay nombre oficial" se copiaba completo en todos los documentos.
+ */
+function sinAclaracion(nombre: string) {
+  const corto = nombre.replace(/[\s.,:(\[\u003b–—-]+(?:es (?:el|un) )?(?:nombre (?:tentativo|provisional|preliminar|por confirmar)|(?:sin|no hay|no tiene) nombre oficial)\b[\s\S]*$/i, "").trim();
+  return corto || nombre;
+}
+
 /** El ID MGA es un número: sin él, el formulario no lo acepta. "1897046 (código BPIN 1897046)" queda en 1897046. */
 function valorDelCampo(campo: string, valor: string) {
+  if (campo === "Nombre del proyecto") return sinAclaracion(valor);
   if (campo !== "ID MGA") return valor;
   const numeros = new Set(valor.match(/\d{5,20}/g));
   return numeros.size === 1 ? [...numeros][0] : valor;

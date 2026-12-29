@@ -41,8 +41,10 @@ El mismo día, en producción y con una cuenta de Claude Pro: listar los proyect
 expediente con citas y cálculos de sus tablas, guardar una nota y, al ampliar la lectura, leer la idea
 con `leerIdea`. Las demás lecturas que se agregaron con ella (evaluación, documento técnico, certificados,
 formatos, radicación, chats, Drive e historial) pasaron las pruebas, pero falta verlas desde Claude. No
-se ha probado con un plan Team ni con más de una persona conectada. Los certificados pasaron las pruebas
-contra Postgres por el protocolo MCP, pero falta redactar uno desde Claude con un proyecto real.
+se ha probado con un plan Team ni con más de una persona conectada. El mismo día
+se redactaron desde Claude los 24 documentos del paquete de un proyecto real de mobiliario escolar. Salieron
+sobre las 306 sedes del libro y no sobre las que cubre el proyecto, y por eso el anexo ahora se puede filtrar.
+El filtro pasó las pruebas del código, pero falta verlo en una propuesta real.
 
 ## Cuándo revisarla
 

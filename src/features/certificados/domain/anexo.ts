@@ -96,9 +96,56 @@ export function conTitulosDeCodigo(columnas: readonly ColumnaAnexo[], dosCodigos
   });
 }
 
+const MAX_VALORES_EN_ERROR = 20;
+
+type Celda = string | number | Date | null;
+
+/** Los valores de una columna, comparables. Vacío se escribe "(vacío)", como en las tablas de los documentos. */
+const valorDeFiltro = (v: Valor) => valorClave(v) || claveEncabezado("(vacío)");
+
 /**
- * Arma el anexo: copia todas las filas de la hoja principal con las columnas
- * pedidas, les agrega las del complemento por la columna clave y deja al
+ * Deja solo las filas pedidas. Un valor que no está en la columna es un error
+ * y no un filtro vacío: si no, sobrarían o faltarían sedes sin que nadie lo note.
+ */
+function filtrarFilas<F>(filas: readonly F[], filtros: readonly { columna: string; valores: readonly string[]; de: (f: F) => Celda }[]): F[] | { error: string } {
+  let quedan = [...filas];
+  for (const { columna, valores, de } of filtros) {
+    const hay = new Map(filas.map((f) => [valorDeFiltro(de(f)), String(de(f) ?? "(vacío)")]));
+    const faltan = valores.filter((v) => !hay.has(valorDeFiltro(v)));
+    if (!valores.length || faltan.length) {
+      const muestra = [...hay.values()].slice(0, MAX_VALORES_EN_ERROR).join(" | ");
+      return { error: `El filtro por "${columna}" ${valores.length ? `pide valores que no están: ${faltan.slice(0, MAX_VALORES_EN_ERROR).join(" | ")}` : "no trae valores"}. La columna tiene: ${muestra}${hay.size > MAX_VALORES_EN_ERROR ? ` y ${hay.size - MAX_VALORES_EN_ERROR} más` : ""}.` };
+    }
+    const pedidos = new Set(valores.map(valorDeFiltro));
+    quedan = quedan.filter((f) => pedidos.has(valorDeFiltro(de(f))));
+  }
+  return quedan.length ? quedan : { error: "Ninguna fila cumple todos los filtros del anexo." };
+}
+
+/** La columna que nombra un filtro, por su encabezado en la hoja o su título en el anexo. */
+const columnaDelFiltro = (columnas: readonly ColumnaAnexo[], nombre: string) => {
+  const k = claveEncabezado(nombre);
+  const porOrigen = columnas.findIndex((c) => claveEncabezado(c.origen) === k);
+  return porOrigen >= 0 ? porOrigen : columnas.findIndex((c) => claveEncabezado(c.titulo) === k);
+};
+
+const MAX_VALORES_EN_TEXTO = 6;
+
+/** Qué filas entraron al anexo, en palabras. Undefined si entraron todas. */
+export function textoFiltro(fuente: Pick<FuenteAnexo, "filtro" | "columnas" | "complemento">): string | undefined {
+  if (!fuente.filtro?.length) return undefined;
+  const columnas = [...fuente.columnas, ...(fuente.complemento?.columnas ?? [])];
+  return fuente.filtro
+    .map(({ columna, valores }) => {
+      const titulo = columnas[columnaDelFiltro(columnas, columna)]?.titulo ?? columna;
+      return `${titulo}: ${valores.slice(0, MAX_VALORES_EN_TEXTO).join(", ")}${valores.length > MAX_VALORES_EN_TEXTO ? ` y ${valores.length - MAX_VALORES_EN_TEXTO} más` : ""}`;
+    })
+    .join(". ");
+}
+
+/**
+ * Arma el anexo: copia las filas de la hoja principal, todas o las del filtro,
+ * con las columnas pedidas, les agrega las del complemento por la columna clave y deja al
  * final una columna vacía para la entidad. Lo que no cuadra va en avisos.
  */
 export function armarAnexo(pedida: FuenteAnexo, principal: readonly Hoja[], complemento: readonly Hoja[] | null): TablaAnexo | { error: string } {
@@ -122,7 +169,14 @@ export function armarAnexo(pedida: FuenteAnexo, principal: readonly Hoja[], comp
     }
   }
   const n = fuente.columnas.length;
-  const datos = filasDeDatos(ubicada.hoja, ubicada.fila, ubicada.posiciones.slice(0, n));
+  const todas = filasDeDatos(ubicada.hoja, ubicada.fila, ubicada.posiciones.slice(0, n));
+  const filtros = (pedida.filtro ?? []).map((f) => ({ ...f, propia: Math.max(columnaDelFiltro(fuente.columnas, f.columna), columnaDelFiltro(pedida.columnas, f.columna)) }));
+  const delComplemento = filtros.filter((f) => f.propia < 0).map((f) => ({ ...f, i: comp ? columnaDelFiltro(comp.columnas, f.columna) : -1 }));
+  const perdido = delComplemento.find((f) => f.i < 0);
+  if (perdido) return { error: `El filtro usa "${perdido.columna}", que no es una columna del anexo. Agrégala en columnas.` };
+  // Las propias se filtran antes de unir el complemento: así no avisa de filas que no van.
+  const datos = filtrarFilas(todas, filtros.filter((f) => f.propia >= 0).map((f) => ({ ...f, de: (fila: Valor[]) => valorAnexo(fila[ubicada.posiciones[f.propia]]) })));
+  if ("error" in datos) return datos;
   const avisos: string[] = [];
 
   let agregar: (f: Valor[]) => (string | number | Date | null)[] = () => [];
@@ -164,17 +218,20 @@ export function armarAnexo(pedida: FuenteAnexo, principal: readonly Hoja[], comp
       };
       const filas = datos.map((f) => [...ubicada.posiciones.slice(0, n).map((p) => valorAnexo(f[p])), ...agregar(f)]);
       if (sinPareja > 0) avisos.push(`${sinPareja} filas no tienen pareja en ${comp.documento}: sus columnas quedaron vacías.`);
-      return terminar(fuente, filas, avisos);
+      const pasan = filtrarFilas(filas, delComplemento.map((f) => ({ ...f, de: (fila) => fila[n + f.i] })));
+      return "error" in pasan ? pasan : terminar(fuente, pasan, avisos);
     }
   } else if (comp) {
     avisos.push(`No se encontró en el expediente el libro ${comp.documento}: el anexo va sin sus columnas.`);
   }
 
+  // Sin el libro del complemento, un filtro sobre sus columnas dejaría entrar todas las filas.
+  if (delComplemento.length) return { error: `No se pudo filtrar el anexo por ${delComplemento.map((f) => f.columna).join(", ")}. ${avisos.join(" ")}` };
   const filas = datos.map((f) => ubicada.posiciones.slice(0, n).map((p) => valorAnexo(f[p])));
   return terminar({ ...fuente, complemento: null }, filas, avisos);
 }
 
-function terminar(fuente: FuenteAnexo, filas: (string | number | Date | null)[][], avisos: string[]): TablaAnexo {
+function terminar(fuente: FuenteAnexo, filas: Celda[][], avisos: string[]): TablaAnexo {
   const columnas = ["No.", ...fuente.columnas.map((c) => c.titulo), ...(fuente.complemento?.columnas.map((c) => c.titulo) ?? [])];
   const conEntidad = fuente.columnaParaLaEntidad ? [...columnas, fuente.columnaParaLaEntidad] : columnas;
   return {

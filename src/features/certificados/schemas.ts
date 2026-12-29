@@ -72,7 +72,7 @@ export type SalidaCertificado = z.infer<typeof certificadoRedactadoSchema>;
 
 const fichaMaestra = z.array(z.object({
   campo: z.enum(camposMaestros),
-  valor: texto("Valor del proyecto completo, con unidad y alcance cuando sea una cifra."),
+  valor: texto("Valor del proyecto completo, con unidad y alcance cuando sea una cifra. En Nombre del proyecto va solo el nombre, porque se copia en todos los documentos: si es tentativo, dilo en ubicacion."),
   fuente: texto("Nombre exacto de un archivo o una de estas fuentes internas: Ficha del proyecto, Indicaciones del equipo, Idea aprobada, Presupuesto armado."),
   ubicacion: texto("Página, sección, hoja y columnas o campo concreto donde se puede comprobar el valor."),
 }));

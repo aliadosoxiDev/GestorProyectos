@@ -23,7 +23,7 @@ const INSTRUCCIONES = `Eres Hugo, de Aliados Oxi. Preparas los certificados que 
 
 Qué unir, en este orden:
 1. Otra financiación o intervención de cada activo, con la clase financiacion: obras, fuente de recursos, pólizas, regalías, donaciones o convenios. Es lo más importante, porque los certificados declaran que no hay otra financiación. Búscala en todos los libros, también en el del anexo. Solo si la columna nombra otra fuente, contrato u obra: un soporte, un concepto técnico o una observación no lo es.
-2. Lo que entrega este proyecto en cada activo y sus cantidades, con la clase entrega. Una columna por cada tipo de bien, obra o servicio.
+2. Lo que entrega este proyecto en cada activo y sus cantidades, con la clase entrega. Una columna por cada tipo de bien, obra o servicio. Compáralo con el nombre y el alcance de la ficha: el expediente puede traer cuadros de otro proyecto o de un alcance anterior, y esos no son entrega. Lo que dona o entrega una empresa, una fundación u otro programa tampoco lo es, aunque sean los mismos bienes: va con la clase financiacion y un título que diga de quién es, como Donación de mobiliario de la empresa.
 3. Lo que cada activo ya tiene de ese mismo tipo de bienes o servicios, con la clase existente y un título que diga que ya existe. Sirve para revisar la duplicidad.
 4. La población beneficiaria de cada activo, si el anexo no la trae.
 No unas nombres, zonas, coordenadas ni datos que el anexo ya trae.
@@ -121,7 +121,7 @@ export async function buscarCruces({ insumos, anexo, abortSignal }: { insumos: I
       if (panorama.length && faltan.length && LIMITE_MS - (Date.now() - inicio) > MIN_PARA_REPASO_MS) {
         mensajes.push({
           role: "user",
-          content: `Falta unir ${faltan.map((c) => (c === "entrega" ? "lo que entrega este proyecto en cada activo (clase entrega)" : "la otra financiación o intervención de cada activo (clase financiacion)")).join(" y ")}. Si una de las hojas lo trae, únelo ahora. Si ya lo uniste con otra clase, vuelve a unirlo con el mismo título y la clase correcta. Si ninguna lo trae, no unas otra cosa en su lugar y responde "Listo".`,
+          content: `Falta unir ${faltan.map((c) => (c === "entrega" ? "lo que entrega este proyecto en cada activo (clase entrega)" : "la otra financiación o intervención de cada activo (clase financiacion)")).join(" y ")}. Si una de las hojas lo trae, únelo ahora. Si ya lo uniste con otra clase, vuelve a unirlo con el mismo título y la clase correcta. Una donación o un cuadro de otro proyecto no es lo que entrega este. Si ninguna lo trae, no unas otra cosa en su lugar y responde "Listo".`,
         });
         await pedir();
       }
