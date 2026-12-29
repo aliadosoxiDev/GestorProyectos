@@ -3,6 +3,7 @@ import { propagateAttributes } from "@langfuse/tracing";
 import { generateText, Output } from "ai";
 import type { DocumentoTecnico } from "@/db/schema";
 import { modelo, nombreModelo, opcionesAnthropic } from "@/lib/ai/models";
+import { restituirTildes } from "@/lib/ai/restituir-tildes";
 import { errorDeContexto } from "@/lib/ai/partes-documento";
 import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
 import { CAPITULOS, GRUPOS, type Grupo } from "../domain/capitulos";
@@ -140,7 +141,8 @@ export async function redactarGrupo(entrada: EntradaFormulador) {
         throw new Error(`El formulador terminó con finishReason=${resultado.finishReason} en ${grupo.id}`);
       }
 
-      const salida = salidaDelGrupo(resultado.output, grupo);
+      const { valor: escrito } = await restituirTildes(resultado.output, { omitir: ["id", "tipo", "cual", "fuente"], abortSignal });
+      const salida = salidaDelGrupo(escrito, grupo);
       // Con un solo esquema para todos los grupos, el esquema ya no exige los árboles: los demás capítulos se escriben sobre ellos.
       if (grupo.id === GRUPOS[0].id && (!salida.arbolProblemas || !salida.arbolObjetivos)) {
         throw new Error("El formulador no entregó los árboles del planteamiento");

@@ -1,3 +1,4 @@
+import { generateText } from "ai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as XLSX from "xlsx";
 import { paginaHtmlLibro } from "@/lib/documentos/vista-xlsx";
@@ -8,6 +9,8 @@ import type { LibroGuardado } from "./generar-excel";
 
 vi.mock("@/lib/storage", () => ({ subirArchivo: vi.fn(), descargarDocumento: vi.fn(), crearUrlDeDescarga: vi.fn() }));
 vi.mock("../data/listar-imagenes-expediente", () => ({ listarImagenesExpediente: vi.fn().mockResolvedValue([]) }));
+vi.mock("ai", async (original) => ({ ...(await original<typeof import("ai")>()), generateText: vi.fn() }));
+vi.mock("@/lib/ai/models", () => ({ modelo: vi.fn(), muestreoDeterminista: () => ({}), modeloVision: vi.fn() }));
 vi.mock("@/env", () => ({ env: { LATEX_URL: "http://localhost:8891", LATEX_TOKEN: "prueba" } }));
 
 const PROYECTO = "6f1c2a4e-8b3d-4c5e-9f7a-1b2c3d4e5f60";
@@ -58,6 +61,26 @@ describe("generarExcel", () => {
     expect(hoja.D7).toMatchObject({ v: 885 * 2450000, f: expect.stringContaining("SUM(D5:D6)") });
     expect(turno.conDescargas("Listo.")).toContain(`/api/documentos-hugo/${PROYECTO}/${archivo}`);
     expect(await paginaHtmlLibro(bytes!, { titulo: "x" })).toContain("Llene solo las celdas amarillas.");
+  });
+
+  it("repone las tildes que Hugo no escribió, y la fórmula sigue a su columna", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.mocked(generateText).mockImplementationOnce(async ({ prompt }) => ({
+      output: { textos: JSON.parse(prompt as string).map(({ n, texto }: { n: number; texto: string }) => ({ n, texto: texto.replace("cotizacion", "cotización").replace("Disenios", "Diseños").replace("Codigo", "Código") })) },
+    }) as never);
+    const { bytes, salida } = await generar({
+      para: "externo",
+      titulo: "Cuadro de cotizacion",
+      hojas: [{
+        nombre: "Cuadro",
+        columnas: [{ titulo: "Codigo", tipo: "texto" }, { titulo: "Disenios", tipo: "numero" }, { titulo: "Doble", tipo: "numero", formula: "{Disenios} * 2" }],
+        filas: [["A1", "3", ""]],
+      }],
+    });
+    expect(salida.error).toBeUndefined();
+    const hoja = XLSX.read(bytes!, { type: "array" }).Sheets.Cuadro;
+    const celdas = Object.values(hoja).flatMap((c) => (c && typeof c === "object" && "v" in c ? [c.v] : []));
+    expect(celdas).toEqual(expect.arrayContaining(["Código", "Diseños", 6]));
   });
 
   it("deja las fuentes en uno interno y se puede volver a leer para cambiarlo", async () => {

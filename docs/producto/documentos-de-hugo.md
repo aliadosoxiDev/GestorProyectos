@@ -95,6 +95,18 @@ externo. En uno externo el código busca lo que no puede salir (`domain/uso-exte
 chats de la aplicación, comentarios internos, el fortalecimiento de la gerencia) y no lo genera hasta que
 Hugo lo reescriba. Es una lista de casos conocidos: no reemplaza leer el documento antes de enviarlo.
 
+## Tildes y eñes
+
+DeepSeek escribe a veces sin tildes todo lo que va en una herramienta. Antes de armar el PDF, el Word o el Excel,
+`restituirTildes` (`src/lib/ai/restituir-tildes.ts`) busca palabras que siempre llevan tilde o eñe. Si encuentra,
+otra llamada al modelo corrige esos textos y el código acepta solo cambios de tildes y eñes, palabra por palabra. Un
+documento bien escrito no gasta nada. La fuente se guarda corregida, así que editar un documento viejo también lo arregla.
+
+- Los certificados, los formatos y el documento técnico que redacta Hugo pasan por la misma función.
+- En LaTeX no se corrige solo, porque una palabra puede ser el nombre de un estilo: se devuelve para escribirlo bien.
+- Si el corrector falla, se reponen las palabras con una sola forma posible y Hugo avisa que hay que revisar.
+- Los archivos que hace `ejecutarCodigo` no pasan por aquí.
+
 ## Excel
 
 Hugo escribe la fórmula de una columna con los títulos de las otras, por ejemplo

@@ -1,6 +1,7 @@
 import "server-only";
 import { tool } from "ai";
 import { z } from "zod";
+import { restituirTildes } from "@/lib/ai/restituir-tildes";
 import { pasajesInternos } from "../domain/uso-externo";
 import { FormulaInvalidaError, numeroDe, plano } from "../domain/hoja-calculo";
 import type { ArchivoHugo } from "../documentos";
@@ -88,6 +89,16 @@ export function problemaDelLibro(libro: LibroGuardado): string | null {
   return null;
 }
 
+/** Repone las tildes del libro. Las fórmulas nombran los títulos de las columnas, así que cambian con ellos. */
+async function conTildes(libro: LibroGuardado, abortSignal?: AbortSignal) {
+  const { valor, sinCorregir } = await restituirTildes(libro, { omitir: ["para", "tipo", "formula", "fuentes"], abortSignal });
+  const hojas = valor.hojas.map((h, i) => {
+    const nuevos = new Map(libro.hojas[i].columnas.map((c, j) => [plano(c.titulo), h.columnas[j].titulo]));
+    return { ...h, columnas: h.columnas.map((c) => (c.formula ? { ...c, formula: c.formula.replace(/\{([^}]*)\}/g, (todo, t: string) => (nuevos.has(plano(t)) ? `{${nuevos.get(plano(t))}}` : todo)) } : c)) };
+  });
+  return { libro: { ...valor, hojas }, sinCorregir };
+}
+
 /** `entregar` guarda el archivo con su contenido y lo deja como descarga del turno. */
 export function herramientaExcel(entregar: (libro: LibroGuardado, bytes: Uint8Array) => Promise<ArchivoHugo>) {
   return tool({
@@ -95,11 +106,12 @@ export function herramientaExcel(entregar: (libro: LibroGuardado, bytes: Uint8Ar
       "Crea un Excel (.xlsx) terminado: título, instrucciones, encabezado fijo, formato de pesos, fórmulas, celdas amarillas para llenar, total y varias hojas. " +
       `Sirve para el cuadro que llena un proveedor, el estudio de mercado con el promedio de las cotizaciones, un presupuesto, un cronograma, una lista de chequeo o un plan de trabajo. Hasta ${MAX_FILAS} filas por hoja.`,
     inputSchema: libroEntrada,
-    execute: async (entrada): Promise<{ archivos: ArchivoHugo[]; error?: string }> => {
+    execute: async (entrada, { abortSignal }): Promise<{ archivos: ArchivoHugo[]; aviso?: string; error?: string }> => {
       // Las fuentes nombran archivos del expediente: no le llegan a un proveedor aunque Hugo las escriba.
-      const libro = entrada.para === "externo" ? { ...entrada, fuentes: undefined } : entrada;
-      const problema = problemaDelLibro(libro);
+      const escrito = entrada.para === "externo" ? { ...entrada, fuentes: undefined } : entrada;
+      const problema = problemaDelLibro(escrito);
       if (problema) return { archivos: [], error: `${problema} Corrígelo y vuelve a llamar la herramienta.` };
+      const { libro, sinCorregir } = await conTildes(escrito, abortSignal);
       let bytes: Uint8Array;
       try {
         bytes = await xlsxHugo(libro);
@@ -108,7 +120,7 @@ export function herramientaExcel(entregar: (libro: LibroGuardado, bytes: Uint8Ar
         throw error;
       }
       try {
-        return { archivos: [await entregar(libro, bytes)] };
+        return { archivos: [await entregar(libro, bytes)], ...(sinCorregir && { aviso: "No se pudieron revisar todas las tildes. Dile al equipo que revise la ortografía antes de enviarlo." }) };
       } catch (error) {
         console.error("No se pudo guardar el Excel", error);
         return { archivos: [], error: "El Excel se armó pero no se pudo guardar. Intenta de nuevo." };

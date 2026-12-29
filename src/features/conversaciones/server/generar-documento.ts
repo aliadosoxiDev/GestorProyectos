@@ -5,6 +5,7 @@ import { compilarPdf, MIME_DOCUMENTO } from "@/lib/documentos/compilador-latex";
 import { contarPaginasPdf } from "@/lib/documentos/texto-pdf";
 import { buscarImagen, claveNombre, dimensionesImagen, logosDelExpediente, type ImagenDocumento } from "@/lib/documentos/imagenes";
 import { leerLogosInstitucionales } from "@/lib/documentos/logo-aliados";
+import { restituirTildes } from "@/lib/ai/restituir-tildes";
 import { escaparLatex } from "@/lib/latex";
 import { sinRayas } from "@/lib/texto";
 import { crearUrlDeDescarga, descargarDocumento, subirArchivo } from "@/lib/storage";
@@ -42,7 +43,7 @@ Qué lleva cada uno:
 - Acta: fecha, lugar y asistentes, temas con lo que se dijo, decisiones y una tabla de compromisos con responsable y fecha.
 - Otro: la estructura que usaría un profesional de ese oficio en Colombia. Si el expediente o la biblioteca traen un modelo, síguelo.
 
-Cómo se escribe: frases cortas con sujeto y verbo, un tema por párrafo, la cifra con su unidad y su fecha. Nada de relleno ("es importante resaltar", "en el marco de", "de manera integral") ni de repetir en un párrafo lo que ya dice la tabla. Usa **negrita** solo para lo que se debe ver primero. Español formal de Colombia, sin rayas largas ni semirrayas. En las tablas, celdas de pocas palabras: el detalle va en el texto.
+Cómo se escribe: frases cortas con sujeto y verbo, un tema por párrafo, la cifra con su unidad y su fecha. Nada de relleno ("es importante resaltar", "en el marco de", "de manera integral") ni de repetir en un párrafo lo que ya dice la tabla. Usa **negrita** solo para lo que se debe ver primero. Español formal de Colombia, con todas sus tildes y eñes también dentro de las herramientas y en cada celda de una tabla o de un Excel ("diseños", "área", "comparación", nunca "disenios", "area" ni "comparacion"), sin rayas largas ni semirrayas. Si lees un documento tuyo que quedó sin tildes, no lo copies así: escríbelo bien. En las tablas, celdas de pocas palabras: el detalle va en el texto.
 
 Para quién es. "para" es externo salvo que el equipo diga con sus palabras que es de uso interno. Algo para mostrar en una reunión es externo aunque no digan con quién es. En uno externo no van tus herramientas ni la aplicación, los errores de archivo del equipo, estimaciones o comentarios internos, ni códigos internos de requisitos: di el requisito por su nombre. Tampoco "nota": si dos documentos traen cifras distintas, usa la más reciente, cita de dónde sale y cuéntale la diferencia al equipo en tu respuesta, no en el documento.
 
@@ -388,6 +389,11 @@ function largoContenido(datos: DocumentoHugo): number {
 
 type Destino = { usuarioId: string } | { proyectoId: string };
 
+/** Lo que no es texto del documento o no se corrige: opciones, nombres de archivos y nombres de quienes firman. */
+const SIN_CORREGIR = ["para", "orientacion", "color", "colorTabla", "logos", "nombre"];
+
+const AVISO_TILDES = "No se pudieron revisar todas las tildes. Dile al equipo que revise la ortografía antes de enviarlo.";
+
 /** Un archivo del expediente que Hugo puede mirar para copiar su diseño. */
 export type OriginalVisible = { nombre: string; storagePath: string; mimeType: string; tamanoBytes: number };
 
@@ -536,12 +542,14 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
 
 /** Arma los formatos pedidos con un mismo nombre, los sube y guarda la fuente para poder cambiarlos. */
   async function producir(docCrudo: FuenteGuardada, formatosPedidos: readonly Formato[], abortSignal?: AbortSignal): Promise<Resultado> {
-    const doc = conGraficas(limpiarDocumento(docCrudo));
-    if (largoContenido(doc) < LARGO_MINIMO_DOCUMENTO) {
+    const escrito = conGraficas(limpiarDocumento(docCrudo));
+    if (largoContenido(escrito) < LARGO_MINIMO_DOCUMENTO) {
       return { archivos: [], error: "El documento no tiene contenido y no se generó. Solo se generan documentos que el equipo pidió, con su texto completo." };
     }
-    const recursos = await prepararRecursos(doc, destino, graficas);
+    const recursos = await prepararRecursos(escrito, destino, graficas);
     if ("error" in recursos) return { archivos: [], error: recursos.error };
+    // Aquí y no al recibir la llamada: una edición también corrige lo que el documento ya traía mal.
+    const { valor: doc, sinCorregir } = await restituirTildes(escrito, { omitir: SIN_CORREGIR, abortSignal });
 
     const base = `${crypto.randomUUID()}-${nombreArchivo(doc.titulo)}`;
     let paginas: number | undefined;
@@ -588,11 +596,14 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
     descargas.agregar(archivos);
     if (archivos.length) for (const s of doc.secciones) if (s.imagen) descargas.quitar(s.imagen.nombre);
     const fallidos = formatos.filter((_, i) => !generados[i]).map((f) => (f === "docx" ? "Word" : "PDF"));
+    const avisos = [
+      ...(paginas !== undefined && paginas > 1 ? [`Se pidió en una página y quedó en ${paginas}. Recórtalo ahora con editarDocumento: menos filas y frases más cortas.`] : []),
+      ...(sinCorregir ? [AVISO_TILDES] : []),
+    ];
     return {
       archivos,
       ...(paginas !== undefined && { paginas }),
-      ...(paginas !== undefined &&
-        paginas > 1 && { aviso: `Se pidió en una página y quedó en ${paginas}. Recórtalo ahora con editarDocumento: menos filas y frases más cortas.` }),
+      ...(avisos.length > 0 && { aviso: avisos.join(" ") }),
       ...(fallidos.length && {
         error: archivos.length
           ? `No se pudo preparar el ${fallidos.join(" ni el ")}. Quedó en ${archivos.some((a) => a.archivo.endsWith(".docx")) ? "Word" : "PDF"}: dilo y ofrece intentar el otro más tarde.`

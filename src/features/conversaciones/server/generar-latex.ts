@@ -5,6 +5,7 @@ import { z } from "zod";
 import { compilarPdfConAvisos, DocumentoNoCompilaError } from "@/lib/documentos/compilador-latex";
 import { solapesPdf } from "@/lib/documentos/solapes-pdf";
 import { contarPaginasPdf, paginasPdf } from "@/lib/documentos/texto-pdf";
+import { MUCHAS_SIN_TILDE, palabrasSinTilde } from "@/lib/tildes";
 import type { ArchivoHugo } from "../documentos";
 import { pasajesInternos } from "../domain/uso-externo";
 import type { RecursosDocumento } from "./docx-hugo";
@@ -209,6 +210,13 @@ export function revisarTexto(paginas: readonly string[], para: LatexGuardado["pa
   };
 }
 
+/** Las palabras sin tilde del texto de una fuente, sin las órdenes de LaTeX. Aquí no se corrigen solas: una puede ser también el nombre de un estilo o de un color. */
+export function sinTildesEnLatex({ titulo, cuerpo, cronograma, organigrama, riesgos }: LatexGuardado): string[] {
+  const figuras = JSON.stringify([cronograma, organigrama, riesgos]).replace(/\\n/g, " ");
+  const texto = cuerpo.replace(/%.*$/gm, "").replace(/\\(?:includegraphics|input|label|ref|color|textcolor|colorbox|definecolor|tikzset|tikzstyle|usetikzlibrary)\b\*?(?:\[[^\]]*\])?(?:\{[^}]*\})?/g, " ").replace(/\\[a-zA-Z]+\*?/g, " ");
+  return [...new Set(palabrasSinTilde(`${titulo}\n${texto}\n${figuras}`))];
+}
+
 type Salida = { archivos: ArchivoHugo[]; paginas?: number; logos?: string[]; revision?: RevisionVisual | string; avisos?: string[]; error?: string; errores?: string[]; siguiente?: string };
 
 /** Las dos herramientas con que Hugo escribe su propio LaTeX. Entregar, leer la fuente y buscar imágenes los pone el turno. */
@@ -271,6 +279,10 @@ export function herramientasLatex({
     }
     const problema = problemaFiguras(fuente);
     if (problema) return fallo({ error: problema });
+    const malas = sinTildesEnLatex(fuente);
+    if (malas.length >= MUCHAS_SIN_TILDE) {
+      return fallo({ error: `El texto está escrito sin tildes ni eñes (${malas.slice(0, 12).join(", ")}). Escríbelo otra vez completo con generarLatex, con todas sus tildes y eñes: "diseños", "área", "comparación".` });
+    }
     const listo = await resolver(comoDocumento(fuente));
     if ("error" in listo) return fallo({ error: listo.error });
     // Con el nombre completo de cada gráfica, el documento se puede editar otro día.

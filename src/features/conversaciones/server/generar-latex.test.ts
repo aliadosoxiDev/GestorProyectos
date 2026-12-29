@@ -4,7 +4,7 @@ import { solapesPdf } from "@/lib/documentos/solapes-pdf";
 import { descargarDocumento, subirArchivo } from "@/lib/storage";
 import { archivoHugo } from "../documentos";
 import { documentosDelTurno } from "./generar-documento";
-import { corregirBarras, editarFuenteLatex, latexGuardado, MAX_INTENTOS_LATEX, MAX_RETOQUES, revisarTexto } from "./generar-latex";
+import { corregirBarras, editarFuenteLatex, latexGuardado, MAX_INTENTOS_LATEX, MAX_RETOQUES, revisarTexto, sinTildesEnLatex } from "./generar-latex";
 import { mirarArchivo, revisarVisualmente } from "./ver-documento";
 
 vi.mock("@/lib/storage", () => ({ subirArchivo: vi.fn(), descargarDocumento: vi.fn(), crearUrlDeDescarga: vi.fn().mockResolvedValue("https://ejemplo.co") }));
@@ -59,6 +59,20 @@ describe("corregirBarras", () => {
     expect(editarFuenteLatex(fuente, [{ buscar: String.raw`\\section*{Cronograma}`, reemplazar: String.raw`\\section*{Plan}` }])).toMatchObject({
       cuerpo: expect.stringMatching(/^\\section\*\{Plan\}/),
     });
+  });
+});
+
+describe("sinTildesEnLatex", () => {
+  it("encuentra el texto sin tildes y no confunde las órdenes ni los archivos", () => {
+    const con = (cuerpo: string) => sinTildesEnLatex({ ...fuente, cuerpo });
+    expect(con(String.raw`\section*{Areas} Los \textbf{disenios} y su comparacion`)).toEqual(["Areas", "disenios", "comparacion"]);
+    expect(con(String.raw`\includegraphics{cotizacion} \color{seccion} \seccion Diseños del área % comparacion`)).toEqual([]);
+  });
+
+  it("no entrega el PDF y pide escribirlo bien", async () => {
+    const turno = documentosDelTurno({ proyectoId: PROYECTO });
+    const salida = (await turno.herramientas.generarLatex!.execute!({ ...fuente, cuerpo: "Areas, disenios y comparacion" } as never, contexto as never)) as Salida;
+    expect(salida).toMatchObject({ archivos: [], error: expect.stringContaining("sin tildes") });
   });
 });
 

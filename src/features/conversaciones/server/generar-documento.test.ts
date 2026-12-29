@@ -1,3 +1,4 @@
+import { generateText } from "ai";
 import JSZip from "jszip";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,6 +12,8 @@ import { aplicarEdicion, documentosDelTurno, fuenteDocumento } from "./generar-d
 
 vi.mock("@/lib/storage", () => ({ subirArchivo: vi.fn(), descargarDocumento: vi.fn(), crearUrlDeDescarga: vi.fn() }));
 vi.mock("../data/listar-imagenes-expediente", () => ({ listarImagenesExpediente: vi.fn().mockResolvedValue([]) }));
+vi.mock("ai", async (original) => ({ ...(await original<typeof import("ai")>()), generateText: vi.fn() }));
+vi.mock("@/lib/ai/models", () => ({ modelo: vi.fn(), muestreoDeterminista: () => ({}), modeloVision: vi.fn() }));
 vi.mock("@/env", () => ({ env: { LATEX_URL: "http://localhost:8891", LATEX_TOKEN: "prueba" } }));
 
 const PROYECTO = "6f1c2a4e-8b3d-4c5e-9f7a-1b2c3d4e5f60";
@@ -454,5 +457,27 @@ describe("documentos del turno", () => {
     expect("error" in r ? r.error : r.secciones.map((x) => x.encabezado)).toEqual(["B", "C"]);
     expect(aplicarEdicion(base, { secciones: [{ accion: "reemplazar", posicion: 5, seccion: nueva }] })).toMatchObject({ error: expect.stringContaining("No hay sección 5") });
     expect(aplicarEdicion(base, { secciones: [{ accion: "eliminar", posicion: 1 }, { accion: "eliminar", posicion: 1 }] })).toMatchObject({ error: expect.stringContaining("sin secciones") });
+  });
+});
+
+describe("un documento que Hugo escribió sin tildes", () => {
+  it("sale corregido, y su fuente también, aunque el defecto venga de antes", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const guardado = new Map<string, Uint8Array>();
+    vi.mocked(subirArchivo).mockImplementation(async (ruta, bytes) => void guardado.set(ruta, bytes));
+    vi.mocked(descargarDocumento).mockImplementation(async (ruta) => new Uint8Array(guardado.get(ruta)!));
+    const base = "71b07766-9dfe-4a36-a4ed-6bcac71d2baf-prepliego";
+    const viejo = { titulo: "Prepliego de diseños", secciones: [{ encabezado: "Areas", texto: "Los disenios de cada area y su comparacion, con el valor por item." }] };
+    guardado.set(`${PROYECTO}/generados/${base}.json`, new TextEncoder().encode(JSON.stringify({ formatos: ["docx"], documento: viejo })));
+    vi.mocked(generateText).mockImplementationOnce(async ({ prompt }) => ({
+      output: { textos: JSON.parse(prompt as string).map(({ n, texto }: { n: number; texto: string }) => ({ n, texto: texto.replace("Areas", "Áreas").replace("disenios", "diseños").replace("area ", "área ").replace("comparacion", "comparación").replace("item", "ítem") })) },
+    }) as never);
+
+    const turno = documentosDelTurno({ proyectoId: PROYECTO });
+    const salida = await turno.editarDocumento.execute!({ archivo: `${base}.docx`, subtitulo: "SENA" }, { toolCallId: "1", messages: [], context: {} });
+    const { archivo } = archivoHugo.parse((salida as { archivos: unknown[] }).archivos[0]);
+    const textos = (await parrafosDocx(guardado.get(`${PROYECTO}/generados/${archivo}`)!)).map((p) => p.texto);
+    expect(textos).toEqual(expect.arrayContaining(["Áreas", "Los diseños de cada área y su comparación, con el valor por ítem."]));
+    expect(new TextDecoder().decode(guardado.get(`${PROYECTO}/generados/${archivo.replace(".docx", ".json")}`)!)).toContain("diseños de cada área");
   });
 });

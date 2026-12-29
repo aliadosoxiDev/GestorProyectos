@@ -7,6 +7,7 @@ import { textoAlcanceConfirmado, type AlcanceConfirmado } from "@/features/alcan
 import { perfilSinCitas } from "@/features/ideacion/domain/citas";
 import { textoFicha } from "@/features/ideacion/server/ficha";
 import { modelo, muestreoDeterminista, nombreModelo, opcionesAnthropic } from "@/lib/ai/models";
+import { restituirTildes } from "@/lib/ai/restituir-tildes";
 import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
 import type { Formato } from "../domain/catalogo";
 import { GUIAS } from "./guias";
@@ -138,8 +139,9 @@ export async function llenarConIdea({
         throw new Error(`El llenador terminó con finishReason=${resultado.finishReason}`);
       }
 
+      const { valor: salida } = await restituirTildes(resultado.output, { omitir: ["hoja", "celda"], abortSignal });
       return {
-        resultado: { archivo: formato.archivo, salida: resultado.output } as ResultadoLlenador,
+        resultado: { archivo: formato.archivo, salida } as ResultadoLlenador,
         modelo: await nombreModelo("formulador"),
         usage: { entrada: resultado.totalUsage.inputTokens ?? 0, salida: resultado.totalUsage.outputTokens ?? 0 },
       };

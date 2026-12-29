@@ -17,6 +17,19 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 21,
+    fecha: "2026-12-29",
+    cambios: [
+      {
+        tipo: "arreglo",
+        titulo: "Los documentos de Hugo salen con sus tildes y sus eñes",
+        texto: "Algunos PDF, Word y Excel salían con palabras como areas o disenios. Ahora la app revisa el texto antes de armar cada archivo. Si tienes uno que salió mal, pídele a Hugo que lo vuelva a generar y sale corregido.",
+        lugar: "proyecto",
+        destacado: true,
+      },
+    ],
+  },
+  {
     numero: 20,
     fecha: "2026-12-29",
     cambios: [

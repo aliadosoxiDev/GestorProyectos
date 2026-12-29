@@ -15,6 +15,7 @@ import { herramientasReferencia } from "@/features/referencia/server/herramienta
 import { obtenerIndice } from "@/features/referencia/server/indice";
 import { herramientaCalcular } from "@/lib/ai/herramientas/calculadora";
 import { busquedaWeb, CACHE, modelo, nombreModelo, opcionesAnthropic } from "@/lib/ai/models";
+import { restituirTildes } from "@/lib/ai/restituir-tildes";
 import type { TablaDeDatos } from "@/db/schema";
 import type { InsumosCertificados } from "../data/obtener-insumos-certificados";
 import { nombreCertificado, quienFirma, type TipoCertificado } from "../domain/catalogo";
@@ -277,7 +278,9 @@ async function entregarDocumento({ mensajes, herramientas, functionId, abortSign
     if (fallo) throw fallo;
     const finishReason = await salida.finishReason;
     if (finishReason !== "stop") throw new Error(`El documento terminó con finishReason=${finishReason}`);
-    return { output: await salida.output, uso: await salida.totalUsage };
+    // Los nombres de los archivos y de quien firma quedan como están en el expediente.
+    const { valor: output } = await restituirTildes(await salida.output, { omitir: ["fuentes", "tablaDeDatos", "clase", "nombre"], abortSignal });
+    return { output, uso: await salida.totalUsage };
   }
   throw new Error("Hugo no terminó de escribir el documento. Vuelve a redactarlo.");
 }
