@@ -2,37 +2,14 @@ import "server-only";
 import { tool } from "ai";
 import * as XLSX from "xlsx";
 import { z } from "zod";
-import type { DocumentoExpediente } from "@/db/expediente";
 import type { FuenteAnexo, FuenteCruce, TablaDeDatos } from "@/db/schema";
 import { columnasSedes, consolidar, sedesEtnicas, type Evidencia } from "../domain/consolidar";
-import { descargarDocumento } from "@/lib/storage";
-import { armarAnexo, claveEncabezado, encabezadosDelLibro, fuenteDeLibro, type Hoja, type TablaAnexo } from "../domain/anexo";
+import { verHojasExcel, type lectorDeLibros } from "@/features/expediente/server/lector-libros";
+import { claveEncabezado, encabezadosDelLibro, fuenteDeLibro } from "@/lib/libros";
+import { armarAnexo, type TablaAnexo } from "../domain/anexo";
 import { cruzarLibro, hojaCruce, type CruceHecho } from "../domain/cruce-activos";
 import { armarTablaDeDatos, type Fuente, type TablaArmada } from "../domain/tablas";
 import { municipioDeLaFicha } from "../domain/forma";
-
-const HOJA_DE_CALCULO = /\.(xlsx|xlsm|xls|csv)$/i;
-
-/** El documento del expediente por su nombre exacto o, si no, por una parte única del nombre. */
-export function documentoPorNombre<D extends Pick<DocumentoExpediente, "nombre">>(documentos: readonly D[], nombre: string): D | null {
-  const exacto = documentos.filter((d) => d.nombre === nombre);
-  if (exacto.length) return exacto.length === 1 ? exacto[0] : null;
-  const buscado = claveEncabezado(nombre.replace(HOJA_DE_CALCULO, ""));
-  const parecidos = documentos.filter((d) => claveEncabezado(d.nombre).includes(buscado));
-  return parecidos.length === 1 ? parecidos[0] : null;
-}
-
-/** Las hojas del libro con sus valores crudos: los códigos largos llegan como número, no como texto ya formateado. */
-async function hojasDe(documento: Pick<DocumentoExpediente, "storagePath">): Promise<Hoja[]> {
-  const libro = XLSX.read(await descargarDocumento(documento.storagePath), { type: "array", cellDates: true });
-  return libro.SheetNames.map((nombre) => ({
-    nombre,
-    filas: XLSX.utils.sheet_to_json<Hoja["filas"][number]>(libro.Sheets[nombre], { header: 1, raw: true, defval: null, blankrows: true }),
-  }));
-}
-
-/** Las hojas de un archivo guardado, p. ej. el anexo que generó el plan. */
-export const hojasDelArchivo = (storagePath: string) => hojasDe({ storagePath });
 
 /** El libro de Excel del anexo: título, encabezado con filtro y las filas, con anchos según el contenido. */
 export function libroAnexo(tabla: TablaAnexo, datos = consolidar(tabla, []), cruces: readonly CruceHecho[] = []): Uint8Array {
@@ -79,21 +56,6 @@ export function libroAnexo(tabla: TablaAnexo, datos = consolidar(tabla, []), cru
     XLSX.utils.book_append_sheet(libro, hoja, "Cruce");
   }
   return XLSX.write(libro, { type: "array", bookType: "xlsx" }) as Uint8Array;
-}
-
-/**
- * Lee los libros del expediente para el anexo, cada uno una sola vez por
- * certificado, aunque Hugo lo pida varias veces mientras prueba columnas.
- */
-export function lectorDeLibros(documentos: readonly DocumentoExpediente[]) {
-  const leidos = new Map<string, Promise<Hoja[]>>();
-  return async (nombre: string): Promise<{ documento: DocumentoExpediente; hojas: Hoja[] } | { error: string }> => {
-    const documento = documentoPorNombre(documentos, nombre);
-    if (!documento) return { error: `El expediente no tiene un documento llamado ${nombre}. Usa el nombre exacto del inventario.` };
-    if (!HOJA_DE_CALCULO.test(documento.nombre)) return { error: `${documento.nombre} no es un libro de Excel o CSV.` };
-    if (!leidos.has(documento.id)) leidos.set(documento.id, hojasDe(documento));
-    return { documento, hojas: await leidos.get(documento.id)! };
-  };
 }
 
 type Lector = ReturnType<typeof lectorDeLibros>;
@@ -194,18 +156,6 @@ const columna = z.object({
   titulo: z.string().describe("Título de la columna en el anexo, en español claro."),
   origen: z.string().describe("Encabezado EXACTO de la columna en la hoja, como lo devuelve verHojasExcel."),
 });
-
-/** Ve las hojas de un libro con sus encabezados exactos. */
-const verHojasExcel = (leer: Lector) =>
-  tool({
-    description:
-      "Muestra las hojas de un libro de Excel del expediente, con los encabezados exactos de cada una y cuántas filas tiene. Úsala antes de definirAnexo o de armarTabla con un libro como origen, para nombrar las columnas tal como están en el archivo.",
-    inputSchema: z.object({ documento: z.string().describe("Nombre del libro como sale en el inventario.") }),
-    execute: async ({ documento }) => {
-      const libro = await leer(documento);
-      return "error" in libro ? libro : { documento: libro.documento.nombre, hojas: encabezadosDelLibro(libro.hojas) };
-    },
-  });
 
 /** Las columnas de la fuente que nombra una tabla: las que hay que encontrar en el libro. */
 const columnasNombradas = (spec: TablaDeDatos) => [

@@ -1,6 +1,7 @@
 # Alcance vigente: lo que decidió el equipo manda sobre los documentos viejos
 
-Al 28 de diciembre de 2026 nada de esto está en el código.
+La fase 1 está hecha y se describe en [alcance](../producto/alcance.md). Las fases 2 y 3 no están en el
+código.
 
 ## El problema
 
@@ -34,7 +35,7 @@ trabajando en Claude. El 28 de diciembre se comprobó en producción:
 
 ## Fases
 
-### Fase 1: guardar y proponer
+### Fase 1: guardar y proponer (hecha)
 
 - Tablas del alcance y de las decisiones, y una feature propia.
 - Hugo propone cambios desde el chat, y Claude desde el conector. Los dos dejan una propuesta: nada
@@ -45,7 +46,7 @@ trabajando en Claude. El 28 de diciembre se comprobó en producción:
 
 ### Fase 2: que todo lo use
 
-- El alcance entra al contexto de Hugo, del ideador, del presupuesto, de los certificados y de la MGA.
+- El alcance ya entra al contexto de los chats del proyecto. Falta el del ideador, del presupuesto, de los certificados y de la MGA.
 - El anexo de certificados sale del alcance y no de un filtro escrito en las indicaciones.
 - Al cambiar el alcance se marca como desactualizado lo que se hizo con el anterior. No se rehace solo.
 - Un documento se puede marcar como antecedente: se busca en él, pero no es fuente de cifras.
@@ -57,9 +58,12 @@ trabajando en Claude. El 28 de diciembre se comprobó en producción:
 - Compartir una carpeta entre proyectos se decide después: con alcances separados, repetir los
   documentos es ruido, pero no cambia las cifras.
 
+## Decidido
+
+- **Quién confirma.** Cualquiera del equipo, con su nombre en el registro.
+
 ## Por decidir
 
-- **Quién confirma.** Propuesta: cualquiera del equipo, con su nombre en el registro.
 - **Balboa en mobiliario.** Salió de TIC porque ya estaba dotado. Falta saber si también sale del otro.
 
 ## Cómo se sabe que funciona
@@ -67,3 +71,7 @@ trabajando en Claude. El 28 de diciembre se comprobó en producción:
 Con el contexto y el Excel de verificación de Risaralda, Hugo debe responder 11 municipios, 175 sedes
 con computadores y 2.294 equipos aunque los documentos digan 12, 176 y 2.300. También con DeepSeek, que
 es el modelo de producción.
+
+El 28 de diciembre pasó en local con DeepSeek V4.1, en los chats de Ideación: el alcance se armó con los dos
+listados del expediente, se sacaron Balboa y la sede de La Virginia, y Hugo respondió las tres cifras.
+Falta repetirlo en producción.

@@ -1,5 +1,5 @@
 import type { FichaMaestra, PendienteCertificado, RevisionPaquete } from "@/db/schema";
-import { claveEncabezado } from "./anexo";
+import { claveEncabezado } from "@/lib/libros";
 import { CERTIFICADOS_OXI_R } from "./catalogo";
 import { porResolver } from "./pendientes";
 import { faltaIdMga } from "./ficha-maestra";

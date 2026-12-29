@@ -1,6 +1,6 @@
 import type { FichaMaestra, PropuestaCertificado } from "@/db/schema";
 import type { Aprobacion } from "../schemas";
-import { claveEncabezado } from "./anexo";
+import { claveEncabezado } from "@/lib/libros";
 import { ambitoNormalizado, CERTIFICADOS_OXI_R } from "./catalogo";
 import { conDatoDelEquipo } from "./ficha-maestra";
 

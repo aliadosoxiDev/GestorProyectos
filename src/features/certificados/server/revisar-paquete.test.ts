@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../data/listar-certificados", () => ({ listarCertificados: mocks.listar }));
 vi.mock("../data/contenidos-para-revision", () => ({ contenidosParaRevision: mocks.contenidos }));
 vi.mock("../data/archivos-del-paquete", () => ({ archivosDelPaquete: mocks.archivos }));
-vi.mock("./anexo-excel", () => ({ hojasDelArchivo: mocks.hojas }));
+vi.mock("@/features/expediente/server/lector-libros", () => ({ hojasDelArchivo: mocks.hojas }));
 vi.mock("../data/guardar-revision", () => ({ guardarRevision: mocks.guardar }));
 vi.mock("@/lib/ai/models", () => ({ modelo: () => "prueba", opcionesAnthropic: () => ({}) }));
 vi.mock("ai", () => ({ generateText: mocks.generar, Output: { object: vi.fn() } }));

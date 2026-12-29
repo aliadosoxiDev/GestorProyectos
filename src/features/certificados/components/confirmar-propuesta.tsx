@@ -18,7 +18,7 @@ import { GlideSelect } from "@/components/ui/glide-select";
 import type { FichaMaestra } from "@/db/schema";
 import { cn } from "@/lib/utils";
 import { confirmarCertificados } from "../actions";
-import { claveEncabezado } from "../domain/anexo";
+import { claveEncabezado } from "@/lib/libros";
 import { camposFaltantes } from "../domain/ficha-maestra";
 import { grupos } from "../domain/seleccion";
 

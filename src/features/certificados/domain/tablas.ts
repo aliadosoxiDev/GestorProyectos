@@ -1,5 +1,5 @@
 import type { TablaCertificado, TablaDeDatos } from "@/db/schema";
-import { claveEncabezado, type Valor } from "./anexo";
+import { claveEncabezado, type Valor } from "@/lib/libros";
 
 /** Filas con su encabezado: el anexo del proyecto o una tabla de un libro del expediente. */
 export type Fuente = { columnas: readonly string[]; filas: readonly (readonly Valor[])[] };

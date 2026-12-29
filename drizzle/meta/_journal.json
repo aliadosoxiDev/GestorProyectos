@@ -645,6 +645,13 @@
       "when": 1798470718924,
       "tag": "0091_novedades-vistas",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1798509024272,
+      "tag": "0092_alcance-vigente",
+      "breakpoints": true
     }
   ]
 }

@@ -22,6 +22,12 @@ export function estadoDeCarpeta(piezas: readonly EstadoEscritorio[], principal: 
   return principal ?? { estado: "pendiente", detalle: "Sin contenido" };
 }
 
+export function estadoAlcance({ pendientes, activos }: { pendientes: number; activos: number }): EstadoEscritorio {
+  if (pendientes > 0) return { estado: "alerta", detalle: cuenta(pendientes, "cambio por confirmar", "cambios por confirmar") };
+  if (activos > 0) return { estado: "hecho", detalle: cuenta(activos, "sede o activo", "sedes o activos") };
+  return { estado: "pendiente", detalle: "Sin definir" };
+}
+
 const ELEGIBILIDAD: Record<VeredictoElegibilidad, EstadoEscritorio> = {
   cumple: { estado: "hecho", detalle: "Elegible en el régimen" },
   por_confirmar: { estado: "alerta", detalle: "Falta sustentar la elegibilidad" },

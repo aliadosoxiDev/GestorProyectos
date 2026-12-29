@@ -21,9 +21,9 @@ beforeEach(() => {
 
 describe("herramientasMcp", () => {
   // La lista completa va aquí a propósito: agregar una herramienta que cambie algo es una decisión, no un descuido.
-  it("expone solo estas herramientas, y solo escriben las notas y los certificados", () => {
+  it("expone solo estas herramientas, y solo escriben las notas, los certificados y las propuestas de alcance", () => {
     expect(herramientasMcp().map((h) => h.nombre)).toEqual([
-      "verCartera", "consultarProyecto", "queFalta", "leerIdea", "leerEvaluacion", "leerDocumentoTecnico", "leerCertificados", "leerFormatos", "leerRadicacion",
+      "verCartera", "consultarProyecto", "queFalta", "leerAlcance", "proponerAlcanceDesdeLibro", "proponerCambioAlcance", "leerIdea", "leerEvaluacion", "leerDocumentoTecnico", "leerCertificados", "leerFormatos", "leerRadicacion",
       "leerChats", "buscarEnChats", "leerMemoria", "verDrive", "verHistorial", "leerVersion",
       "leerPresupuesto", "leerModeloMga", "verExpediente",
       "buscarEnExpediente", "leerDocumentoExpediente", "leerTablasExpediente", "calcularTablasExpediente", "cruzarTablasExpediente",
@@ -33,7 +33,7 @@ describe("herramientasMcp", () => {
       "verIndiceBiblioteca", "buscarEnReferencia", "leerReferencia",
       "consultar_precios_unitarios", "consultar_acuerdo_marco", "consultar_honorarios",
     ]);
-    expect(herramientasMcp().filter((h) => h.escribe).map((h) => h.nombre)).toEqual(["guardarNota", "prepararCertificados", "entregarCertificado"]);
+    expect(herramientasMcp().filter((h) => h.escribe).map((h) => h.nombre)).toEqual(["proponerAlcanceDesdeLibro", "proponerCambioAlcance", "guardarNota", "prepararCertificados", "entregarCertificado"]);
   });
 
   it("las del expediente piden el proyecto además de lo suyo", () => {

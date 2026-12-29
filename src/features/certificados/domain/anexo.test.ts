@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FuenteAnexo } from "@/db/schema";
-import { armarAnexo, claveEncabezado, encabezadosDelLibro, fuenteDeLibro, textoFiltro, ubicarTabla, valorAnexo, type Hoja } from "./anexo";
+import { claveEncabezado, encabezadosDelLibro, fuenteDeLibro, ubicarTabla, valorAnexo, type Hoja } from "@/lib/libros";
+import { armarAnexo, textoFiltro } from "./anexo";
 
 const seguimiento: Hoja = {
   nombre: "Hoja1",

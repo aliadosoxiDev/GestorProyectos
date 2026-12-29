@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estadoArboles, estadoCertificados, estadoControles, estadoDeCarpeta, estadoDocumento, estadoModelo, estadoObservaciones, type EstadoEscritorio } from "./estados";
+import { estadoAlcance, estadoArboles, estadoCertificados, estadoControles, estadoDeCarpeta, estadoDocumento, estadoModelo, estadoObservaciones, type EstadoEscritorio } from "./estados";
 
 const pieza = (estado: EstadoEscritorio["estado"], detalle: string = estado): EstadoEscritorio => ({ estado, detalle });
 
@@ -13,6 +13,12 @@ describe("estado de una carpeta", () => {
     expect(estadoDeCarpeta([pieza("hecho", "Aprobada"), pieza("pendiente", "Sin decidir")]).detalle).toBe("Aprobada");
     expect(estadoDeCarpeta([pieza("hecho", "Al día"), pieza("hecho", "Otra")]).detalle).toBe("Al día");
   });
+});
+
+it("el alcance pone primero lo que falta confirmar", () => {
+  expect(estadoAlcance({ pendientes: 1, activos: 175 })).toEqual({ estado: "alerta", detalle: "1 cambio por confirmar" });
+  expect(estadoAlcance({ pendientes: 0, activos: 175 })).toEqual({ estado: "hecho", detalle: "175 sedes o activos" });
+  expect(estadoAlcance({ pendientes: 0, activos: 0 }).estado).toBe("pendiente");
 });
 
 describe("los árboles en la carpeta MGA", () => {

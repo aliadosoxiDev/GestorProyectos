@@ -9,7 +9,7 @@ import { guardarRevision } from "../data/guardar-revision";
 import { nombreCertificado, tipoCertificado } from "../domain/catalogo";
 import { cruzarConAnexo, filasDelAnexo, type DocumentoCruce } from "../domain/cruce";
 import { revisarIdentidad } from "../domain/revision";
-import { hojasDelArchivo } from "./anexo-excel";
+import { hojasDelArchivo } from "@/features/expediente/server/lector-libros";
 
 /** Lo que no cuadra entre el paquete y el anexo, contado en código. Sin anexo legible no hay cruce. */
 async function cruceConAnexo(proyectoId: string, documentos: readonly DocumentoCruce[]) {

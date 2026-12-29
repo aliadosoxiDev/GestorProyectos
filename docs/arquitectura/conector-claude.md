@@ -51,6 +51,7 @@ candidatos para preguntar.
   `leerTablasExpediente`, `calcularTablasExpediente`, `cruzarTablasExpediente`.
 - **Biblioteca y catálogos:** `verIndiceBiblioteca`, `buscarEnReferencia`, `leerReferencia`,
   `verRequisitos`, `leerCriterios`.
+- **Alcance:** `leerAlcance`, `proponerAlcanceDesdeLibro`, `proponerCambioAlcance`. Dejan una propuesta que una persona confirma en la app. Ver [alcance](../producto/alcance.md).
 - **Notas:** `guardarNota`.
 - **Certificados:** `prepararCertificados`, `leerGuiaCertificado`, `verHojasExcel`, `armarTabla`, `entregarCertificado`.
 - **Precios:** `consultar_precios_unitarios`, `consultar_acuerdo_marco`, `consultar_honorarios`.

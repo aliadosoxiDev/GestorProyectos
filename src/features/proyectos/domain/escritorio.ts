@@ -14,7 +14,7 @@ export type CarpetaEscritorio = {
   piezas: readonly PiezaEscritorio[];
 };
 
-export type IdCarpeta = "idea" | "expediente" | "mga" | "presupuesto" | "certificados" | "evaluacion" | "documento" | "radicacion";
+export type IdCarpeta = "idea" | "alcance" | "expediente" | "mga" | "presupuesto" | "certificados" | "evaluacion" | "documento" | "radicacion";
 
 /**
  * Las carpetas del escritorio del proyecto, por tema y no por etapa. Son
@@ -31,6 +31,13 @@ export const CARPETAS: readonly CarpetaEscritorio[] = [
       { id: "elegibilidad", titulo: "Elegibilidad", descripcion: "Si el proyecto cabe en su régimen por territorio y línea de inversión." },
       { id: "formatos", titulo: "Formatos", descripcion: "Los formatos del expediente que Hugo llena en cada etapa del proyecto." },
     ],
+  },
+  {
+    id: "alcance",
+    titulo: "Alcance",
+    descripcion: "Los municipios, las sedes y las cantidades que cubre el proyecto hoy, con cada cambio y quién lo confirmó. Manda sobre los documentos anteriores.",
+    desde: "ideacion",
+    piezas: [],
   },
   {
     id: "expediente",

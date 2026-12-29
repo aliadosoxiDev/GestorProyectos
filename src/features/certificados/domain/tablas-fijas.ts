@@ -1,5 +1,6 @@
 import type { NumeralCertificado, TablaCertificado, TablaDeDatos } from "@/db/schema";
-import { claveEncabezado, type TablaAnexo } from "./anexo";
+import { claveEncabezado } from "@/lib/libros";
+import { type TablaAnexo } from "./anexo";
 import { columnasSedes, consolidar } from "./consolidar";
 import { conCuerpo } from "./forma";
 import { armarTablaDeDatos } from "./tablas";

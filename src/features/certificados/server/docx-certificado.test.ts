@@ -5,7 +5,8 @@ import type { CertificadoRedactado } from "@/db/schema";
 import { parrafosDocx } from "@/lib/documentos/docx";
 import { descargarDocumento } from "@/lib/storage";
 import type { DocumentoExpediente } from "@/db/expediente";
-import { anexoDelExpediente, armadorDeTablas, herramientasAnexo, herramientasTablas, lectorDeLibros, libroAnexo } from "./anexo-excel";
+import { lectorDeLibros } from "@/features/expediente/server/lector-libros";
+import { anexoDelExpediente, armadorDeTablas, herramientasAnexo, herramientasTablas, libroAnexo } from "./anexo-excel";
 
 vi.mock("@/lib/storage", () => ({ descargarDocumento: vi.fn() }));
 import { anchosColumnas, docxCertificado, trozos } from "./docx-certificado";

@@ -10,6 +10,7 @@
  */
 export * from "./enums";
 export * from "./proyectos";
+export * from "./alcances";
 export * from "./documentos";
 export * from "./drive";
 export * from "./textos-documento";

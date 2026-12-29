@@ -11,6 +11,7 @@ de `src/features/agentes/server/agente-proyecto.ts`). Con `--fase ideacion` el h
 Ideación (`responderSobreIdea` en `src/features/agentes/server/conversar-idea.ts`) sobre la última idea
 del proyecto que tiene perfil, con su dictamen, su investigación y las decisiones del equipo. No guarda mensajes ni cambia el proyecto:
 lo que Hugo edita o deja listo se guarda con su respuesta en la app, y el eval no la guarda.
+Una propuesta de alcance sí queda guardada, por confirmar: esas preguntas se corren en local.
 Abrir un documento sin texto lo extrae y lo guarda, igual que en la app.
 
 ## Los casos

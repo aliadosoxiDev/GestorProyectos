@@ -1,4 +1,6 @@
 import "server-only";
+import { contarCambiosPendientes } from "@/features/alcance/data/contar-cambios-pendientes";
+import { obtenerAlcance } from "@/features/alcance/data/obtener-alcance";
 import { obtenerProyectoCertificados } from "@/features/certificados/data/obtener-proyecto-certificados";
 import { certificadosDelProyecto } from "@/features/certificados/domain/catalogo";
 import { paqueteEnProceso } from "@/features/certificados/domain/estados";
@@ -22,6 +24,7 @@ import { obtenerInsumosRadicacion } from "@/features/radicacion/data/obtener-ins
 import { coberturaOxiR } from "@/features/radicacion/domain/cobertura-oxi-r";
 import { revisarRadicacion } from "@/features/radicacion/domain/controles";
 import {
+  estadoAlcance,
   estadoArboles,
   estadoCertificados,
   estadoControles,
@@ -47,6 +50,10 @@ const ESTADOS: Record<IdCarpeta, (proyecto: ProyectoDetalle) => Promise<EstadoEs
       ...(proyecto.modalidad && { elegibilidad: estadoElegibilidad(revisarElegibilidad({ ...proyecto, municipiosSustentados: municipios }).veredicto) }),
       formatos: estadoPasoFormatos(formatos.ideaAprobada, formatos.formatos, undefined, formatos.arrancando, formatos.porLlenar),
     };
+  },
+  async alcance(proyecto) {
+    const [alcance, pendientes] = await Promise.all([obtenerAlcance(proyecto.id), contarCambiosPendientes(proyecto.id)]);
+    return estadoAlcance({ pendientes, activos: alcance?.activos.length ?? 0 });
   },
   async expediente(proyecto) {
     if (proyecto.documentos.length === 0 && proyecto.estado === "ideacion") return { estado: "pendiente", detalle: "Opcional para empezar" };

@@ -1,78 +1,7 @@
 import type { ColumnaAnexo, FuenteAnexo } from "@/db/schema";
-
-/** Un valor de celda tal como lo entrega la hoja. */
-export type Valor = string | number | boolean | Date | null | undefined;
-
-/** Encabezado comparable: sin tildes, mayúsculas, espacios dobles ni saltos de línea. */
-export function claveEncabezado(texto: Valor): string {
-  return String(texto ?? "")
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-/**
- * El valor como sale en el anexo. Un entero largo (un código DANE de 12
- * cifras) se pasa a texto: como número, Excel lo muestra en notación
- * científica y pierde las últimas cifras al editarlo.
- */
-export function valorAnexo(v: Valor): string | number | Date | null {
-  if (v === null || v === undefined || v === "") return null;
-  if (typeof v === "number") return Number.isInteger(v) && Math.abs(v) >= 1e10 ? String(v) : v;
-  if (typeof v === "boolean") return v ? "Sí" : "No";
-  if (v instanceof Date) return v;
-  const t = v.trim();
-  return t === "" ? null : t;
-}
-
-/** Valor para unir filas de dos hojas: el mismo código escrito como número o como texto coincide. */
-function valorClave(v: Valor): string {
-  if (typeof v === "number") return String(v);
-  return claveEncabezado(v).replace(/\.0+$/, "");
-}
-
-export type Hoja = { nombre: string; filas: Valor[][] };
-
-/** Hasta qué fila se busca el encabezado de una tabla. */
-const MAX_FILA_ENCABEZADO = 40;
-
-/**
- * La hoja y la fila donde está el encabezado con todas las columnas pedidas.
- * Si se nombra la hoja se busca solo ahí. Devuelve las posiciones de cada
- * columna o lo que no se encontró.
- */
-export function ubicarTabla(hojas: readonly Hoja[], hoja: string | null, encabezados: readonly string[]) {
-  const buscadas = encabezados.map(claveEncabezado);
-  const candidatas = hoja ? hojas.filter((h) => claveEncabezado(h.nombre) === claveEncabezado(hoja)) : hojas;
-  if (hoja && candidatas.length === 0) return { error: `El libro no tiene la hoja "${hoja}". Hojas: ${hojas.map((h) => h.nombre).join(", ")}.` };
-
-  let mejor: { hoja: string; faltan: string[] } | null = null;
-  for (const h of candidatas) {
-    for (let i = 0; i < Math.min(h.filas.length, MAX_FILA_ENCABEZADO); i++) {
-      const fila = h.filas[i].map(claveEncabezado);
-      const posiciones = buscadas.map((b) => fila.indexOf(b));
-      const faltan = encabezados.filter((_, k) => posiciones[k] < 0);
-      if (faltan.length === 0) return { hoja: h, fila: i, posiciones };
-      if (!mejor || faltan.length < mejor.faltan.length) mejor = { hoja: h.nombre, faltan };
-    }
-  }
-  return { error: mejor ? `En la hoja "${mejor.hoja}" no están las columnas ${mejor.faltan.join(", ")}.` : "El libro no tiene filas." };
-}
+import { claveEncabezado, filasDeDatos, ubicarTabla, valorAnexo, valorClave, type Hoja, type Valor } from "@/lib/libros";
 
 export type TablaAnexo = { titulo: string; columnas: string[]; filas: (string | number | Date | null)[][]; avisos: string[] };
-
-/** Las filas de datos bajo el encabezado, sin las vacías ni las de total. */
-function filasDeDatos(h: Hoja, fila: number, posiciones: readonly number[]) {
-  return h.filas
-    .slice(fila + 1)
-    .filter((f) => {
-      const valores = posiciones.map((p) => valorAnexo(f[p]));
-      if (valores.every((v) => v === null)) return false;
-      return !/^(sub)?total\b/i.test(String(valores.find((v) => v !== null) ?? ""));
-    });
-}
 
 const columnasDe = (cols: readonly ColumnaAnexo[]) => cols.map((c) => c.origen);
 
@@ -240,36 +169,4 @@ function terminar(fuente: FuenteAnexo, filas: Celda[][], avisos: string[]): Tabl
     filas: filas.map((f, i) => [i + 1, ...f, ...(fuente.columnaParaLaEntidad ? [null] : [])]),
     avisos,
   };
-}
-
-/** Hasta cuántas columnas se muestran del encabezado de una hoja. */
-const MAX_ENCABEZADOS = 40;
-
-/**
- * Las hojas del libro con la fila que parece su encabezado (la primera con al
- * menos tres celdas de texto) y cuántas filas tienen debajo. Es lo que Hugo
- * ve para elegir las columnas del anexo con su nombre exacto.
- */
-export function encabezadosDelLibro(hojas: readonly Hoja[]) {
-  return hojas.map((h) => {
-    const i = h.filas.slice(0, MAX_FILA_ENCABEZADO).findIndex((f) => f.filter((c) => typeof c === "string" && c.trim()).length >= 3);
-    if (i < 0) return { hoja: h.nombre, encabezados: [], filas: h.filas.length };
-    const encabezados = h.filas[i].map((c) => String(c ?? "").trim()).filter(Boolean).slice(0, MAX_ENCABEZADOS);
-    return { hoja: h.nombre, encabezados, filas: h.filas.slice(i + 1).filter((f) => f.some((c) => valorAnexo(c) !== null)).length };
-  });
-}
-
-/**
- * Una tabla de un libro del expediente como fuente de `armarTabla`: la hoja y
- * la fila de encabezado donde están las columnas pedidas, con todas sus
- * columnas y las filas de datos debajo.
- */
-export function fuenteDeLibro(hojas: readonly Hoja[], hoja: string | null, encabezados: readonly string[]): { columnas: string[]; filas: Valor[][] } | { error: string } {
-  const ubicada = ubicarTabla(hojas, hoja, encabezados);
-  if (!ubicada.hoja) return { error: ubicada.error ?? "No se encontró la tabla." };
-  const columnas = ubicada.hoja.filas[ubicada.fila].map((c) => String(c ?? "").trim());
-  // Se miran todas las columnas para descartar las filas vacías y las de total.
-  const todas = columnas.map((_, i) => i);
-  const filas = filasDeDatos(ubicada.hoja, ubicada.fila, todas).map((f) => todas.map((i) => valorAnexo(f[i])));
-  return { columnas, filas };
 }

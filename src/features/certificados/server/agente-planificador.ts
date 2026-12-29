@@ -13,7 +13,8 @@ import { camposFaltantes, completarFicha, construirFicha } from "../domain/ficha
 import { propuestosValidos, sinLista } from "../domain/propuestas";
 import { fichaMaestraSchema, listaPlanSchema, planCertificadosSchema, type SalidaPlan } from "../schemas";
 import { contextoProyecto, INSTRUCCIONES_HUGO } from "./agente-certificador";
-import { herramientasAnexo, type lectorDeLibros } from "./anexo-excel";
+import { type lectorDeLibros } from "@/features/expediente/server/lector-libros";
+import { herramientasAnexo } from "./anexo-excel";
 
 const MAX_PASOS = 24;
 

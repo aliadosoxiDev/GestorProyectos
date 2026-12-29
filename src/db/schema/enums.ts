@@ -292,6 +292,12 @@ export const estadoPropuestaCriterios = pgEnum("estado_propuesta_criterios", [
 /** Qué puede hacer un correo de la tabla `accesos`: usar la app o, además, editar los datos de referencia. */
 export const rolAcceso = pgEnum("rol_acceso", ["miembro", "admin"]);
 
+/** En qué va un cambio propuesto al alcance del proyecto. */
+export const estadoCambioAlcance = pgEnum("estado_cambio_alcance", ["pendiente", "confirmado", "descartado"]);
+
+/** Quién propuso el cambio de alcance: Hugo en un chat del proyecto o alguien del equipo desde Claude. */
+export const origenCambioAlcance = pgEnum("origen_cambio_alcance", ["hugo", "claude"]);
+
 export type Modalidad = (typeof modalidad.enumValues)[number];
 export type LineaInversion = (typeof lineaInversion.enumValues)[number];
 export type TipoIntervencion = (typeof tipoIntervencion.enumValues)[number];

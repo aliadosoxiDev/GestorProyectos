@@ -23,7 +23,8 @@ import { textoFiltro } from "../domain/anexo";
 import { detectorDeBlancos } from "../domain/estructura";
 import { errorDeNota } from "../domain/forma";
 import { certificadoSinCuerpo } from "../domain/redactado";
-import { herramientasTablas, type lectorDeLibros } from "./anexo-excel";
+import { type lectorDeLibros } from "@/features/expediente/server/lector-libros";
+import { herramientasTablas } from "./anexo-excel";
 
 /** Pasos de lectura del expediente: cada búsqueda, tabla o lectura es uno. */
 const MAX_PASOS = 28;

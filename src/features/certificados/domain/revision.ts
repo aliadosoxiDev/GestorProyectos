@@ -1,5 +1,5 @@
 import type { CertificadoRedactado, FichaMaestra, PendienteCertificado } from "@/db/schema";
-import { claveEncabezado } from "./anexo";
+import { claveEncabezado } from "@/lib/libros";
 
 type Fila = { descartado: boolean; estado: string; id: string; versionGeneradaId: string | null; documento: { versionId: string } | null };
 

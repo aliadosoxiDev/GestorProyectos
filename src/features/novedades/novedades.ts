@@ -17,6 +17,19 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 12,
+    fecha: "2026-12-28",
+    cambios: [
+      {
+        tipo: "nuevo",
+        titulo: "Alcance: qué sedes cubre el proyecto",
+        texto: "Cuando salga un municipio, cambie una cantidad o llegue un listado nuevo, cuéntaselo a Hugo en el chat o a Claude. Te deja el cambio en la carpeta Alcance, con lo que entra y lo que sale. Al confirmarlo queda con tu nombre, y Hugo usa esas cifras en los chats aunque un documento viejo diga otra cosa.",
+        lugar: { carpeta: "alcance" },
+        destacado: true,
+      },
+    ],
+  },
+  {
     numero: 11,
     fecha: "2026-12-28",
     cambios: [

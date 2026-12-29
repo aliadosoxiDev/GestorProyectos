@@ -1,5 +1,5 @@
 import type { CertificadoRedactado, FichaMaestra, NumeralCertificado, TablaCertificado, TablaDeDatos } from "@/db/schema";
-import { claveEncabezado } from "./anexo";
+import { claveEncabezado } from "@/lib/libros";
 import type { TipoCertificado } from "./catalogo";
 import { columnaDane } from "./consolidar";
 import { CANTIDAD, cruzarConAnexo } from "./cruce";

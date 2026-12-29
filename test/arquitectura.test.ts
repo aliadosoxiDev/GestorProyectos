@@ -30,6 +30,10 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // que Hugo los lee y carpeta de Google Drive. No conoce la feature proyectos.
   // Reconoce los que ya están en la biblioteca de referencia y guarda los que genera Hugo.
   expediente: ["conversaciones", "referencia"],
+  // Qué cubre el proyecto según el equipo: sedes, componentes y cantidades, con el registro
+  // de decisiones. Lee los libros del expediente, los municipios oficiales y si la ficha se
+  // puede corregir. Hugo y el conector de Claude proponen, y una persona confirma.
+  alcance: ["catalogos", "expediente", "proyectos"],
   // Ficha, estado, tablero, escritorio y asistente de creación, que lee los archivos
   // con las herramientas del expediente y consulta la biblioteca de referencia.
   // Al borrar un proyecto quita los documentos que Hugo generó en sus hilos.
@@ -85,7 +89,7 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // leen lo pendiente del proyecto con queFalta, de radicación. Leen y cambian
   // el modelo MGA en su sitio.
   // Proponen preparar el paquete de certificados y leen en qué va.
-  agentes: ["catalogos", "certificados", "conversaciones", "evaluacion-economica", "evaluaciones", "expediente", "formatos", "formulacion", "ideacion", "mga", "presupuesto", "proyectos", "radicacion", "referencia"],
+  agentes: ["alcance", "catalogos", "certificados", "conversaciones", "evaluacion-economica", "evaluaciones", "expediente", "formatos", "formulacion", "ideacion", "mga", "presupuesto", "proyectos", "radicacion", "referencia"],
   // Lo que Hugo aprende de proyectos aprobados de cada línea de inversión, con
   // aprobación del equipo. Lee los proyectos, las listas y el Anexo 1 de la
   // biblioteca de referencia. Las corridas de los agentes lo reciben desde Inngest.
@@ -119,7 +123,7 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // Conector de Claude: expone por MCP las herramientas de lectura de Hugo que ya
   // tienen estas features y lo que se ve en cada carpeta del escritorio. Solo escribe notas, como un chat del proyecto en su etapa
   // y sobre la versión vigente de la idea. Ninguna depende de esta.
-  mcp: ["agentes", "catalogos", "certificados", "chat", "conversaciones", "criterios", "elegibilidad", "expediente", "formatos", "formulacion", "ideacion", "mga", "proyectos", "radicacion", "referencia", "requisitos"],
+  mcp: ["agentes", "alcance", "catalogos", "certificados", "chat", "conversaciones", "criterios", "elegibilidad", "expediente", "formatos", "formulacion", "ideacion", "mga", "proyectos", "radicacion", "referencia", "requisitos"],
   // Lo nuevo de la app, contado al equipo al entrar: los textos van en el código y la
   // base guarda hasta dónde vio cada persona. El enlace de cada cambio usa las
   // carpetas del escritorio y los proyectos recientes.
@@ -128,7 +132,7 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // feature dueña de su contenido. No escribe por su cuenta: para detener un
   // trabajo de Hugo usa la acción de su feature. Ninguna feature depende de esta:
   // las carpetas y sus rutas están en proyectos.
-  escritorio: ["certificados", "elegibilidad", "evaluacion-economica", "evaluaciones", "formatos", "formulacion", "ideacion", "mga", "presupuesto", "proyectos", "radicacion"],
+  escritorio: ["alcance", "certificados", "elegibilidad", "evaluacion-economica", "evaluaciones", "formatos", "formulacion", "ideacion", "mga", "presupuesto", "proyectos", "radicacion"],
 };
 
 /**
@@ -193,7 +197,7 @@ const PERMITIDOS_EN_DOMAIN = ["zod", "node:crypto"];
 const DESTINOS_PUROS = [
   /^src\/features\/[^/]+\/domain\//,
   /^src\/features\/catalogos\//,
-  /^src\/lib\/(url|formato|texto|citas-fuente|hojas-calculo|capas-mapa)$/,
+  /^src\/lib\/(url|formato|texto|citas-fuente|hojas-calculo|libros|capas-mapa)$/,
 ];
 /** Paquetes de infraestructura permitidos solo en `src/db/` (cableado del pool), no directo en `data/`. */
 const SOLO_EN_DB = ["postgres"];

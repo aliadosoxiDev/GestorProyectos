@@ -13,6 +13,8 @@ import { herramientaDrive, REGLA_DRIVE } from "@/features/expediente/server/herr
 import { herramientaQueFalta, REGLA_QUE_FALTA } from "@/features/radicacion/server/herramienta-que-falta";
 import { conOpcionIdear, pideConfirmar, limpiarOpciones, MAX_OPCIONES } from "@/features/conversaciones/conversacion";
 import type { EleccionModelo } from "@/features/conversaciones/schemas";
+import { herramientasAlcance } from "@/features/alcance/server/herramientas-alcance";
+import { contextoAlcance, REGLA_ALCANCE } from "@/features/alcance/server/texto-alcance";
 import { contextoMemoria, REGLAS_MEMORIA } from "@/features/conversaciones/server/memoria";
 import { modeloElegido } from "@/features/conversaciones/server/modelo-elegido";
 import type { LlamadaHerramienta } from "@/features/conversaciones/trabajo-hilo";
@@ -225,7 +227,7 @@ export async function responderEnFase({
   abortSignal?: AbortSignal;
 }): Promise<SalidaFase> {
   despertarCompilador();
-  const [elegido, memoria] = await Promise.all([modeloElegido("asistente", eleccion, "low"), contextoMemoria(proyecto.id, hiloId)]);
+  const [elegido, memoria, alcance] = await Promise.all([modeloElegido("asistente", eleccion, "low"), contextoMemoria(proyecto.id, hiloId), contextoAlcance(proyecto.id)]);
   const web = busquedaWeb({ maxUses: MAX_BUSQUEDAS });
 
   // Las páginas que trajo la búsqueda: la de Claude llega como fuentes en el stream, la local la anotan sus herramientas.
@@ -278,6 +280,7 @@ export async function responderEnFase({
     sugerirRespuestas: puedeIdear ? sugerirConIdear : sugerirRespuestas,
     ...herramientaQueFalta(proyecto.id),
     ...herramientaDrive(proyecto.id),
+    ...herramientasAlcance(proyecto.id, { origen: "hugo", usuarioId: null }),
     ...herramientaSimulador({ proyectoId: proyecto.id, agregarDescargas: descargas.agregarDescargas }),
     ...propias,
     ...(conCodigo && {
@@ -296,6 +299,8 @@ export async function responderEnFase({
   ];
   const ultimo = mensajes.at(-1);
   if (ultimo && mensajes.length > 2) ultimo.providerOptions = CACHE;
+  // Después de la caché, como la memoria: cambia cada vez que el equipo confirma algo.
+  if (alcance) mensajes.push({ role: "user", content: alcance });
   if (memoria.texto) mensajes.push({ role: "user", content: memoria.texto });
   if (pantalla) mensajes.push({ role: "user", content: pantalla });
   // Sin la fecha, Hugo la inventa en las cartas y los informes.
@@ -305,7 +310,7 @@ export async function responderEnFase({
   return propagateAttributes({ traceName: `conversar-${fase}`, sessionId: proyecto.id, tags: [fase] }, async (): Promise<SalidaFase> => {
     const comunes = {
       model: elegido.modelo,
-      instructions: `${instrucciones}\n\n${REGLAS_COMUNES}\n\n${REGLAS_MEMORIA}\n\n${REGLAS_DOCUMENTOS}\n\n${REGLA_LATEX}\n\n${REGLA_SIMULADOR}${conCodigo ? `\n\n${REGLA_CODIGO}` : ""}`,
+      instructions: `${instrucciones}\n\n${REGLAS_COMUNES}\n\n${REGLAS_MEMORIA}\n\n${REGLA_ALCANCE}\n\n${REGLAS_DOCUMENTOS}\n\n${REGLA_LATEX}\n\n${REGLA_SIMULADOR}${conCodigo ? `\n\n${REGLA_CODIGO}` : ""}`,
       tools: alLlamar ? avisando(todas, alLlamar) : todas,
       abortSignal,
       maxOutputTokens: MAX_SALIDA_CON_DOCUMENTOS[elegido.esfuerzo],

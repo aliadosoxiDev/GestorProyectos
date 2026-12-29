@@ -1,5 +1,5 @@
 import type { CertificadoRedactado } from "@/db/schema";
-import { claveEncabezado, type Hoja, type Valor } from "./anexo";
+import { claveEncabezado, type Hoja, type Valor } from "@/lib/libros";
 import { columnaDane } from "./consolidar";
 import type { Alcance } from "./catalogo";
 

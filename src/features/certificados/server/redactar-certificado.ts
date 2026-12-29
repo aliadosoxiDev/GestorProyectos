@@ -9,7 +9,8 @@ import { escribirCertificado, leerParaCertificado, reescribirNota, type Correcci
 import type { Pedido } from "../domain/pedidos";
 import { pendientesDelDocumento } from "../domain/pendientes";
 import { certificaFinanciacion, esDeOtrasFuentes, niegaOtrasFuentes, notaDeOtrasFuentes, otrasFuentes, pendienteDeOtrasFuentes, ponerOtrasFuentes, textoCruces, textoOtrasFuentes } from "../domain/cruce-activos";
-import { armadorDeTablas, cruzarFuentes, lectorDeLibros, tablaDelAnexo } from "./anexo-excel";
+import { lectorDeLibros } from "@/features/expediente/server/lector-libros";
+import { armadorDeTablas, cruzarFuentes, tablaDelAnexo } from "./anexo-excel";
 import { sinTablaDePrecios, tablaDePrecios, TEXTO_SIN_PRESUPUESTO, valoresPorLlenar } from "../domain/precios";
 import { fijasSinPoner, notaDeRestricciones, ponerTablasFijas, sedesConRestriccion, tablasDeMas, tablasFijas, textoFijas } from "../domain/tablas-fijas";
 import { campoIdentidad, pendientesDelWord } from "../domain/revision";

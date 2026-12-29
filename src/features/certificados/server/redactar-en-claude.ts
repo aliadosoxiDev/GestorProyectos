@@ -12,7 +12,7 @@ import { errorDeNota } from "../domain/forma";
 import { certificadoSinCuerpo } from "../domain/redactado";
 import type { SalidaCertificado } from "../schemas";
 import { REGLAS_REDACCION, seccionesPaquete, textoTipo } from "./agente-certificador";
-import { lectorDeLibros } from "./anexo-excel";
+import { lectorDeLibros } from "@/features/expediente/server/lector-libros";
 import { controlDelDocumento, DOCX_MIME } from "./redactar-certificado";
 
 /** Lo que hace falta para escribir o recibir un documento. Falla con `PaqueteDesactualizadoError` si cambiaron las fuentes. */

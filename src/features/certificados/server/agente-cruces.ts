@@ -9,7 +9,8 @@ import { modelo, opcionesAnthropic } from "@/lib/ai/models";
 import { hayEjecutorCodigo } from "@/lib/codigo/ejecutor";
 import type { InsumosCertificados } from "../data/obtener-insumos-certificados";
 import { claveDelAnexo, hojasCruzables, unidadDe } from "../domain/cruce-activos";
-import { herramientasCruce, lectorDeLibros, tablaDelAnexo } from "./anexo-excel";
+import { lectorDeLibros } from "@/features/expediente/server/lector-libros";
+import { herramientasCruce, tablaDelAnexo } from "./anexo-excel";
 
 const MAX_PASOS = 12;
 

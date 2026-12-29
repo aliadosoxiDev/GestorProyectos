@@ -1,7 +1,7 @@
 import type { CertificadoRedactado, FuenteCifra, NumeralCertificado, Presupuesto, TablaCertificado } from "@/db/schema";
 import { calcularPresupuesto, directosIncompletos, partidaIncompleta, presupuestoIncompleto } from "@/features/presupuesto/domain/calculo";
 import { pesos } from "@/features/presupuesto/domain/pesos";
-import { claveEncabezado } from "./anexo";
+import { claveEncabezado } from "@/lib/libros";
 import type { TablaFija } from "./tablas-fijas";
 
 const POR_LLENAR = "[$ ]";

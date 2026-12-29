@@ -1,6 +1,6 @@
 import type { CertificadoRedactado, NumeralCertificado, TablaCertificado } from "@/db/schema";
 import { sinRayas as quitarRayas } from "@/lib/texto";
-import { claveEncabezado } from "./anexo";
+import { claveEncabezado } from "@/lib/libros";
 import { columnaDane } from "./consolidar";
 
 /** Largo máximo del membrete: una línea con la entidad, no el documento. */

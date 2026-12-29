@@ -2,6 +2,7 @@ import "server-only";
 import type { ToolSet } from "ai";
 import { z } from "zod";
 import { expedienteConMetadatos } from "@/db/expediente";
+import { herramientasAlcance } from "@/features/alcance/server/herramientas-alcance";
 import { obtenerContextoFase } from "@/features/agentes/data/obtener-contexto-fase";
 import { textoPresupuestoFase } from "@/features/agentes/server/agente-estructuracion";
 import { seccionModelo } from "@/features/agentes/server/agente-modelo";
@@ -53,11 +54,29 @@ function delExpediente(): HerramientaMcp[] {
   );
 }
 
+const TITULOS_ALCANCE = {
+  leerAlcance: "Leer el alcance vigente",
+  proponerAlcanceDesdeLibro: "Proponer el alcance con un Excel",
+  proponerCambioAlcance: "Proponer un cambio de alcance",
+} as const;
+
+/** Las mismas de Hugo. Lo que proponen queda a nombre de quien conectó Claude y lo confirma una persona en la app. */
+function delAlcance(): HerramientaMcp[] {
+  const modelo: ToolSet = herramientasAlcance("", { origen: "claude", usuarioId: null });
+  return Object.entries(TITULOS_ALCANCE).map(([nombre, titulo]) => {
+    const h = deProyecto(
+      { nombre, titulo, descripcion: modelo[nombre].description as string, esquema: esquemaDe(modelo[nombre]), escribe: nombre !== "leerAlcance" },
+      (proyectoId, entrada, usuarioId) => correr((herramientasAlcance(proyectoId, { origen: "claude", usuarioId }) as ToolSet)[nombre], entrada),
+    );
+    return nombre === "leerAlcance" ? porTramos(h) : h;
+  });
+}
+
 /**
  * Lo que Claude puede usar: las herramientas de lectura de Hugo, con el
  * proyecto como parámetro, lo que se ve en cada carpeta del escritorio, las
- * notas y los certificados. Solo escriben guardarNota, prepararCertificados y
- * entregarCertificado. Ninguna cambia la ficha, el presupuesto o el modelo, ni
+ * notas, los certificados y el alcance. Solo escriben guardarNota,
+ * prepararCertificados, entregarCertificado y las dos que proponen cambios de alcance. Ninguna cambia la ficha, el presupuesto o el modelo, ni
  * confirma algo que le toca a una persona.
  */
 export function herramientasMcp(): HerramientaMcp[] {
@@ -77,6 +96,7 @@ export function herramientasMcp(): HerramientaMcp[] {
       { nombre: "queFalta", titulo: "Ver qué le falta a un proyecto", descripcion: herramientaQueFalta("").queFalta.description as string },
       (proyectoId) => correr(herramientaQueFalta(proyectoId).queFalta, {}),
     ),
+    ...delAlcance(),
     ...lecturasDelProyecto(),
     porTramos(deProyecto(
       {

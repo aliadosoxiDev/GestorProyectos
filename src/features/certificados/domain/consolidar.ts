@@ -1,4 +1,5 @@
-import { claveEncabezado, type TablaAnexo } from "./anexo";
+import { claveEncabezado } from "@/lib/libros";
+import { type TablaAnexo } from "./anexo";
 
 export type Evidencia = { nombre: string; versionId: string; numero: number; codigos: string[]; legible: boolean };
 

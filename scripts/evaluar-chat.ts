@@ -12,7 +12,10 @@
  * los segundos, los pasos, si llegó al tope, las herramientas que usó y los
  * tokens.
  *
- * No cambia el proyecto: lo que Hugo edita o deja listo se guarda con su
+ * Una propuesta de alcance sí queda guardada, por confirmar: con preguntas que
+ * pidan cambiar el alcance, úsalo en local.
+ *
+ * Lo demás no cambia el proyecto: lo que Hugo edita o deja listo se guarda con su
  * respuesta en la app, y aquí no se guarda. Gasta dinero: cada corrida es un
  * turno completo. Abrir un documento sin texto lo extrae y lo guarda, como en
  * la app. `--salida` guarda las respuestas y las llamadas para revisarlas a

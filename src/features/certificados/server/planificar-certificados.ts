@@ -13,7 +13,8 @@ import { completarPropuestas, propuestosValidos } from "../domain/propuestas";
 import { planificarConHugo, type PlanDeHugo } from "./agente-planificador";
 import type { CrucesEncontrados } from "./agente-cruces";
 import { losActivos, unidadDe } from "../domain/cruce-activos";
-import { anexoDelExpediente, lectorDeLibros } from "./anexo-excel";
+import { lectorDeLibros } from "@/features/expediente/server/lector-libros";
+import { anexoDelExpediente } from "./anexo-excel";
 
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 

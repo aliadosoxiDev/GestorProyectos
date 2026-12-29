@@ -1,5 +1,5 @@
 import type { PendienteCertificado } from "@/db/schema";
-import { claveEncabezado } from "./anexo";
+import { claveEncabezado } from "@/lib/libros";
 
 /** Como los clasifica Hugo: `proyecto` es de todos los documentos y ya va una vez en la propuesta. */
 export type PendienteDeHugo = { texto: string; clase: PendienteCertificado["clase"] | "contradiccion" | "proyecto" };

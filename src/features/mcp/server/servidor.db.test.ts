@@ -28,7 +28,7 @@ it("guarda por MCP una nota a nombre de quien conectó Claude", async () => {
 
   const { result: lista } = await llamar("tools/list", {});
   const escriben = lista.tools.filter((t: { annotations: { readOnlyHint: boolean } }) => !t.annotations.readOnlyHint);
-  expect(escriben.map((t: { name: string }) => t.name)).toEqual(["guardarNota", "prepararCertificados", "entregarCertificado"]);
+  expect(escriben.map((t: { name: string }) => t.name)).toEqual(["proponerAlcanceDesdeLibro", "proponerCambioAlcance", "guardarNota", "prepararCertificados", "entregarCertificado"]);
 
   const nota = { proyecto: nombre, titulo: "Sedes focalizadas", contenido: "Son **306 sedes**." };
   const { result } = await llamar("tools/call", { name: "guardarNota", arguments: nota });

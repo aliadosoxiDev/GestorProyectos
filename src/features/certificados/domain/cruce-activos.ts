@@ -1,6 +1,7 @@
 import type { CruceActivos, FuenteCruce, NumeralCertificado, UnidadAnexo } from "@/db/schema";
 import { GENERICAS } from "@/features/expediente/domain/cruce-tablas";
-import { claveEncabezado, fuenteDeLibro, type Hoja, type TablaAnexo, type Valor } from "./anexo";
+import { claveEncabezado, fuenteDeLibro, type Hoja, type Valor } from "@/lib/libros";
+import { type TablaAnexo } from "./anexo";
 import { columnaDane, columnasSedes } from "./consolidar";
 
 /** El dato de cada fila del anexo, por su posición. */
