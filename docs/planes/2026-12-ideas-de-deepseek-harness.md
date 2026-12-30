@@ -23,22 +23,31 @@ Cómo funciona hoy está en
   caracteres. Se reconsidera si una herramienta nueva devuelve textos largos sin entregarlos por tramos.
 - **Subagentes.** Sigue vigente
   [un solo agente con flujos durables](../decisiones/2026-12-un-agente-con-flujos-durables.md).
+- **Guías que se abren cuando hacen falta.** Las instrucciones y las herramientas fijas son el 69 % de la
+  primera petición, pero sacarlas casi no ahorra. Demora de la primera palabra con DeepSeek 1214 en
+  DeepInfra, mediana de cinco peticiones de Estructuración, el 30 de diciembre de 2026:
+
+  | Petición | Tokens | Sin caché | Con caché |
+  |---|---|---|---|
+  | Completa | 69.500 | 1,2 s | 0,7 s |
+  | Sin documentos, LaTeX, simulador ni cotización | 54.300 | 1,0 s | 0,6 s |
+  | Además sin el modelo MGA | 43.300 | 0,9 s | 0,5 s |
+
+  Abrir una guía cuesta un paso más, y un paso tarda unos 4 segundos. El ahorro en dinero es de menos
+  de 0,3 centavos de dólar por turno. Se reconsidera si `pnpm eval:chat` muestra que Hugo se confunde
+  por tener tantas instrucciones, o si se cambia a un proveedor sin caché. Lo que no se midió es si
+  con menos instrucciones contesta mejor.
 
 ## Lo que falta, en orden
 
 Nada de esto está aprobado todavía.
 
-1. **Guías que se abren cuando hacen falta.** En Estructuración, las 42 herramientas (103.000
-   caracteres de esquemas) y las instrucciones (56.000) sumaban el 69 % de la primera petición, medido
-   antes de los cambios de ese día. Hay que cuidar la caché: si las herramientas o las instrucciones
-   cambian a mitad del turno, se pierde lo ya guardado.
-2. **Lista de pendientes por turno**, para los pedidos con varias partes.
-3. **Código que llama herramientas**, para hacer varias consultas en un solo paso.
+1. **Lista de pendientes por turno**, para los pedidos con varias partes.
+2. **Código que llama herramientas**, para hacer varias consultas en un solo paso.
 
 ## Por comprobar
 
-- **Datos borrados en producción.** Hasta ese día, un `null` de DeepSeek al cambiar un producto podía
-  quitarle el código DNP, la unidad o el componente del presupuesto. Falta revisar si le pasó a algún
-  proyecto. El historial decía «le quitó el código DNP», pero no nombraba la unidad ni el componente:
-  para esos hay que comparar versiones del modelo.
 - **Otro expediente.** La medición es del mismo proyecto donde se encontraron los fallos.
+
+Ya se revisó que el fallo de los `null` no dañó datos en producción. El 30 de diciembre de 2026 había un
+solo modelo MGA, en su versión 1, y ningún mensaje de Hugo lo había cambiado.
