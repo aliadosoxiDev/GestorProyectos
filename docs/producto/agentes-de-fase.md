@@ -231,6 +231,9 @@ ayudar. El primero es el siguiente paso. La herramienta la tienen el ideador y l
 Estructuración y Formulación, y las instrucciones les piden usarla para contestar «¿qué
 nos falta?» y cerrar con el siguiente paso.
 
+También avisa los cambios de alcance sin confirmar y lo que se hizo con el anterior (ver
+[Alcance](alcance.md#lo-que-se-hizo-con-el-alcance-anterior)).
+
 En la columna central y en el hilo, un bloqueo ya no va en un tooltip: se ve como una línea con
 **Pedirle a Hugo** (`proyectos/components/pedirle-a-hugo.tsx`), que deja el pedido escrito en el
 compositor del agente de la etapa sin mandarlo. Así pasa con el botón de aprobar del hilo (cifras

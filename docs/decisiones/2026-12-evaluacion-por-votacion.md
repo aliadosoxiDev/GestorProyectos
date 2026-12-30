@@ -33,7 +33,13 @@ Hubo tres causas:
   que no aplican. El resumen y la carta salen de la corrida que más coincide con el resultado
   consolidado.
 - **Muestreo fijo con el worker local** (`muestreoDeterminista` en `src/lib/ai/models.ts`). Con
-  Claude no se envía: los modelos con `effort` pueden rechazar los parámetros de muestreo.
+  Claude no se envía: los modelos con `effort` pueden rechazar los parámetros de muestreo. Con DeepSeek también se
+  envía, salvo en los reintentos de una corrida, que van con el muestreo del proveedor para no repetir el mismo fallo.
+- **Una corrida casi vacía no cuenta** (desde el 2026-12-29). Si deja sin evaluar la mitad o más de los requisitos,
+  `evaluarExpediente` falla e Inngest la repite. Antes se guardaba una evaluación sin veredictos.
+- **Máximo 10 soportes citados por requisito** (`MAX_SOPORTES`). DeepSeek enumeraba más de 100 fichas y a veces repetía
+  la lista hasta agotar la salida. Es una instrucción, el código no recorta. Un requisito que se apoya en más
+  documentos no los nombra todos, y si cambia uno sin citar, el aviso del expediente puede no señalarlo.
 - **Una regla única para el desfase de fase u opción** en las instrucciones del evaluador: se
   evalúa contra el catálogo registrado, el soporte de la otra fase queda "parcial" y el desfase
   es el primer riesgo.
@@ -41,7 +47,7 @@ Hubo tres causas:
   `evaluaciones`, calculada en `src/features/evaluaciones/server/huella.ts`) de todo lo que lee el
   agente: modelo, instrucciones, esquema de salida, biblioteca de referencia, catálogo, datos del
   proyecto, el SHA-256 de cada documento y el texto del presupuesto y el cronograma de
-  Estructuración, que cambia si el equipo corrige una cifra. Si "Volver a evaluar" llega con la misma huella que la
+  Estructuración, que cambia si el equipo corrige una cifra, y el alcance confirmado, si lo hay. Si "Volver a evaluar" llega con la misma huella que la
   última evaluación terminada, no se repite: el resultado vigente ya es el de ese expediente. La
   persona puede forzarla. Es la misma idea de Licitarus (`ANALISIS_ETAPA2_REUSA`): sin ella, el
   veredicto cambia en silencio aunque nada haya cambiado.

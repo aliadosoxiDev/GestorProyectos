@@ -20,7 +20,9 @@ Estructuración, `en_formulacion` es Formulación y desde `listo` se exige todo.
 `externo` llega formulado y se le exige todo desde el principio. Uno sin origen, creado antes de
 pedirlo, se trata como propio.
 
-El evaluador no cambia: da su veredicto con el expediente, como siempre. Lo que cambia es cómo se
+El evaluador recibe el alcance que confirmó el equipo y cita hasta 10 soportes por requisito (ver
+[Alcance](alcance.md#al-evaluar-los-requisitos) y
+[Evaluación por votación](../decisiones/2026-12-evaluacion-por-votacion.md)). La etapa no lo cambia: da su veredicto con el expediente, como siempre. Lo que cambia es cómo se
 cuenta (`resultadosEnEtapa`):
 
 - Un `no_cumple` o `parcial` de un requisito que todavía no se exige se muestra como **Pendiente**,

@@ -1,7 +1,15 @@
 # Alcance vigente: lo que decidió el equipo manda sobre los documentos viejos
 
-La fase 1 y las cuatro primeras partes de la fase 2 están hechas y se describen en
-[alcance](../producto/alcance.md) y [certificados](../producto/certificados.md). Lo demás no está en el código.
+La fase 1 y casi toda la fase 2 están hechas, con lo pendiente marcado como «Falta», y se describen en
+[alcance](../producto/alcance.md) y [certificados](../producto/certificados.md). La fase 3 no está en el código.
+
+## Cómo retomar
+
+1. El equipo carga muebles y conectividad en el alcance de Risaralda TIC.
+2. Con eso, recorrer en local y con DeepSeek la cadena completa: idea nueva, presupuesto, modelo MGA y documento
+   técnico. Cada parte se probó por separado y ningún documento de prueba pasó el validador.
+3. El equipo rehace en producción lo que tenga aviso, empezando por la idea. Hasta el 2026-12-29 no se ha comprobado
+   ahí ninguna corrida con estos cambios.
 
 ## El problema
 

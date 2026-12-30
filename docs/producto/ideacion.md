@@ -97,8 +97,10 @@ se pasa a Estructuración.
      texto. `normalizarPerfil` deja como null de verdad los nulos escritos como texto (costo,
      vínculo con la emergencia, fuentes) y `revisarForma` marca con severidad alta los campos que
      cuentan el proyecto sin una frase real (nombre, resumen, problema, objetivo general,
-     alternativa, causas, efectos y objetivos). Si hay alguno, la versión vuelve al ideador sin
-     gastar el validador.
+     alternativa, causas, efectos y objetivos). Si hay alguno, `repararForma` reescribe solo esos
+     campos con una llamada corta. Lo mismo hace con los que cuentan un [alcance](alcance.md) anterior
+     (`fallasDeAlcance`). Si un campo sigue mal llenado, la versión vuelve al ideador sin gastar el
+     validador.
    - **Valida** (`server/agente-validador.ts`): revisa problema, coherencia, territorio,
      clasificación, evidencia, soportes y alcance. Si el equipo confirmó un
      [alcance](alcance.md), el ideador y el validador lo reciben y manda sobre los documentos. Un perfil que cambió el problema del equipo
