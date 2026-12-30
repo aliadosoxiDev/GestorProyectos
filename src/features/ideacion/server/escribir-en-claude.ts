@@ -22,7 +22,7 @@ import { contradiceLaFicha, ESCRITA_EN_CLAUDE, informeDeClaude, paginasSinHallaz
 import { IdeacionNoDisponibleError } from "../domain/estados";
 import { normalizarPerfil, revisarForma } from "../domain/forma";
 import { textoDecisiones } from "../domain/preguntas";
-import { dotacionEnPrefactibilidad, seccionesVacias } from "../domain/validacion";
+import { dotacionEnPrefactibilidad, reconstruccionSinAcreditar, seccionesVacias } from "../domain/validacion";
 import type { perfilIdeaSchema } from "../schemas";
 import { CATALOGO_CLASIFICACION, INSTRUCCIONES } from "./agente-ideador";
 import { herramientasLecturaExpediente } from "./consultar-sin-idea";
@@ -145,6 +145,7 @@ async function revisarEntrega({ proyectoId, ...entrega }: EntregaDeIdea, base: I
       ...sinRespaldo,
       ...observacionSinArchivo(fuentesSinArchivo(perfil.fuentes, nombres)),
       ...dotacionEnPrefactibilidad(perfil, proyecto.fase),
+      ...reconstruccionSinAcreditar(perfil, proyecto.modalidad),
       ...seccionesVacias(perfil),
     ].map(enTexto),
   };

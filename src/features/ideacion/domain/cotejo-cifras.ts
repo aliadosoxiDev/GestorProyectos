@@ -32,6 +32,8 @@ export type CifraCotejada = CifraCitada & {
   en: FuenteCitada | null;
   /** Unas líneas alrededor de la aparición, para que el validador vea qué dice el documento. */
   contexto: string | null;
+  /** Salió de una cuenta con estos números, que no están en ninguno de los documentos citados. */
+  sinOrigen?: string[];
 };
 
 /** Campos sin citas por regla del perfil. */
@@ -115,10 +117,30 @@ export function cifrasCitadas(perfil: PerfilIdea): CifraCitada[] {
 /** Apariciones que se miran por cifra para elegir la del contexto más parecido. */
 const MAX_APARICIONES = 200;
 
+/** Lo que puede ir pegado antes de una cantidad: la moneda o una palabra que la extracción juntó. */
+const PEGADO_ANTES = /^(?:COP|USD|\p{L}{4,})$/iu;
+/** Lo que puede ir pegado después: una unidad, como en «200Mbps» o «45m2». */
+const PEGADO_DESPUES = /^\p{L}{1,5}[23]?$/u;
+
+/**
+ * Los números de un documento que pueden ser una cantidad. Los que van dentro
+ * de un código no: el 124 de la carpeta S124, el 655 del archivo D0655 y el
+ * 992 de una huella 3cb992b95a respaldaban las 124 sedes, los 655 equipos y
+ * las 992 terminales de una idea.
+ */
+function* numerosDeDocumento(texto: string) {
+  for (const m of texto.matchAll(NUMERO)) {
+    const fin = m.index + m[0].length;
+    const antes = /[\p{L}\p{N}_]*$/u.exec(texto.slice(Math.max(0, m.index - 40), m.index))![0];
+    const despues = /^[\p{L}\p{N}_]*/u.exec(texto.slice(fin, fin + 40))![0];
+    if ((!antes || PEGADO_ANTES.test(antes)) && (!despues || PEGADO_DESPUES.test(despues))) yield m;
+  }
+}
+
 /** Dónde aparece cada cifra en un texto, por su valor. */
 function indiceDeCifras(texto: string) {
   const indice = new Map<string, number[]>();
-  for (const m of texto.matchAll(NUMERO)) {
+  for (const m of numerosDeDocumento(texto)) {
     for (const clave of lecturasDeDocumento(m[0])) {
       const lista = indice.get(clave) ?? [];
       if (lista.length < MAX_APARICIONES) lista.push(m.index);
@@ -172,6 +194,19 @@ export function cotejarCifras(
     }
     return leidos.get(documento) ?? null;
   };
+  const documentos = [...new Set(citadas.flatMap((c) => c.fuentes.map((f) => f.documento)))];
+  const totalesDe = (leido: NonNullable<ReturnType<typeof leer>>) => (leido.totales ??= totalesDelTexto(leido.texto));
+  /** Si un número de una cuenta está en un documento citado o lo dio otra herramienta al leer el expediente. */
+  const tieneOrigen = (numero: string) => {
+    const valores = lecturas(numero);
+    return (
+      calculos.some((c) => c.herramienta !== "calcular" && c.cifras.some((x) => Number(x) === Number(numero))) ||
+      documentos.some((d) => {
+        const leido = leer(d);
+        return leido !== null && valores.some((v) => leido.indice.has(v) || totalesDe(leido).has(v));
+      })
+    );
+  };
   return citadas.map((c) => {
     const buscadas = palabras(c.frase);
     let conTexto = false;
@@ -190,12 +225,13 @@ export function cotejarCifras(
     for (const f of c.fuentes) {
       const leido = leer(f.documento);
       if (!leido) continue;
-      leido.totales ??= totalesDelTexto(leido.texto);
-      const total = lecturas(c.cifra).map((l) => leido.totales!.get(l)).find(Boolean);
+      const total = lecturas(c.cifra).map((l) => totalesDe(leido).get(l)).find(Boolean);
       if (total) return { ...c, encontrada: true, en: f, contexto: `No está escrita, sale de calcular la tabla: ${total}.` };
     }
     const calculo = cuentaDe(c.cifra, c.multiplicador);
     if (conTexto && calculo) {
+      const sinOrigen = operandosDeCifra(calculo, c).filter((n) => !esFactor(n) && !tieneOrigen(n));
+      if (sinOrigen.length) return { ...c, encontrada: false, en: null, contexto: null, sinOrigen };
       const sobre = calculo.documentos.length ? ` sobre ${calculo.documentos.join(", ")}` : "";
       return { ...c, encontrada: true, en: c.fuentes[0], contexto: `No está escrita: la calculó ${calculo.herramienta}${sobre}. Operación: ${calculo.operacion}` };
     }
@@ -211,6 +247,7 @@ export function textoCotejo(cotejadas: readonly CifraCotejada[]): string | null 
     const base = `- Cifra "${c.cifra}" en ${c.campo}, citada a ${citas}:`;
     const varios = c.fuentes.length > 1;
     if (c.encontrada === null) return `${base} ${varios ? "ninguno tiene" : "el documento no tiene"} texto extraído, no se pudo cotejar.`;
+    if (c.sinOrigen) return `${base} NO está escrita. Sale de una cuenta con números que no aparecen en los documentos citados: ${c.sinOrigen.join(", ")}.`;
     if (!c.encontrada) return `${base} NO aparece en el texto extraído ${varios ? "de ninguno" : "del documento"}.`;
     return `${base} aparece${varios ? ` en [${c.en!.fuente}]` : ""}. Contexto: "${c.contexto}"`;
   });
@@ -224,7 +261,25 @@ export function textoCotejo(cotejadas: readonly CifraCotejada[]): string | null 
  * pudieron cotejar no entran, porque de ellas no se sabe nada.
  */
 export function observacionSinRespaldo(cotejadas: readonly CifraCotejada[]): ObservacionIdea[] {
-  const sueltas = cotejadas.filter((c) => c.encontrada === false);
+  return [...observacionCuentaSinOrigen(cotejadas), ...observacionNoEscritas(cotejadas.filter((c) => c.encontrada === false && !c.sinOrigen))];
+}
+
+/** Las cifras que salen de una cuenta bien hecha con números que nadie sabe de dónde vienen. */
+function observacionCuentaSinOrigen(cotejadas: readonly CifraCotejada[]): ObservacionIdea[] {
+  const lista = cotejadas.flatMap((c) => (c.sinOrigen ? [`${c.cifra} (usa ${c.sinOrigen.join(", ")})`] : []));
+  if (!lista.length) return [];
+  return [
+    {
+      aspecto: "evidencia",
+      severidad: "media",
+      detalle: `Estas cifras salen de una cuenta con números que no aparecen en los documentos citados: ${lista.join(", y ")}.`,
+      sugerencia: "Saca esos números contando, sumando o cruzando las tablas del expediente, para que quede de dónde vienen, o cita el documento que los trae.",
+      origen: "codigo",
+    },
+  ];
+}
+
+function observacionNoEscritas(sueltas: readonly CifraCotejada[]): ObservacionIdea[] {
   if (!sueltas.length) return [];
   const porCita = Map.groupBy(sueltas, (c) => c.fuentes.map((f) => `[${f.fuente}] ${f.documento}`).join(" y "));
   const lista = [...porCita].map(([cita, cs]) => `${cs.map((c) => c.cifra).join(", ")} en ${cita}`).join(", y ");
@@ -254,6 +309,17 @@ function esRedondeoDe(calculo: CalculoIdea, cifra: string, multiplicador: number
     return calculo.cifras.some((c) => Math.abs(Number(c) - Number(l) * multiplicador) <= paso / 2);
   });
 }
+
+/** Los números que se escribieron para llegar a una cifra. Vacío si la cuenta no los guardó. */
+function operandosDeCifra(calculo: CalculoIdea, { cifra, multiplicador = 1 }: CifraCitada): string[] {
+  const valores = lecturas(cifra).map((l) => Number(l) * multiplicador);
+  const entradas = Object.entries(calculo.operandos ?? {});
+  const exacta = entradas.find(([resultado]) => valores.includes(Number(resultado)));
+  return (exacta ?? entradas.find(([resultado]) => esRedondeoDe({ ...calculo, cifras: [resultado] }, cifra, multiplicador)))?.[1] ?? [];
+}
+
+/** Un factor de la cuenta y no un dato: el IVA de 1.19, los 10 meses, el 100 de un porcentaje. Los de dos dígitos salen por azar en cualquier documento. */
+const esFactor = (numero: string) => Number(numero) < 100 || /^10+$/.test(numero);
 
 /**
  * De qué cuenta salió una cifra, o undefined. Tiene que ser el mismo número:
@@ -323,7 +389,7 @@ export function corregirCitas(
   const cifrasDe = perfil.fuentes.map((f) => {
     const documento = !f.url && f.documento?.trim() ? f.documento.trim() : null;
     const texto = documento ? textoDe(documento) : null;
-    return texto ? new Set([...texto.matchAll(NUMERO)].flatMap((m) => lecturasDeDocumento(m[0]))) : null;
+    return texto ? new Set([...numerosDeDocumento(texto)].flatMap((m) => lecturasDeDocumento(m[0]))) : null;
   });
   // Solo para las fuentes citadas: una fuente nueva tiene que traer la cifra escrita.
   const totales = new Map<number, Map<string, string>>();

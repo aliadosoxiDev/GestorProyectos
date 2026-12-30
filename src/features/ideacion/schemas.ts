@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ObservacionIdea } from "@/db/schema";
 import { MAX_OPCIONES, MAX_PREGUNTAS } from "./domain/preguntas";
 import { eleccionModeloSchema, hiloDestinoSchema } from "@/features/conversaciones/schemas";
 import { FASES } from "@/features/catalogos/fases";
@@ -266,7 +267,7 @@ const porEtiqueta = <T extends z.ZodType>(letra: string, cuantas: number, elemen
   z.object(Object.fromEntries(etiquetas(letra, cuantas).map((e) => [e, elemento])) as Record<string, T>);
 
 /** Cuántos elementos hay de cada tipo en lo que se valida. */
-export type CuantosElementos = { causas: number; efectos: number; objetivos: number; anteriores: number };
+export type CuantosElementos = { causas: number; efectos: number; objetivos: number; anteriores: number; municipios: readonly string[] };
 
 const revisionCausa = (objetivos: number) =>
   z.object({
@@ -295,6 +296,60 @@ const seguimiento = z.object({
     .describe("sigue: nada la resuelve. resuelta: un cambio de la ficha o el cotejo de cifras la resuelve. equivocada: contradice los documentos o tus reglas."),
 });
 
+const falla = z.object({
+  severidad: z
+    .enum(["alta", "media", "baja"])
+    .describe("alta: la idea no puede seguir así (dato inventado, territorio o línea no elegible, problema mal planteado). media: hay que corregirlo antes de estructurar. baja: conviene mejorarlo."),
+  detalle: z.string().describe("Qué está mal, citando la parte de la idea."),
+  sugerencia: z.string().describe("Qué debe cambiar el ideador."),
+});
+
+/** Con más municipios, copiar la clasificación de cada uno alarga la respuesta sin ayudar. */
+const MAX_MUNICIPIOS = 40;
+
+/**
+ * Los puntos que revisa el validador, cada uno con su razón antes de sus
+ * fallas. Con una sola lista libre de observaciones, DeepSeek la dejaba vacía:
+ * pasó una idea que decía que doce municipios eran ZOMAC y PDET y que pagaba
+ * salarios. En territorio y alcance copia primero lo que va a comparar.
+ */
+const puntosDeRevision = (municipios: readonly string[]) => {
+  const base = {
+    razon: z.string().describe("En una a tres frases: qué comparaste y qué es lo más débil de la idea en este punto. Di si es una falla según tus reglas."),
+    fallas: z.array(falla).describe("Las fallas de este punto que dice tu razón. Vacío si no hay: no escribas una falla para decir que está bien. Cada falla va en un solo punto, el que mejor la nombra."),
+  };
+  const punto = z.object(base);
+  return z.object({
+    problema: punto,
+    coherencia: punto,
+    territorio:
+      municipios.length > 0 && municipios.length <= MAX_MUNICIPIOS
+        ? z.object({
+            segunLaIdea: z
+              .object(Object.fromEntries(municipios.map((m) => [m, z.enum(["zomac", "pdet", "zomac_y_pdet", "ninguna", "no_lo_dice"])])))
+              .describe("Lo que afirma la idea de cada municipio en cualquiera de sus textos, aunque la tabla ZOMAC y PDET diga otra cosa. Si dice que solo unos lo son, los demás son ninguna. Si dice que todos lo son, todos. Compáralo con la tabla en tu razón."),
+            ...base,
+          })
+        : punto,
+    clasificacion: punto,
+    evidencia: punto,
+    soportes: punto,
+    alcance: z.object({
+      componentes: z
+        .array(
+          z.object({
+            componente: z.string().describe("Lo que se paga, copiado de la alternativa."),
+            tipo: z
+              .enum(["obra", "dotacion", "servicio_escolar", "formacion", "funcionamiento", "subsidio_a_hogares"])
+              .describe("Qué es por lo que se paga, no por lo que lo acompaña. Los salarios y gastos corrientes son funcionamiento. Lo que se paga por los hogares es subsidio_a_hogares."),
+          }),
+        )
+        .describe("Todos los componentes de la alternativa, uno por uno."),
+      ...base,
+    }),
+  });
+};
+
 /**
  * La salida del validador para una ficha, con un campo por cada causa, efecto
  * y observación anterior. Con listas y texto libre, DeepSeek escribía una
@@ -302,7 +357,7 @@ const seguimiento = z.object({
  * mismos efectos hasta llenar el tope de salida. Así no se omite ni se repite
  * ninguno.
  */
-export const salidaValidadorSchema = ({ causas, efectos, objetivos, anteriores }: CuantosElementos) => z.object({
+export const salidaValidadorSchema = ({ causas, efectos, objetivos, anteriores, municipios }: CuantosElementos) => z.object({
   // Va primero: el modelo revisa cada elemento antes de escribir sus observaciones.
   revision: z
     .object({
@@ -311,20 +366,14 @@ export const salidaValidadorSchema = ({ causas, efectos, objetivos, anteriores }
     })
     .describe("Todas las causas y todos los efectos, también los que están bien."),
   anteriores: porEtiqueta("A", anteriores, seguimiento).describe("Cada observación de tu dictamen anterior. Vacío si no recibes uno."),
-  resumen: z.string().describe("Tu dictamen en 1 a 3 frases."),
-  observaciones: z
-    .array(
-      z.object({
-        aspecto: z.enum(Object.keys(ASPECTOS_VALIDACION) as [AspectoValidacion, ...AspectoValidacion[]]),
-        severidad: z
-          .enum(["alta", "media", "baja"])
-          .describe("alta: la idea no puede seguir así (dato inventado, territorio o línea no elegible, problema mal planteado). media: hay que corregirlo antes de estructurar. baja: conviene mejorarlo."),
-        detalle: z.string().describe("Qué está mal, citando la parte de la idea."),
-        sugerencia: z.string().describe("Qué debe cambiar el ideador."),
-      }),
-    )
-    .describe("Solo las nuevas: ni las del dictamen anterior ni las de revision. Vacío si no hay más."),
+  puntos: puntosDeRevision(municipios).describe("Los siete puntos de la revisión, también los que están bien."),
+  // Va al final: escrito antes que las fallas, el modelo decía que la idea pasaba y ya no buscaba ninguna.
+  resumen: z.string().describe("Tu dictamen en 1 a 3 frases, con las fallas que encontraste."),
 });
+
+/** Las fallas de los siete puntos como observaciones. */
+export const observacionesDePuntos = (puntos: z.infer<ReturnType<typeof puntosDeRevision>>): ObservacionIdea[] =>
+  (Object.keys(ASPECTOS_VALIDACION) as AspectoValidacion[]).flatMap((aspecto) => puntos[aspecto].fallas.map((f) => ({ aspecto, ...f })));
 
 type ConEtiqueta<T> = T & { etiqueta: string };
 

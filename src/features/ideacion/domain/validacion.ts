@@ -84,6 +84,26 @@ export function dotacionEnPrefactibilidad(perfil: PerfilIdea, faseDelEquipo: Per
   ];
 }
 
+/**
+ * Una idea de Reconstrucción sin el soporte que acredita la afectación. Lo
+ * revisa el código: el modelo tomaba por esa certificación el consolidado de
+ * habitabilidad o el conteo de estudiantes. Si no hay soportes, ya lo dice
+ * `seccionesVacias`.
+ */
+export function reconstruccionSinAcreditar(perfil: PerfilIdea, modalidadDelEquipo: PerfilIdea["clasificacion"]["modalidad"]): ObservacionIdea[] {
+  if ((modalidadDelEquipo ?? perfil.clasificacion.modalidad) !== "oxi_reconstruccion" || perfil.soportes.length === 0) return [];
+  if (perfil.soportes.some((s) => /afectaci[oó]n|\bdaños?\b/i.test(`${s.documento} ${s.motivo}`))) return [];
+  return [
+    {
+      aspecto: "soportes",
+      severidad: "media",
+      detalle: "La idea es de Reconstrucción y ningún soporte de la lista acredita la afectación que causó la emergencia.",
+      sugerencia: "Agrega la certificación de afectación, que expide el representante legal de la entidad territorial, con el daño o la interrupción del servicio y su relación con la emergencia.",
+      origen: "codigo",
+    },
+  ];
+}
+
 /** Las observaciones como se las devuelve el validador al ideador. */
 export function textoObservaciones(validacion: ValidacionIdea): string {
   const lineas = validacion.observaciones.map(

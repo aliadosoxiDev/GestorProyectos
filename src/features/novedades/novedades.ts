@@ -17,6 +17,19 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 36,
+    fecha: "2026-12-29",
+    cambios: [
+      {
+        tipo: "mejora",
+        titulo: "El validador de ideas revisa más a fondo",
+        texto: "Ahora contesta punto por punto: problema, territorio, soportes, costos y demás. También te avisa si una cifra sale de una cuenta y no se sabe de dónde vienen sus números. Es normal que haga más observaciones que antes.",
+        destacado: true,
+        lugar: { carpeta: "idea" },
+      },
+    ],
+  },
+  {
     numero: 35,
     fecha: "2026-12-29",
     cambios: [

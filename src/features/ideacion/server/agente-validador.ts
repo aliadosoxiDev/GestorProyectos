@@ -8,9 +8,10 @@ import { type AlcanceConfirmado } from "@/features/alcance/domain/confirmado";
 import { DOCUMENTO_ALCANCE } from "@/lib/documento-alcance";
 import { observacionesDeAlcance, textoAlcanceValidador } from "../domain/alcance-idea";
 import { textoDecisiones } from "../domain/preguntas";
-import { enLista, salidaValidadorSchema } from "../schemas";
+import { municipiosDelProyecto } from "@/features/catalogos/territorios";
+import { enLista, observacionesDePuntos, salidaValidadorSchema } from "../schemas";
 import { observacionesQueSiguen, porSeguir, textoDictamenAnterior, type DictamenAnterior } from "../domain/dictamen-anterior";
-import { dictamen, dotacionEnPrefactibilidad, observacionesDeRevision, seccionesVacias, sinRepetirRevision, textoElementos } from "../domain/validacion";
+import { dictamen, dotacionEnPrefactibilidad, observacionesDeRevision, reconstruccionSinAcreditar, seccionesVacias, sinRepetirRevision, textoElementos } from "../domain/validacion";
 import { fuentesSinArchivo, observacionSinArchivo, textoSinArchivo } from "../domain/documento-de-fuente";
 import { documentosConsultables } from "@/features/referencia/server/consulta-referencia";
 import { obtenerIndice } from "@/features/referencia/server/indice";
@@ -25,11 +26,11 @@ Las decisiones del equipo (en la ficha o al responder las preguntas de Hugo) son
 
 Cada sugerencia es una solución concreta que el ideador o el equipo pueden aplicar: qué cambiar en el texto, qué documento conseguir y quién lo expide. No describas solo el problema.
 
-Empieza por "revision": pasa por todas las causas y todos los efectos, cada uno en el campo de su etiqueta, y contesta cada pregunta con las reglas de "problema" y "coherencia". Escribe primero la razón y que las respuestas coincidan con ella. El código convierte en observación cada elemento que falle, así que no lo repitas en "observaciones", salvo que sea de severidad alta. En lo que escribas nombra los elementos con palabras (la causa 1, el efecto 4), no con la etiqueta.
+Empieza por "revision": pasa por todas las causas y todos los efectos, cada uno en el campo de su etiqueta, y contesta cada pregunta con las reglas de "problema" y "coherencia". Escribe primero la razón y que las respuestas coincidan con ella. El código convierte en observación cada elemento que falle, así que no lo repitas en las fallas, salvo que sea de severidad alta. En lo que escribas nombra los elementos con palabras (la causa 1, el efecto 4), no con la etiqueta.
 
-Si recibes tu dictamen anterior, contesta "anteriores", cada observación en el campo de su etiqueta: "resuelta" solo si un cambio de la ficha o el cotejo de cifras la resuelve, "equivocada" solo si contradice los documentos o estas reglas, y "sigue" en los demás casos. El código conserva las que siguen con su severidad, así que no las repitas en "observaciones". Lo que no cambió y no observaste antes no se vuelve un problema ahora. Nunca pidas lo contrario de lo que sugeriste sin explicarlo.
+Si recibes tu dictamen anterior, contesta "anteriores", cada observación en el campo de su etiqueta: "resuelta" solo si un cambio de la ficha o el cotejo de cifras la resuelve, "equivocada" solo si contradice los documentos o estas reglas, y "sigue" en los demás casos. El código conserva las que siguen con su severidad, así que no las repitas en las fallas. Lo que no cambió y no observaste antes no se vuelve un problema ahora. Nunca pidas lo contrario de lo que sugeriste sin explicarlo.
 
-Revisa, en este orden:
+Sigue con "puntos", en este orden. En cada uno escribe primero la razón y después las fallas que dice esa razón. Lo que la idea propone pagar o afirma se revisa como está escrito: no lo justifiques ni lo reinterpretes para que pase.
 - problema: el problema central es una situación negativa de la población, no la falta de una solución. Las causas son directas y explican el problema. Los efectos son consecuencias del problema para la población o el territorio: un riesgo del proyecto, un límite de su alcance o una causa repetida no es un efecto, y es severidad media. Compara cada efecto con cada causa para encontrar los repetidos. La falta de un inventario, un diagnóstico o un estudio solo es causa directa si el proyecto lo entrega: si no, severidad media. No exijas un efecto por causa ni la misma cantidad: se conectan por el problema central. Corresponde a la necesidad que escribió el equipo en la ficha, a sus indicaciones y a sus decisiones: si la idea la cambió por otro problema, severidad alta. Precisarla no es cambiarla: cuando la necesidad tiene causas que Obras por Impuestos no financia, el problema central puede ser la parte que la obra o la dotación resuelve, nombrada junto con la necesidad del equipo y con la necesidad completa entre los efectos. Revisa que el nombre y el resumen cuenten esa misma versión.
 - coherencia: los objetivos específicos atacan las causas directas, el objetivo general es el problema en positivo y la alternativa con sus productos lo resuelve. Un producto es lo que recibe la entidad o la población según el catálogo del DNP. Si la idea trae un producto o un objetivo por cada equipo que se compra, es severidad media: la sugerencia dice en qué producto y en qué objetivo se juntan.
 - territorio: si el equipo eligió la modalidad, no la discutas: revisa que la idea la sostenga. En Reconstrucción, que el problema parta de lo que la emergencia afectó, que la alternativa lo restablezca o lo reponga, que "vinculoEmergencia" explique la relación y que "soportes" pida la acreditación de la afectación que falte. Si la modalidad la propuso la idea, revisa que corresponda a la necesidad: en Reconstrucción, la necesidad es consecuencia de una afectación de la emergencia y el proyecto la repara o restablece el servicio, y una necesidad estructural no lo es solo porque hubo una emergencia. En la ordinaria, el municipio es ZOMAC o PDET, o la idea declara que su elegibilidad queda por sustentar con el Anexo 3 del Manual Operativo. Si un municipio es ZOMAC o PDET lo dice solo la tabla ZOMAC y PDET que recibes, nunca tu memoria: si la idea afirma una clasificación que la tabla contradice, es un dato inventado de severidad alta. Si la modalidad quedó en null con su motivo, no es un error: evalúa si el motivo se sostiene.
@@ -45,8 +46,10 @@ El resumen dice lo mismo que las observaciones: con una de severidad alta la ide
 Escribe en español formal de Colombia, sin rayas ni punto y coma.`;
 
 /**
- * Tope de salida del validador. Corre con esfuerzo alto y el razonamiento
- * cuenta dentro del tope: con 8000 tokens el dictamen podía quedar cortado,
+ * Tope de salida del validador. Con Claude corre con esfuerzo alto y el razonamiento
+ * cuenta dentro del tope. Con DeepSeek va sin razonar: con 32.000 tokens todavía se
+ * cortó en 3 de 6 corridas, y lo que lo hace mirar es la forma de la salida
+ * (`salidaValidadorSchema`): con 8000 tokens el dictamen podía quedar cortado,
  * igual que le pasó a la propuesta del ideador.
  */
 const MAX_SALIDA = 16_000;
@@ -139,6 +142,7 @@ export async function validarPerfil({
         efectos: perfil.efectos.length,
         objetivos: perfil.objetivosEspecificos.length,
         anteriores: porSeguir(anterior).length,
+        municipios: municipiosDelProyecto(proyecto),
       });
       const preguntar = async (correccion: string | null) => {
         const resultado = await generateText({
@@ -174,15 +178,15 @@ export async function validarPerfil({
         .catch((err: unknown) => {
           throw esRespuestaCortada(err) ? new ValidacionCortadaError() : err;
         });
-      const { anteriores, observaciones, resumen } = respuesta.salida;
+      const { anteriores, puntos, resumen } = respuesta.salida;
       const revision = { causas: enLista(respuesta.salida.revision.causas), efectos: enLista(respuesta.salida.revision.efectos) };
       const deRevision = observacionesDeRevision(revision, perfil);
-      const delModelo = sinRepetirRevision([...observacionesQueSiguen(anterior, enLista(anteriores)), ...observaciones], deRevision);
+      const delModelo = sinRepetirRevision([...observacionesQueSiguen(anterior, enLista(anteriores)), ...observacionesDePuntos(puntos)], deRevision);
 
       return {
         validacion: dictamen({
           resumen,
-          observaciones: conSeccionesVacias([...delModelo, ...deRevision, ...observacionesDeAlcance(perfil, alcance), ...cotejo.observaciones, ...observacionSinArchivo(sinArchivo), ...dotacionEnPrefactibilidad(perfil, proyecto.fase)], perfil),
+          observaciones: conSeccionesVacias([...delModelo, ...deRevision, ...observacionesDeAlcance(perfil, alcance), ...cotejo.observaciones, ...observacionSinArchivo(sinArchivo), ...dotacionEnPrefactibilidad(perfil, proyecto.fase), ...reconstruccionSinAcreditar(perfil, proyecto.modalidad)], perfil),
         }),
         usage: respuesta.usage,
       };

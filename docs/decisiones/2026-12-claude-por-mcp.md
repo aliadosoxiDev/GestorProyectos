@@ -53,6 +53,12 @@ se redactaron desde Claude los 24 documentos del paquete de un proyecto real de 
 sobre las 306 sedes del libro y no sobre las que cubre el proyecto, y por eso el anexo ahora se puede filtrar.
 El filtro pasó las pruebas del código, pero falta verlo en una propuesta real.
 
+La entrega de una idea se probó en producción el 29 de diciembre con el proyecto de pruebas de conectividad de
+Risaralda. Hugo devolvió la primera por tres nombres de archivo y dos cifras sin decimales, Claude la corrigió y
+quedó recibida. Después entregó otra versión con cuatro cambios. El validador aprobó las dos sin observaciones, y al
+revisar por qué se encontró que [no estaba buscando fallas](../incidentes/2026-12-validador-aprobaba-sin-revisar.md).
+Falta ver en producción una idea armada por Hugo que se haya pedido desde Claude con `idear`.
+
 ## Cuándo revisarla
 
 - Si el equipo pide cambiar otra cosa del proyecto desde Claude. La opción sería que Claude deje una propuesta y

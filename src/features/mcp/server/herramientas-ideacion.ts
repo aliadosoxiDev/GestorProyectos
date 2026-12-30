@@ -201,7 +201,7 @@ export function herramientasIdeacionMcp(): HerramientaMcp[] {
             )
             .max(20)
             .optional()
-            .describe("Las cuentas de donde salen los totales y conteos del perfil. El código las repite."),
+            .describe("Las cuentas de donde salen los totales y conteos del perfil. El código las repite. Un número que pongas en calcular tiene que estar escrito en un documento citado o salir de otra cuenta sobre sus tablas: una resta de números sin origen no respalda nada."),
           decisiones: z
             .array(
               z.object({

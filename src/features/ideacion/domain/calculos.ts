@@ -54,6 +54,27 @@ function cifrasDeCodigo({ input, output }: Llamada): string[] {
   return cifras.length <= MAX_CIFRAS_CODIGO ? cifras : [];
 }
 
+/**
+ * Los números que se escribieron para llegar a cada resultado de la
+ * calculadora, también los de las cuentas que usa entre llaves. Una resta
+ * siempre da bien: lo que respalda la cifra es de dónde salen sus números.
+ */
+function operandosDe({ output }: Llamada): Record<string, string[]> {
+  const { resultados } = objeto(output);
+  const porEtiqueta = new Map<string, string[]>();
+  const porCifra = new Map<string, string[]>();
+  for (const r of Array.isArray(resultados) ? resultados.map(objeto) : []) {
+    if (typeof r.resultado !== "number") continue;
+    const expresion = String(r.expresion);
+    const usados = [...expresion.matchAll(/\{([^}]+)\}/g)].flatMap((m) => porEtiqueta.get(m[1].trim()) ?? []);
+    const propios = expresion.replace(/\{[^}]+\}/g, " ").match(/\d+(?:\.\d+)?/g) ?? [];
+    const operandos = [...new Set([...usados, ...propios.map((n) => String(Number(n)))])];
+    porEtiqueta.set(String(r.etiqueta).trim(), operandos);
+    porCifra.set(String(r.resultado), operandos);
+  }
+  return Object.fromEntries(porCifra);
+}
+
 /** Los documentos que entraron en la cuenta, según lo que devolvió la herramienta. */
 function documentosDe(output: unknown): string[] {
   const { documentos, documentosA, documentosB } = objeto(output);
@@ -84,7 +105,7 @@ export function calculosDeLlamadas(llamadas: readonly Llamada[], expediente: rea
     if (!cifras.length) return [];
     const documentos = documentosDe(l.output);
     const versiones = expediente.filter((d) => documentos.includes(d.nombre)).map((d) => d.versionId);
-    return [{ herramienta: l.toolName, operacion: operacionDe(l), documentos, versiones, cifras }];
+    return [{ herramienta: l.toolName, operacion: operacionDe(l), documentos, versiones, cifras, ...(l.toolName === "calcular" && { operandos: operandosDe(l) }) }];
   });
 }
 

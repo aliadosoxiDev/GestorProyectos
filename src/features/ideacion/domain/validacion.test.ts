@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { ObservacionIdea, PerfilIdea } from "@/db/schema";
 import { perfilBase } from "@test/fixtures/perfil-idea";
-import { convieneCorregir, dictamen, dotacionEnPrefactibilidad, observacionesDeRevision, seccionesVacias, sinRepetirRevision, textoElementos, textoObservaciones, textoVeredicto } from "./validacion";
+import { observacionesDePuntos } from "../schemas";
+import { convieneCorregir, dictamen, dotacionEnPrefactibilidad, observacionesDeRevision, reconstruccionSinAcreditar, seccionesVacias, sinRepetirRevision, textoElementos, textoObservaciones, textoVeredicto } from "./validacion";
 
 const observacion = (severidad: ObservacionIdea["severidad"]): ObservacionIdea => ({
   aspecto: "evidencia",
@@ -143,6 +144,29 @@ describe("observacionesDeRevision", () => {
 
   it("no marca un efecto si el modelo dice que no repite aunque nombre una causa", () => {
     expect(observacionesDeRevision({ causas: [], efectos: [{ ...efecto, repiteCausa: "C1" }] }, perfil)).toEqual([]);
+  });
+});
+
+describe("reconstruccionSinAcreditar", () => {
+  const con = (documento: string, modalidad: PerfilIdea["clasificacion"]["modalidad"] = "oxi_reconstruccion", motivo = "Anexo 1") =>
+    reconstruccionSinAcreditar({ ...perfilBase, clasificacion: { ...perfilBase.clasificacion, modalidad }, soportes: [{ documento, expide: "Entidad", motivo }] }, null);
+
+  it("pide la certificación de afectación solo en Reconstrucción y si ningún soporte la trae", () => {
+    expect(con("Consolidado de habitabilidad por sede")).toMatchObject([{ aspecto: "soportes", severidad: "media" }]);
+    expect(con("Número de estudiantes de sedes afectadas que recibió cada sede")).toHaveLength(1);
+    expect(con("Certificación de afectación por sede")).toEqual([]);
+    expect(con("Acta de evaluación de daños")).toEqual([]);
+    expect(con("Certificación por sede", undefined, "Acredita la afectación")).toEqual([]);
+    expect(con("Inventario", "oxi_tradicional")).toEqual([]);
+  });
+});
+
+describe("observacionesDePuntos", () => {
+  it("vuelve observación cada falla con el punto donde salió", () => {
+    const punto = { razon: "Está bien.", fallas: [] };
+    const falla = { severidad: "alta" as const, detalle: "Dice que todos son PDET.", sugerencia: "Corrígelo." };
+    const puntos = { problema: punto, coherencia: punto, territorio: { ...punto, fallas: [falla] }, clasificacion: punto, evidencia: punto, soportes: punto, alcance: { ...punto, componentes: [] } };
+    expect(observacionesDePuntos(puntos)).toEqual([{ aspecto: "territorio", ...falla }]);
   });
 });
 

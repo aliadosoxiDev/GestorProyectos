@@ -149,6 +149,10 @@ El modelo juzga y el código comprueba lo que es un hecho. Las observaciones que
 - **Cifras sin respaldo**. Las que su documento no trae ni salen de una cuenta van juntas en una sola
   observación media (`observacionSinRespaldo`). Un redondeo o una conversión también sale ahí: se
   resuelve pidiéndole a Hugo la cuenta.
+  No cuenta un número dentro de un código, una carpeta o una huella: el 124 de `S124_SE` no respalda 124 sedes.
+- **Cuentas sin origen**. Una cifra que sale de `calcular` queda respaldada si los números de esa cuenta
+  están en un documento citado o los dio otra herramienta al leer las tablas. Si no, va en una observación
+  media con los números que faltan. No se revisan los menores de 100, que suelen ser factores como el IVA.
 - **Cifras sin cotejar**. Si la fuente no es un archivo del expediente, la cifra se lista aparte: no está
   comprobada ni es falsa.
 - **Fuentes sin archivo** (`domain/documento-de-fuente.ts`). Reconoce un documento aunque cambien las
@@ -161,13 +165,20 @@ El modelo juzga y el código comprueba lo que es un hecho. Las observaciones que
   (`salidaValidadorSchema`): si la causa es directa y qué objetivo la ataca, si el efecto repite una
   causa y si es una consecuencia. El código convierte cada falla en una observación media
   (`observacionesDeRevision`). Si la respuesta no cumple el formato se pide una vez más.
+- **Los siete puntos**. El validador contesta problema, coherencia, territorio, clasificación, evidencia,
+  soportes y alcance, cada uno con su razón antes de sus fallas, y al final el resumen. En territorio copia
+  lo que la idea dice de cada municipio y en alcance clasifica lo que se paga. Con una lista libre de
+  observaciones, DeepSeek la dejaba vacía ([incidente](../incidentes/2026-12-validador-aprobaba-sin-revisar.md)).
+- **Acreditación de la afectación**. Una idea de Reconstrucción sin ese soporte en su lista recibe una
+  observación media (`reconstruccionSinAcreditar`).
 - **Dictamen anterior** (`domain/dictamen-anterior.ts`, columna `ideaciones.perfil_validado`). El
   validador recibe lo que dijo antes y lo que cambió en la ficha. Una observación suya sigue, con la
   misma severidad, hasta que diga con un motivo que se resolvió o que estaba equivocada.
 - **Veredicto** (`textoVeredicto`). Hugo recibe del código si la idea pasa y sigue ese texto por encima
   del resumen del modelo.
 
-Por qué es así: [incidente](../incidentes/2026-12-validador-daba-por-buenas-cifras-sin-respaldo.md).
+Por qué es así: [cifras sin respaldo](../incidentes/2026-12-validador-daba-por-buenas-cifras-sin-respaldo.md) y
+[aprobar sin revisar](../incidentes/2026-12-validador-aprobaba-sin-revisar.md).
 
 ## El hilo del agente
 
@@ -178,6 +189,10 @@ arma `features/ideacion/hilo.ts` y sus botones están en
 en orden lo que pidió cada persona, lo que hizo Hugo, sus preguntas, la idea que propuso con el
 dictamen del validador, cada revisión y lo que se habló. Así queda la trazabilidad de lo pedido y lo
 hecho aunque se haya ideado varias veces.
+
+Al rehacer una idea en revisión, lo que se pidió cambiar se guarda en la revisión de la anterior y en el pedido de la
+nueva. El chat lo muestra una vez, en el pedido (`ajusteEnElPedido`). Si la nueva se ideó en otro hilo, se ve en la
+revisión. Si la escribió Claude, Hugo dice «Revisé la idea que escribiste con Claude» y no «Propuse».
 
 ### Varios hilos, una ficha
 

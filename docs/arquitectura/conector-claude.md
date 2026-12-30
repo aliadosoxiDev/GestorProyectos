@@ -127,6 +127,10 @@ Ideación y a nombre de quien conectó Claude. Están en `src/features/mcp/serve
 - El código no abre las páginas que leyó Claude, y el informe de la investigación lo dice.
 - Hugo no corrige la idea. El dictamen se lee en Claude y cada corrección es otra entrega, que paga otra revisión.
 - La fila guarda `claude-conector` como modelo, y el chat de Ideación dice «Recibió el perfil escrito en Claude».
+- `decisiones` es solo lo que la persona decidió sobre el proyecto, entendible sin la conversación. El permiso para
+  entregar no va ahí. Es una instrucción de la herramienta, el código no lo comprueba.
+- Las `cuentas` se repiten con el expediente de hoy. Los números que Claude escriba en `calcular` deben estar en un
+  documento citado o salir de otra cuenta sobre sus tablas, o la entrega vuelve con un aviso.
 
 ## Los certificados
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PerfilIdea } from "@/db/schema";
 import { perfilBase } from "../../../../test/fixtures/perfil-idea";
+import { calculosDeLlamadas } from "./calculos";
 import { cifrasCitadas, corregirCitas, cotejarCifras, observacionSinRespaldo, textoCotejo, textoSinCotejar } from "./cotejo-cifras";
 
 const perfil: PerfilIdea = {
@@ -106,6 +107,36 @@ describe("cotejarCifras", () => {
     expect(cotejadas.map((c) => [c.cifra, c.multiplicador, c.encontrada])).toEqual([
       ["2.007", 1e6, true], ["2.810", 1e6, true], ["2.300", 1e6, false], ["2.007", undefined, false],
     ]);
+  });
+
+  describe("con las hojas de conectividad de Risaralda", () => {
+    const una = (cifra: string, texto: string, calculos: Parameters<typeof cotejarCifras>[2] = []) =>
+      cotejarCifras([{ campo: "resumen", cifra, fuentes: [{ fuente: 1, documento: "Hoja.xlsx" }], frase: `${cifra} sedes` }], () => texto, calculos)[0];
+
+    it("no toma por cantidad un número dentro de un código, una carpeta o una huella", () => {
+      const hoja = "D0655 | Repositorio/MARSELLA/S124_SE SAN ROQUE | D0337: IE SANTA ANA.pdf | 3cb992b95a3cbe9f | 732422abfbaf8d758fa4caad";
+      for (const cifra of ["655", "124", "337", "992", "758"]) expect(una(cifra, hoja).encontrada).toBe(false);
+      for (const [cifra, texto] of [["200", "perfil de 200Mbps"], ["45", "aula de 45m2"], ["15.191", "COP15.191 millones"], ["306", "sedes306 en total"]]) {
+        expect(una(cifra, texto).encontrada).toBe(true);
+      }
+    });
+
+    it("una cuenta respalda la cifra solo si sus números salen del expediente", () => {
+      const cuenta = calculosDeLlamadas(
+        [{ toolName: "calcular", input: {}, output: { resultados: [{ etiqueta: "matrícula", expresion: "12496 - 93", resultado: 12403 }, { etiqueta: "con IVA", expresion: "{matrícula} * 1.19", resultado: 14759.57 }] } }],
+        [],
+      );
+      const suelta = una("12.403", "Sede | Matrícula", cuenta);
+      expect(suelta).toMatchObject({ encontrada: false, sinOrigen: ["12496"] });
+      expect(textoCotejo([suelta])).toContain("no aparecen en los documentos citados: 12496");
+      expect(observacionSinRespaldo([suelta])).toMatchObject([{ severidad: "media", detalle: expect.stringContaining("12.403 (usa 12496)") }]);
+      expect(una("14.759,57", "Sede | Matrícula", cuenta).sinOrigen).toEqual(["12496"]);
+      expect(una("14.759,57", "Matrícula total: 12.496", cuenta)).toMatchObject({ encontrada: true });
+      const conteo = { herramienta: "calcularTablasExpediente", operacion: "suma", documentos: ["Hoja.xlsx"], versiones: ["v1"], cifras: ["12496"] };
+      expect(una("12.403", "Sede | Matrícula", [conteo, ...cuenta])).toMatchObject({ encontrada: true });
+      // Las cuentas guardadas antes no dicen de dónde salen sus números.
+      expect(una("12.403", "Sede | Matrícula", cuenta.map((c) => ({ ...c, operandos: undefined }))).encontrada).toBe(true);
+    });
   });
 
   it("no observa las cifras respaldadas ni las que no se pudieron cotejar", () => {

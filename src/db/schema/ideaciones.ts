@@ -105,6 +105,8 @@ export type CalculoIdea = {
   versiones: string[];
   /** Los números que devolvió. */
   cifras: string[];
+  /** Solo en la calculadora: los números que alguien escribió para llegar a cada cifra. Las guardadas antes del 2026-12-30 no lo traen. */
+  operandos?: Record<string, string[]>;
 };
 
 export type CoberturaIdea = {

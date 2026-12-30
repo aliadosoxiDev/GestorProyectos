@@ -81,6 +81,7 @@ se crea con su primer documento.
 - [Medir a Hugo en los hilos del proyecto con preguntas de respuesta conocida](operaciones/eval-chat.md)
 - [Conector de Claude: activarlo y conectar a una persona](operaciones/conector-claude.md)
 - [Cuando Hugo no responde: saldo de DeepInfra y worker local](operaciones/hugo-no-responde.md)
+- [Leer las trazas de producción en Langfuse](operaciones/trazas-langfuse.md)
 
 ### Decisiones
 
@@ -139,6 +140,7 @@ se crea con su primer documento.
 - [2026-12 La memoria del proyecto se detuvo sin avisar: el resumen estaba lleno y cada actualización se descartaba](incidentes/2026-12-memoria-del-proyecto-detenida.md)
 - [2026-12 Al crear un proyecto, Hugo dijo que no tenía acceso a la carpeta de Drive: la entrevista no podía abrir archivos](incidentes/2026-12-entrevista-sin-acceso-a-los-archivos.md)
 - [2026-12 En el chat de Ideación, Hugo recibió un correo cortado, no vio la carpeta de Drive y cruzó mal dos cuadros](incidentes/2026-12-mensaje-cortado-y-cruce-a-ojo-en-ideacion.md)
+- [2026-12 El validador de ideas aprobaba en segundos sin buscar fallas](incidentes/2026-12-validador-aprobaba-sin-revisar.md)
 - [2026-12 El validador de ideas daba por buenas cifras y fuentes que nadie había comprobado](incidentes/2026-12-validador-daba-por-buenas-cifras-sin-respaldo.md)
 - [2026-12 Al armar el presupuesto con DeepSeek, algunos precios se perdían sin aviso y las cantidades por municipio salían mal](incidentes/2026-12-precios-perdidos-por-el-identificador.md)
 - [2026-12 Al retomar una cotización de otro chat, Hugo perdía avisos, archivos y la región](incidentes/2026-12-hugo-retomaba-mal-otro-chat.md)
