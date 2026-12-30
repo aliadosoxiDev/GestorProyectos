@@ -99,6 +99,11 @@ export const ideacionSolicitada = eventType("ideacion/solicitada", {
   }),
 });
 
+/** Llegó una idea escrita en Claude. El perfil ya quedó en la fila: falta que lo revise el validador. */
+export const ideacionEntregada = eventType("ideacion/entregada", {
+  schema: z.object({ ideacionId: z.uuid(), proyectoId: z.uuid() }),
+});
+
 /** El equipo respondió las preguntas de Hugo: la ideación sigue. Las respuestas ya quedaron en la fila. */
 export const ideacionRespondida = eventType("ideacion/respondida", {
   schema: z.object({

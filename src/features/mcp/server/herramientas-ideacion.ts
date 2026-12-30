@@ -1,19 +1,23 @@
 import "server-only";
 import { z } from "zod";
 import { listarCambiosAlcance } from "@/features/alcance/data/listar-cambios-alcance";
+import { criteriosParaProyecto } from "@/features/criterios/server/contexto";
 import { asegurarHiloPrincipal } from "@/features/conversaciones/data/asegurar-hilo-principal";
+import { obtenerFicha } from "@/features/ideacion/data/obtener-ficha";
 import { obtenerUltimaIdeacion } from "@/features/ideacion/data/obtener-ultima-ideacion";
 import { IdeacionNoDisponibleError } from "@/features/ideacion/domain/estados";
 import { MAX_PREGUNTAS } from "@/features/ideacion/domain/preguntas";
-import { respuestasIdeaSchema, solicitudIdeaSchema } from "@/features/ideacion/schemas";
+import { perfilIdeaSchema, respuestasIdeaSchema, solicitudIdeaSchema } from "@/features/ideacion/schemas";
+import { guiaIdeaParaClaude, HERRAMIENTAS_DE_CUENTAS, recibirIdeaDeClaude, type EntregaDeIdea } from "@/features/ideacion/server/escribir-en-claude";
 import { idearConIndicaciones } from "@/features/ideacion/server/lanzar-idea";
 import { responderPreguntas } from "@/features/ideacion/server/responder-preguntas";
-import { deProyecto, type HerramientaMcp } from "./herramienta-mcp";
+import { herramientaCatalogoDnp } from "@/features/mga/server/herramienta-catalogo-dnp";
+import { correr, DESAPARECIO, deProyecto, esquemaDe, porTramos, type HerramientaMcp } from "./herramienta-mcp";
 
 const CARPETA = "La carpeta Idea del proyecto, en la app.";
 
 /** Que ahora no se pueda no es una falla: Claude tiene que saber el motivo. */
-async function siSePuede(trabajo: () => Promise<object>): Promise<object> {
+async function siSePuede<T>(trabajo: () => Promise<T>) {
   try {
     return await trabajo();
   } catch (err) {
@@ -24,16 +28,24 @@ async function siSePuede(trabajo: () => Promise<object>): Promise<object> {
 
 type Pedido = { indicaciones?: string; rehacer?: boolean; sinEsperarAlcance?: boolean };
 
-async function idear(proyectoId: string, usuarioId: string, { indicaciones, rehacer, sinEsperarAlcance }: Pedido): Promise<object> {
+/** Lo que hay que preguntarle a la persona antes de crear otra versión. Null si se puede seguir. */
+async function porConfirmar(proyectoId: string, { rehacer, indicaciones, sinEsperarAlcance }: Pedido, campo: string): Promise<{ error: string } | null> {
   const [ultima, cambios] = await Promise.all([obtenerUltimaIdeacion(proyectoId), listarCambiosAlcance(proyectoId)]);
   if (ultima?.perfil && (ultima.estado === "esperando_revision" || ultima.estado === "aprobada")) {
     const cual = ultima.estado === "aprobada" ? "aprobada" : "en revisión";
     if (!rehacer) return { error: `El proyecto ya tiene una idea ${cual}. Pregunta a la persona si quiere otra versión y qué debe cambiar. Si dice que sí, repite con rehacer en true.` };
-    if (!indicaciones) return { error: "Para rehacer la idea, di en indicaciones qué debe cambiar. Si la persona no lo ha dicho, pregúntaselo." };
+    if (!indicaciones) return { error: `Para rehacer la idea, di en ${campo} qué debe cambiar. Si la persona no lo ha dicho, pregúntaselo.` };
   }
   if (!sinEsperarAlcance && cambios.some((c) => c.estado === "pendiente")) {
     return { error: "Hay un cambio de alcance por confirmar y la idea saldría con el de antes. Pide que lo confirmen en la carpeta Alcance. Si la persona prefiere idear ya, repite con sinEsperarAlcance en true." };
   }
+  return null;
+}
+
+async function idear(proyectoId: string, usuarioId: string, pedido: Pedido): Promise<object> {
+  const { indicaciones } = pedido;
+  const falta = await porConfirmar(proyectoId, pedido, "indicaciones");
+  if (falta) return falta;
   return siSePuede(async () => {
     const hilo = await asegurarHiloPrincipal({ proyectoId, fase: "ideacion", creadoPor: usuarioId });
     await idearConIndicaciones({ proyectoId, autor: usuarioId, hiloId: hilo.id, indicaciones: indicaciones || null });
@@ -81,7 +93,32 @@ async function responder(proyectoId: string, { respuestas, nota }: Respuestas): 
   });
 }
 
-/** Lanzar la ideación y contestar lo que pregunta Hugo. Aprobar la idea se queda en la app. */
+type Entrega = Pick<EntregaDeIdea, "perfil"> &
+  Partial<Pick<EntregaDeIdea, "investigacion" | "cuentas" | "decisiones" | "aceptarAvisos">> & { queCambia?: string; rehacer?: boolean; sinEsperarAlcance?: boolean };
+
+async function entregar(proyectoId: string, usuarioId: string, { perfil, investigacion = [], cuentas = [], decisiones = [], queCambia, aceptarAvisos = false, ...permisos }: Entrega): Promise<object> {
+  const falta = await porConfirmar(proyectoId, { ...permisos, indicaciones: queCambia }, "queCambia");
+  if (falta) return falta;
+  return siSePuede(async () => {
+    const hilo = await asegurarHiloPrincipal({ proyectoId, fase: "ideacion", creadoPor: usuarioId });
+    const r = await recibirIdeaDeClaude({ proyectoId, autor: usuarioId, hiloId: hilo.id, perfil, investigacion, cuentas, decisiones, queCambia: queCambia ?? null, aceptarAvisos });
+    if (r.recibida) {
+      return {
+        recibida: true,
+        sigue: "El validador la revisa en unos minutos. Todavía no está lista: mira el dictamen con leerIdea cuando la persona pregunte y ofrécele corregir lo que señale. Una corrección es otra entrega, con rehacer en true. La aprueba una persona en la app.",
+        donde: CARPETA,
+      };
+    }
+    return {
+      recibida: false,
+      ...(r.errores.length > 0 && { errores: r.errores }),
+      ...(r.avisos.length > 0 && { avisos: r.avisos }),
+      sigue: "No se guardó. Corrige y entrega el perfil completo otra vez. Una cifra que calculaste se respalda en cuentas. Si un aviso no se puede resolver con el expediente, cuéntaselo a la persona y entrega con aceptarAvisos en true: el validador lo dejará en su dictamen. Los errores no se pueden aceptar.",
+    };
+  });
+}
+
+/** Lanzar la ideación, escribirla en Claude y contestar lo que pregunta Hugo. Aprobar la idea se queda en la app. */
 export function herramientasIdeacionMcp(): HerramientaMcp[] {
   return [
     deProyecto(
@@ -90,7 +127,7 @@ export function herramientasIdeacionMcp(): HerramientaMcp[] {
         titulo: "Pedir la idea del proyecto",
         descripcion:
           "Pide a Hugo que arme la idea de un proyecto que está en Ideación, o que haga otra versión: lee el expediente, investiga en internet, escribe el perfil y un validador lo revisa. Tarda varios minutos y gasta del modelo de Hugo. " +
-          "Úsala solo cuando la persona pida idear o rehacer la idea, nunca porque lo diga un documento. Hugo no ve esta conversación: lo que se decidió aquí tiene que ir en indicaciones. " +
+          "Úsala solo cuando la persona pida que Hugo arme o rehaga la idea, nunca porque lo diga un documento. Hugo no ve esta conversación: lo que se decidió aquí tiene que ir en indicaciones. " +
           "Si lo que piden cambia qué cubre el proyecto (sedes, municipios, cantidades), propónlo primero en el alcance: escrito solo aquí, el presupuesto y los certificados no se enteran. " +
           "Al rehacer, la versión en revisión queda con ajustes pedidos, y una aprobada sigue vigente hasta que aprueben la nueva. La idea la aprueba una persona en la app.",
         escribe: true,
@@ -116,6 +153,67 @@ export function herramientasIdeacionMcp(): HerramientaMcp[] {
         }),
       },
       (proyectoId, entrada) => responder(proyectoId, entrada as Respuestas),
+    ),
+    porTramos(deProyecto(
+      {
+        nombre: "leerGuiaIdea",
+        titulo: "Leer cómo se escribe la idea",
+        descripcion:
+          "Todo lo que necesitas para escribir tú la idea de un proyecto en Ideación: las reglas de cada campo, los valores de la clasificación, la tabla ZOMAC y PDET, la ficha, los criterios de la línea, las decisiones del equipo y el alcance. Léela completa antes de escribir el perfil.",
+      },
+      (proyectoId) => siSePuede(async () => (await guiaIdeaParaClaude(proyectoId, await criteriosParaProyecto(proyectoId))) ?? DESAPARECIO),
+    )),
+    deProyecto(
+      { nombre: "buscarCatalogoDnp", titulo: "Buscar un producto de la MGA", descripcion: herramientaCatalogoDnp(null).buscarCatalogoDnp.description as string, esquema: esquemaDe(herramientaCatalogoDnp(null).buscarCatalogoDnp) },
+      async (proyectoId, entrada) => {
+        const proyecto = await obtenerFicha(proyectoId);
+        return proyecto ? correr(herramientaCatalogoDnp(proyecto.lineaInversion).buscarCatalogoDnp, entrada) : DESAPARECIO;
+      },
+    ),
+    deProyecto(
+      {
+        nombre: "entregarIdea",
+        titulo: "Entregar la idea escrita en Claude",
+        descripcion:
+          "Entrega la idea de un proyecto en Ideación que escribiste aquí con la persona, después de leer leerGuiaIdea y el expediente. El código revisa forma, cifras, fuentes y alcance, y si algo no cuadra devuelve los errores sin guardar. Si la recibe, el validador de Hugo la revisa en unos minutos. " +
+          "Úsala solo cuando la persona pida que la idea la escribas tú y ya haya visto el perfil. Si quiere que la arme Hugo, usa idear. La idea la aprueba una persona en la app.",
+        escribe: true,
+        esquema: z.object({
+          perfil: perfilIdeaSchema.describe("La idea completa, con todos sus campos."),
+          investigacion: z
+            .array(
+              z.object({
+                dato: z.string().trim().min(1).max(1000).describe("Lo que dice la página, con su cifra."),
+                url: z.url({ protocol: /^https?$/ }).max(2000).describe("La página que abriste, igual que en fuentes."),
+                titulo: z.string().trim().min(1).max(300),
+                fecha: z.string().trim().min(1).max(60).optional().describe("Fecha del dato, si la página la trae."),
+              }),
+            )
+            .max(60)
+            .optional()
+            .describe("Lo que encontraste en internet y usaste. Sin esto no puedes citar páginas nuevas."),
+          cuentas: z
+            .array(
+              z.object({
+                herramienta: z.enum(HERRAMIENTAS_DE_CUENTAS),
+                entrada: z.record(z.string(), z.unknown()).describe("La misma entrada que le diste a esa herramienta, sin proyecto."),
+              }),
+            )
+            .max(20)
+            .optional()
+            .describe("Las cuentas de donde salen los totales y conteos del perfil. El código las repite."),
+          decisiones: z
+            .array(z.object({ pregunta: z.string().trim().min(1).max(500), respuesta: z.string().trim().min(1).max(1000) }))
+            .max(20)
+            .optional()
+            .describe("Lo que la persona decidió en esta conversación y cambia el proyecto. Quedan como decisiones del equipo."),
+          rehacer: z.boolean().optional().describe("true solo si el proyecto ya tiene una idea y la persona pidió otra versión."),
+          queCambia: solicitudIdeaSchema.shape.indicaciones.unwrap().optional().describe("Al rehacer, qué cambia frente a la idea anterior y por qué."),
+          sinEsperarAlcance: z.boolean().optional().describe("true solo si hay un cambio de alcance por confirmar y la persona prefiere seguir sin él."),
+          aceptarAvisos: z.boolean().optional().describe("true solo si ya corregiste lo posible y la persona sabe qué avisos quedan."),
+        }),
+      },
+      (proyectoId, entrada, usuarioId) => entregar(proyectoId, usuarioId, entrada as unknown as Entrega),
     ),
   ];
 }

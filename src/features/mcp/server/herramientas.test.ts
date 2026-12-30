@@ -28,13 +28,14 @@ describe("herramientasMcp", () => {
       "leerPresupuesto", "leerModeloMga", "verExpediente",
       "buscarEnExpediente", "leerDocumentoExpediente", "leerTablasExpediente", "calcularTablasExpediente", "cruzarTablasExpediente",
       "guardarNota",
-      "idear", "responderPreguntasIdea",
+      "idear", "responderPreguntasIdea", "leerGuiaIdea", "buscarCatalogoDnp", "entregarIdea",
       "prepararCertificados", "leerGuiaCertificado", "verHojasExcel", "armarTabla", "entregarCertificado",
+      "calcular",
       "verRequisitos", "leerCriterios", "leerMisChatsDeInicio",
       "verIndiceBiblioteca", "buscarEnReferencia", "leerReferencia",
       "consultar_precios_unitarios", "consultar_acuerdo_marco", "consultar_honorarios",
     ]);
-    expect(herramientasMcp().filter((h) => h.escribe).map((h) => h.nombre)).toEqual(["proponerAlcanceDesdeLibro", "proponerCambioAlcance", "guardarNota", "idear", "responderPreguntasIdea", "prepararCertificados", "entregarCertificado"]);
+    expect(herramientasMcp().filter((h) => h.escribe).map((h) => h.nombre)).toEqual(["proponerAlcanceDesdeLibro", "proponerCambioAlcance", "guardarNota", "idear", "responderPreguntasIdea", "entregarIdea", "prepararCertificados", "entregarCertificado"]);
   });
 
   it("las del expediente piden el proyecto además de lo suyo", () => {

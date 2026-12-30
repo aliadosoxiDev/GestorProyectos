@@ -57,7 +57,8 @@ candidatos para preguntar.
   `verRequisitos`, `leerCriterios`.
 - **Alcance:** `leerAlcance`, `proponerAlcanceDesdeLibro`, `proponerCambioAlcance`. Dejan una propuesta que una persona confirma en la app. Ver [alcance](../producto/alcance.md).
 - **Notas:** `guardarNota`.
-- **Ideación:** `idear`, `responderPreguntasIdea`.
+- **Ideación:** `idear`, `responderPreguntasIdea`, `leerGuiaIdea`, `buscarCatalogoDnp`, `entregarIdea`.
+- **Cuentas:** `calcular`, la calculadora de Hugo.
 - **Certificados:** `prepararCertificados`, `leerGuiaCertificado`, `verHojasExcel`, `armarTabla`, `entregarCertificado`.
 - **Precios:** `consultar_precios_unitarios`, `consultar_acuerdo_marco`, `consultar_honorarios`.
 
@@ -90,6 +91,11 @@ modelo MGA ni el expediente.
 
 ## La ideación
 
+Hay dos formas de hacer la idea desde Claude: que la arme Hugo o que la escriba Claude. Las dos terminan igual, en
+revisión, con el dictamen del validador y la aprobación en la app.
+
+### Que la arme Hugo
+
 `idear` lanza la misma corrida que el botón de la carpeta Idea, con el modelo de Hugo, en el chat principal de
 Ideación y a nombre de quien conectó Claude. Están en `src/features/mcp/server/herramientas-ideacion.ts`.
 
@@ -102,6 +108,25 @@ Ideación y a nombre de quien conectó Claude. Están en `src/features/mcp/serve
 - Si Hugo deja preguntas, `responderPreguntasIdea` las contesta. Exige una respuesta por pregunta, y en la que decide
   Hugo hay que decirlo. En la app una pregunta en blanco la decide Hugo, pero Claude podría saltársela sin querer.
 - Aprobar la idea y detener una corrida se hacen en la app.
+
+### Que la escriba Claude
+
+1. `leerGuiaIdea` trae lo mismo que recibe Hugo: reglas, clasificación, tabla ZOMAC y PDET, ficha, criterios de la
+   línea, decisiones y alcance. Claude lee el expediente con sus otras herramientas y escribe el perfil con la persona.
+2. `entregarIdea` recibe el perfil completo. `recibirIdeaDeClaude`
+   (`src/features/ideacion/server/escribir-en-claude.ts`) aplica los controles de código de Hugo y, si algo no
+   cuadra, lo devuelve sin guardar.
+3. Si pasa, queda en `validando` y `src/inngest/functions/validar-idea-entregada.ts` llama al validador. Va aparte porque
+   tarda más de lo que Claude espera una respuesta. Al terminar queda esperando la revisión del equipo.
+
+- Los errores no se aceptan nunca: un campo sin contenido, una clasificación distinta de la que eligió el equipo, una
+  página citada que no viene en `investigacion` o una cuenta que no se puede repetir.
+- Los avisos (cifras sin respaldo, fuentes sin archivo, alcance, secciones vacías) se aceptan con `aceptarAvisos`. El
+  validador los vuelve a poner en su dictamen.
+- De las cuentas no se recibe el resultado. El código las repite con el expediente, y así respaldan las cifras del perfil.
+- El código no abre las páginas que leyó Claude, y el informe de la investigación lo dice.
+- Hugo no corrige la idea. El dictamen se lee en Claude y cada corrección es otra entrega, que paga otra revisión.
+- La fila guarda `claude-conector` como modelo, y el chat de Ideación dice «Recibió el perfil escrito en Claude».
 
 ## Los certificados
 

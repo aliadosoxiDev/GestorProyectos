@@ -439,6 +439,7 @@ function pasosDeTraza(eventos: EventoIdea[]): string[] {
       case "preguntas":
         return [e.cantidad === 1 ? "Le planteó una pregunta al equipo" : `Le planteó ${e.cantidad} preguntas al equipo`];
       case "propuesta":
+        if (e.enClaude) return ["Recibió el perfil escrito en Claude"];
         return [e.ronda === 1 ? "Armó el perfil de la idea" : `Corrigió el perfil (versión ${e.ronda})`];
       case "validacion":
         return [

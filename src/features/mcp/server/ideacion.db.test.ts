@@ -1,14 +1,24 @@
 import { desc, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
-import { cambiosAlcance, hilos, ideaciones, type PreguntaIdea } from "@/db/schema";
+import { cambiosAlcance, hilos, ideaciones, proyectos, type PerfilIdea, type PreguntaIdea } from "@/db/schema";
 import { crearProyecto, crearUsuario } from "@test/db/fixtures";
 import { perfilBase } from "@test/fixtures/perfil-idea";
 
 const enviar = vi.hoisted(() => vi.fn());
-vi.mock("@/inngest/client", () => ({ inngest: { send: enviar } }));
+vi.mock("@/inngest/client", async () => {
+  const { Inngest } = await import("inngest");
+  return { inngest: Object.assign(new Inngest({ id: "prueba" }), { send: enviar }) };
+});
 
+const validarPerfil = vi.hoisted(() => vi.fn());
+vi.mock("@/features/ideacion/server/agente-validador", async (original) => ({ ...(await original<object>()), validarPerfil }));
+
+import { validarIdeaEntregadaFn } from "@/inngest/functions/validar-idea-entregada";
 import { herramientasMcp } from "./herramientas";
+
+const validarEntregada = (data: object) =>
+  (validarIdeaEntregadaFn as unknown as { fn: (ctx: object) => Promise<unknown> }).fn({ event: { data }, step: { run: (_: string, trabajo: () => unknown) => trabajo() } });
 
 const proyecto = "Aulas de prueba";
 let proyectoId: string;
@@ -106,4 +116,87 @@ describe("responderPreguntasIdea", () => {
   it("lo dice si Hugo no preguntó nada", async () => {
     expect(await usar("responderPreguntasIdea", { respuestas: [{ pregunta: "p1", opcion: "a" }] })).toHaveProperty("error");
   });
+});
+
+describe("entregarIdea", () => {
+  const url = "https://www.dane.gov.co/matricula";
+  const perfil: PerfilIdea = {
+    ...perfilBase,
+    alternativa: { ...perfilBase.alternativa, descripcion: "Reparación de las sedes, que atienden a 58.000 estudiantes [1]" },
+    // Lo que ya trae la ficha de `crearProyecto`.
+    clasificacion: { ...perfilBase.clasificacion, modalidad: "oxi_reconstruccion", fase: "factibilidad" },
+    alineacion: [{ instrumento: "Plan de desarrollo", como: "Infraestructura educativa" }],
+    soportes: [{ documento: "Certificación por sede", expide: "Alcaldía", motivo: "Acredita la afectación" }],
+    vacios: ["Población beneficiaria, la entrega la Secretaría de Educación"],
+    fuentes: [{ titulo: "DANE", url, documento: null, aporta: "Matrícula" }],
+  };
+  const investigacion = [{ dato: "58.000 estudiantes", url, titulo: "DANE" }];
+  const entrega = { perfil, investigacion };
+
+  it("la recibe a nombre de la persona y la deja en manos del validador", async () => {
+    const decisiones = [{ pregunta: "¿Qué sedes?", respuesta: "Solo las rurales" }];
+    const cuentas = [{ herramienta: "calcular", entrada: { expresiones: [{ etiqueta: "total", expresion: "1200 + 300" }] } }];
+    expect(await usar("entregarIdea", { ...entrega, decisiones, cuentas })).toMatchObject({ recibida: true });
+    const [idea] = await versiones();
+    expect(idea).toMatchObject({ estado: "validando", iniciadaPor: usuarioId, modelo: "claude-conector", respuestas: decisiones, validacion: null });
+    expect(idea.investigacion).toContain("58.000 estudiantes");
+    expect(idea.calculos[0].cifras).toContain("1500");
+    expect(idea.traza).toMatchObject([{ tipo: "investigacion", paginas: [{ url }] }, { tipo: "propuesta", enClaude: true }]);
+    expect(enviar).toHaveBeenCalledWith(expect.objectContaining({ name: "ideacion/entregada", data: { ideacionId: idea.id, proyectoId } }));
+    // Mientras se valida no cuenta como propuesta.
+    expect(await usar("leerIdea")).toContain("todavía no tiene una idea propuesta");
+    expect(await usar("entregarIdea", entrega)).toHaveProperty("error");
+  });
+
+  it.each([
+    ["un campo sin contenido", { perfil: { ...perfil, problema: "null" } }, "problema central"],
+    ["una página que no leyó", { investigacion: [] }, url],
+    ["una cuenta mal escrita", { cuentas: [{ herramienta: "calcular", entrada: {} }] }, "La cuenta 1"],
+  ])("devuelve el error y no guarda nada con %s, aunque acepte los avisos", async (_, cambio, dice) => {
+    const r = await usar("entregarIdea", { ...entrega, ...cambio, aceptarAvisos: true });
+    expect(r).toMatchObject({ recibida: false });
+    expect(JSON.stringify((r as { errores: string[] }).errores)).toContain(dice);
+    expect(await versiones()).toHaveLength(0);
+    expect(enviar).not.toHaveBeenCalled();
+  });
+
+  it("respeta lo que el equipo ya eligió en la ficha", async () => {
+    await db.update(proyectos).set({ modalidad: "oxi_tradicional" }).where(eq(proyectos.id, proyectoId));
+    expect(JSON.stringify(await usar("entregarIdea", entrega))).toContain("El equipo ya eligió la modalidad");
+    expect(await versiones()).toHaveLength(0);
+  });
+
+  it("un aviso frena la entrega hasta que la persona lo acepta", async () => {
+    const conAviso = { ...entrega, perfil: { ...perfil, soportes: [] } };
+    expect(await usar("entregarIdea", conAviso)).toMatchObject({ recibida: false, avisos: [expect.stringContaining("soportes")] });
+    expect(await usar("entregarIdea", { ...conAviso, aceptarAvisos: true })).toMatchObject({ recibida: true });
+  });
+
+  it("otra versión pide permiso, parte de la anterior y conserva sus páginas", async () => {
+    await usar("entregarIdea", entrega);
+    await db.update(ideaciones).set({ estado: "esperando_revision" }).where(eq(ideaciones.proyectoId, proyectoId));
+    expect(await usar("entregarIdea", { perfil })).toHaveProperty("error");
+    expect(await usar("entregarIdea", { perfil, rehacer: true, queCambia: "Más corta" })).toMatchObject({ recibida: true });
+    const [nueva, anterior] = await versiones();
+    expect(anterior).toMatchObject({ estado: "rechazada", comentarioRevision: "Más corta" });
+    expect(nueva).toMatchObject({ basadaEn: anterior.id, indicaciones: "Idea escrita en Claude. Más corta" });
+    expect(nueva.traza[0]).toMatchObject({ tipo: "investigacion", paginas: [{ url }], reutilizada: true });
+  });
+
+  it("el dictamen la deja esperando la revisión del equipo", async () => {
+    await usar("entregarIdea", entrega);
+    const [{ id: ideacionId }] = await versiones();
+    validarPerfil.mockResolvedValue({ validacion: { pasa: true, resumen: "Lista.", observaciones: [] }, usage: { entrada: 5, salida: 1, cacheLectura: 0, cacheEscritura: 0 } });
+    await validarEntregada({ ideacionId, proyectoId });
+    expect(validarPerfil).toHaveBeenCalledWith(expect.objectContaining({ perfil: expect.objectContaining({ problema: perfil.problema }), investigacion: expect.objectContaining({ fuentes: [{ url, titulo: "DANE" }] }) }));
+    const [idea] = await versiones();
+    expect(idea).toMatchObject({ estado: "esperando_revision", modelo: "claude-conector", tokensEntrada: 5, validacion: { pasa: true } });
+    expect(await usar("leerIdea")).toContain("en revisión, todavía sin aprobar");
+  });
+});
+
+it("la guía trae las reglas, la ficha y cómo se entrega, sin tocar nada", async () => {
+  const guia = JSON.stringify(await usar("leerGuiaIdea"));
+  for (const parte of ["CÓMO SE HACE DESDE CLAUDE", "FICHA DEL PROYECTO", "MUNICIPIOS ZOMAC Y PDET", "VALORES DE LA CLASIFICACIÓN"]) expect(guia).toContain(parte);
+  expect(await versiones()).toHaveLength(0);
 });

@@ -26,6 +26,7 @@ conector está apagado y rechaza todas las llamadas.
 4. Al conectar, entra con su cuenta del Gestor y pulsa **Permitir**.
 5. En los permisos del conector, deja que pidan aprobación las herramientas que escriben: «Guardar una
    nota en el proyecto», «Pedir la idea del proyecto», «Responder las preguntas de Hugo sobre la idea»,
+   «Entregar la idea escrita en Claude»,
    «Preparar el paquete de certificados», «Entregar un certificado al proyecto», «Proponer el alcance con un
    Excel» y «Proponer un cambio de alcance».
 6. Para comprobarlo, pregunta «¿qué proyectos tengo?».

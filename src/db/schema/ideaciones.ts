@@ -151,7 +151,14 @@ export type EventoIdea =
       omitidos: string[];
     }
   | { tipo: "preguntas"; en: string; cantidad: number }
-  | { tipo: "propuesta"; en: string; ronda: number; nombre: string }
+  | {
+      tipo: "propuesta";
+      en: string;
+      ronda: number;
+      nombre: string;
+      /** El perfil lo escribió Claude en la conversación de una persona y llegó por el conector. */
+      enClaude?: true;
+    }
   | { tipo: "validacion"; en: string; ronda: number; pasa: boolean; resumen: string; altas: number; observaciones: number };
 
 /**
@@ -334,3 +341,4 @@ export const ideaciones = pgTable(
 ).enableRLS();
 
 export type Ideacion = typeof ideaciones.$inferSelect;
+export type NuevaIdeacion = typeof ideaciones.$inferInsert;

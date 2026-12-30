@@ -14,6 +14,7 @@ import { expedienteBuscable, type DocumentoConMetadatos } from "@/features/exped
 import { herramientaQueFalta } from "@/features/radicacion/server/herramienta-que-falta";
 import { indiceParaPrompt } from "@/features/referencia/server/consulta-referencia";
 import { obtenerIndice } from "@/features/referencia/server/indice";
+import { herramientaCalcular } from "@/lib/ai/herramientas/calculadora";
 import { MAX_CONTENIDO_NOTA } from "../nota";
 import { herramientasArchivosHugo } from "./archivos-hugo";
 import { guardarNotaDeClaude } from "./guardar-nota-claude";
@@ -78,7 +79,7 @@ function delAlcance(): HerramientaMcp[] {
  * Lo que Claude puede usar: las herramientas de lectura de Hugo, con el
  * proyecto como parámetro, lo que se ve en cada carpeta del escritorio, las
  * notas, la ideación, los certificados y el alcance. Solo escriben guardarNota,
- * idear, responderPreguntasIdea, prepararCertificados, entregarCertificado y
+ * idear, responderPreguntasIdea, entregarIdea, prepararCertificados, entregarCertificado y
  * las dos que proponen cambios de alcance. Ninguna cambia el presupuesto o el
  * modelo, ni aprueba algo que le toca a una persona.
  */
@@ -156,6 +157,7 @@ export function herramientasMcp(): HerramientaMcp[] {
     ),
     ...herramientasIdeacionMcp(),
     ...herramientasCertificadosMcp(),
+    ...directas({ calcular: herramientaCalcular }, { calcular: "Calculadora" }),
     ...lecturasGenerales(),
     {
       nombre: "verIndiceBiblioteca",

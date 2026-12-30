@@ -127,7 +127,7 @@ export class IdeaCortadaError extends Error {
 }
 
 /** Valores válidos de la clasificación, para que la propuesta use los ids del sistema. */
-const CATALOGO_CLASIFICACION = [
+export const CATALOGO_CLASIFICACION = [
   "=== VALORES DE LA CLASIFICACIÓN NORMATIVA ===",
   "Modalidad:",
   ...MODALIDADES.map((m) => `- ${m}: ${MODALIDADES_PROYECTO[m].nombre}. ${MODALIDADES_PROYECTO[m].descripcion}`),

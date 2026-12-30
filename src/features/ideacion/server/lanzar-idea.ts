@@ -67,15 +67,19 @@ export async function prepararIdeacion(proyectoId: string) {
 
 const INDICACION_ALCANCE = "Ponla al día con el alcance que confirmó el equipo y conserva lo demás.";
 
+/** La idea de la que parte la nueva, si todavía espera revisión, queda con ajustes pedidos. */
+export async function revisarLaAnterior({ basadaEn, autor, comentario }: { basadaEn: { id: string; estado: string } | null; autor: string; comentario: string | null }) {
+  if (basadaEn?.estado !== "esperando_revision") return;
+  const registrada = await registrarRevisionIdea({ ideacionId: basadaEn.id, aprobada: false, comentario, revisorId: autor });
+  if (!registrada) throw new IdeacionNoDisponibleError("La idea ya no está esperando revisión.");
+}
+
 type PedidoDeIdea = { proyectoId: string; autor: string; hiloId: string; indicaciones: string | null };
 
 /** Pide la idea, u otra versión si ya hay una. Si la de ahora espera revisión, queda con ajustes pedidos. */
 export async function idearConIndicaciones({ proyectoId, autor, hiloId, indicaciones }: PedidoDeIdea): Promise<void> {
   const { basadaEn, reintentoDe } = await prepararIdeacion(proyectoId);
-  if (basadaEn?.estado === "esperando_revision") {
-    const registrada = await registrarRevisionIdea({ ideacionId: basadaEn.id, aprobada: false, comentario: indicaciones, revisorId: autor });
-    if (!registrada) throw new IdeacionNoDisponibleError("La idea ya no está esperando revisión.");
-  }
+  await revisarLaAnterior({ basadaEn, autor, comentario: indicaciones });
   await lanzarIdeacion({ proyectoId, iniciadaPor: autor, indicaciones, basadaEn, reintentoDe, origen: "equipo", hiloId });
 }
 

@@ -19,6 +19,7 @@ un CLI y un servidor MCP, y decidir cuánto podía cambiar Claude.
   Claude redacta. Entrega el contenido y el código hace los controles y el Word.
 - Desde el 29 de diciembre Claude también lanza la ideación y contesta las preguntas de Hugo. Aprobar la idea sigue
   en la app.
+- Claude también puede escribir la idea. Hay dos caminos, y la persona elige si la arma Hugo o la escribe Claude.
 
 ## Por qué
 
@@ -36,6 +37,8 @@ un CLI y un servidor MCP, y decidir cuánto podía cambiar Claude.
   la propuesta sí se puede desde Claude: cuesta una corrida de Hugo, pero no compromete nada.
 - La ideación sigue la misma regla que la propuesta de certificados: lanzarla cuesta una corrida, pero la idea no
   cuenta hasta que una persona la aprueba en la app.
+- Una idea escrita en Claude pasa por el código y el validador de Hugo, como un certificado: su calidad no puede
+  depender de cómo fue la conversación. Se paga la revisión y no la escritura.
 - La nota va en un chat porque el equipo ya los ve, Hugo los busca y no hizo falta una migración. En la
   ficha o el expediente pasaría por un dato comprobado.
 

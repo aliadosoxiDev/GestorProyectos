@@ -130,7 +130,8 @@ se pasa a Estructuración.
    tipología si es de esa línea (`features/ideacion/domain/clasificacion-sugerida.ts`). La opción de
    vinculación no se propone: la elige el contribuyente.
 
-La idea también se puede pedir desde Claude, y desde ahí se contestan las preguntas de Hugo. Ver
+Desde Claude la idea se puede pedir a Hugo, contestando ahí sus preguntas, o escribirla en la conversación y
+entregarla. Las dos pasan por el validador. Ver
 [el conector de Claude](../arquitectura/conector-claude.md#la-ideación).
 
 ## Qué comprueba el código en la validación
