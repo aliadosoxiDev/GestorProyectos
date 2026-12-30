@@ -17,6 +17,19 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 39,
+    fecha: "2026-12-30",
+    cambios: [
+      {
+        tipo: "mejora",
+        titulo: "Hugo respeta las cifras que le das para un documento",
+        texto: "Si le pides una ficha, una carta o un texto con una cantidad distinta de la del alcance vigente, escribe la tuya. En su respuesta te dice cuál es la vigente y te ofrece ponerla.",
+        destacado: true,
+        lugar: "proyecto",
+      },
+    ],
+  },
+  {
     numero: 38,
     fecha: "2026-12-30",
     cambios: [

@@ -16,6 +16,12 @@ Cómo funciona hoy está en
   aviso por tres fallos seguidos es nuestro.
 - **Herramientas más difíciles de usar mal.** Los cambios concretos salieron de los fallos de Hugo en
   las trazas y en la medición, no del harness.
+- **Hugo respeta la cifra que le dan para un documento.** No viene del harness: salió al medir la lista de
+  pendientes. Si la cifra no es la del alcance vigente, escribe la que le dieron, avisa cuál es la vigente
+  y ofrece ponerla. Con DeepSeek 1214, las cantidades pedidas quedaron en 5 de 8 fichas y 0 de 5 párrafos
+  antes de la regla, y en 8 de 8 y 5 de 5 después. Sin una cifra del equipo siguió usando la vigente en 8 de
+  8 casos. La regla no vale para los certificados de la entidad, el presupuesto ni el modelo MGA, y esa
+  parte no se midió.
 
 ## Lo que se descartó
 
@@ -37,13 +43,29 @@ Cómo funciona hoy está en
   de 0,3 centavos de dólar por turno. Se reconsidera si `pnpm eval:chat` muestra que Hugo se confunde
   por tener tantas instrucciones, o si se cambia a un proveedor sin caché. Lo que no se midió es si
   con menos instrucciones contesta mejor.
+- **Lista de pendientes por turno.** Hugo no se salta puntos. El 30 de diciembre de 2026 se corrieron con
+  DeepSeek 1214 cinco pedidos de 8 a 10 puntos, tres veces cada uno, y se comparó cada punto con lo que
+  quedó en el modelo, en el contenido del documento o en la respuesta.
+
+  | Pedido | Puntos cumplidos |
+  |---|---|
+  | Diez correcciones al modelo MGA | 30 de 30 |
+  | Cambios al modelo mezclados con preguntas | 21 de 24 |
+  | Carta con diez condiciones | 30 de 30 |
+  | Nueve correcciones a una ficha y pasarla a PDF | 27 de 30 |
+  | Ocho preguntas de cifras | 24 de 24 |
+
+  Los 3 del pedido mezclado son el costo anual de operación: Hugo no encontró la cifra, no la inventó y lo
+  dijo las tres veces. Los otros 3 son fallos de la ficha, y una lista de pendientes no los evita: cambió
+  dos cantidades pedidas por las del alcance vigente (lo avisó), dejó una mención al contribuyente y dijo
+  que la había quitado, y entregó también el Word cuando solo pidieron PDF. Se reconsidera si en las
+  trazas de producción aparecen puntos saltados. Es un solo expediente y son pedidos inventados.
 
 ## Lo que falta, en orden
 
 Nada de esto está aprobado todavía.
 
-1. **Lista de pendientes por turno**, para los pedidos con varias partes.
-2. **Código que llama herramientas**, para hacer varias consultas en un solo paso.
+1. **Código que llama herramientas**, para hacer varias consultas en un solo paso.
 
 ## Por comprobar
 
