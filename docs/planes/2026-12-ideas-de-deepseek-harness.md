@@ -18,7 +18,7 @@ Cómo funciona hoy está en
   las trazas y en la medición, no del harness.
 - **Hugo respeta la cifra que le dan para un documento.** No viene del harness: salió al medir la lista de
   pendientes. Si la cifra no es la del alcance vigente, escribe la que le dieron, avisa cuál es la vigente
-  y ofrece ponerla. Con DeepSeek 1214, las cantidades pedidas quedaron en 5 de 8 fichas y 0 de 5 párrafos
+  y ofrece ponerla. Con DeepSeek 1214, las cantidades de equipos pedidas quedaron en 5 de 8 fichas y 0 de 5 párrafos
   antes de la regla, y en 8 de 8 y 5 de 5 después. Sin una cifra del equipo siguió usando la vigente en 8 de
   8 casos. La regla no vale para los certificados de la entidad, el presupuesto ni el modelo MGA, y esa
   parte no se midió.
@@ -65,7 +65,10 @@ Cómo funciona hoy está en
 
 Nada de esto está aprobado todavía.
 
-1. **Código que llama herramientas**, para hacer varias consultas en un solo paso.
+1. **Que una corrección llegue a todo el documento.** A veces Hugo corrige un dato en la tabla de la ficha,
+   lo deja como estaba en el texto y dice que lo cambió. Pasó en 2 de las 8 fichas de la última medición:
+   una conservó «12 municipios» y otra una mención al contribuyente.
+2. **Código que llama herramientas**, para hacer varias consultas en un solo paso.
 
 ## Por comprobar
 
