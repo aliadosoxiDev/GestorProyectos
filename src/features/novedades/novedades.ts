@@ -17,6 +17,19 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 40,
+    fecha: "2026-12-30",
+    cambios: [
+      {
+        tipo: "arreglo",
+        titulo: "Lo que pides quitar de un documento no vuelve a aparecer",
+        texto: "Si pides quitar o corregir un dato, Hugo busca el anterior en todo el documento antes de entregarlo: título, tablas, texto y firmas. Antes podía cambiarlo en la tabla y repetir el viejo en un párrafo.",
+        destacado: true,
+        lugar: "proyecto",
+      },
+    ],
+  },
+  {
     numero: 39,
     fecha: "2026-12-30",
     cambios: [

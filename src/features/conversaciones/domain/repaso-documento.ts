@@ -127,3 +127,27 @@ export function versionMasReciente(archivo: string, textos: readonly string[]): 
   if (desde < 0) return null;
   return nombres.slice(desde + 1).findLast((n) => mismoDocumento(n, archivo)) ?? null;
 }
+
+/** Sin tildes ni mayúsculas y del mismo largo, para citar después el pasaje como está escrito. */
+const llano = (t: string) => t.replace(/\p{L}/gu, (c) => c.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase());
+
+/**
+ * Lo que el equipo pidió quitar o corregir y todavía aparece, con el pasaje.
+ * Hugo ponía el dato nuevo en la tabla y volvía a escribir el viejo en una
+ * frase que tomaba de la ficha del proyecto.
+ */
+export function pasajesPorQuitar(textos: readonly string[], terminos: readonly string[]): { termino: string; pasaje: string }[] {
+  const escritos = textos.map((t) => t.normalize("NFC"));
+  return terminos.flatMap((termino) => {
+    const palabras = llano(termino.normalize("NFC")).trim().split(/\s+/).map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    // Un signo o una letra suelta ("$") está en cualquier documento.
+    if ((palabras.join("").match(/[\p{L}\d]/gu)?.length ?? 0) < 2) return [];
+    // Palabra o cifra completa: "12 sedes" no está en "112 sedes", ni "15" en "15.191".
+    const patron = new RegExp(`(?<![\\p{L}\\d]|\\d[.,])${palabras.join("\\s+")}(?:e?s)?(?![\\p{L}\\d]|[.,]\\d)`, "u");
+    for (const texto of escritos) {
+      const m = patron.exec(llano(texto));
+      if (m) return [{ termino, pasaje: texto.slice(Math.max(0, m.index - 40), m.index + m[0].length + 40).trim() }];
+    }
+    return [];
+  });
+}

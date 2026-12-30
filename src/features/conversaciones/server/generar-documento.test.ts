@@ -1,4 +1,4 @@
-import { generateText } from "ai";
+import { asSchema, generateText } from "ai";
 import JSZip from "jszip";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,6 +19,7 @@ vi.mock("@/env", () => ({ env: { LATEX_URL: "http://localhost:8891", LATEX_TOKEN
 const PROYECTO = "6f1c2a4e-8b3d-4c5e-9f7a-1b2c3d4e5f60";
 
 const contenido = {
+  noDebeDecir: [],
   titulo: "Inversión & metas",
   subtitulo: "Departamento de Risaralda",
   nota: "Validar [cifra de docentes] antes de radicar.",
@@ -202,7 +203,7 @@ describe("documentos del turno", () => {
     vi.stubGlobal("fetch", fetchMock);
     try {
       const turno = documentosDelTurno({ proyectoId: PROYECTO });
-      const datos = { formatos: ["pdf" as const], titulo: "Prueba", secciones: [{ encabezado: "", texto: "x" }] };
+      const datos = { formatos: ["pdf" as const], noDebeDecir: [], titulo: "Prueba", secciones: [{ encabezado: "", texto: "x" }] };
       const salida = await turno.generarDocumento.execute!(datos, { toolCallId: "1", messages: [], context: {} });
       expect(salida).toMatchObject({ archivos: [], error: expect.stringContaining("no tiene contenido") });
       expect(fetchMock).not.toHaveBeenCalled();
@@ -263,6 +264,26 @@ describe("documentos del turno", () => {
     expect(externo).toMatchObject({ archivos: [], error: expect.stringContaining("comentario interno") });
     const interno = await turno.generarDocumento.execute!({ ...datos, para: "interno" }, { toolCallId: "2", messages: [], context: {} });
     expect(interno).toMatchObject({ archivos: [expect.anything()] });
+  });
+
+  it("no genera un documento que todavía dice lo que pidieron quitar, y no guarda esa lista", async () => {
+    const turno = documentosDelTurno({ usuarioId: "ana" });
+    const datos = { ...contenido, formatos: ["docx" as const], noDebeDecir: ["10 municipios", "director técnico"] };
+    const sigue = await turno.generarDocumento.execute!(datos, { toolCallId: "1", messages: [], context: {} });
+    expect(sigue).toMatchObject({ archivos: [], error: expect.stringContaining("«director técnico» en «Director Técnico»") });
+    expect((sigue as { error: string }).error).not.toContain("10 municipios");
+    expect(subirArchivo).not.toHaveBeenCalled();
+
+    const limpio = await turno.generarDocumento.execute!({ ...datos, firmas: [] }, { toolCallId: "2", messages: [], context: {} });
+    expect(limpio).toMatchObject({ archivos: [expect.anything()] });
+    const fuente = vi.mocked(subirArchivo).mock.calls.find(([ruta]) => ruta.endsWith(".json"))!;
+    expect(new TextDecoder().decode(fuente[1] as Uint8Array)).not.toContain("noDebeDecir");
+  });
+
+  it("le pide siempre al modelo la lista de lo que no debe decir, y no devuelve la llamada si falta", async () => {
+    const esquema = asSchema(documentosDelTurno({ usuarioId: "ana" }).generarDocumento.inputSchema);
+    expect((await esquema.jsonSchema).required).toContain("noDebeDecir");
+    expect(await esquema.validate!({ ...contenido, noDebeDecir: undefined })).toMatchObject({ success: true, value: { noDebeDecir: [] } });
   });
 
   it("reparte todo el ancho de la página entre las columnas de una tabla", () => {
@@ -436,6 +457,15 @@ describe("documentos del turno", () => {
         secciones: [{ posicion: 1, encabezado: "1. Avance general" }, { posicion: 2, encabezado: "2. Contacto" }],
       });
       expect(leido).not.toHaveProperty("nota");
+    });
+
+    it("al cambiar un documento revisa también lo que no se tocó", async () => {
+      const turno = documentosDelTurno({ proyectoId: PROYECTO });
+      const primera = await turno.generarDocumento.execute!({ ...contenido, formatos: ["docx"] }, { toolCallId: "1", messages: [], context: {} });
+      const { archivo } = archivoHugo.parse((primera as { archivos: unknown[] }).archivos[0]);
+      const cambio = { archivo, ficha: [{ dato: "Avance", detalle: "80% ejecutado" }], noDebeDecir: ["75% ejecutado"] };
+      const salida = await turno.editarDocumento.execute!(cambio, { toolCallId: "2", messages: [], context: {} });
+      expect(salida).toMatchObject({ archivos: [], error: expect.stringContaining("75% ejecutado") });
     });
 
     it("avisa si el documento no tiene contenido guardado", async () => {

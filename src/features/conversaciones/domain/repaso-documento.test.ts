@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { archivosNombrados, compararVersiones, mismoDocumento, tablasRepetidas, versionMasReciente } from "./repaso-documento";
+import { archivosNombrados, compararVersiones, mismoDocumento, tablasRepetidas, versionMasReciente, pasajesPorQuitar } from "./repaso-documento";
 
 const datos = [
   ["Proyecto", "Reforzamiento del CDITI"],
@@ -68,5 +68,18 @@ describe("versionMasReciente", () => {
 
   it("no junta certificados de municipios distintos", () => {
     expect(mismoDocumento(`${id(1)}-certificado-del-alcalde-de-marsella.docx`, `${id(2)}-certificado-del-alcalde-de-mistrato.docx`)).toBe(false);
+  });
+});
+
+describe("pasajesPorQuitar", () => {
+  it("encuentra lo que ya no debe decir, sin importar tildes, mayúsculas, plurales ni saltos de línea", () => {
+    const textos = ["Cubre 10 municipios.", "Son 12\nMunicipios no certificados.", "Los Contribuyentes están por definir.", "La interventoria de Apía revisa."];
+    expect(pasajesPorQuitar(textos, ["12 municipios", "contribuyente", "interventoría"]).map((p) => p.termino)).toEqual(["12 municipios", "contribuyente", "interventoría"]);
+    expect(pasajesPorQuitar(textos, ["interventoría"])[0].pasaje).toBe("La interventoria de Apía revisa.");
+  });
+
+  it("no confunde una cifra con parte de otra ni toma los signos como patrón", () => {
+    expect(pasajesPorQuitar(["Hay 112 sedes, 15.191 y 1.700 equipos por $3 (tres)."], ["12 sedes", "15", "700", "1", "$", " "])).toEqual([]);
+    expect(pasajesPorQuitar(["Cuesta $3 (tres)."], ["$3 (tres)"])).toHaveLength(1);
   });
 });

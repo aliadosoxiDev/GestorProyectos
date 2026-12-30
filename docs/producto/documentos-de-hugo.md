@@ -38,6 +38,18 @@ comparten nombre, así que el PDF o el Word sirven para editar. Los documentos a
 guardado no se pueden editar: Hugo los vuelve a generar. Un Excel se cambia leyéndolo y generándolo
 de nuevo.
 
+## Lo que pidieron quitar
+
+Al generar o cambiar un documento, Hugo declara en `noDebeDecir` lo que el equipo pidió quitar, no mencionar o
+corregir, con el dato viejo («12 municipios», «contribuyente»). `pasajesPorQuitar` lo busca en el título, las
+tablas, el texto, las firmas y el membrete, sin importar tildes ni mayúsculas. Si algo sigue, el documento no
+se genera y Hugo recibe los pasajes para corregirlos.
+
+- Al generar, la lista es obligatoria en lo que lee el modelo. Opcional, no la llenaba en una de cada tres
+  correcciones. Si aun así falta, la llamada no se devuelve.
+- Solo encuentra lo que Hugo declara y como lo declara: un dato viejo escrito con otras palabras pasa.
+- No revisa los documentos en LaTeX propio ni los Excel.
+
 ## LaTeX propio
 
 `generarDocumento` arma secciones con un orden fijo. Para un diseño que no cabe ahí, o uno a gusto del equipo, Hugo

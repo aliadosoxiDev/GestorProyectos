@@ -22,6 +22,11 @@ Cómo funciona hoy está en
   antes de la regla, y en 8 de 8 y 5 de 5 después. Sin una cifra del equipo siguió usando la vigente en 8 de
   8 casos. La regla no vale para los certificados de la entidad, el presupuesto ni el modelo MGA, y esa
   parte no se midió.
+- **Lo que el equipo pide quitar no vuelve a aparecer.** Tampoco viene del harness. Hugo quitaba un dato de
+  la tabla y lo volvía a escribir en una frase que agregaba con datos del proyecto, donde seguía el viejo.
+  Ahora lo declara y [el código lo busca](../producto/documentos-de-hugo.md#lo-que-pidieron-quitar). Con
+  DeepSeek 1214, quedaba algún dato viejo en 3 de 27 fichas, y en 0 de 40 después, sin tardar más. La muestra
+  es chica para medir la mejora con precisión, pero en una de esas 40 se vio a la revisión atrapar el fallo.
 
 ## Lo que se descartó
 
@@ -65,10 +70,7 @@ Cómo funciona hoy está en
 
 Nada de esto está aprobado todavía.
 
-1. **Que una corrección llegue a todo el documento.** A veces Hugo corrige un dato en la tabla de la ficha,
-   lo deja como estaba en el texto y dice que lo cambió. Pasó en 2 de las 8 fichas de la última medición:
-   una conservó «12 municipios» y otra una mención al contribuyente.
-2. **Código que llama herramientas**, para hacer varias consultas en un solo paso.
+1. **Código que llama herramientas**, para hacer varias consultas en un solo paso.
 
 ## Por comprobar
 
