@@ -95,6 +95,21 @@ externo. En uno externo el código busca lo que no puede salir (`domain/uso-exte
 chats de la aplicación, comentarios internos, el fortalecimiento de la gerencia) y no lo genera hasta que
 Hugo lo reescriba. Es una lista de casos conocidos: no reemplaza leer el documento antes de enviarlo.
 
+Tampoco debe nombrar archivos del expediente (`.pdf`, `.xlsx`), que quien lo recibe no tiene. Eso es un aviso y no
+frena la entrega, porque puede ser un anexo que va con el documento. Vale también para el Excel externo.
+
+## Repaso después de un cambio
+
+`editarDocumento` compara la versión nueva con la anterior (`domain/repaso-documento.ts`) y le devuelve a Hugo:
+
+- **Qué cambió y qué secciones siguen iguales.** Hugo cuenta solo lo que está en `cambios`.
+- **Dos tablas con los mismos datos**, como la ficha del inicio y una sección de datos generales. También al generar.
+- **Otra versión más reciente.** Si en el chat se entregó después un documento de nombre parecido, recibe cuál es y sus
+  secciones, para no perder lo que trae. El aviso sale también en `leerDocumentoGenerado`.
+
+El parecido se mide con las palabras del nombre del archivo y solo dentro del mismo chat. El repaso no compara un
+documento con su Excel ni comprueba que estén todos los ítems: eso hay que revisarlo antes de enviarlo.
+
 ## Tildes y eñes
 
 DeepSeek escribe a veces sin tildes todo lo que va en una herramienta. Antes de armar el PDF, el Word o el Excel,

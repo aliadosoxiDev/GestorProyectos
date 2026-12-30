@@ -261,7 +261,7 @@ export async function responderEnFase({
   });
 
   const pedido = historial.filter((m) => m.de === "equipo").slice(-MENSAJES_DEL_PEDIDO).map((m) => m.texto.slice(0, 2_000)).join("\n\n");
-  const descargas = documentosDelTurno({ proyectoId: proyecto.id }, { pedido, originales: expediente });
+  const descargas = documentosDelTurno({ proyectoId: proyecto.id }, { pedido, originales: expediente, conversado: historial.map((m) => m.texto) });
   const tope = () => MAX_PASOS + (descargas.disenando() ? PASOS_DE_DISENO : 0);
   // Piloto: en los hilos de Ideación y Estructuración, y solo donde haya Docker con la imagen.
   const conCodigo = fase !== "formulacion" && expediente && hayEjecutorCodigo();

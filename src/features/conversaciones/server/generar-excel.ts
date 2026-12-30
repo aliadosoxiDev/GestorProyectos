@@ -2,6 +2,7 @@ import "server-only";
 import { tool } from "ai";
 import { z } from "zod";
 import { restituirTildes } from "@/lib/ai/restituir-tildes";
+import { archivosNombrados } from "../domain/repaso-documento";
 import { pasajesInternos } from "../domain/uso-externo";
 import { FormulaInvalidaError, numeroDe, plano } from "../domain/hoja-calculo";
 import type { ArchivoHugo } from "../documentos";
@@ -50,10 +51,19 @@ export const libroEntrada = z.object({
 
 export type LibroGuardado = z.infer<typeof libroEntrada>;
 
+const textosDelLibro = (libro: LibroGuardado) => [libro.titulo, libro.subtitulo ?? "", ...libro.hojas.flatMap((h) => [h.titulo ?? "", ...(h.instrucciones ?? []), ...h.columnas.map((c) => c.titulo), ...h.filas.flat()])];
+
+/** El aviso de los archivos que nombra algo que se envía afuera. No lo frena: puede ser un anexo que va con él. */
+export function avisoArchivos(textos: readonly string[], como: string): string | null {
+  const nombres = archivosNombrados(textos);
+  if (!nombres.length) return null;
+  return `Lo recibe alguien de afuera y nombra archivos que no conoce: ${nombres.slice(0, 5).map((n) => `«${n}»`).join(", ")}. ${como}: di el documento por su título y su fecha. Si es un anexo que se envía con él, déjalo.`;
+}
+
 /** Lo que está mal armado en un libro, o no puede salir de la oficina, antes de escribirlo. */
 export function problemaDelLibro(libro: LibroGuardado): string | null {
   if (libro.para === "externo") {
-    const textos = [libro.titulo, libro.subtitulo ?? "", ...libro.hojas.flatMap((h) => [h.titulo ?? "", ...(h.instrucciones ?? []), ...h.columnas.map((c) => c.titulo), ...h.filas.flat()])];
+    const textos = textosDelLibro(libro);
     const [interno] = pasajesInternos(textos);
     if (interno) return `El Excel lo recibe alguien de afuera y ${interno.que} («${interno.pasaje}»).`;
   }
@@ -120,7 +130,9 @@ export function herramientaExcel(entregar: (libro: LibroGuardado, bytes: Uint8Ar
         throw error;
       }
       try {
-        return { archivos: [await entregar(libro, bytes)], ...(sinCorregir && { aviso: "No se pudieron revisar todas las tildes. Dile al equipo que revise la ortografía antes de enviarlo." }) };
+        const nombrados = libro.para === "externo" ? avisoArchivos(textosDelLibro(libro), "Corrígelo con generarExcel") : null;
+        const aviso = [nombrados, sinCorregir && "No se pudieron revisar todas las tildes. Dile al equipo que revise la ortografía antes de enviarlo."].filter(Boolean).join(" ");
+        return { archivos: [await entregar(libro, bytes)], ...(aviso && { aviso }) };
       } catch (error) {
         console.error("No se pudo guardar el Excel", error);
         return { archivos: [], error: "El Excel se armó pero no se pudo guardar. Intenta de nuevo." };

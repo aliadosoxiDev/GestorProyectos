@@ -460,6 +460,46 @@ describe("documentos del turno", () => {
   });
 });
 
+describe("el repaso de un documento que se cambia", () => {
+  const seccion = { encabezado: "1. Datos generales", texto: "", tabla: { columnas: ["Dato", "Detalle"], filas: [["Proyecto", "CDITI"], ["Predio", "Diagonal 27A"], ["Fuente", "Areas.261210.xlsx"], ["Plazo", "120 días"]] } };
+  const opciones = { toolCallId: "1", messages: [], context: {} };
+  const preparar = () => {
+    const guardado = new Map<string, Uint8Array>();
+    vi.mocked(subirArchivo).mockImplementation(async (ruta, bytes) => void guardado.set(ruta, bytes));
+    vi.mocked(descargarDocumento).mockImplementation(async (ruta) => new Uint8Array(guardado.get(ruta)!));
+    const guardar = (archivo: string, documento: object) =>
+      guardado.set(`${PROYECTO}/generados/${archivo.replace(/\.\w+$/, ".json")}`, new TextEncoder().encode(JSON.stringify({ formatos: ["docx"], documento })));
+    return guardar;
+  };
+
+  it("dice qué cambió, qué sigue igual, qué quedó repetido y qué archivos nombra", async () => {
+    const archivo = "71b07766-9dfe-4a36-a4ed-6bcac71d2baf-solicitud.docx";
+    preparar()(archivo, { para: "externo", titulo: "Solicitud", secciones: [seccion] });
+    const ficha = seccion.tabla.filas.map(([dato, detalle]) => ({ dato, detalle: dato === "Fuente" ? "Excel anexo" : detalle }));
+    const salida = await documentosDelTurno({ proyectoId: PROYECTO }).editarDocumento.execute!({ archivo, ficha }, opciones);
+    expect(salida).toMatchObject({ cambios: ["se agregó la tabla ficha del inicio"], sinCambios: ["1. Datos generales"] });
+    expect(salida).toHaveProperty("aviso", expect.stringContaining("repiten los mismos datos"));
+    expect(salida).toHaveProperty("aviso", expect.stringContaining("Areas.261210.xlsx"));
+  });
+
+  it("avisa que hay otra versión más reciente, con sus secciones", async () => {
+    const viejo = "11111111-9dfe-4a36-a4ed-6bcac71d2baf-prepliego-estudios-y-disenos-cditi-sena.docx";
+    const nuevo = "22222222-9dfe-4a36-a4ed-6bcac71d2baf-solicitud-estudios-y-disenos-cditi-sena.docx";
+    const guardar = preparar();
+    guardar(viejo, { titulo: "Prepliego", secciones: [seccion] });
+    guardar(nuevo, { titulo: "Solicitud", secciones: [{ encabezado: "4. Condiciones de la propuesta", texto: "Vigencia mínima de 12 meses." }] });
+    const turno = documentosDelTurno({ proyectoId: PROYECTO }, { conversado: [`Listo ${viejo}`, `Listo ${nuevo}`] });
+    for (const salida of [
+      await turno.leerDocumentoGenerado.execute!({ archivo: viejo }, opciones),
+      await turno.editarDocumento.execute!({ archivo: viejo, titulo: "Solicitud de cotización" }, opciones),
+    ]) {
+      expect(salida).toHaveProperty("aviso", expect.stringContaining(nuevo));
+      expect(salida).toHaveProperty("aviso", expect.stringContaining("4. Condiciones de la propuesta"));
+    }
+    expect(await turno.leerDocumentoGenerado.execute!({ archivo: nuevo }, opciones)).not.toHaveProperty("aviso");
+  });
+});
+
 describe("un documento que Hugo escribió sin tildes", () => {
   it("sale corregido, y su fuente también, aunque el defecto venga de antes", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});

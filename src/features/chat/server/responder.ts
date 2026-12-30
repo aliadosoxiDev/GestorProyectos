@@ -170,7 +170,7 @@ export async function responder({
   despertarCompilador();
   const { mensajes } = entrada;
   const pedido = mensajes.filter((m) => m.role === "user").slice(-MENSAJES_DEL_PEDIDO).map((m) => textoDe(m).slice(0, 2_000)).join("\n\n");
-  const documentos = documentosDelTurno({ usuarioId }, { pedido });
+  const documentos = documentosDelTurno({ usuarioId }, { pedido, conversado: mensajes.map(textoDe) });
   const { idModelo, herramientas, opciones } = await turnoChat(entrada, documentos.disenando);
 
   const detencion = vigilarDetencion(preguntaId);
