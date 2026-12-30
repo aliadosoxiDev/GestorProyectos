@@ -231,6 +231,9 @@ function buscar(modelo: ModeloMga, id: string): Elemento | null {
   return null;
 }
 
+/** Qué es el elemento con ese id. Null si no está en el modelo. */
+export const tipoDeElemento = (modelo: ModeloMga, id: string): Elemento["tipo"] | null => buscar(modelo, id)?.tipo ?? null;
+
 const NOMBRE_ELEMENTO: Record<Elemento["tipo"], string> = {
   causa: "la causa",
   efecto: "el efecto",
@@ -750,18 +753,33 @@ function aplicar(modelo: ModeloMga, op: OperacionModelo, { autor, nuevoId }: Aut
         if (!nombre) return vacio("El nombre del producto");
         p.nombre = nombre;
       }
-      if (op.objetivoId !== undefined) {
+      // Solo se cuenta lo que quedó distinto: quien pide el cambio a veces repite lo que ya estaba.
+      if (op.objetivoId !== undefined && op.objetivoId !== p.objetivoId) {
         p.objetivoId = op.objetivoId;
         const objetivo = op.objetivoId ? ident.objetivosEspecificos.find((o) => o.id === op.objetivoId) : null;
         partes.push(objetivo ? `lo ató al objetivo ${comillas(objetivo.texto)}` : "lo dejó sin objetivo");
       }
-      if (op.codigoDnp !== undefined) {
-        p.codigoDnp = opcional(op.codigoDnp) ?? null;
-        partes.push(p.codigoDnp ? `le puso el código DNP ${p.codigoDnp}` : "le quitó el código DNP");
+      const codigoDnp = op.codigoDnp === undefined ? p.codigoDnp : (opcional(op.codigoDnp) ?? null);
+      if (codigoDnp !== p.codigoDnp) {
+        p.codigoDnp = codigoDnp;
+        partes.push(codigoDnp ? `le puso el código DNP ${codigoDnp}` : "le quitó el código DNP");
       }
-      if (op.unidad !== undefined) p.unidad = opcional(op.unidad) ?? null;
-      if (op.sitioIds !== undefined) p.sitioIds = [...new Set(op.sitioIds)];
-      if (op.componenteId !== undefined) p.componenteId = op.componenteId;
+      const unidad = op.unidad === undefined ? p.unidad : (opcional(op.unidad) ?? null);
+      if (unidad !== p.unidad) {
+        p.unidad = unidad;
+        partes.push(unidad ? `le puso la unidad ${comillas(unidad)}` : "le quitó la unidad");
+      }
+      if (op.sitioIds !== undefined) {
+        const sitioIds = [...new Set(op.sitioIds)];
+        if ([...sitioIds].sort().join() !== [...p.sitioIds].sort().join()) {
+          partes.push(sitioIds.length > 0 ? `lo dejó en ${sitioIds.length} ${sitioIds.length === 1 ? "sitio" : "sitios"}` : "lo dejó sin sitios");
+        }
+        p.sitioIds = sitioIds;
+      }
+      if (op.componenteId !== undefined && op.componenteId !== p.componenteId) {
+        p.componenteId = op.componenteId;
+        partes.push(op.componenteId ? "le cambió el componente del presupuesto" : "lo soltó del componente del presupuesto");
+      }
       if (op.principal !== undefined) {
         if (op.principal) for (const otro of modelo.preparacion.productos) delete otro.principal;
         if (op.principal) p.principal = true;

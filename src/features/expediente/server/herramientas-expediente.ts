@@ -30,16 +30,24 @@ function avisoSinTexto(sinTexto: readonly string[]) {
   };
 }
 
+/** Un resultado de la búsqueda: el texto literal de un pedazo del documento. */
+type Pasaje = { titulo: string; pagina: number | null; fragmento: string };
+
 /**
  * Búsqueda BM25 en el texto extraído del expediente. La usan el chat de
  * proyecto y los agentes de fase: con cientos de archivos es la forma de
  * encontrar un dato sin abrirlos uno por uno. Con `indexadas` busca en
  * Postgres (`buscarFragmentos`). Si no, en memoria: el índice se arma en la
  * primera búsqueda del turno y se reutiliza en las siguientes. `sinTexto` son
- * los documentos que la búsqueda no ve (ver `expedienteBuscable`).
+ * los documentos que la búsqueda no ve (ver `expedienteBuscable`). `registrar`
+ * recibe los pasajes que ve Hugo, para que pueda citarlos.
  */
-export function herramientaBuscarEnExpediente({ buscables, sinTexto, indexadas, completarIndice, textos }: ExpedienteBuscable) {
+export function herramientaBuscarEnExpediente({ buscables, sinTexto, indexadas, completarIndice, textos }: ExpedienteBuscable, registrar?: (pasajes: Pasaje[]) => void) {
   const buscadores = new Map<string, Promise<ReturnType<typeof buscadorDe>>>();
+  const anotados = <R extends { resultados: readonly Pasaje[] }>(hallado: R) => {
+    registrar?.([...hallado.resultados]);
+    return hallado;
+  };
   /**
    * Busca en una selección: en Postgres si todo está indexado (o se pudo
    * completar el índice), si no en memoria, indexado la primera vez y
@@ -49,11 +57,11 @@ export function herramientaBuscarEnExpediente({ buscables, sinTexto, indexadas, 
     const enPostgres = indexadas ?? (await completarIndice?.());
     if (enPostgres) {
       const ids = new Set(seleccion.map((v) => v.versionId));
-      return buscarFragmentos(enPostgres.filter((v) => ids.has(v.versionId)), consulta, max);
+      return anotados(await buscarFragmentos(enPostgres.filter((v) => ids.has(v.versionId)), consulta, max));
     }
     let buscar = buscadores.get(clave);
     if (!buscar) buscadores.set(clave, (buscar = textos(seleccion).then((cargados) => buscadorDe(cargados))));
-    return (await buscar)(consulta, max);
+    return anotados(await (await buscar)(consulta, max));
   }
   // Lo que escribió Hugo va aparte: repite los datos de los originales con las
   // mismas palabras de la pregunta y les quitaba el puesto en los resultados.
@@ -477,9 +485,9 @@ export function herramientaCruzarTablas(expediente: ExpedienteBuscable) {
 }
 
 /** Buscar y calcular tablas sobre el mismo expediente. Los agentes de fase y el chat las comparten. */
-export function herramientasBusquedaExpediente(expediente: ExpedienteBuscable) {
+export function herramientasBusquedaExpediente(expediente: ExpedienteBuscable, registrar?: (pasajes: Pasaje[]) => void) {
   return {
-    buscarEnExpediente: herramientaBuscarEnExpediente(expediente),
+    buscarEnExpediente: herramientaBuscarEnExpediente(expediente, registrar),
     leerTablasExpediente: herramientaTablasExpediente(expediente),
     calcularTablasExpediente: herramientaCalcularTablas(expediente),
     cruzarTablasExpediente: herramientaCruzarTablas(expediente),

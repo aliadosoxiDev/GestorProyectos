@@ -62,6 +62,21 @@ export function extractoConNumero(texto: string, n: number, radio = 140): string
   return texto.slice(desde, hasta).replace(/\s+/g, " ").trim();
 }
 
+/** Todos los tramos del texto que traen el número, sin montarse uno sobre otro. */
+export function extractosConNumero(texto: string, n: number, radio = 90): string[] {
+  const extractos: string[] = [];
+  let resto = texto;
+  for (let pos = posicionDelNumero(resto, n); pos; pos = posicionDelNumero(resto, n)) {
+    // Un corte en la mitad de un número lo dejaría como otro número.
+    const corte = resto.slice(pos.inicio + pos.largo + radio).search(/\s/);
+    const hasta = corte < 0 ? resto.length : pos.inicio + pos.largo + radio + corte;
+    const extracto = extractoConNumero(resto.slice(0, hasta), n, radio);
+    if (extracto) extractos.push(extracto);
+    resto = resto.slice(hasta);
+  }
+  return extractos;
+}
+
 const normalizar = (texto: string) =>
   texto
     .normalize("NFD")

@@ -85,7 +85,7 @@ describe("valores", () => {
 describe("encabezadosDelLibro", () => {
   it("toma la primera fila con texto como encabezado y cuenta las filas con datos", () => {
     expect(encabezadosDelLibro([seguimiento])).toEqual([
-      { hoja: "Hoja1", encabezados: ["MUNICIPIO", "CODIGO_DANE", "SEDE", "Habitabilidad transcrita"], filas: 3 },
+      { hoja: "Hoja1", filaEncabezado: 2, encabezados: ["MUNICIPIO", "CODIGO_DANE", "SEDE", "Habitabilidad transcrita"], filas: 3 },
     ]);
   });
 });

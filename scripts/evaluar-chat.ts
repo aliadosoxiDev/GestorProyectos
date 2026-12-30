@@ -96,6 +96,8 @@ type Corrida = Calificacion & {
   cifrasDeMemoria?: boolean;
   /** Cita páginas web que no abrió en el turno: la respuesta lleva el aviso. */
   paginasSinAbrir?: boolean;
+  /** Lo que Hugo dejó cambiado en el proyecto, para revisarlo a mano: usar la herramienta no prueba que el cambio sea el pedido. */
+  cambios?: string[];
   /** En Ideación: contestó, cambió la ficha o pidió rehacer la idea. */
   hecho?: PreguntaChat["debeHacer"];
   error?: string;
@@ -124,6 +126,7 @@ async function main() {
         corrida = {
           ...calificar(respuesta, p, salida.hecho, medicion.llamadas.map((l) => l.toolName)),
           hecho: salida.hecho,
+          cambios: salida.cambios,
           pregunta: p.id,
           corrida: i,
           modelo: medicion.modelo,
@@ -190,7 +193,8 @@ async function turnoDeFase(proyectoId: string, fase: FaseAgente) {
         expediente: contexto.documentos,
         eleccion: { modelo: values.modelo, esfuerzo },
       });
-      return { ...salida, hecho: undefined };
+      const cambios = ediciones.todas().flatMap((e) => ("cambios" in e ? e.cambios : [e.tipo]));
+      return { ...salida, hecho: undefined, cambios };
     },
   };
 }
@@ -232,7 +236,7 @@ async function turnoDeIdeacion(proyectoId: string) {
       });
       const hecho =
         salida.accion?.tipo === "aprobar_idea" ? ("aprobar" as const) : salida.accion?.tipo === "idear" ? ("ajuste" as const) : salida.ficha?.cambios.length ? ("edicion" as const) : ("respuesta" as const);
-      return { ...salida, hecho };
+      return { ...salida, hecho, cambios: salida.ficha?.cambios.map((c) => JSON.stringify(c)) };
     },
   };
 }

@@ -33,7 +33,12 @@ export function valorClave(v: Valor): string {
   return claveEncabezado(v).replace(/\.0+$/, "");
 }
 
-export type Hoja = { nombre: string; filas: Valor[][] };
+export type Hoja = {
+  nombre: string;
+  filas: Valor[][];
+  /** Filas vacías que Excel tiene antes de la primera de `filas`, que empieza donde empiezan los datos. */
+  filasAntes?: number;
+};
 
 /** Hasta qué fila se busca el encabezado de una tabla. */
 const MAX_FILA_ENCABEZADO = 40;
@@ -75,17 +80,35 @@ export function filasDeDatos(h: Hoja, fila: number, posiciones: readonly number[
 /** Hasta cuántas columnas se muestran del encabezado de una hoja. */
 const MAX_ENCABEZADOS = 40;
 
+/** La posición de la fila que parece el encabezado: la primera con al menos tres celdas de texto. -1 si no hay. */
+const posicionEncabezado = (h: Hoja) => h.filas.slice(0, MAX_FILA_ENCABEZADO).findIndex((f) => f.filter((c) => typeof c === "string" && c.trim()).length >= 3);
+
 /**
- * Las hojas del libro con la fila que parece su encabezado (la primera con al
- * menos tres celdas de texto) y cuántas filas tienen debajo. Es lo que Hugo
- * ve para elegir las columnas del anexo con su nombre exacto.
+ * Las hojas del libro con la fila que parece su encabezado, en qué fila de
+ * Excel está y cuántas filas tiene debajo. Es lo que Hugo ve para elegir las
+ * columnas del anexo con su nombre exacto.
  */
 export function encabezadosDelLibro(hojas: readonly Hoja[]) {
   return hojas.map((h) => {
-    const i = h.filas.slice(0, MAX_FILA_ENCABEZADO).findIndex((f) => f.filter((c) => typeof c === "string" && c.trim()).length >= 3);
+    const i = posicionEncabezado(h);
     if (i < 0) return { hoja: h.nombre, encabezados: [], filas: h.filas.length };
     const encabezados = h.filas[i].map((c) => String(c ?? "").trim()).filter(Boolean).slice(0, MAX_ENCABEZADOS);
-    return { hoja: h.nombre, encabezados, filas: h.filas.slice(i + 1).filter((f) => f.some((c) => valorAnexo(c) !== null)).length };
+    return { hoja: h.nombre, filaEncabezado: (h.filasAntes ?? 0) + i + 1, encabezados, filas: h.filas.slice(i + 1).filter((f) => f.some((c) => valorAnexo(c) !== null)).length };
+  });
+}
+
+/**
+ * Cómo se lee cada hoja con pandas: los argumentos y las columnas tal cual, sin
+ * limpiarlas. Muchos libros empiezan en la fila 2 y, sin `header`, pandas toma
+ * la fila vacía como encabezado y ninguna columna aparece con su nombre.
+ */
+export function hojasParaPandas(hojas: readonly Hoja[]) {
+  return hojas.map((h) => {
+    const i = posicionEncabezado(h);
+    const nombre = `sheet_name=${JSON.stringify(h.nombre)}`;
+    if (i < 0) return { leer: `${nombre}, header=None`, columnas: [] };
+    const columnas = h.filas[i].filter((c) => c !== null && c !== undefined && c !== "").map(String).slice(0, MAX_ENCABEZADOS);
+    return { leer: `${nombre}, header=${(h.filasAntes ?? 0) + i}`, columnas };
   });
 }
 

@@ -1,3 +1,4 @@
+import * as XLSX from "xlsx";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { ejecutarPython, descargarDocumento, subirArchivo } = vi.hoisted(() => ({ ejecutarPython: vi.fn(), descargarDocumento: vi.fn(), subirArchivo: vi.fn() }));
@@ -17,9 +18,9 @@ const doc = (id: string, nombre: string, tamanoBytes = 10) =>
   ({ id, nombre, versionId: `v-${id}`, storagePath: `ruta/${id}`, tamanoBytes, texto: null, referencia: null }) as unknown as DocumentoConMetadatos;
 
 const agregarDescargas = vi.fn();
-const correr = (documentos: DocumentoConMetadatos[], archivos: string[]) => {
+const correr = (documentos: DocumentoConMetadatos[], archivos: string[], codigo = "print(1)") => {
   const h = herramientaCodigo({ proyectoId: PROYECTO, documentos, agregarDescargas });
-  const una = () => h.execute!({ proposito: "prueba", archivos, codigo: "print(1)" }, { toolCallId: "1", messages: [] } as never);
+  const una = () => h.execute!({ proposito: "prueba", archivos, codigo }, { toolCallId: "1", messages: [] } as never);
   return { una };
 };
 
@@ -50,6 +51,23 @@ describe("ejecutarCodigo", () => {
     expect(salida).toMatchObject({ error: "El código falló.", detalle: "KeyError: 'SEDE'", rutas: ["expediente/Matriz.xlsx"] });
     // Lo que falló no cuenta como documento consultado.
     expect(salida).not.toHaveProperty("documentos");
+  });
+
+  it("al fallar dice una vez cómo se lee cada hoja, con la fila donde empieza", async () => {
+    const libro = XLSX.utils.book_new();
+    const hoja = XLSX.utils.sheet_add_aoa({}, [["MUNICIPIO", "DANE ", "SEDE"], ["APIA", 1, "A"]], { origin: "A2" });
+    XLSX.utils.book_append_sheet(libro, hoja, "Hoja1");
+    descargarDocumento.mockResolvedValue(new Uint8Array(XLSX.write(libro, { type: "array", bookType: "xlsx" })));
+    ejecutarPython.mockResolvedValue({ estado: "error", salida: "", error: "KeyError: 'DANE'", archivos: [], omitidos: [] });
+    const { una } = correr([doc("a", "Matriz.xlsx")], ["Matriz.xlsx"]);
+    expect(await una()).toMatchObject({ hojas: [{ ruta: "expediente/Matriz.xlsx", hojas: [{ leer: 'sheet_name="Hoja1", header=1', columnas: ["MUNICIPIO", "DANE ", "SEDE"] }] }] });
+    expect(await una()).not.toHaveProperty("hojas");
+  });
+
+  it("copia también el documento que el script abre y no se pidió", async () => {
+    const documentos = [doc("a", "Matriz.xlsx"), doc("b", "Sedes.xlsx"), doc("c", "des.xlsx")];
+    await correr(documentos, ["Matriz.xlsx"], "pd.read_excel('expediente/Sedes.xlsx')").una();
+    expect(ejecutarPython.mock.calls[0][0].archivos.map((a: { nombre: string }) => a.nombre)).toEqual(["Matriz.xlsx", "Sedes.xlsx"]);
   });
 
   it("entrega el Excel generado como descarga", async () => {

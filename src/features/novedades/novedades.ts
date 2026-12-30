@@ -17,6 +17,25 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 38,
+    fecha: "2026-12-30",
+    cambios: [
+      {
+        tipo: "arreglo",
+        titulo: "Hugo solo cambia lo que le pides en el modelo MGA",
+        texto: "Al atar un producto a sus sitios podía quitarle el código DNP, la unidad o el componente del presupuesto. Ahora deja lo demás como está, y el historial dice exactamente qué cambió.",
+        destacado: true,
+        lugar: { carpeta: "mga" },
+      },
+      {
+        tipo: "mejora",
+        titulo: "Hugo lee mejor los Excel del expediente",
+        texto: "Reconoce en qué fila empieza cada hoja, aunque no sea la primera. Se equivoca menos al cruzar varios libros y suele contestar antes.",
+        lugar: "proyecto",
+      },
+    ],
+  },
+  {
     numero: 37,
     fecha: "2026-12-30",
     cambios: [

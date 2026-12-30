@@ -66,6 +66,34 @@ Al agregar una herramienta que dependa del estado:
 En Ideación las herramientas dependen de si ya hay una idea
 (`src/features/agentes/server/turno-ideacion.ts`) y no pasan por este filtro.
 
+## Cómo se le facilita usarlas bien
+
+Hugo no ve por qué falla una herramienta más que en lo que ella le devuelve. Estas reglas valen para
+las que ya hay y para las nuevas:
+
+- **Ids cortos.** El modelo MGA se le muestra con el comienzo de cada id (`[a5c5]`), y el código lo
+  completa al recibirlo (`src/features/agentes/domain/ids.ts`). Sale del propio id y no de la
+  posición: uno mal copiado da error en vez de caer en el elemento de al lado.
+- **`null` no borra.** DeepSeek llena con `null` los campos que no quiere cambiar. En una operación
+  que cambia un elemento, `null` lo deja como está y quitar un valor se pide con la operación
+  `vaciar` (`src/features/agentes/domain/operaciones-de-hugo.ts`). El panel sí manda `null` para quitar.
+- **Citar sin copiar.** Para respaldar una cifra basta el nombre del documento: el código busca el
+  número en lo que Hugo recibió en el turno, y si está en varios pasajes los devuelve numerados. Los
+  resultados de `buscarEnExpediente` valen como cita de una cifra. El veredicto de un requisito
+  todavía exige abrir el documento.
+- **Libros que no empiezan en la fila 1.** `verHojasExcel` dice en qué fila está el encabezado. Si
+  falla `ejecutarCodigo`, el error trae cómo se lee cada hoja con pandas y sus columnas exactas.
+- **Un error dice cómo seguir.** Nombra qué es el id equivocado y cuáles sirven, no solo que no sirve.
+
+`controlarHerramientas` (`src/lib/ai/control-herramientas.ts`) envuelve todas las de un turno, en los
+hilos del proyecto y en el chat de cartera. Corta la que pasa de 150 segundos, convierte una excepción
+en un error que dice qué hacer, y avisa en `avisoControl` a la tercera llamada seguida igual o al
+tercer fallo seguido de la misma. Avisa y no bloquea. El aviso va en el resultado, al final de la
+conversación, para no romper la caché.
+
+No recorta los resultados largos: de unos 5.900 en las trazas locales de diciembre de 2026, uno pasó de
+50.000 caracteres. Las que leen textos ya los entregan por tramos.
+
 ## Modelos
 
 Cada papel tiene su modelo en `src/lib/ai/models.ts`, pero solo con Claude. Con
@@ -77,7 +105,7 @@ dos casos quien redacta y quien valida comparten modelo, y pueden compartir erro
 - **Citas sin abrir el documento.** Hugo cita a veces cifras del modelo MGA o de la memoria
   sin volver al archivo. La respuesta lleva un aviso, pero la cifra no se coteja sola (ver
   [Respuestas sin consultar el expediente](expediente-en-el-contexto.md#respuestas-sin-consultar-el-expediente)).
-- **`cambiarModeloMga` es muy grande.** Su descripción y su esquema suman unos 19.000 caracteres, el
-  44 % de los de todas las herramientas del proyecto, y viajan en cada paso.
+- **`cambiarModeloMga` es muy grande.** Su esquema suma unos 17.000 caracteres y es la más grande del
+  proyecto. Viaja en cada paso, aunque casi siempre sale de la caché.
 - **En Formulación el filtro casi no ahorra.** Evita intentos inútiles, pero quita pocas herramientas
   (ver [la medición](../decisiones/2026-12-un-agente-con-flujos-durables.md#en-formulación)).

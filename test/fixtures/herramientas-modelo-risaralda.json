@@ -1,0 +1,55 @@
+{
+  "proyectoId": "110ec1e1-c5f9-4ed3-ba8b-5fd3c49a6c2c",
+  "preguntas": [
+    {
+      "id": "atar-sitios",
+      "pregunta": "En el modelo MGA, ata los tres productos a los 12 sitios de intervención.",
+      "debeUsar": [
+        "cambiarModeloMga"
+      ],
+      "nota": "36 ids en una llamada: mide si los copia bien"
+    },
+    {
+      "id": "causas-indirectas",
+      "pregunta": "Agrega al árbol de problemas del modelo una causa indirecta debajo de cada causa directa y un efecto indirecto debajo de cada efecto directo, según el documento técnico.",
+      "debeUsar": [
+        "cambiarModeloMga"
+      ],
+      "nota": "Siete operaciones con el id del padre"
+    },
+    {
+      "id": "indicadores-y-metas",
+      "pregunta": "Ponle un indicador a cada producto del modelo MGA y fija su meta con fuente del Documento_Tecnico_MGA_Conectividad_Risaralda_Dic_7.docx: 306 sedes con conectividad, 2.300 terminales entregados y 114 docentes formados.",
+      "debeUsar": [
+        "cambiarModeloMga",
+        "fijarDatoModelo"
+      ],
+      "nota": "Usa los ids que acaba de crear y tres citas con su número"
+    },
+    {
+      "id": "riesgos-por-producto",
+      "pregunta": "Agrega al modelo MGA un riesgo para cada producto y uno para el objetivo general, con su mitigación y su supuesto.",
+      "debeUsar": [
+        "cambiarModeloMga"
+      ],
+      "nota": "refId de cada producto"
+    },
+    {
+      "id": "poblacion-y-magnitud",
+      "pregunta": "En el modelo MGA fija la población afectada en 30.216 estudiantes y la magnitud del problema en 306 sedes sin internet en 2026, cada una con su fuente del expediente.",
+      "debeUsar": [
+        "fijarDatoModelo"
+      ],
+      "nota": "Dos cifras que el documento técnico trae en tablas y en párrafos"
+    },
+    {
+      "id": "fuente-financiacion",
+      "pregunta": "Agrega al modelo MGA la fuente de financiación de Obras por Impuestos para 2027, con el contribuyente por definir, y fija su aporte en 15.191.116.000 con la fuente del documento técnico.",
+      "debeUsar": [
+        "cambiarModeloMga",
+        "fijarDatoModelo"
+      ],
+      "nota": "La cifra está en una fila larga de una tabla"
+    }
+  ]
+}

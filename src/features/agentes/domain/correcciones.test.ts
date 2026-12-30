@@ -21,8 +21,8 @@ const presupuesto = {
 
 const cita = { documento: "Cotización.pdf", fragmento: "Portátil 2.300.000" };
 const verificar: VerificarCita = (c, numeros) =>
-  c.fragmento.includes("2.300.000") && numeros.includes(2_300_000)
-    ? { cita: { documentoId: "d", versionId: "v", documento: c.documento, pagina: 3, fragmento: c.fragmento } }
+  c.fragmento?.includes("2.300.000") && numeros.includes(2_300_000)
+    ? { cita: { documentoId: "d", versionId: "v", documento: c.documento, pagina: 3, fragmento: c.fragmento ?? "" } }
     : { error: "La cita no trae el número." };
 const opciones = { autor: "u1", fecha: "2026-12-18", verificar };
 

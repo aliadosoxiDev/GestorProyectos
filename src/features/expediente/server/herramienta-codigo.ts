@@ -4,6 +4,8 @@ import { z } from "zod";
 import { nombreVisible, rutaArchivo, rutaFuente, type ArchivoHugo } from "@/features/conversaciones/documentos";
 import type { CodigoGuardado } from "@/features/conversaciones/server/generar-documento";
 import { documentoPorNombre, expedienteBuscable, type DocumentoConMetadatos } from "./leer-documento-expediente";
+import { hojasParaPandas } from "@/lib/libros";
+import { HOJA_DE_CALCULO, hojasDeLibro } from "./lector-libros";
 import { ejecutarPython, LIMITE_SEGUNDOS, SandboxNoDisponibleError } from "@/lib/codigo/ejecutor";
 import { descargarDocumento, subirArchivo } from "@/lib/storage";
 
@@ -11,6 +13,9 @@ import { descargarDocumento, subirArchivo } from "@/lib/storage";
 const MAX_ARCHIVOS = 12;
 /** Peso total de los originales de una ejecución. */
 const MAX_BYTES = 40 * 1024 * 1024;
+
+/** Hasta qué peso se abre un libro para decir cómo se leen sus hojas: uno más grande demora el turno. */
+const MAX_BYTES_VISTA = 3 * 1024 * 1024;
 
 /** Los archivos que el corredor deja salir (services/codigo/corredor.py). */
 const MIME: Record<string, string> = {
@@ -22,7 +27,7 @@ const MIME: Record<string, string> = {
 /** Cuándo usa Hugo `ejecutarCodigo`. Solo va en las instrucciones si hay dónde ejecutar. */
 export const REGLA_CODIGO =
   "Con ejecutarCodigo corres Python sobre los archivos del expediente. Úsala cuando calcularTablasExpediente y cruzarTablasExpediente no alcanzan: cruzar tres cuadros o más, buscar duplicados, recalcular un presupuesto, comparar versiones de un libro, filtrar por rangos o condiciones combinadas, o entregar un Excel con las filas de los libros del expediente. Un formato, un cuadro para llenar o una tabla corta va con generarExcel. Para una suma, un conteo o un cruce de dos cuadros siguen primero esas herramientas. " +
-  "Imprime primero las hojas, las columnas y unas filas, y calcula en la siguiente ejecución. Imprime también cuántas filas entraron, cuántas quedaron por fuera y por qué (vacías, sin número, sin pareja), y dilo en la respuesta si cambia la cifra. Si el código falla, corrígelo y vuelve a correrlo. No des una cifra que el código no imprimió. " +
+  "Imprime primero las hojas, las columnas y unas filas, y calcula en la siguiente ejecución. Muchos libros no empiezan en la fila 1: si ya viste las hojas con verHojasExcel, lee cada una con header=filaEncabezado-1. Si el código falla, el error trae en hojas cómo se lee cada una y sus columnas exactas. Imprime también cuántas filas entraron, cuántas quedaron por fuera y por qué (vacías, sin número, sin pareja), y dilo en la respuesta si cambia la cifra. Si el código falla, corrígelo y vuelve a correrlo. No des una cifra que el código no imprimió. " +
   "Cuando el Excel salga de aquí, entrégalo como un archivo de trabajo terminado, con xlsxwriter: título y fecha, encabezado con color y texto en negrita, columnas con el ancho de su contenido, miles y pesos con formato de número, encabezado fijo y filtros. Escribe los encabezados en español claro, no el nombre interno de la columna: Portátiles nuevos y no Portatiles_nuevos. Los códigos DANE van como texto, y en una lista de sedes va el de la sede: si un código se repite en varias sedes, es el de la institución y el de la sede está en otra columna. Totales y cuentas van como fórmulas, y pásale a write_formula también el valor calculado, para que se vean en la vista previa. Un resumen por municipio, estado u otro grupo también: cada conteo con COUNTIFS y cada suma con SUMIFS sobre las filas de la hoja de detalle del mismo libro, no con el número escrito, para que cambie si el equipo corrige una fila. El criterio apunta a la celda del grupo y su texto es igual al del detalle. Cada archivo se recalcula al terminar y no se entrega si una fórmula no da el valor que le guardaste. Agrega una hoja Fuentes con los documentos usados y lo que quedó por fuera. Antes de contestar, vuelve a leer el archivo en el mismo script e imprime sus hojas, filas y totales. Pedir un Excel o una revisión de un archivo no es pedir un cambio: no toques la ficha, el presupuesto ni los requisitos por eso. " +
   "Gráficas: las haces aquí con matplotlib, que ya trae un estilo limpio con la letra y los colores. Entrega en el formato que pidieron: PDF con fig.savefig('salida/nombre.pdf') o PNG, y varias gráficas en un solo PDF con PdfPages, una por página. Un Excel solo si pidieron Excel. En matplotlib solo van el título, los rótulos y la fuente. Si las gráficas llevan explicación, análisis o van en un informe, guarda cada una en PNG y arma el PDF con generarDocumento en el mismo turno: una sección por gráfica, su nombre en imagen, la fuente en el pie de la imagen y la explicación en textoDespues. Esos PNG van con figsize=(8, 4) y sin título ni fuente adentro, porque ya los pone el documento. Así el texto queda con márgenes, letra y membrete. Para cambiar un archivo que ya hiciste con código, lee primero su script con leerDocumentoGenerado y parte de él. " +
   "Antes de dibujar comprueba con assert que las partes suman el total que dice el título. Las celdas vacías también son un grupo (sin concepto, sin dato) y pandas las descarta al agrupar: usa dropna=False. Cada gráfica lleva un título corto, de unas 60 letras, que dice la conclusión, la unidad, los valores escritos al final de las barras con miles con punto y la fuente al pie, siempre con fig.supxlabel('Fuente: ...', x=0.01, ha='left', fontsize=9): con ax.text o fig.text se monta sobre el eje. Con los valores escritos, quita los números del eje. Barras horizontales ordenadas si los nombres son largos, una sola escala por gráfica y un solo color si hay una sola serie. No pongas en la misma gráfica cifras de unidades distintas ni el total junto a sus partes. No sumes grupos que se cruzan: una sede puede recibir portátiles, computadores y muebles, y sumar los tres listados la cuenta varias veces. No uses plt.tight_layout ni cambies la letra: el estilo ya acomoda los textos. " +
@@ -42,6 +47,9 @@ const nombreSalida = (nombre: string) =>
     .slice(0, 80)
     .replace(/^-+|-+$/g, "") || "resultado";
 
+/** Si el script abre el documento por su nombre, entre comillas o al final de una ruta. */
+const loAbre = (codigo: string, nombre: string) => ['"', "'", "/"].some((antes) => ['"', "'"].some((despues) => codigo.includes(`${antes}${nombre}${despues}`)));
+
 /**
  * Python en un contenedor sin red sobre copias de los originales del
  * expediente. De un PDF o un Word va además su texto extraído. Los originales
@@ -59,6 +67,19 @@ export function herramientaCodigo({
   agregarDescargas?: (archivos: readonly ArchivoHugo[]) => void;
 }) {
   const expediente = expedienteBuscable(documentos);
+  /** Los libros cuyas hojas ya vio Hugo en este turno: no se repiten en cada fallo. */
+  const mostrados = new Set<string>();
+  /** Cómo se leen las hojas de los libros de un script que falló. */
+  const hojasDe = (copias: readonly { nombre: string; bytes: Uint8Array }[]) =>
+    copias.flatMap(({ nombre, bytes }) => {
+      if (mostrados.has(nombre) || !HOJA_DE_CALCULO.test(nombre) || bytes.length > MAX_BYTES_VISTA) return [];
+      mostrados.add(nombre);
+      try {
+        return [{ ruta: `expediente/${nombre}`, hojas: hojasParaPandas(hojasDeLibro(bytes)) }];
+      } catch {
+        return [];
+      }
+    });
   const descargados = new Map<string, Promise<Uint8Array>>();
   const original = (ruta: string) => {
     const previo = descargados.get(ruta);
@@ -92,6 +113,13 @@ export function herramientaCodigo({
             : { error: `Ningún documento del expediente se llama "${nombre}". Usa un nombre del inventario.` };
         }
         elegidos.set(encontrado.doc.id, encontrado.doc);
+      }
+      // Los que el script abre y Hugo olvidó pedir.
+      const script = codigo.normalize("NFC");
+      for (const doc of documentos) {
+        if (elegidos.size >= MAX_ARCHIVOS) break;
+        const yaVa = [...elegidos.values()].some((d) => d.nombre === doc.nombre);
+        if (!yaVa && loAbre(script, doc.nombre.normalize("NFC"))) elegidos.set(doc.id, doc);
       }
       const docs = [...elegidos.values()];
       if (docs.reduce((t, d) => t + d.tamanoBytes, 0) > MAX_BYTES) {
@@ -135,12 +163,14 @@ export function herramientaCodigo({
 
         const leidos = rutas.map(({ doc, nombre }) => ({ documento: doc.nombre, ruta: `expediente/${nombre}` }));
         if (r.estado !== "ok") {
+          const hojas = r.estado === "error" ? hojasDe(copias.flat()) : [];
           return {
             // Sin `documentos`: una ejecución que falló no respalda la cita de un documento.
             rutas: leidos.map((l) => l.ruta),
             error: r.estado === "tiempo" ? `El código pasó de ${LIMITE_SEGUNDOS} segundos y se detuvo.` : "El código falló.",
             detalle: r.error,
             salida: r.salida,
+            ...(hojas.length && { hojas }),
             siguiente: "Corrige el código y vuelve a correrlo completo: lo que alcanzó a dejar en salida/ se perdió. No des cifras de una ejecución que falló.",
           };
         }

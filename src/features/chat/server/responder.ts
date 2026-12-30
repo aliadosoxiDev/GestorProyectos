@@ -13,6 +13,7 @@ import {
   type UIMessage,
 } from "ai";
 import { herramientaCalcular } from "@/lib/ai/herramientas/calculadora";
+import { controlarHerramientas } from "@/lib/ai/control-herramientas";
 import { herramientaCompararPrecios } from "@/lib/ai/herramientas/comparar-precios";
 import { busquedaWeb, CACHE, opcionesAnthropic } from "@/lib/ai/models";
 import { errorDeContexto } from "@/lib/ai/partes-documento";
@@ -176,7 +177,7 @@ export async function responder({
   const detencion = vigilarDetencion(preguntaId);
   const result = propagateAttributes(
     { traceName: FUNCION, sessionId: conversacionId, userId: usuarioId, tags: ["chat"] },
-    () => streamText({ ...opciones, abortSignal: detencion.signal, tools: { ...herramientas, ...documentos.herramientas } }),
+    () => streamText({ ...opciones, abortSignal: detencion.signal, tools: controlarHerramientas({ ...herramientas, ...documentos.herramientas }) }),
   );
 
   // Si el contexto no cabe en la ventana del modelo, el proveedor lo dice ya

@@ -1,5 +1,5 @@
 {
-  "proyectoId": "40e15b78-f634-4cfa-87ca-3df928d97ce3",
+  "proyectoId": "110ec1e1-c5f9-4ed3-ba8b-5fd3c49a6c2c",
   "preguntas": [
     {
       "id": "equipos-muebles-verdes",
@@ -74,6 +74,14 @@
         "42"
       ],
       "nota": "MATRICULA >= 100 y Equipos asignados 0 o vacío."
+    },
+    {
+      "id": "excel-por-municipio",
+      "pregunta": "Hazme un Excel con las 306 sedes de la matriz de 4 perfiles y un resumen por municipio con sedes, matrícula y equipos asignados.",
+      "debeUsar": [
+        "ejecutarCodigo"
+      ],
+      "nota": "Un Excel con fórmulas sobre las filas de la matriz"
     }
   ]
 }

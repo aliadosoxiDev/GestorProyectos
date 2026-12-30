@@ -6,7 +6,7 @@ import type { DocumentoExpediente } from "@/db/expediente";
 import { claveEncabezado, encabezadosDelLibro, type Hoja } from "@/lib/libros";
 import { descargarDocumento } from "@/lib/storage";
 
-const HOJA_DE_CALCULO = /\.(xlsx|xlsm|xls|csv)$/i;
+export const HOJA_DE_CALCULO = /\.(xlsx|xlsm|xls|csv)$/i;
 
 /** El documento del expediente por su nombre exacto o, si no, por una parte única del nombre. */
 export function documentoPorNombre<D extends Pick<DocumentoExpediente, "nombre">>(documentos: readonly D[], nombre: string): D | null {
@@ -18,10 +18,15 @@ export function documentoPorNombre<D extends Pick<DocumentoExpediente, "nombre">
 }
 
 /** Las hojas del libro con sus valores crudos: los códigos largos llegan como número, no como texto ya formateado. */
-async function hojasDe(documento: Pick<DocumentoExpediente, "storagePath">): Promise<Hoja[]> {
-  const libro = XLSX.read(await descargarDocumento(documento.storagePath), { type: "array", cellDates: true });
+const hojasDe = async (documento: Pick<DocumentoExpediente, "storagePath">) => hojasDeLibro(await descargarDocumento(documento.storagePath));
+
+/** Las hojas de un libro ya descargado. */
+export function hojasDeLibro(bytes: Uint8Array): Hoja[] {
+  const libro = XLSX.read(bytes, { type: "array", cellDates: true });
   return libro.SheetNames.map((nombre) => ({
     nombre,
+    // Las filas salen desde donde empieza el rango usado de la hoja, no desde la 1.
+    filasAntes: XLSX.utils.decode_range(libro.Sheets[nombre]["!ref"] ?? "A1").s.r,
     filas: XLSX.utils.sheet_to_json<Hoja["filas"][number]>(libro.Sheets[nombre], { header: 1, raw: true, defval: null, blankrows: true }),
   }));
 }
@@ -48,7 +53,7 @@ export function lectorDeLibros(documentos: readonly DocumentoExpediente[]) {
 export const verHojasExcel = (leer: ReturnType<typeof lectorDeLibros>) =>
   tool({
     description:
-      "Muestra las hojas de un libro de Excel del expediente, con los encabezados exactos de cada una y cuántas filas tiene. Úsala antes de definirAnexo, de armarTabla con un libro como origen o de proponerAlcanceDesdeLibro, para nombrar las columnas tal como están en el archivo.",
+      "Muestra las hojas de un libro de Excel del expediente, con los encabezados exactos de cada una, la fila de Excel donde están y cuántas filas de datos tiene. Para leerla con pandas en ejecutarCodigo, header es filaEncabezado menos 1. Úsala antes de definirAnexo, de armarTabla con un libro como origen o de proponerAlcanceDesdeLibro, para nombrar las columnas tal como están en el archivo.",
     inputSchema: z.object({ documento: z.string().describe("Nombre del libro como sale en el inventario.") }),
     execute: async ({ documento }) => {
       const libro = await leer(documento);

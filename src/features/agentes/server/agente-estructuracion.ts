@@ -19,7 +19,7 @@ import { enEtapa, motivoProyectoCerrado } from "../domain/fases";
 import { cotejarSoportes, type Lectura } from "../domain/soportes";
 import { herramientasBusquedaExpediente } from "@/features/expediente/server/herramientas-expediente";
 import { expedienteBuscable, herramientaLeerDocumento } from "@/features/expediente/server/leer-documento-expediente";
-import { verificarCita } from "./cita-expediente";
+import { citaSchema, verificarCita } from "./cita-expediente";
 import type { registroAccion } from "./conversar-fase";
 
 /** Lo que Hugo hace con la evaluación y el presupuesto, en cualquier hilo del proyecto. */
@@ -184,7 +184,9 @@ export function herramientasEstructuracion(
   };
 
   return {
-    ...herramientasBusquedaExpediente(expedienteBuscable(contexto.documentos)),
+    ...herramientasBusquedaExpediente(expedienteBuscable(contexto.documentos), (pasajes) =>
+      lecturas.push(...pasajes.map((p) => ({ documento: p.titulo, texto: p.fragmento, paginas: p.pagina === null ? null : String(p.pagina), pasaje: true }))),
+    ),
     leerDocumentoExpediente: herramientaLeerDocumento(contexto.documentos, (lectura) => lecturas.push(lectura)),
 
     leerRequisitos: tool({
@@ -361,7 +363,7 @@ export function herramientasEstructuracion(
     corregirCifras: tool({
       description:
         "Cambia cifras del presupuesto en su sitio, con su fuente: una que ya tiene valor o un vacío cuya cifra trae un documento. Se guarda al terminar tu respuesta y el equipo lo puede deshacer. " +
-        "Cada cifra lleva la clave de leerCifrasPresupuesto, el valor y su fuente: `cita` (documento y frase literal de leerDocumentoExpediente en este turno, que traiga el número) o `dichoPorEquipo` si el equipo te la dijo en el chat. " +
+        "Cada cifra lleva la clave de leerCifrasPresupuesto, el valor y su fuente: `cita` (un documento que leíste o encontraste con buscarEnExpediente en este turno, donde esté el número) o `dichoPorEquipo` si el equipo te la dijo en el chat. " +
         "Pesos sin IVA y sin separadores de miles. Porcentajes en fracción: 0.08 es 8 %. Úsala solo si el equipo pide o confirma la corrección.",
       inputSchema: z.object({
         cifras: z
@@ -369,7 +371,7 @@ export function herramientasEstructuracion(
             z.object({
               clave: z.string().describe("La clave de la cifra, tal como la da leerCifrasPresupuesto."),
               valor: z.number().nonnegative(),
-              cita: z.object({ documento: z.string(), fragmento: z.string().max(500) }).optional(),
+              cita: citaSchema.optional(),
               dichoPorEquipo: z.boolean().optional().describe("El equipo te dijo esta cifra en el chat."),
               motivo: z.string().min(10).max(500).describe("Por qué cambia, en una frase: qué decía antes y qué dice el documento o el equipo."),
             }),

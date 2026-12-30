@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cotejarSoportes, ubicarCita } from "./soportes";
+import { cotejarSoportes, pasajesConNumero, ubicarCita } from "./soportes";
 
 const documento = "Acta de entrega.pdf";
 const fragmento = "Se entregaron 45 equipos";
@@ -60,5 +60,28 @@ describe("ubicarCita", () => {
     expect(ubicarCita("Otro.pdf", "tiene 387 estudiantes", leidas)).toHaveProperty("error");
     expect(ubicarCita("Certificación.pdf", "tiene 390 estudiantes", leidas)).toHaveProperty("error");
     expect(ubicarCita("Certificación.pdf", "387", leidas)).toHaveProperty("error");
+  });
+});
+
+describe("pasajesConNumero", () => {
+  const acta = "Acta.pdf";
+  const leidas = [
+    { documento: acta, texto: "[Página 2]\nSe conectan 306 sedes rurales del departamento.\n[Página 9]\nLa red cubre 1.306 puntos.\nQuedan 306 establecimientos con internet durante diez meses.", paginas: "2 a 9" },
+    { documento: acta, texto: "Se conectan 306 sedes rurales del departamento.", paginas: "2", pasaje: true },
+    { documento: "Otro.pdf", texto: "Son 306 sedes en otro documento.", paginas: null },
+  ];
+
+  it("da los del documento, sin repetir ni confundir el número con parte de otro", () => {
+    const pasajes = pasajesConNumero(acta, [306], leidas);
+    expect(pasajes).toHaveLength(2);
+    expect(pasajes[0]).toBe("Se conectan 306 sedes rurales del departamento.");
+    expect(pasajes[1]).toContain("306 establecimientos");
+    for (const p of pasajes) expect(ubicarCita(acta, p, leidas)).not.toHaveProperty("error");
+  });
+
+  it("un pasaje de la búsqueda respalda una cifra, pero no el veredicto de un requisito", () => {
+    const soloPasaje = [leidas[1]];
+    expect(ubicarCita(acta, "Se conectan 306 sedes", soloPasaje)).toMatchObject({ pagina: 2 });
+    expect(cotejarSoportes("cumple", [{ documento: acta, fragmento: "Se conectan 306 sedes" }], soloPasaje)).toHaveProperty("error");
   });
 });

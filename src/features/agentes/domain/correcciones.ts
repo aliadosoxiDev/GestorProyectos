@@ -7,13 +7,13 @@ import { cifrasDe } from "@/features/presupuesto/domain/vacios";
 export type CorreccionPedida = {
   clave: string;
   valor: number;
-  cita?: { documento: string; fragmento: string };
+  cita?: { documento: string; fragmento?: string; pasaje?: number };
   dichoPorEquipo?: boolean;
   motivo: string;
 };
 
 /** Verifica la cita contra lo que Hugo leyó: que esté y que traiga alguno de los números. */
-export type VerificarCita = (cita: { documento: string; fragmento: string }, numeros: number[]) => { cita: CitaRespaldo } | { error: string };
+export type VerificarCita = (cita: NonNullable<CorreccionPedida["cita"]>, numeros: number[]) => { cita: CitaRespaldo } | { error: string };
 
 /**
  * Las correcciones de cifras del presupuesto que se pueden anotar, y por qué

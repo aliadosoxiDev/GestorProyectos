@@ -64,7 +64,8 @@ sobre la designación de velocidades. El `proyectoId` es el de la base local. Pa
 producción, cambia el id por el del proyecto allí.
 
 El 29 de diciembre de 2026 la base local ya no tenía los proyectos de los casos de Risaralda. Antes de correrlos hay que poner
-el id de un proyecto con ese expediente y revisar las respuestas esperadas.
+el id de un proyecto con ese expediente y revisar las respuestas esperadas. Los de `chat-codigo-risaralda.json` y
+`herramientas-modelo-risaralda.json` ya apuntan al proyecto que hay.
 
 Los de `test/fixtures/chat-codigo-risaralda.json` combinan varios libros o condiciones. Miden
 `ejecutarCodigo` (ver [el piloto](../planes/2026-12-hugo-ejecuta-codigo.md)) y sus respuestas se
@@ -96,6 +97,24 @@ y cambia la siguiente, así que va una copia por corrida.
 `test/fixtures/herramientas-estructuracion-risaralda.json` mide qué herramientas elige Hugo en un
 proyecto en Estructuración sin presupuesto ni documento técnico. Al final, el eval cuenta también las
 llamadas que una herramienta rechazó.
+
+`test/fixtures/herramientas-modelo-risaralda.json` mide si Hugo cambia el modelo MGA sin llamadas rechazadas. La
+calificación solo mira que use la herramienta: qué cambió de verdad está en `cambios`, en el reporte de
+`--salida`. Hay que leerlo, porque una respuesta puede salir bien y haber borrado un dato.
+
+Con DeepSeek 1214, el 30 de diciembre de 2026, estos seis casos y los nueve de `chat-codigo-risaralda.json`, dos
+veces cada uno, antes y después de [facilitar las herramientas](../arquitectura/agentes.md#cómo-se-le-facilita-usarlas-bien):
+
+| Por 30 corridas | Antes | Después |
+|---|---|---|
+| Correctas | 30 | 30 |
+| Llamadas rechazadas | 22 de 157 | 9 de 125 |
+| `ejecutarCodigo` con error | 17 de 55 | 3 de 30 |
+| Pasos por turno | 4,7 | 3,8 |
+| Tokens de entrada por turno | 358.000 | 286.000 |
+| Segundos por turno | 21 | 17 |
+
+Es una muestra chica y del mismo expediente con que se encontraron los fallos.
 
 `test/fixtures/herramientas-formulacion-risaralda.json` y
 `test/fixtures/herramientas-formulacion-sin-documento-risaralda.json` miden lo mismo en Formulación,

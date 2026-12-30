@@ -19,6 +19,7 @@ import { contextoAlcance, REGLA_ALCANCE } from "@/features/alcance/server/texto-
 import { contextoMemoria, REGLAS_MEMORIA } from "@/features/conversaciones/server/memoria";
 import { modeloElegido } from "@/features/conversaciones/server/modelo-elegido";
 import type { LlamadaHerramienta } from "@/features/conversaciones/trabajo-hilo";
+import { controlarHerramientas } from "@/lib/ai/control-herramientas";
 import { herramientaCompararPrecios } from "@/lib/ai/herramientas/comparar-precios";
 import { REGLA_HONORARIOS } from "@/lib/ai/herramientas/honorarios";
 import { herramientaCalcular } from "@/lib/ai/herramientas/calculadora";
@@ -93,24 +94,6 @@ export const REGLAS_COMUNES = `Cómo trabajas:
 ${REGLA_BREVEDAD}
 
 Escribe en español de Colombia, ágil, propositivo, breve y directo, como un colega. Puedes usar Markdown sencillo (negritas, listas y tablas). Tu último mensaje del turno es la respuesta que lee el equipo, tal cual.`;
-
-/** Las mismas herramientas, que además avisan cada llamada con su resultado apenas termina. */
-function avisando(herramientas: ToolSet, avisar: (llamada: LlamadaHerramienta) => void): ToolSet {
-  return Object.fromEntries(
-    Object.entries(herramientas).map(([toolName, h]) => {
-      const ejecutar = h.execute;
-      if (!ejecutar) return [toolName, h];
-      return [toolName, {
-        ...h,
-        execute: async (...args: Parameters<typeof ejecutar>) => {
-          const output = await ejecutar(...args);
-          avisar({ toolName, input: args[0], output });
-          return output;
-        },
-      }];
-    }),
-  ) as ToolSet;
-}
 
 /** Lo que Hugo deja hecho en un turno: su respuesta, lo que buscó, las respuestas sugeridas y la acción, si dejó una. */
 export type SalidaFase = {
@@ -315,7 +298,7 @@ export async function responderEnFase({
     const comunes = {
       model: elegido.modelo,
       instructions: `${instrucciones}\n\n${REGLAS_COMUNES}\n\n${REGLAS_MEMORIA}\n\n${REGLA_ALCANCE}\n\n${REGLAS_DOCUMENTOS}\n\n${REGLA_LATEX}\n\n${REGLA_SIMULADOR}${conCodigo ? `\n\n${REGLA_CODIGO}` : ""}`,
-      tools: alLlamar ? avisando(todas, alLlamar) : todas,
+      tools: controlarHerramientas(todas, { alLlamar }),
       abortSignal,
       maxOutputTokens: MAX_SALIDA_CON_DOCUMENTOS[elegido.esfuerzo],
       reasoning: elegido.esfuerzo,

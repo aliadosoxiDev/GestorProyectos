@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { operacionEstructuralSchema } from "@/features/mga/schemas";
 import { MAX_TEXTO_MENSAJE } from "@/features/conversaciones/conversacion";
 import { eleccionModeloSchema, hiloDestinoSchema } from "@/features/conversaciones/schemas";
 import { pantallaSchema } from "@/features/proyectos/pantalla";
@@ -69,3 +70,16 @@ export const confirmarPropuestaFaseSchema = z.object({
 });
 
 export type CorreccionPropuesta = NonNullable<z.infer<typeof confirmarPropuestaFaseSchema>["correcciones"]>[number];
+
+const vaciarSchema = z.object({
+  op: z.literal("vaciar"),
+  id: z.string().trim().min(1).describe('El id del elemento, o "evaluacion".'),
+  campos: z
+    .array(z.enum(["padreId", "codigoOficial", "coordenadas", "papel", "objetivoId", "codigoDnp", "unidad", "componenteId", "meta", "metodo", "anioInicio", "horizonteAnios", "parametros"]))
+    .min(1)
+    .describe("Los campos que quedan sin valor."),
+});
+
+/** Las operaciones sobre el modelo como las pide Hugo: las del panel y `vaciar`. */
+export const operacionDeHugoSchema = z.discriminatedUnion("op", [...operacionEstructuralSchema.options, vaciarSchema]);
+export type OperacionDeHugo = z.infer<typeof operacionDeHugoSchema>;

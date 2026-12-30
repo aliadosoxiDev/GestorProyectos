@@ -86,7 +86,7 @@ function revisarArbol(nodos: NodoArbolMga[], nombre: "causa" | "efecto"): string
     if (nodo.padreId === null) return [];
     const padre = porId.get(nodo.padreId);
     if (!padre) return [`La ${nombre} "${nodo.texto}" cuelga de una ${nombre} que no existe (${nodo.padreId}).`];
-    if (padre.padreId !== null) return [`La ${nombre} "${nodo.texto}" cuelga de otra indirecta: solo puede colgar de una directa.`];
+    if (padre.padreId !== null) return [nombre === "causa" ? `La causa "${nodo.texto}" cuelga de otra indirecta: solo puede colgar de una directa.` : `El ${nombre} "${nodo.texto}" cuelga de otro indirecto: solo puede colgar de uno directo.`];
     return [];
   });
 }
