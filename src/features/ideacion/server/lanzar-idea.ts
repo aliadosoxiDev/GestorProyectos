@@ -9,7 +9,7 @@ import { crearIdeacion } from "../data/crear-ideacion";
 import { marcarIdeacionFallida } from "../data/marcar-ideacion-fallida";
 import { obtenerUltimaIdeacion } from "../data/obtener-ultima-ideacion";
 import { registrarRevisionIdea } from "../data/registrar-revision-idea";
-import { ideacionEnProceso, ideacionReintentable, limiteVencimiento } from "../domain/estados";
+import { IdeacionNoDisponibleError, ideacionEnProceso, ideacionReintentable, limiteVencimiento } from "../domain/estados";
 
 /** Registra la ideación y la manda a Inngest. Una nueva hereda las decisiones del equipo de la idea en que se basa. */
 export async function lanzarIdeacion(valores: {
@@ -46,13 +46,13 @@ export async function lanzarIdeacion(valores: {
  */
 export async function prepararIdeacion(proyectoId: string) {
   const estado = await obtenerEstadoProyecto(proyectoId);
-  if (!estado) throw new Error("Proyecto no encontrado");
-  if (estado !== "ideacion") throw new Error("Solo se idea un proyecto en ideación");
+  if (!estado) throw new IdeacionNoDisponibleError("Proyecto no encontrado");
+  if (estado !== "ideacion") throw new IdeacionNoDisponibleError("Solo se idea un proyecto en ideación");
 
   const ultima = await obtenerUltimaIdeacion(proyectoId);
   // Se decide antes de marcar la vencida: después de marcarla también es un reintento.
   const reintento = ideacionReintentable(ultima);
-  if (ultima?.estado === "esperando_respuestas") throw new Error("Hugo espera tus respuestas para seguir con la idea");
+  if (ultima?.estado === "esperando_respuestas") throw new IdeacionNoDisponibleError("Hugo espera tus respuestas para seguir con la idea");
   if (ultima && ideacionEnProceso(ultima.estado)) {
     // Una corrida cancelada o perdida en Inngest deja la ideación en proceso: si no avanza hace rato, se da por vencida.
     const vencida = await marcarIdeacionFallida({
@@ -60,22 +60,27 @@ export async function prepararIdeacion(proyectoId: string) {
       error: "Hugo dejó de avanzar y se dio por vencida.",
       sinAvanzarDesde: limiteVencimiento(),
     });
-    if (!vencida) throw new Error("Hugo ya está trabajando en la idea de este proyecto");
+    if (!vencida) throw new IdeacionNoDisponibleError("Hugo ya está trabajando en la idea de este proyecto");
   }
   return { basadaEn: ultima?.perfil ? ultima : null, reintentoDe: reintento ? ultima?.id : undefined };
 }
 
 const INDICACION_ALCANCE = "Ponla al día con el alcance que confirmó el equipo y conserva lo demás.";
 
-/** Pide otra versión de la idea con el alcance vigente. Si la de ahora espera revisión, queda con ajustes pedidos. */
-export async function idearConAlcance({ proyectoId, autor, hiloId }: { proyectoId: string; autor: string; hiloId: string }): Promise<void> {
+type PedidoDeIdea = { proyectoId: string; autor: string; hiloId: string; indicaciones: string | null };
+
+/** Pide la idea, u otra versión si ya hay una. Si la de ahora espera revisión, queda con ajustes pedidos. */
+export async function idearConIndicaciones({ proyectoId, autor, hiloId, indicaciones }: PedidoDeIdea): Promise<void> {
   const { basadaEn, reintentoDe } = await prepararIdeacion(proyectoId);
   if (basadaEn?.estado === "esperando_revision") {
-    const registrada = await registrarRevisionIdea({ ideacionId: basadaEn.id, aprobada: false, comentario: INDICACION_ALCANCE, revisorId: autor });
-    if (!registrada) throw new Error("La idea ya no está esperando revisión.");
+    const registrada = await registrarRevisionIdea({ ideacionId: basadaEn.id, aprobada: false, comentario: indicaciones, revisorId: autor });
+    if (!registrada) throw new IdeacionNoDisponibleError("La idea ya no está esperando revisión.");
   }
-  await lanzarIdeacion({ proyectoId, iniciadaPor: autor, indicaciones: INDICACION_ALCANCE, basadaEn, reintentoDe, origen: "equipo", hiloId });
+  await lanzarIdeacion({ proyectoId, iniciadaPor: autor, indicaciones, basadaEn, reintentoDe, origen: "equipo", hiloId });
 }
+
+/** Pide otra versión de la idea con el alcance vigente. */
+export const idearConAlcance = (pedido: Omit<PedidoDeIdea, "indicaciones">) => idearConIndicaciones({ ...pedido, indicaciones: INDICACION_ALCANCE });
 
 /**
  * Lanza la idea que Hugo propuso en un hilo y una persona confirmó. Con
@@ -100,13 +105,13 @@ export async function idearDesdeHilo({
   const { basadaEn, reintentoDe } = await prepararIdeacion(proyectoId);
   if (sobreId) {
     const paso = pasoDelAjuste(basadaEn ?? undefined, sobreId);
-    if (!paso) throw new Error("La idea cambió después de esta propuesta. Pídele a Hugo que la proponga sobre la versión actual.");
+    if (!paso) throw new IdeacionNoDisponibleError("La idea cambió después de esta propuesta. Pídele a Hugo que la proponga sobre la versión actual.");
     if (paso === "revisar") {
       const registrada = await registrarRevisionIdea({ ideacionId: sobreId, aprobada: false, comentario: indicaciones, revisorId: autor });
-      if (!registrada) throw new Error("La idea ya no está esperando revisión.");
+      if (!registrada) throw new IdeacionNoDisponibleError("La idea ya no está esperando revisión.");
     }
   } else if (basadaEn?.estado === "esperando_revision" || basadaEn?.estado === "aprobada") {
-    throw new Error("El proyecto ya tiene una idea. Pídele a Hugo el cambio sobre ella.");
+    throw new IdeacionNoDisponibleError("El proyecto ya tiene una idea. Pídele a Hugo el cambio sobre ella.");
   }
   await lanzarIdeacion({ proyectoId, iniciadaPor: autor, indicaciones, basadaEn, reintentoDe, origen: "hilo", hiloId, eleccion });
 }

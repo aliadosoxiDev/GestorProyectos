@@ -17,6 +17,8 @@ un CLI y un servidor MCP, y decidir cuánto podía cambiar Claude.
 - Claude escribe notas, que quedan como un chat nuevo del proyecto, y certificados.
 - Los certificados se agregaron el mismo día. Claude lanza la propuesta, una persona la confirma en la app y
   Claude redacta. Entrega el contenido y el código hace los controles y el Word.
+- Desde el 29 de diciembre Claude también lanza la ideación y contesta las preguntas de Hugo. Aprobar la idea sigue
+  en la app.
 
 ## Por qué
 
@@ -32,6 +34,8 @@ un CLI y un servidor MCP, y decidir cuánto podía cambiar Claude.
   los mismos controles para que el paquete no dependa de quién lo escribió.
 - La lista de documentos se confirma en la app por la misma razón: MCP no garantiza la confirmación. Lanzar
   la propuesta sí se puede desde Claude: cuesta una corrida de Hugo, pero no compromete nada.
+- La ideación sigue la misma regla que la propuesta de certificados: lanzarla cuesta una corrida, pero la idea no
+  cuenta hasta que una persona la aprueba en la app.
 - La nota va en un chat porque el equipo ya los ve, Hugo los busca y no hizo falta una migración. En la
   ficha o el expediente pasaría por un dato comprobado.
 

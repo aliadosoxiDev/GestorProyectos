@@ -8,6 +8,14 @@ const TRABAJANDO: ReadonlySet<EstadoIdeacion> = new Set(["pendiente", "investiga
 
 export const ideacionEnProceso = (estado: EstadoIdeacion) => EN_PROCESO.has(estado);
 
+/** Ahora no se puede idear o responder, por el estado de la idea o del proyecto. El mensaje es para la persona. */
+export class IdeacionNoDisponibleError extends Error {
+  constructor(motivo: string) {
+    super(motivo);
+    this.name = "IdeacionNoDisponibleError";
+  }
+}
+
 /**
  * Tiempo sin avanzar tras el que una ideación activa se da por vencida: la
  * corrida se canceló o se perdió en Inngest y nunca la marcará fallida.

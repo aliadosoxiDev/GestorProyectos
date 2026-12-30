@@ -130,6 +130,9 @@ se pasa a Estructuración.
    tipología si es de esa línea (`features/ideacion/domain/clasificacion-sugerida.ts`). La opción de
    vinculación no se propone: la elige el contribuyente.
 
+La idea también se puede pedir desde Claude, y desde ahí se contestan las preguntas de Hugo. Ver
+[el conector de Claude](../arquitectura/conector-claude.md#la-ideación).
+
 ## Qué comprueba el código en la validación
 
 El modelo juzga y el código comprueba lo que es un hecho. Las observaciones que pone el código llevan

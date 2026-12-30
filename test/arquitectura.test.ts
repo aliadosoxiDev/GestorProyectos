@@ -126,8 +126,9 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // presupuesto. Aparte de mga porque mga no puede depender de presupuesto.
   "evaluacion-economica": ["mga", "presupuesto"],
   // Conector de Claude: expone por MCP las herramientas de lectura de Hugo que ya
-  // tienen estas features y lo que se ve en cada carpeta del escritorio. Solo escribe notas, como un chat del proyecto en su etapa
-  // y sobre la versión vigente de la idea. Ninguna depende de esta.
+  // tienen estas features y lo que se ve en cada carpeta del escritorio. Escribe notas (un chat del
+  // proyecto), propone cambios de alcance, entrega certificados y lanza la ideación
+  // con el código de cada feature. Ninguna depende de esta.
   mcp: ["agentes", "alcance", "catalogos", "certificados", "chat", "conversaciones", "criterios", "elegibilidad", "expediente", "formatos", "formulacion", "ideacion", "mga", "proyectos", "radicacion", "referencia", "requisitos"],
   // Lo nuevo de la app, contado al equipo al entrar: los textos van en el código y la
   // base guarda hasta dónde vio cada persona. El enlace de cada cambio usa las

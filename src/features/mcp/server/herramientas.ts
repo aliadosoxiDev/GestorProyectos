@@ -18,6 +18,7 @@ import { MAX_CONTENIDO_NOTA } from "../nota";
 import { herramientasArchivosHugo } from "./archivos-hugo";
 import { guardarNotaDeClaude } from "./guardar-nota-claude";
 import { herramientasCertificadosMcp } from "./herramientas-certificados";
+import { herramientasIdeacionMcp } from "./herramientas-ideacion";
 import { correr, DESAPARECIO, deProyecto, esquemaDe, porTramos, type HerramientaMcp } from "./herramienta-mcp";
 import { lecturasDelProyecto, lecturasGenerales } from "./herramientas-lectura";
 
@@ -76,9 +77,10 @@ function delAlcance(): HerramientaMcp[] {
 /**
  * Lo que Claude puede usar: las herramientas de lectura de Hugo, con el
  * proyecto como parámetro, lo que se ve en cada carpeta del escritorio, las
- * notas, los certificados y el alcance. Solo escriben guardarNota,
- * prepararCertificados, entregarCertificado y las dos que proponen cambios de alcance. Ninguna cambia la ficha, el presupuesto o el modelo, ni
- * confirma algo que le toca a una persona.
+ * notas, la ideación, los certificados y el alcance. Solo escriben guardarNota,
+ * idear, responderPreguntasIdea, prepararCertificados, entregarCertificado y
+ * las dos que proponen cambios de alcance. Ninguna cambia el presupuesto o el
+ * modelo, ni aprueba algo que le toca a una persona.
  */
 export function herramientasMcp(): HerramientaMcp[] {
   const cartera: ToolSet = herramientasCartera();
@@ -152,6 +154,7 @@ export function herramientasMcp(): HerramientaMcp[] {
       },
       (proyectoId, entrada, usuarioId) => guardarNotaDeClaude({ proyectoId, usuarioId, titulo: entrada.titulo as string, contenido: entrada.contenido as string }),
     ),
+    ...herramientasIdeacionMcp(),
     ...herramientasCertificadosMcp(),
     ...lecturasGenerales(),
     {

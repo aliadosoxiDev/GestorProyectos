@@ -4,7 +4,7 @@ El equipo puede consultar los proyectos desde Claude (web, escritorio, celular o
 conversa y razona, y el Gestor le da los datos. El modelo de Hugo no interviene, así que una consulta
 no gasta en DeepInfra ni en Anthropic, salvo el OCR de un documento que todavía no tenga texto.
 
-Solo lee, salvo por las notas y los certificados. Lo demás que cambia un proyecto o lanza un flujo se hace en la app. Para
+Solo lee, salvo por las notas, la ideación, los certificados y las propuestas de alcance. Lo demás que cambia un proyecto o lanza un flujo se hace en la app. Para
 activarlo, ver [la guía](../operaciones/conector-claude.md). El porqué está en
 [la decisión](../decisiones/2026-12-claude-por-mcp.md).
 
@@ -13,7 +13,7 @@ activarlo, ver [la guía](../operaciones/conector-claude.md). El porqué está e
 | Pieza | Dónde |
 |---|---|
 | Servidor MCP (Streamable HTTP, sin estado) | `src/app/api/mcp/route.ts` y `src/features/mcp/server/servidor.ts` |
-| Qué herramientas expone | `herramientas.ts`, `herramientas-lectura.ts`, `archivos-hugo.ts` y `herramientas-certificados.ts`, en `src/features/mcp/server/` |
+| Qué herramientas expone | `herramientas.ts`, `herramientas-lectura.ts`, `archivos-hugo.ts`, `herramientas-ideacion.ts` y `herramientas-certificados.ts`, en `src/features/mcp/server/` |
 | Validación del token | `src/features/mcp/server/autenticar.ts` |
 | Descubrimiento de OAuth | `src/app/api/mcp/recurso/route.ts`, publicado en `/.well-known/` por `next.config.ts` |
 | Guía para conectarse, con los datos para copiar | `src/app/(app)/conectar-claude/page.tsx` |
@@ -57,6 +57,7 @@ candidatos para preguntar.
   `verRequisitos`, `leerCriterios`.
 - **Alcance:** `leerAlcance`, `proponerAlcanceDesdeLibro`, `proponerCambioAlcance`. Dejan una propuesta que una persona confirma en la app. Ver [alcance](../producto/alcance.md).
 - **Notas:** `guardarNota`.
+- **Ideación:** `idear`, `responderPreguntasIdea`.
 - **Certificados:** `prepararCertificados`, `leerGuiaCertificado`, `verHojasExcel`, `armarTabla`, `entregarCertificado`.
 - **Precios:** `consultar_precios_unitarios`, `consultar_acuerdo_marco`, `consultar_honorarios`.
 
@@ -69,7 +70,8 @@ Las lecturas largas llegan por tramos de 120.000 caracteres y dicen con qué `de
 Al cambiar la descripción de una herramienta de Hugo cambia también lo que lee Claude. La lista
 exacta está fija en `src/features/mcp/server/herramientas.test.ts`: agregar otra que escriba es una
 decisión. La marca `destructiveHint` de MCP solo informa. No garantiza que Claude pida confirmación,
-así que una acción que cueste o comprometa debe confirmarse en la app.
+así que una acción que comprometa al equipo debe confirmarse en la app. `idear` y `prepararCertificados` sí
+se lanzan desde Claude: cuestan una corrida de Hugo, pero su resultado lo aprueba una persona en la app.
 
 ## Las notas
 
@@ -85,6 +87,21 @@ modelo MGA ni el expediente.
 - No entra en la memoria del proyecto por sí sola. Si el equipo sigue el chat, ese turno sí.
 - La misma nota guardada dos veces no se repite: el id del chat sale de su contenido.
 - Se le quitan las imágenes y admite hasta 20.000 caracteres.
+
+## La ideación
+
+`idear` lanza la misma corrida que el botón de la carpeta Idea, con el modelo de Hugo, en el chat principal de
+Ideación y a nombre de quien conectó Claude. Están en `src/features/mcp/server/herramientas-ideacion.ts`.
+
+- Hugo no ve la conversación de Claude. Lo que se decidió allá va en `indicaciones`.
+- Si ya hay una idea en revisión o aprobada, pide `rehacer` y qué debe cambiar. La que estaba en revisión queda con
+  ajustes pedidos. La aprobada sigue vigente hasta que aprueben la nueva.
+- Con un cambio de alcance por confirmar no lanza nada, salvo que la persona prefiera seguir (`sinEsperarAlcance`).
+- Mientras Hugo trabaja o espera respuestas, otra llamada no lanza una segunda corrida.
+- Claude no recibe un aviso cuando termina: se consulta con `leerIdea`.
+- Si Hugo deja preguntas, `responderPreguntasIdea` las contesta. Exige una respuesta por pregunta, y en la que decide
+  Hugo hay que decirlo. En la app una pregunta en blanco la decide Hugo, pero Claude podría saltársela sin querer.
+- Aprobar la idea y detener una corrida se hacen en la app.
 
 ## Los certificados
 
@@ -115,7 +132,8 @@ Lo que entra desde Claude aparece solo en el proyecto abierto. `RefrescarSiCambi
 (`src/features/proyectos/components/refrescar-si-cambia.tsx`) pide a `/api/proyectos/[id]/cambios` una marca corta
 al volver a la pestaña y cada 10 segundos mientras está a la vista. Solo si cambió refresca la página.
 
-- La marca sale de los chats, la propuesta de certificados y sus documentos (`obtenerMarcaCambios`). **Al agregar una
+- La marca sale de los chats, el estado de la ideación, la propuesta de certificados, sus documentos y los cambios de
+  alcance (`obtenerMarcaCambios`). **Al agregar una
   herramienta que escriba en otra tabla**, súmala ahí.
 - No usa el canal en vivo de Inngest: se pausa con la pestaña oculta, que es cuando la persona está en Claude, y lo
   que llegue en ese rato se pierde.

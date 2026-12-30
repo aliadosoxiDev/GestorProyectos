@@ -6,7 +6,7 @@ import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-
 import { getClientSubscriptionToken } from "inngest/react";
 import { inngest } from "@/inngest/client";
 import { canalCorridaIdea, canalHiloIdea } from "./canal";
-import { ideacionCancelada, ideacionRespondida } from "@/inngest/events";
+import { ideacionCancelada } from "@/inngest/events";
 import { avisarEdicionDeshecha } from "@/inngest/edicion-deshecha";
 import { requireUser } from "@/lib/auth";
 import { agregarMensajeHilo } from "./data/agregar-mensaje-hilo";
@@ -17,10 +17,9 @@ import { marcarIdeacionFallida } from "./data/marcar-ideacion-fallida";
 import { obtenerHilo } from "@/features/conversaciones/data/obtener-hilo";
 import { obtenerIdeacion } from "./data/obtener-ideacion";
 import { obtenerUltimoMensajeHilo } from "./data/obtener-ultimo-mensaje-hilo";
-import { registrarRespuestasIdea } from "./data/registrar-respuestas-idea";
 import { RESPUESTA_DETENIDA, tituloDeHilo } from "@/features/conversaciones/hilos";
-import { conNota, resolverRespuestas } from "./domain/preguntas";
 import { idearConAlcance, lanzarIdeacion, prepararIdeacion } from "./server/lanzar-idea";
+import { responderPreguntas } from "./server/responder-preguntas";
 import { cancelarIdeaSchema, deshacerEdicionSchema, detenerRespuestaSchema, respuestasIdeaSchema, solicitudIdeaSchema } from "./schemas";
 
 /** La ideación corre en Inngest: estas acciones solo registran y disparan el evento. */
@@ -154,18 +153,7 @@ export async function detenerRespuestaHugo(input: z.input<typeof detenerRespuest
  */
 export async function responderPreguntasIdea(input: z.input<typeof respuestasIdeaSchema>) {
   await requireUser();
-  const datos = respuestasIdeaSchema.parse(input);
-
-  const ideacion = await obtenerIdeacion(datos.ideacionId);
-  if (!ideacion?.preguntas) throw new Error("Hugo no tiene preguntas en esta ideación");
-
-  const registrada = await registrarRespuestasIdea({
-    ideacionId: ideacion.id,
-    respuestas: conNota(resolverRespuestas(ideacion.preguntas, datos.respuestas), datos.nota),
-  });
-  if (!registrada) throw new Error("Las preguntas ya no están esperando respuesta");
-
-  await inngest.send(ideacionRespondida.create({ ideacionId: ideacion.id, modelo: datos.modelo, esfuerzo: datos.esfuerzo }));
+  await responderPreguntas(respuestasIdeaSchema.parse(input));
   refresh();
 }
 

@@ -17,6 +17,19 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 33,
+    fecha: "2026-12-29",
+    cambios: [
+      {
+        tipo: "nuevo",
+        titulo: "Pide la idea del proyecto desde Claude",
+        texto: "Dile a Claude que Hugo arme la idea o haga otra versión, con lo que hayan decidido en esa conversación. Si Hugo tiene preguntas, también las contestas ahí. La idea se aprueba aquí, como siempre.",
+        destacado: true,
+        lugar: { carpeta: "idea" },
+      },
+    ],
+  },
+  {
     numero: 32,
     fecha: "2026-12-29",
     cambios: [
