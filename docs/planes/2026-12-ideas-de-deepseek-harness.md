@@ -70,7 +70,10 @@ Cómo funciona hoy está en
 
 Nada de esto está aprobado todavía.
 
-1. **Código que llama herramientas**, para hacer varias consultas en un solo paso.
+1. **Corregir una propuesta de alcance sin confirmar.** Hoy se confirma y se pide otro cambio, o se descarta. Le pasó
+   al equipo el [29 de diciembre](../incidentes/2026-12-correcciones-solo-en-la-tarjeta.md#lo-que-queda-abierto) y
+   volvió a salir al medir. Tampoco viene del harness.
+2. **Código que llama herramientas**, para hacer varias consultas en un solo paso.
 
 ## Por comprobar
 
@@ -79,7 +82,9 @@ Nada de esto está aprobado todavía.
   con DeepSeek 1214. Las 27 respuestas de cifras y datos salieron bien, también los 27 cambios al modelo MGA,
   las tres fichas corregidas y las tres cartas. Falta uno real, con cientos de archivos y escaneados.
 
-Esa medición dejó dos fallos, corregidos y medidos el mismo día con el mismo expediente:
+- **Hugo en producción.** Lo de este plan se midió en local, con el mismo modelo. Falta verlo en los chats del equipo.
+
+La medición con el expediente inventado dejó dos fallos, corregidos y medidos el mismo día con el mismo expediente:
 
 1. **Las hojas de Excel con dos columnas no se leían como tabla.** `encabezadosDelLibro` pedía tres textos en el
    encabezado, y `leerTablasExpediente` y `cruzarTablasExpediente` tampoco las encontraban. Ahora una hoja que no
