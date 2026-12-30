@@ -65,8 +65,9 @@ trabajando en Claude. El 28 de diciembre se comprobó en producción:
   el alcance completo y un presupuesto real.
 - Falta: la idea hecha con el alcance todavía cuenta en sus causas que el diagnóstico se hizo sobre «306 sedes del
   alcance anterior», y el modelo MGA lo copia.
-- Falta: DeepSeek a veces no entrega todos los capítulos de un grupo. En 3 de los 8 documentos que llegaron a la segunda
-  ronda faltaron uno o dos al final, y pasaba también antes del arreglo. Hoy solo lo observa el validador.
+- Hecho: DeepSeek a veces no entrega todos los capítulos de un grupo. En 3 de los 8 documentos que llegaron a la segunda
+  ronda faltaron uno o dos al final. Ahora se piden hasta dos veces más los que faltan. Con un solo
+  intento, en 18 redacciones se omitieron en 3 y se completaron 2.
 - Falta: la evaluación de requisitos y `queFalta` no leen el alcance.
 - Falta: en la base local, el alcance de Risaralda TIC solo tiene computadores. El equipo debe cargar muebles y
   conectividad, sin que vuelvan a entrar las sedes que salieron.

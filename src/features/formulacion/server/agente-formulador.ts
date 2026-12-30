@@ -6,9 +6,10 @@ import { modelo, nombreModelo, opcionesAnthropic } from "@/lib/ai/models";
 import { restituirTildes } from "@/lib/ai/restituir-tildes";
 import { errorDeContexto } from "@/lib/ai/partes-documento";
 import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
-import { CAPITULOS, GRUPOS, type Grupo } from "../domain/capitulos";
+import { CAPITULOS, GRUPOS, type Capitulo, type Grupo } from "../domain/capitulos";
 import { salidaDelGrupo, salidaFormuladorSchema, type SalidaGrupo } from "../schemas";
 import { grupoDelDocumento } from "../domain/validacion";
+import { capitulosDelGrupo, capitulosQueFaltan, completarGrupo } from "../domain/capitulos-faltantes";
 import type { ContextoFormulacion } from "./contexto";
 
 export const INSTRUCCIONES = `Eres el agente formulador de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA). Redactas el documento técnico del proyecto con la estructura de la plantilla de la biblioteca, para que la entidad territorial lo radique junto con la MGA.
@@ -51,9 +52,14 @@ export function textoPlanteamiento(planteamiento: SalidaGrupo): string {
 /** Máximo de tokens que puede escribir el formulador en una llamada. */
 const MAX_SALIDA = 32_000;
 
+/** Veces que se vuelven a pedir los capítulos que el formulador omitió. */
+const INTENTOS_FALTANTES = 2;
+/** Después de esto no se pide nada más: el paso tiene 300 s y una respuesta que se corta gasta unos 80. */
+const LIMITE_PARA_PEDIR_MS = 180_000;
+
 /**
- * El grupo no cupo en el máximo de salida. Con la misma entrada volvería a
- * cortarse: reintentar solo paga otra vez lo mismo.
+ * El grupo no cupo en el máximo de salida, tampoco al pedirlo otra vez. Que lo
+ * reintente Inngest solo pagaría de nuevo lo mismo.
  */
 export class RespuestaCortadaError extends Error {
   constructor(grupo: string) {
@@ -80,7 +86,6 @@ export type EntradaFormulador = {
 
 export async function redactarGrupo(entrada: EntradaFormulador) {
   const { contexto, grupo, proyectoId, indicaciones, planteamiento, anterior, correccion, ronda, hilo = [], abortSignal } = entrada;
-  const capitulos = CAPITULOS.filter((c) => (grupo.capitulos as readonly string[]).includes(c.id));
 
   const cierre: string[] = [`=== ESTRUCTURA DEL DOCUMENTO TÉCNICO ===\n${ESTRUCTURA}`];
   if (planteamiento && grupo.id !== GRUPOS[0].id) cierre.push(textoPlanteamiento(planteamiento));
@@ -102,64 +107,93 @@ export async function redactarGrupo(entrada: EntradaFormulador) {
       `=== OBSERVACIONES DEL VALIDADOR ===\n${correccion.observaciones}`,
     );
   }
-  cierre.push(
+
+  /** Lo que se pide: los capítulos del grupo o, si alguno no vino, solo los que faltan con lo ya escrito a la vista. */
+  const pedido = (capitulos: readonly Capitulo[], escrito: SalidaGrupo | null) =>
     [
-      `=== TU TAREA ===`,
-      `Redacta ${capitulos.length === 1 ? "el capítulo" : "los capítulos"}:`,
-      ...capitulos.map((c) => `- ${c.id} (${c.titulo}): ${c.guia}`),
-      grupo.id === GRUPOS[0].id
-        ? "Entrega también el nombre corto, la duración en meses y los dos árboles. El árbol de objetivos es el de problemas en positivo."
-        : "Deja en null el nombre corto, la duración y los árboles: los fija el planteamiento.",
-      correccion ? "Entrega los capítulos completos y corregidos, no solo los cambios." : "",
+      ...cierre,
+      escrito && `=== LO QUE YA ESCRIBISTE DE ESTE GRUPO ===\n${JSON.stringify(escrito)}`,
+      [
+        `=== TU TAREA ===`,
+        escrito ? "Tu entrega quedó incompleta. Redacta solo lo que falta, coherente con lo que ya escribiste y sin repetirlo:" : `Redacta ${capitulos.length === 1 ? "el capítulo" : "los capítulos"}:`,
+        ...capitulos.map((c) => `- ${c.id} (${c.titulo}): ${c.guia}`),
+        grupo.id === GRUPOS[0].id && !escrito
+          ? "Entrega también el nombre corto, la duración en meses y los dos árboles. El árbol de objetivos es el de problemas en positivo."
+          : "Deja en null el nombre corto, la duración y los árboles: los fija el planteamiento.",
+        correccion ? "Entrega los capítulos completos y corregidos, no solo los cambios." : "",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      contexto.recordatorio,
     ]
       .filter(Boolean)
-      .join("\n"),
-  );
-
-  if (contexto.recordatorio) cierre.push(contexto.recordatorio);
+      .join("\n\n");
 
   const idModelo = await nombreModelo("formulador");
 
   return propagateAttributes(
     { traceName: "redactar-documento-tecnico", sessionId: proyectoId, tags: ["formulador", grupo.id, `ronda-${ronda}`, ...hilo.map((h) => `hilo-${h}`)] },
     async () => {
-      const resultado = await generateText({
-        model: await modelo("formulador"),
-        instructions: INSTRUCCIONES,
-        messages: [{ role: "user", content: [...contexto.partes, { type: "text", text: cierre.join("\n\n") }] }],
-        output: Output.object({ schema: salidaFormuladorSchema }),
-        maxOutputTokens: MAX_SALIDA,
-        abortSignal,
-        providerOptions: opcionesAnthropic({ effort: "medium" }),
-        telemetry: { functionId: "agente-formulador" },
-      }).catch((err: unknown) => {
-        if (esRespuestaCortada(err)) throw new RespuestaCortadaError(grupo.id);
-        throw errorDeContexto(err, "una formulación") ?? err;
+      const inicio = Date.now();
+      const hayTiempo = () => Date.now() - inicio < LIMITE_PARA_PEDIR_MS;
+      const usage = { entrada: 0, salida: 0, cacheLectura: 0, cacheEscritura: 0 };
+      const pedir = async (texto: string): Promise<SalidaGrupo> => {
+        const resultado = await generateText({
+          model: await modelo("formulador"),
+          instructions: INSTRUCCIONES,
+          messages: [{ role: "user", content: [...contexto.partes, { type: "text", text: texto }] }],
+          output: Output.object({ schema: salidaFormuladorSchema }),
+          maxOutputTokens: MAX_SALIDA,
+          abortSignal,
+          providerOptions: opcionesAnthropic({ effort: "medium" }),
+          telemetry: { functionId: "agente-formulador" },
+        }).catch((err: unknown) => {
+          if (esRespuestaCortada(err)) throw new RespuestaCortadaError(grupo.id);
+          throw errorDeContexto(err, "una formulación") ?? err;
+        });
+        usage.entrada += resultado.totalUsage.inputTokens ?? 0;
+        usage.salida += resultado.totalUsage.outputTokens ?? 0;
+        usage.cacheLectura += resultado.totalUsage.inputTokenDetails?.cacheReadTokens ?? 0;
+        usage.cacheEscritura += resultado.totalUsage.inputTokenDetails?.cacheWriteTokens ?? 0;
+
+        // Sin texto no hay JSON que leer y el SDK no lanza: el corte se ve aquí.
+        if (resultado.finishReason === "length") throw new RespuestaCortadaError(grupo.id);
+        if (resultado.finishReason !== "stop") {
+          throw new Error(`El formulador terminó con finishReason=${resultado.finishReason} en ${grupo.id}`);
+        }
+        const { valor: escrito } = await restituirTildes(resultado.output, { omitir: ["id", "tipo", "cual", "fuente"], abortSignal });
+        return salidaDelGrupo(escrito, grupo);
+      };
+
+      const completo = pedido(capitulosDelGrupo(grupo), null);
+      // DeepSeek a veces se repite hasta el máximo de salida. Con otro intento casi siempre sale bien.
+      // Si se corta dos veces, el grupo sí es muy largo y reintentar solo paga otra vez lo mismo.
+      let salida = await pedir(completo).catch((err: unknown) => {
+        if (!(err instanceof RespuestaCortadaError) || !hayTiempo()) throw err;
+        console.warn(`formulador: respuesta cortada en ${grupo.id}, se pide otra vez`);
+        return pedir(completo);
       });
-
-      // Sin texto no hay JSON que leer y el SDK no lanza: el corte se ve aquí.
-      if (resultado.finishReason === "length") throw new RespuestaCortadaError(grupo.id);
-      if (resultado.finishReason !== "stop") {
-        throw new Error(`El formulador terminó con finishReason=${resultado.finishReason} en ${grupo.id}`);
-      }
-
-      const { valor: escrito } = await restituirTildes(resultado.output, { omitir: ["id", "tipo", "cual", "fuente"], abortSignal });
-      const salida = salidaDelGrupo(escrito, grupo);
       // Con un solo esquema para todos los grupos, el esquema ya no exige los árboles: los demás capítulos se escriben sobre ellos.
       if (grupo.id === GRUPOS[0].id && (!salida.arbolProblemas || !salida.arbolObjetivos)) {
         throw new Error("El formulador no entregó los árboles del planteamiento");
       }
 
-      return {
-        salida,
-        modelo: idModelo,
-        usage: {
-          entrada: resultado.totalUsage.inputTokens ?? 0,
-          salida: resultado.totalUsage.outputTokens ?? 0,
-          cacheLectura: resultado.totalUsage.inputTokenDetails?.cacheReadTokens ?? 0,
-          cacheEscritura: resultado.totalUsage.inputTokenDetails?.cacheWriteTokens ?? 0,
-        },
-      };
+      let faltan = capitulosQueFaltan(salida, grupo);
+      for (let intento = 0; faltan.length > 0 && intento < INTENTOS_FALTANTES && hayTiempo(); intento++) {
+        console.warn(`formulador: faltaron capítulos en ${grupo.id}, se piden otra vez: ${faltan.map((c) => c.id).join(", ")}`);
+        try {
+          salida = completarGrupo(salida, await pedir(pedido(faltan, salida)), grupo);
+        } catch (err) {
+          // Lo ya escrito vale: si tampoco llegan, lo observa `revisarCapitulos`.
+          if (abortSignal?.aborted) throw err;
+          console.warn(`formulador: no se pudieron completar los capítulos de ${grupo.id}:`, err instanceof Error ? err.message : err);
+        }
+        faltan = capitulosQueFaltan(salida, grupo);
+      }
+      // Al corregir, un capítulo de la ronda anterior vale más que ninguno: el validador lo vuelve a leer.
+      if (correccion && faltan.length > 0) salida = completarGrupo(salida, { ...correccion.previo, vacios: [] }, grupo);
+
+      return { salida, modelo: idModelo, usage };
     },
   );
 }

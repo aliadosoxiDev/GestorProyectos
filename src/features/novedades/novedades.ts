@@ -17,6 +17,19 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 30,
+    fecha: "2026-12-29",
+    cambios: [
+      {
+        tipo: "arreglo",
+        titulo: "El documento técnico sale con todos sus capítulos",
+        texto: "A veces Hugo dejaba uno o dos capítulos sin escribir. Ahora los completa y, si alguno falta, te lo dice y no deja aprobar.",
+        destacado: true,
+        lugar: { carpeta: "documento" },
+      },
+    ],
+  },
+  {
     numero: 29,
     fecha: "2026-12-29",
     cambios: [

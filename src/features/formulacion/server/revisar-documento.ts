@@ -8,6 +8,7 @@ import { municipiosConSoporte } from "@/features/mga/server/municipios-con-sopor
 import { GRUPOS } from "../domain/capitulos";
 import type { InsumosFormulacion } from "../data/obtener-insumos-formulacion";
 import { cifrasAnteriores, revisarAlcanceDocumento } from "../domain/alcance-documento";
+import { revisarCapitulos } from "../domain/capitulos-faltantes";
 import { observacionesDelModelo, revisarMarcadores } from "../domain/coherencia-modelo";
 import { revisarElegibilidadDocumento } from "../domain/elegibilidad";
 import { revisarFuentes } from "../domain/fuentes";
@@ -50,6 +51,7 @@ export async function revisarDocumento(
   const salidas = grupos ?? (documento.vacios.length ? {} : Object.fromEntries(GRUPOS.map((g) => [g.id, grupoDelDocumento(documento, g)])));
   const observaciones = [
     ...validacion.observaciones,
+    ...revisarCapitulos(resuelto),
     ...revisarElegibilidadDocumento({ ...datos.proyecto, municipiosSustentados: await municipiosConSoporte(datos.proyecto) }),
     ...(await coherenciaDelModelo(datos)),
     ...revisarAlcanceDocumento(resuelto, datos.alcance, {

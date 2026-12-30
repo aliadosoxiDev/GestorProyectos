@@ -115,6 +115,12 @@ fuentes, pero los datos que el expediente no trae quedan como *por confirmar*.
 El formulador y el validador reciben el [alcance](alcance.md#al-redactar-el-documento-técnico) confirmado, que
 manda sobre el expediente, la idea, el presupuesto y el modelo MGA.
 
+Si Hugo omite un capítulo o lo deja vacío, se le piden hasta dos veces más solo los que faltan
+(`domain/capitulos-faltantes.ts`). Al corregir, si tampoco llega, queda el de la ronda anterior. Un capítulo que siga
+sin redactar es una observación alta y no deja aprobar.
+
+Si la respuesta de un grupo se corta, se pide otra vez antes de dar por fallida la redacción.
+
 Si la respuesta del validador se corta, se pide una vez más con otro muestreo: DeepSeek a veces repite la misma
 observación hasta el máximo de salida, y sin azar lo volvería a hacer.
 
