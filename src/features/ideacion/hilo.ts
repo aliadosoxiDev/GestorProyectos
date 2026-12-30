@@ -1,6 +1,7 @@
 import type { EstadoIdeacion, EventoIdea, Ideacion, MensajeFase, MensajeHilo, MensajeIdea, PreguntaIdea, RespuestaIdea, ValidacionIdea } from "@/db/schema";
 import { hugoContestando } from "./conversacion";
 import { camposEditados } from "./domain/edicion";
+import { ESCRITA_EN_CLAUDE } from "./domain/entrega";
 import { ideacionEnProceso, ideacionVencida, PASOS_EN_PROCESO, pasoEnCurso } from "./domain/estados";
 import { mensajeComunAIdea, mensajesDeIdeacion, mensajesPendientes } from "@/features/ideacion/mensajes-hilo";
 import { PREGUNTA_NOTA } from "./domain/preguntas";
@@ -44,6 +45,8 @@ export type ItemHilo =
       validacion: ValidacionIdea;
       rondas: number;
       enRevision: boolean;
+      /** El perfil lo escribió Claude con una persona: Hugo solo lo validó. */
+      enClaude: boolean;
       /** Campos que Hugo cambió después del dictamen, sin pasar otra vez por el validador. */
       editados: string[];
     }
@@ -128,6 +131,13 @@ export function armarHilo({
   const ultimaId = ideaciones.at(-1)?.id;
   // Ideaciones de las que Hugo lanzó otra versión desde un hilo.
   const ajustadasDesdeHilo = new Set(ideaciones.flatMap((i) => (i.origen === "hilo" && i.basadaEn ? [i.basadaEn] : [])));
+  // Rehacer la idea con indicaciones las guarda dos veces: como ajuste de la anterior y como pedido de la nueva. Se ve el pedido.
+  const ajusteEnElPedido = new Set(
+    ideaciones.flatMap((i) => {
+      const comentario = i.basadaEn && porId.get(i.basadaEn)?.comentarioRevision;
+      return comentario && i.origen === "equipo" && corridaEnHilo(i, hilo) && i.indicaciones?.includes(comentario) ? [i.basadaEn] : [];
+    }),
+  );
   // Mientras Hugo contesta en cualquier hilo no se deshace: su respuesta guarda la ficha que leyó.
   const todos = [...mensajes, ...posteriores.map(mensajeComunAIdea)];
   const alguienContestando = mensajesPendientes(todos, ahora).length > 0;
@@ -189,13 +199,14 @@ export function armarHilo({
         validacion: i.validacion,
         rondas: i.rondas,
         enRevision: i.estado === "esperando_revision",
+        enClaude: i.modelo === ESCRITA_EN_CLAUDE,
         editados: camposEditados(mensajesDeIdeacion(todos, i.id)),
       });
     }
     entradas.push({ en: i.createdAt, items: bloque });
 
-    // Un ajuste que Hugo lanzó desde un hilo ya se lee en su mensaje: la revisión no se repite.
-    if (i.revisadaEn && (i.estado === "aprobada" || (i.estado === "rechazada" && !ajustadasDesdeHilo.has(i.id)))) {
+    // Un ajuste que ya se lee en el mensaje de Hugo o en el pedido de la versión nueva: la revisión no se repite.
+    if (i.revisadaEn && (i.estado === "aprobada" || (i.estado === "rechazada" && !ajustadasDesdeHilo.has(i.id) && !ajusteEnElPedido.has(i.id)))) {
       entradas.push({
         en: i.revisadaEn,
         items: [

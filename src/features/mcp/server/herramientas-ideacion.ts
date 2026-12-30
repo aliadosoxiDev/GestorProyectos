@@ -203,10 +203,15 @@ export function herramientasIdeacionMcp(): HerramientaMcp[] {
             .optional()
             .describe("Las cuentas de donde salen los totales y conteos del perfil. El código las repite."),
           decisiones: z
-            .array(z.object({ pregunta: z.string().trim().min(1).max(500), respuesta: z.string().trim().min(1).max(1000) }))
+            .array(
+              z.object({
+                pregunta: z.string().trim().min(1).max(500).describe("Qué había que decidir, p. ej. «¿Qué sedes cubre la primera etapa?»."),
+                respuesta: z.string().trim().min(1).max(1000).describe("Lo que se decidió, entendible sin esta conversación, p. ej. «Las 124 habitables en las dos fuentes». Nunca un «sí» o un «lo veo bien»."),
+              }),
+            )
             .max(20)
             .optional()
-            .describe("Lo que la persona decidió en esta conversación y cambia el proyecto. Quedan como decisiones del equipo."),
+            .describe("Lo que la persona decidió en esta conversación y cambia el proyecto. Quedan como decisiones del equipo y las leen Hugo y el validador. El permiso para entregar la idea no es una decisión: no lo pongas."),
           rehacer: z.boolean().optional().describe("true solo si el proyecto ya tiene una idea y la persona pidió otra versión."),
           queCambia: solicitudIdeaSchema.shape.indicaciones.unwrap().optional().describe("Al rehacer, qué cambia frente a la idea anterior y por qué."),
           sinEsperarAlcance: z.boolean().optional().describe("true solo si hay un cambio de alcance por confirmar y la persona prefiere seguir sin él."),

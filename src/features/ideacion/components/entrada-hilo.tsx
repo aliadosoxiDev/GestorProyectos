@@ -163,7 +163,7 @@ export function EntradaHilo({
       return (
         <MensajeHugo>
           <p>
-            Propuse <span className={DESTACADO}>{item.nombre}</span>. El perfil está en la carpeta Idea.
+            {item.enClaude ? "Revisé la idea que escribiste con Claude," : "Propuse"} <span className={DESTACADO}>{item.nombre}</span>. El perfil está en la carpeta Idea.
           </p>
           <Veredicto
             pasa={item.validacion.pasa}

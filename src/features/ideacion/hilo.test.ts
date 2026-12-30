@@ -57,6 +57,17 @@ describe("armarHilo", () => {
     expect(items[1]).toMatchObject({ activo: true, paso: "Hugo investiga el territorio en internet" });
   });
 
+  it("no repite como revisión lo que ya dice el pedido de la versión nueva, y dice si la escribió Claude", () => {
+    const perfil = { nombre: "Idea" } as PerfilIdea;
+    const rechazada = ideacion({ id: "a", estado: "rechazada", perfil, validacion: VALIDACION, comentarioRevision: "Más corta", revisadaEn: hace(10), revisadaPor: YO });
+    const nueva = ideacion({ id: "b", estado: "esperando_revision", basadaEn: "a", indicaciones: "Idea escrita en Claude. Más corta", modelo: "claude-conector", perfil, validacion: VALIDACION, createdAt: hace(9) });
+    const items = armarHilo([rechazada, nueva], YO, AHORA);
+    expect(tipos(items)).toEqual(["pedido", "trabajo", "resultado", "pedido", "trabajo", "resultado"]);
+    expect(items.flatMap((i) => (i.tipo === "resultado" ? [i.enClaude] : []))).toEqual([false, true]);
+    // Si la nueva se ideó en otro hilo, aquí la revisión es lo único que cuenta el ajuste.
+    expect(tipos(armarHilo([rechazada, { ...nueva, hiloId: APARTE.id }], YO, AHORA))).toEqual(["pedido", "trabajo", "resultado", "revision"]);
+  });
+
   it("no repite como pedido los ajustes que ya se ven en la revisión anterior", () => {
     const items = armarHilo(
       [
