@@ -17,6 +17,19 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 32,
+    fecha: "2026-12-29",
+    cambios: [
+      {
+        tipo: "arreglo",
+        titulo: "La idea ya no arrastra las sedes de antes",
+        texto: "Al rehacerla con el alcance nuevo, el problema, las causas, los objetivos y la población hablan solo de lo que el proyecto cubre hoy. Lo que se contó con las sedes de antes queda en los datos por confirmar.",
+        destacado: true,
+        lugar: { carpeta: "idea" },
+      },
+    ],
+  },
+  {
     numero: 31,
     fecha: "2026-12-29",
     cambios: [

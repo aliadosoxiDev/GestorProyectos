@@ -63,8 +63,10 @@ trabajando en Claude. El 28 de diciembre se comprobó en producción:
 - Falta: ninguno de esos documentos pasó el validador. Sus observaciones graves son sobre todo de la conectividad, los
   muebles y el diplomado, que están en la idea y no en el alcance ni en el presupuesto de prueba. Hay que repetirla con
   el alcance completo y un presupuesto real.
-- Falta: la idea hecha con el alcance todavía cuenta en sus causas que el diagnóstico se hizo sobre «306 sedes del
-  alcance anterior», y el modelo MGA lo copia.
+- Hecho: la idea ya no cuenta en sus causas que el diagnóstico se hizo sobre «306 sedes del alcance anterior». Con
+  DeepSeek en local, 4 de 4 ideas completas quedaron limpias y con los componentes por confirmar. En 2 lo corrigió la
+  reescritura de esos campos, y también en 4 de 4 intentos sobre la idea vieja. No se armó el modelo MGA con ellas.
+- Falta: antes de los ajustes finales, 1 de 5 ideas se cortó por llegar al máximo de respuesta. Esa corrida falla y el equipo la relanza.
 - Hecho: DeepSeek a veces no entrega todos los capítulos de un grupo. En 3 de los 8 documentos que llegaron a la segunda
   ronda faltaron uno o dos al final. Ahora se piden hasta dos veces más los que faltan. Con un solo
   intento, en 18 redacciones se omitieron en 3 y se completaron 2.

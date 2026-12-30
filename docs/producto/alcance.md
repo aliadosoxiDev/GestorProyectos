@@ -64,9 +64,13 @@ un aviso de Hugo: los controles de radicación no cambian y no impiden declarar 
 - La idea lo cita como un archivo más, *Alcance confirmado por el equipo*. Así el cotejo de cifras lo reconoce.
 - Un componente que está en la idea y no en el alcance se conserva como dato por confirmar. Si el equipo lo
   sacó con una decisión, no vuelve.
-- El código deja una observación media si el nombre, la localización o los objetivos mencionan un municipio que
-  salió, o si la idea no escribe los totales confirmados (`observacionesDeAlcance`). Los totales con cantidades
-  sin definir o por confirmar no se exigen.
+- El modelo MGA y el documento copian el nombre, la localización, el problema, las causas, los efectos, los objetivos
+  y la población. Esos textos cuentan lo que el proyecto cubre hoy, sin la historia del cambio. Un dato contado sobre
+  las sedes de antes que no se puede recalcular va en los vacíos.
+- El código busca en ellos una cobertura mayor que la de hoy, un municipio que salió o frases como «alcance anterior»
+  (`fallasDeAlcance`). Reescribe solo esos campos con una llamada corta. Si algo queda, es una observación media.
+- También deja una observación media si la idea no escribe los totales confirmados (`observacionesDeAlcance`). Los
+  totales con cantidades sin definir o por confirmar no se exigen.
 
 ## Al volver a armar el presupuesto
 

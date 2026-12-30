@@ -75,6 +75,23 @@ export function municipiosDeMas(textos: readonly string[], a: Pick<AlcanceConfir
   return a.municipiosQueSalieron.filter((m) => planos.some((t) => t.includes(plano(m))));
 }
 
+/** Cuántas sedes o municipios dice un texto que hay, como «306 sedes». */
+export type Cobertura = { cifra: number; de: "sedes" | "municipios" };
+
+const COBERTURA = /(?<![\d.,])(\d{1,3}(?:\.\d{3})+|\d+)\s+(sedes|municipios)(?!\p{L})/giu;
+
+export const coberturas = (texto: string): Cobertura[] =>
+  [...texto.matchAll(COBERTURA)].map(([, n, de]) => ({ cifra: Number(n.replaceAll(".", "")), de: de.toLowerCase() as Cobertura["de"] }));
+
+export const coberturaEnTexto = ({ cifra, de }: Cobertura) => `${cifra.toLocaleString("es-CO")} ${de}`;
+
+/** Las que superan las de hoy: son de un alcance anterior. Una menor puede ser parte del total. */
+export function coberturasMayores(textos: readonly string[], a: Pick<AlcanceConfirmado, "sedes" | "municipios">): Cobertura[] {
+  const hoy = { sedes: a.sedes, municipios: a.municipios.length };
+  const viejas = textos.flatMap(coberturas).filter(({ cifra, de }) => hoy[de] > 0 && cifra > hoy[de]);
+  return [...new Map(viejas.map((c) => [coberturaEnTexto(c), c])).values()];
+}
+
 /** Los totales que el equipo dio por ciertos, con su frase. Los de un dígito no se exigen: aparecen en cualquier texto. */
 export function totalesConfirmados(a: AlcanceConfirmado): { cifra: number; texto: string }[] {
   return [

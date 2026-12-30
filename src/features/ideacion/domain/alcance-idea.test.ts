@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ActivoAlcance, DiferenciaAlcance, PerfilIdea } from "@/db/schema";
 import { perfilBase } from "@test/fixtures/perfil-idea";
 import { alcanceConfirmado } from "@/features/alcance/domain/confirmado";
-import { observacionesDeAlcance, textoAlcanceIdeador } from "./alcance-idea";
+import { fallasDeAlcance, observacionesDeAlcance, textoAlcanceIdeador } from "./alcance-idea";
 
 const PORTATIL = "Computador portátil";
 const sede = (codigo: string, municipio: string, componentes: ActivoAlcance["componentes"]): ActivoAlcance => ({ codigo, nombre: `Sede ${codigo}`, municipio, grupo: null, componentes, concepto: null, soporte: null });
@@ -42,7 +42,7 @@ describe("observacionesDeAlcance", () => {
   it("señala el municipio que salió, y no lo confunde con otro que lo contiene", () => {
     const [o, ...resto] = observacionesDeAlcance(perfil({ alternativa: conTotales, localizacion: "Apía, Balboa y Belén de Umbría" }), alcance);
     expect(resto).toEqual([]);
-    expect(o).toMatchObject({ severidad: "media", origen: "codigo", detalle: expect.stringMatching(/alcance: Balboa\.$/) });
+    expect(o).toMatchObject({ severidad: "media", origen: "codigo", detalle: expect.stringMatching(/^La localización.*\(Balboa\)\.$/) });
   });
 
   it("señala los totales que la idea no escribe", () => {
@@ -54,5 +54,21 @@ describe("observacionesDeAlcance", () => {
   it("no exige un total que el equipo tiene por confirmar", () => {
     const dudosos = activos.map((a) => ({ ...a, componentes: [{ nombre: PORTATIL, cantidad: 100, porConfirmar: true as const }] }));
     expect(observacionesDeAlcance(perfil({ alternativa: { descripcion: "Cubre 12 sedes.", productos: [] } }), alcanceConfirmado({ ...base, activos: dudosos }, []))).toEqual([]);
+  });
+});
+
+describe("fallasDeAlcance", () => {
+  const campos = (cambios: Partial<PerfilIdea>) => fallasDeAlcance(perfil(cambios), alcance).map((f) => f.campo);
+
+  it("señala cada texto que se copia al modelo MGA y cuenta el alcance de antes", () => {
+    expect(campos({ causas: ["El diagnóstico sobre las 306 sedes registra equipos obsoletos [1]."] })).toEqual(["causas"]);
+    expect(campos({ objetivosEspecificos: ["Formar a los docentes que se confirmen para el alcance vigente."] })).toEqual(["objetivosEspecificos"]);
+    expect(campos({ objetivosEspecificos: ["Entregar muebles, cuyo número se confirma en la carpeta Alcance."] })).toEqual(["objetivosEspecificos"]);
+    expect(campos({ poblacion: { ...perfilBase.poblacion, descripcion: "Estudiantes de 12 sedes, sin los 863 de Balboa." } })).toEqual(["poblacion"]);
+  });
+
+  it("deja contar el cambio en los vacíos y la alternativa, y acepta las cifras de hoy", () => {
+    expect(campos({ causas: ["En las 12 sedes de 2 municipios los equipos son obsoletos."], vacios: ["El dato se levantó sobre las 306 sedes del alcance anterior."], alternativa: { descripcion: "El documento dimensionó 306 sedes, con Balboa.", productos: [] } })).toEqual([]);
+    expect(fallasDeAlcance(perfil({ causas: ["306 sedes"] }), null)).toEqual([]);
   });
 });

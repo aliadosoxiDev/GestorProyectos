@@ -1,19 +1,12 @@
 import type { ArbolDocumento, BloqueDocumento, DocumentoTecnico, ObservacionFormulacion, PerfilIdea, Proyecto } from "@/db/schema";
 import type { ModeloMga } from "@/db/schema/modelos-mga";
-import { municipiosDeMas, textoAlcanceConfirmado, totalesConfirmados, type AlcanceConfirmado } from "@/features/alcance/domain/confirmado";
+import { coberturas, coberturaEnTexto as enTexto, coberturasMayores, municipiosDeMas, textoAlcanceConfirmado, totalesConfirmados, type AlcanceConfirmado, type Cobertura } from "@/features/alcance/domain/confirmado";
 import { DOCUMENTO_ALCANCE } from "@/lib/documento-alcance";
 import { claveEncabezado } from "@/lib/libros";
 import { bloqueEnTexto, documentoEnTexto } from "./documento-texto";
 
 /** Una cobertura que el proyecto tuvo antes: más sedes o municipios de los que cubre hoy. */
-export type CifraAnterior = { cifra: number; de: "sedes" | "municipios" };
-
-const COBERTURA = /(?<![\d.,])(\d{1,3}(?:\.\d{3})+|\d+)\s+(sedes|municipios)(?!\p{L})/giu;
-
-const coberturas = (texto: string): CifraAnterior[] =>
-  [...texto.matchAll(COBERTURA)].map(([, n, de]) => ({ cifra: Number(n.replaceAll(".", "")), de: de.toLowerCase() as CifraAnterior["de"] }));
-
-const enTexto = ({ cifra, de }: CifraAnterior) => `${cifra.toLocaleString("es-CO")} ${de}`;
+export type CifraAnterior = Cobertura;
 
 /** Los textos del modelo que dicen qué cubre el proyecto. El código los copia tal cual al documento (ver `documentoConDatos`). */
 const coberturaDelModelo = ({ identificacion: i }: ModeloMga) => [i.problema.enunciado, ...i.causas.map((c) => c.texto), ...i.efectos.map((e) => e.texto), i.objetivoGeneral, ...i.objetivosEspecificos.map((o) => o.texto)];
@@ -34,9 +27,7 @@ export function cifrasAnteriores(
     ...(idea ? [idea.nombre, idea.localizacion, idea.problema, idea.objetivoGeneral, ...idea.objetivosEspecificos] : []),
     ...(modelo ? coberturaDelModelo(modelo) : []),
   ];
-  const hoy = { sedes: alcance.sedes, municipios: alcance.municipios.length };
-  const viejas = textos.flatMap(coberturas).filter(({ cifra, de }) => hoy[de] > 0 && cifra > hoy[de]);
-  return [...new Map(viejas.map((c) => [enTexto(c), c])).values()];
+  return coberturasMayores(textos, alcance);
 }
 
 /** Lo demás que el código copia del modelo. No sirve para saber cuál era la cobertura vieja: un plan nacional nombra todos los municipios del país. */

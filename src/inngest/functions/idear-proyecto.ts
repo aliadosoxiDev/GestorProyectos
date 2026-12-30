@@ -16,6 +16,7 @@ import { ValidacionCortadaError, validarPerfil } from "@/features/ideacion/serve
 import { IdeaCortadaError, idearPerfil, type LecturaPrevia } from "@/features/ideacion/server/agente-ideador";
 import { repararForma } from "@/features/ideacion/server/reparar-forma";
 import { obtenerAlcanceConfirmado } from "@/features/alcance/data/obtener-alcance-confirmado";
+import { fallasDeAlcance } from "@/features/ideacion/domain/alcance-idea";
 import { corregirCitasConExpediente } from "@/features/ideacion/server/cotejo-expediente";
 import { faltaExtraer, sinCopias } from "@/features/ideacion/domain/lectura";
 import { investigarTerritorio } from "@/features/ideacion/server/investigar";
@@ -317,7 +318,8 @@ export const idearProyectoFn = inngest.createFunction(
 
         // Un campo mal llenado (un problema que dice «central», una cita sin
         // fuente) se reescribe con una llamada corta, sin gastar una ronda.
-        const fallas = fallasDeForma(idea.perfil);
+        // También uno que cuenta un alcance anterior: el modelo MGA lo copiaría.
+        const fallas = [...fallasDeForma(idea.perfil), ...fallasDeAlcance(idea.perfil, alcance)];
         if (fallas.length > 0) {
           const conFallas = idea;
           const reparada = await step.run(`reparar-forma-${numero}`, async () => {
@@ -326,7 +328,7 @@ export const idearProyectoFn = inngest.createFunction(
               const resultado = await repararForma({ proyecto, perfil: conFallas.perfil!, fallas, notas: conFallas.notas, eleccion });
               return { ...resultado, perfil: normalizarPerfil(resultado.perfil) };
             } catch (err) {
-              // Si la reparación falla, la revisión de forma devuelve el perfil al ideador como antes.
+              // Si la reparación falla, la revisión de forma y la del alcance devuelven el perfil al ideador.
               console.warn("idear-proyecto: no se pudo reparar la forma del perfil:", err);
               return null;
             } finally {
