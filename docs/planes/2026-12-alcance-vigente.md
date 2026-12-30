@@ -56,10 +56,17 @@ trabajando en Claude. El 28 de diciembre se comprobó en producción:
 - Hecho: el simulador del chat cotiza con las sedes y cantidades del alcance. Probado con Qwen y DeepSeek.
 - Probado el 2026-12-29 con DeepSeek, en local y sin guardar: el presupuesto tomó 1.517 y 649 computadores del
   alcance en las propuestas revisadas, y dos certificados salieron con sus 161 sedes.
-- **Falla: el documento técnico no respetó el alcance.** Ese mismo día escribió «306 sedes» 25 veces y nunca 161. El
-  validador lo rechazó. La prueba usó un presupuesto inventado y una idea anterior al alcance, sin segunda ronda de
-  corrección, y no se comparó con la versión anterior del modelo. Es lo primero por corregir. Se prueba con una idea
-  al día y con una vieja.
+- Hecho: el documento técnico respeta el alcance. El 2026-12-29 una prueba escribió «306 sedes» 25 veces y nunca 161.
+  Se repitió con DeepSeek y sus dos rondas, en local y con un presupuesto de prueba. Antes del arreglo el documento
+  final traía cifras viejas en 6 capítulos con los insumos viejos y en 8 con los insumos al día. Después, en ninguno
+  de los cuatro documentos finales. Lo que viene del modelo MGA se avisa y no deja aprobar.
+- Falta: ninguno de esos documentos pasó el validador. Sus observaciones graves son sobre todo de la conectividad, los
+  muebles y el diplomado, que están en la idea y no en el alcance ni en el presupuesto de prueba. Hay que repetirla con
+  el alcance completo y un presupuesto real.
+- Falta: la idea hecha con el alcance todavía cuenta en sus causas que el diagnóstico se hizo sobre «306 sedes del
+  alcance anterior», y el modelo MGA lo copia.
+- Falta: DeepSeek a veces no entrega todos los capítulos de un grupo. En 3 de los 8 documentos que llegaron a la segunda
+  ronda faltaron uno o dos al final, y pasaba también antes del arreglo. Hoy solo lo observa el validador.
 - Falta: la evaluación de requisitos y `queFalta` no leen el alcance.
 - Falta: en la base local, el alcance de Risaralda TIC solo tiene computadores. El equipo debe cargar muebles y
   conectividad, sin que vuelvan a entrar las sedes que salieron.

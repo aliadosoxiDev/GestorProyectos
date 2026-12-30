@@ -18,7 +18,7 @@ export async function obtenerFuentesModelo(proyectoId: string): Promise<FuentesA
     db.query.ideaciones.findFirst({
       where: and(eq(ideaciones.proyectoId, proyectoId), eq(ideaciones.estado, "aprobada"), isNotNull(ideaciones.perfil)),
       orderBy: [desc(ideaciones.createdAt)],
-      columns: { id: true, perfil: true },
+      columns: { id: true, perfil: true, createdAt: true },
     }),
     db.query.formulaciones.findFirst({
       where: and(conDocumento, eq(formulaciones.estado, "aprobada")),
@@ -42,7 +42,7 @@ export async function obtenerFuentesModelo(proyectoId: string): Promise<FuentesA
   return {
     // Los de todos sus departamentos, si cubre varios.
     proyecto: { lineaInversion: proyecto.lineaInversion, municipios: [...new Set([...proyecto.municipios, ...proyecto.otrosTerritorios.flatMap((t) => t.municipios)])] },
-    idea: idea?.perfil ? { id: idea.id, perfil: idea.perfil } : null,
+    idea: idea?.perfil ? { id: idea.id, perfil: idea.perfil, creadaEn: idea.createdAt } : null,
     formulacion: formulacion?.documento
       ? { id: formulacion.id, arbolProblemas: formulacion.documento.arbolProblemas, arbolObjetivos: formulacion.documento.arbolObjetivos }
       : null,

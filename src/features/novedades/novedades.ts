@@ -17,6 +17,19 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 29,
+    fecha: "2026-12-29",
+    cambios: [
+      {
+        tipo: "arreglo",
+        titulo: "El documento técnico usa las sedes y cantidades del alcance",
+        texto: "Hugo ya no escribe las cifras de antes aunque los soportes o la idea las traigan. Si el modelo MGA todavía las tiene, te lo dice y no deja aprobar hasta corregirlo. Vuelve a armar el modelo desde la carpeta MGA.",
+        destacado: true,
+        lugar: { carpeta: "documento" },
+      },
+    ],
+  },
+  {
     numero: 28,
     fecha: "2026-12-29",
     cambios: [

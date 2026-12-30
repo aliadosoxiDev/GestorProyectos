@@ -4,7 +4,8 @@ import { generateText, NoObjectGeneratedError, Output, type ModelMessage } from 
 import type { CalculoIdea, ObservacionIdea, PerfilIdea, Proyecto, RespuestaIdea } from "@/db/schema";
 import { modelo, muestreoDeterminista, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
 import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
-import { DOCUMENTO_ALCANCE, type AlcanceConfirmado } from "@/features/alcance/domain/confirmado";
+import { type AlcanceConfirmado } from "@/features/alcance/domain/confirmado";
+import { DOCUMENTO_ALCANCE } from "@/lib/documento-alcance";
 import { observacionesDeAlcance, textoAlcanceValidador } from "../domain/alcance-idea";
 import { textoDecisiones } from "../domain/preguntas";
 import { enLista, salidaValidadorSchema } from "../schemas";

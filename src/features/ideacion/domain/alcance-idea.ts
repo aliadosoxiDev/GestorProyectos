@@ -1,5 +1,6 @@
 import type { ObservacionIdea, PerfilIdea } from "@/db/schema";
-import { DOCUMENTO_ALCANCE, municipiosDeMas, textoAlcanceConfirmado, totalesConfirmados, type AlcanceConfirmado } from "@/features/alcance/domain/confirmado";
+import { municipiosDeMas, textoAlcanceConfirmado, totalesConfirmados, type AlcanceConfirmado } from "@/features/alcance/domain/confirmado";
+import { DOCUMENTO_ALCANCE } from "@/lib/documento-alcance";
 import { cifrasEscritas } from "./cotejo-cifras";
 
 /** El alcance para el ideador, con cómo usarlo. */

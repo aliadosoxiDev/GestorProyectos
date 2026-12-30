@@ -1,7 +1,8 @@
 import "server-only";
 import type { CalculoIdea, ObservacionIdea, PerfilIdea } from "@/db/schema";
 import { textosDeVersiones } from "@/features/expediente/data/textos-de-versiones";
-import { DOCUMENTO_ALCANCE, type AlcanceConfirmado } from "@/features/alcance/domain/confirmado";
+import { type AlcanceConfirmado } from "@/features/alcance/domain/confirmado";
+import { DOCUMENTO_ALCANCE } from "@/lib/documento-alcance";
 import { cifrasCitadas, corregirCitas, cotejarCifras, observacionSinRespaldo, textoCotejo, textoSinCotejar } from "../domain/cotejo-cifras";
 import { documentoDeFuente } from "../domain/documento-de-fuente";
 

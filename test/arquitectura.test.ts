@@ -200,7 +200,7 @@ const PERMITIDOS_EN_DOMAIN = ["zod", "node:crypto"];
 const DESTINOS_PUROS = [
   /^src\/features\/[^/]+\/domain\//,
   /^src\/features\/catalogos\//,
-  /^src\/lib\/(url|formato|texto|citas-fuente|hojas-calculo|libros|capas-mapa|detencion)$/,
+  /^src\/lib\/(url|formato|texto|citas-fuente|documento-alcance|hojas-calculo|libros|capas-mapa|detencion)$/,
 ];
 /** Paquetes de infraestructura permitidos solo en `src/db/` (cableado del pool), no directo en `data/`. */
 const SOLO_EN_DB = ["postgres"];

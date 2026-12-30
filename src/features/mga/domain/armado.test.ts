@@ -188,6 +188,35 @@ describe("armarModelo", () => {
     expect(nuevo.identificacion.objetivosEspecificos.map((o) => o.causaIds)).toEqual([[anterior.identificacion.causas[0].id], [anterior.identificacion.causas[1].id]]);
   });
 
+  it("la población que citó Hugo cede ante la que una idea posterior contó con el alcance", () => {
+    const anterior = armarModelo(soloIdea, null, AHORA, contador());
+    const conCita = (cambio: Partial<ModeloMga["identificacion"]["poblacion"]["objetivo"]> = {}): ModeloMga => ({
+      ...anterior,
+      identificacion: {
+        ...anterior.identificacion,
+        poblacion: {
+          ...anterior.identificacion.poblacion,
+          objetivo: {
+            valor: 30216,
+            respaldo: { tipo: "con_fuente", cita: { documentoId: "d1", versionId: "v1", documento: "Técnico.docx", pagina: null, fragmento: "30.216 estudiantes" } },
+            actualizadoPor: null,
+            actualizadoEn: AHORA.toISOString(),
+            ...cambio,
+          },
+        },
+      },
+    });
+    const idea = (fuente: string, creadaEn: string) => ({ id: "idea-2", perfil: { ...perfil, poblacion: { descripcion: "", cantidad: 15407, fuente } }, creadaEn: new Date(creadaEn) });
+    const poblacion = (modelo: ModeloMga, i: ReturnType<typeof idea>) => armarModelo({ ...soloIdea, idea: i }, modelo, AHORA, contador()).identificacion.poblacion.objetivo.valor;
+    const delAlcance = idea("Alcance confirmado por el equipo y listados", "2026-12-19");
+
+    expect(poblacion(conCita(), delAlcance)).toBe(15407);
+    // Otra fuente, una persona o una cita posterior a la idea: se conserva.
+    expect(poblacion(conCita(), idea("Técnico.docx", "2026-12-19"))).toBe(30216);
+    expect(poblacion(conCita({ actualizadoPor: "u1" }), delAlcance)).toBe(30216);
+    expect(poblacion(conCita({ actualizadoEn: "2026-12-20T00:00:00.000Z" }), delAlcance)).toBe(30216);
+  });
+
   it("sin fuentes arma un modelo vacío y válido", () => {
     const modelo = armarModelo({ proyecto: { municipios: [] }, idea: null, formulacion: null, presupuesto: null }, null, AHORA, contador());
     expect(modelo.identificacion.causas).toEqual([]);

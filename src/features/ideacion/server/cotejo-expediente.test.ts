@@ -1,7 +1,8 @@
 import { expect, it, vi } from "vitest";
 import type { PerfilIdea } from "@/db/schema";
 import { perfilBase } from "@test/fixtures/perfil-idea";
-import { DOCUMENTO_ALCANCE, type AlcanceConfirmado } from "@/features/alcance/domain/confirmado";
+import { type AlcanceConfirmado } from "@/features/alcance/domain/confirmado";
+import { DOCUMENTO_ALCANCE } from "@/lib/documento-alcance";
 import { corregirCitasConExpediente, cotejoConExpediente } from "./cotejo-expediente";
 
 vi.mock("@/features/expediente/data/textos-de-versiones", () => ({

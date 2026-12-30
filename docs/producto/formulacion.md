@@ -113,7 +113,10 @@ fuentes, pero los datos que el expediente no trae quedan como *por confirmar*.
    Al aprobar se toma una [foto del modelo MGA](modelo-mga.md#fotos).
 
 El formulador y el validador reciben el [alcance](alcance.md#al-redactar-el-documento-técnico) confirmado, que
-manda sobre el expediente y la idea.
+manda sobre el expediente, la idea, el presupuesto y el modelo MGA.
+
+Si la respuesta del validador se corta, se pide una vez más con otro muestreo: DeepSeek a veces repite la misma
+observación hasta el máximo de salida, y sin azar lo volvería a hacer.
 
 ## Documento al día con los datos
 

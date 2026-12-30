@@ -89,12 +89,22 @@ Una idea rechazada no quita la marca.
 
 ## Al redactar el documento técnico
 
-- El formulador y el validador reciben el alcance, que manda sobre el expediente, la idea y la versión anterior.
-  Las tablas lo citan como *Alcance confirmado por el equipo*.
+- El formulador y el validador reciben el alcance de último, y manda sobre el expediente, la idea, el presupuesto,
+  el modelo MGA y la versión anterior. Un resumen se repite junto a la tarea de cada grupo de capítulos. Las tablas
+  lo citan como *Alcance confirmado por el equipo*.
+- El código busca en la ficha, la idea y el modelo las coberturas viejas, como «306 sedes» o «12 municipios»
+  (`cifrasAnteriores`). Solo cuentan las mayores que la de hoy: si el alcance creció, no las reconoce. Se le nombran
+  a Hugo para que no las escriba.
+- El documento no cuenta que el alcance cambió. Lo que falte conciliar va en los datos por confirmar.
 - Si el alcance cambia mientras se redacta, la corrida se detiene, como con los demás insumos.
 - El código deja una observación media si faltan los totales confirmados, si los objetivos nombran un municipio
-  que salió o si una tabla todavía le da una fila (`revisarAlcanceDocumento`). En la prosa sí se puede contar que
-  salió.
+  que salió, si una tabla todavía le da una fila o si un capítulo trae una cobertura vieja
+  (`revisarAlcanceDocumento`). Hugo corrige esos capítulos en la segunda ronda.
+- El problema, las causas, los objetivos, la alineación y la población los copia el código del modelo MGA. Si son de
+  un alcance anterior, queda una observación **alta**: redactar otra vez no la resuelve y no se puede aprobar hasta
+  corregir el modelo. Al volver a armarlo, toma los árboles del documento ya corregido.
+- Al volver a armar el modelo, la población que Hugo citó de un documento cede si una idea posterior la contó con el
+  alcance. La que confirmó una persona se respeta.
 
 ## Al llenar los formatos
 

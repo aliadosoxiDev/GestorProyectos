@@ -3,9 +3,6 @@ import { normalizarNombre } from "@/features/expediente/domain/organizar-expedie
 import { porMunicipio, totalesPorComponente, type TotalComponente } from "./alcance";
 import { DATOS_DE_LA_VISITA } from "./atrasados";
 
-/** Con este nombre la idea y el documento técnico citan el alcance, como si fuera un archivo: así la revisión de cifras y fuentes lo reconoce. */
-export const DOCUMENTO_ALCANCE = "Alcance confirmado por el equipo";
-
 /** El alcance confirmado como lo leen los agentes que escriben y revisan los documentos del proyecto. */
 export type AlcanceConfirmado = {
   /** Lo que cubre el proyecto, en texto. Contra él se cotejan las cifras que lo citan. */

@@ -24,8 +24,8 @@ import { costosDeCadena } from "@/features/presupuesto/domain/costos-cadena";
 import { textoModelo } from "@/features/mga/texto-agentes";
 import { descargarDocumento } from "@/lib/storage";
 import type { InsumosFormulacion } from "../data/obtener-insumos-formulacion";
-import { DOCUMENTO_ALCANCE } from "@/features/alcance/domain/confirmado";
-import { textoAlcanceFormulacion } from "../domain/alcance-documento";
+import { DOCUMENTO_ALCANCE } from "@/lib/documento-alcance";
+import { cifrasAnteriores, recordatorioAlcance, textoAlcanceFormulacion } from "../domain/alcance-documento";
 import { capituloPorId } from "../domain/capitulos";
 import { MARCADORES, VISTAS, vistasDisponibles } from "../vistas";
 
@@ -78,7 +78,7 @@ export function textoModeloFormulacion({ datos }: Pick<InsumosFormulacion, "dato
   return [
     textoModelo(datos.modelo, [], datos.modelo && datos.presupuesto ? costosDeCadena(datos.modelo, datos.presupuesto) : null),
     datos.modelo
-      ? "El modelo MGA es el proyecto como datos y manda sobre la idea y el expediente: el problema, las causas, los efectos, los objetivos, la población, los sitios y la cadena de valor del documento son estos, con los mismos textos. El árbol de problemas, el objetivo general y los objetivos específicos del documento los pone el código desde aquí: entrega los árboles iguales a los del modelo. Los ids entre corchetes son del sistema: no los copies al documento."
+      ? "El modelo MGA es el proyecto como datos y manda sobre la idea y el expediente, pero no sobre el alcance confirmado: el problema, las causas, los efectos, los objetivos, la población, los sitios y la cadena de valor del documento son estos, con los mismos textos salvo las sedes, los municipios y las cantidades que el alcance cambie. El árbol de problemas, el objetivo general y los objetivos específicos del documento los pone el código desde aquí: entrega los árboles iguales a los del modelo, con esa misma salvedad. Los ids entre corchetes son del sistema: no los copies al documento."
       : "",
     vistas.length > 0
       ? `Tablas que pone el código con el modelo, después del texto que escribas en su capítulo (no escribas tablas en esos capítulos ni repitas cada fila en prosa):\n${vistas.map((v) => `- ${capituloPorId(VISTAS[v].capitulo)?.titulo ?? VISTAS[v].capitulo}: ${VISTAS[v].nombre}`).join("\n")}`
@@ -121,6 +121,8 @@ export type ContextoFormulacion = {
   /** Biblioteca, expediente y antecedentes, con puntos de caché. Igual para todas las llamadas de un agente. */
   partes: Array<TextPart | FilePart>;
   omitidos: string[];
+  /** El alcance en dos líneas, para repetirlo junto a la tarea. Null si el equipo no lo ha confirmado. */
+  recordatorio: string | null;
 };
 
 /**
@@ -136,7 +138,8 @@ export async function contextoFormulacion(
   insumos: InsumosFormulacion,
   { proporcionReferencia }: { proporcionReferencia: number },
 ): Promise<ContextoFormulacion> {
-  const { proyecto } = insumos;
+  const { proyecto, alcance } = insumos;
+  const anteriores = alcance ? cifrasAnteriores({ proyecto, idea: insumos.idea, modelo: insumos.datos.modelo }, alcance) : [];
   const presupuesto = await presupuestoExpediente();
   const seleccion = seleccionarReferencia(await obtenerIndice(), {
     uso: "formulador",
@@ -168,11 +171,12 @@ export async function contextoFormulacion(
       ...expediente,
       {
         type: "text",
-        text: [textoProyecto(proyecto), insumos.alcance && textoAlcanceFormulacion(insumos.alcance), textoAntecedentes(insumos), textoPresupuestoFormulacion(insumos), textoModeloFormulacion(insumos)].filter(Boolean).join("\n\n"),
+        text: [textoProyecto(proyecto), textoAntecedentes(insumos), textoPresupuestoFormulacion(insumos), textoModeloFormulacion(insumos), alcance && textoAlcanceFormulacion(alcance, anteriores)].filter(Boolean).join("\n\n"),
         providerOptions: CACHE,
       },
     ],
     omitidos,
+    recordatorio: alcance && recordatorioAlcance(alcance, anteriores),
   };
 }
 

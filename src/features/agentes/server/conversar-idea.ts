@@ -19,7 +19,7 @@ import { textoFicha } from "@/features/ideacion/server/ficha";
 import { herramientasFicha } from "@/features/ideacion/server/herramientas-ficha";
 import { documentosConsultables, indiceParaPrompt } from "@/features/referencia/server/consulta-referencia";
 import { obtenerIndice } from "@/features/referencia/server/indice";
-import { DOCUMENTO_ALCANCE } from "@/features/alcance/domain/confirmado";
+import { DOCUMENTO_ALCANCE } from "@/lib/documento-alcance";
 import { obtenerAlcanceConfirmado } from "@/features/alcance/data/obtener-alcance-confirmado";
 import { soloComunes } from "../trabajo";
 import { propuestaIdeaSchema } from "../schemas";

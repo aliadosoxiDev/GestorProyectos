@@ -13,13 +13,14 @@ import type {
 } from "@/db/schema/modelos-mga";
 import type { Cronograma, Presupuesto } from "@/db/schema/presupuestos";
 import { borrarCitas } from "@/lib/citas-fuente";
+import { DOCUMENTO_ALCANCE } from "@/lib/documento-alcance";
 import { huellaAlcance, ponerMetasDelAlcance, type AlcanceModelo } from "./alcance-modelo";
 
 /** Lo que ya existe del proyecto y de donde sale el modelo cuando nadie lo ha armado. */
 export type FuentesArmado = {
   proyecto: { municipios: string[]; lineaInversion?: LineaInversion | null };
-  /** La última idea aprobada. */
-  idea: { id: string; perfil: PerfilIdea } | null;
+  /** La última idea aprobada, y desde cuándo existe. */
+  idea: { id: string; perfil: PerfilIdea; creadaEn?: Date } | null;
   /** La última formulación con documento: de ella salen los árboles. */
   formulacion: { id: string; arbolProblemas: ArbolDocumento | null; arbolObjetivos: ArbolDocumento | null } | null;
   presupuesto: { version: number; presupuesto: Presupuesto | null; cronograma: Cronograma | null } | null;
@@ -222,7 +223,7 @@ export function armarModelo(
     evaluacion: { metodo: null, anioInicio: null, horizonteAnios: null, parametros: null },
     programacion: { metasPorVigencia: [], fuentes: [], focalizacion: [] },
   };
-  const conservado = anterior ? conservarEdiciones(modelo, anterior, fuentes.proyecto.municipios) : modelo;
+  const conservado = anterior ? conservarEdiciones(modelo, anterior, fuentes) : modelo;
   return ponerMetasDelAlcance(conservado, fuentes.alcance, fuentes.presupuesto?.presupuesto ?? null, en);
 }
 
@@ -304,10 +305,26 @@ function idsAnteriores(anterior: ModeloMga | null): Map<string, string> {
 const fijado = (d: Dato<unknown>) => d.respaldo.tipo !== "sin_respaldo";
 
 /**
+ * La población que citó Hugo de un documento cede si una idea posterior la
+ * contó con el alcance confirmado: la del documento cuenta las sedes de antes.
+ * La que confirmó o escribió una persona se respeta, y la que se citó después
+ * de la idea también.
+ */
+const contadaConElAlcance = (previa: Dato<number>, nueva: Dato<number>, idea: FuentesArmado["idea"]) =>
+  previa.respaldo.tipo === "con_fuente" &&
+  previa.actualizadoPor === null &&
+  nueva.valor !== null &&
+  nueva.respaldo.tipo === "sin_respaldo" &&
+  (nueva.respaldo.nota ?? "").includes(DOCUMENTO_ALCANCE) &&
+  idea?.creadaEn !== undefined &&
+  new Date(previa.actualizadoEn) < idea.creadaEn;
+
+/**
  * Lo que el equipo o Hugo editaron en el modelo anterior y sigue teniendo
  * sentido con las fuentes nuevas:
  *
- * - Las cifras con fuente o confirmadas.
+ * - Las cifras con fuente o confirmadas, salvo la población que una idea posterior
+ *   contó con el alcance (`contadaConElAlcance`).
  * - Los sitios cuyo municipio sigue en el proyecto (los municipios sin sitio
  *   ganan uno). Sin municipios en la ficha, todos los anteriores.
  * - De cada objetivo que sigue, las causas que atiende, si alguna sigue.
@@ -329,7 +346,7 @@ const fijado = (d: Dato<unknown>) => d.respaldo.tipo !== "sin_respaldo";
  * producto sin componente que la idea no nombra) no sigue: el panel lo avisa
  * antes de volver a armar.
  */
-function conservarEdiciones(modelo: ModeloMga, anterior: ModeloMga, municipios: readonly string[]): ModeloMga {
+function conservarEdiciones(modelo: ModeloMga, anterior: ModeloMga, { proyecto: { municipios }, idea }: Pick<FuentesArmado, "proyecto" | "idea">): ModeloMga {
   const previa = anterior.identificacion;
   const ident = modelo.identificacion;
 
@@ -384,7 +401,7 @@ function conservarEdiciones(modelo: ModeloMga, anterior: ModeloMga, municipios: 
       poblacion: {
         ...ident.poblacion,
         afectada: fijado(previa.poblacion.afectada) ? previa.poblacion.afectada : ident.poblacion.afectada,
-        objetivo: fijado(previa.poblacion.objetivo) ? previa.poblacion.objetivo : ident.poblacion.objetivo,
+        objetivo: fijado(previa.poblacion.objetivo) && !contadaConElAlcance(previa.poblacion.objetivo, ident.poblacion.objetivo, idea) ? previa.poblacion.objetivo : ident.poblacion.objetivo,
         caracteristicas: previa.poblacion.caracteristicas,
       },
       participantes: previa.participantes,
