@@ -80,8 +80,15 @@ export function filasDeDatos(h: Hoja, fila: number, posiciones: readonly number[
 /** Hasta cuántas columnas se muestran del encabezado de una hoja. */
 const MAX_ENCABEZADOS = 40;
 
-/** La posición de la fila que parece el encabezado: la primera con al menos tres celdas de texto. -1 si no hay. */
-const posicionEncabezado = (h: Hoja) => h.filas.slice(0, MAX_FILA_ENCABEZADO).findIndex((f) => f.filter((c) => typeof c === "string" && c.trim()).length >= 3);
+/**
+ * La posición de la fila que parece el encabezado: la primera con al menos tres
+ * celdas de texto, o con dos si ninguna fila de la hoja llena más de dos (un
+ * listado de código y cantidad). -1 si no hay.
+ */
+function posicionEncabezado(h: Hoja) {
+  const minimo = h.filas.every((f) => f.filter((c) => valorAnexo(c) !== null).length <= 2) ? 2 : 3;
+  return h.filas.slice(0, MAX_FILA_ENCABEZADO).findIndex((f) => f.filter((c) => typeof c === "string" && c.trim()).length >= minimo);
+}
 
 /**
  * Las hojas del libro con la fila que parece su encabezado, en qué fila de

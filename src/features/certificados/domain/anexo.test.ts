@@ -88,6 +88,15 @@ describe("encabezadosDelLibro", () => {
       { hoja: "Hoja1", filaEncabezado: 2, encabezados: ["MUNICIPIO", "CODIGO_DANE", "SEDE", "Habitabilidad transcrita"], filas: 3 },
     ]);
   });
+
+  it("reconoce un listado de dos columnas, pero no los datos sueltos sobre una tabla más ancha", () => {
+    const listado = { nombre: "Plantas", filas: [["Obras priorizadas", null], ["Código", "Cantidad"], ["ACV-001", 2], ["ACV-005", null]] };
+    const ancha = { nombre: "Sedes", filas: [["Corte", "octubre"], ["Municipio", "Sede", "Equipos"], ["Apía", "La Nubia", 2]] };
+    expect(encabezadosDelLibro([listado, ancha])).toEqual([
+      { hoja: "Plantas", filaEncabezado: 2, encabezados: ["Código", "Cantidad"], filas: 2 },
+      { hoja: "Sedes", filaEncabezado: 2, encabezados: ["Municipio", "Sede", "Equipos"], filas: 1 },
+    ]);
+  });
 });
 
 describe("fuenteDeLibro", () => {

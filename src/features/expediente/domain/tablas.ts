@@ -41,6 +41,27 @@ const sigueFila = (linea: string, encabezado: string) =>
 /** Sin las filas vacías de un formulario sin diligenciar: solo gastan contexto. */
 const conContenido = (fila: string) => /[\p{L}\p{N}]/u.test(fila);
 
+const MARCA_HOJA = /^## Hoja: /;
+/** Una nota del extractor, que no es una fila de la hoja. */
+const NOTA_EXTRACTOR = /^\[(?:Hoja |Se omitieron |■ = )/;
+
+/**
+ * Hasta qué línea llega la hoja de Excel que empieza en `inicio`, si es un
+ * listado de dos columnas (código y cantidad). Ahí una fila de dos celdas sí es
+ * de una tabla, y una de una sola tiene vacía la segunda. Null en las demás.
+ */
+function finDeListado(lineas: readonly string[], inicio: number): number | null {
+  let fin = inicio + 1;
+  let deDos = 0;
+  for (; fin < lineas.length && !MARCA_HOJA.test(lineas[fin]); fin++) {
+    if (NOTA_EXTRACTOR.test(lineas[fin])) continue;
+    const n = lineas[fin].split(" | ").length;
+    if (n > 2 || lineas[fin].trimStart().startsWith("|")) return null;
+    if (n === 2) deDos++;
+  }
+  return deDos >= 2 ? fin : null;
+}
+
 const MARCA_PAGINA = /^\[Página (\d+)\]\s*$/;
 /** La nota que deja el extractor bajo una hoja de más de 5.000 filas. */
 const HOJA_RECORTADA = /^\[Hoja recortada/;
@@ -70,20 +91,23 @@ function* tablasDe(texto: string): Generator<TablaCruda> {
   const lineas = texto.split(/\r?\n/);
   let pagina: number | null = null;
   let previas: string[] = [];
+  let finListado = 0;
   for (let i = 0; i < lineas.length; i++) {
+    if (MARCA_HOJA.test(lineas[i])) finListado = finDeListado(lineas, i) ?? 0;
+    const enListado = (k: number) => k < finListado && Boolean(lineas[k].trim()) && !NOTA_EXTRACTOR.test(lineas[k]);
     const marca = MARCA_PAGINA.exec(lineas[i].trim());
     if (marca) {
       pagina = Number(marca[1]);
       continue;
     }
-    if (!esFila(lineas[i])) {
+    if (!esFila(lineas[i]) && !(enListado(i) && lineas[i].includes(" | "))) {
       if (lineas[i].trim()) previas = [...previas, lineas[i].trim()].slice(-LINEAS_TITULO);
       continue;
     }
     const inicio = pagina;
     const filas: string[] = [];
     for (;;) {
-      for (; i < lineas.length && (filas.length ? sigueFila(lineas[i], filas[0]) : esFila(lineas[i])); i++) {
+      for (; i < lineas.length && (enListado(i) || (filas.length ? sigueFila(lineas[i], filas[0]) : esFila(lineas[i]))); i++) {
         const fila = lineas[i].trimEnd();
         if (!filas.length || fila.trim() !== filas[0].trim()) filas.push(fila);
       }

@@ -83,6 +83,9 @@ las que ya hay y para las nuevas:
   todavía exige abrir el documento.
 - **Libros que no empiezan en la fila 1.** `verHojasExcel` dice en qué fila está el encabezado. Si
   falla `ejecutarCodigo`, el error trae cómo se lee cada hoja con pandas y sus columnas exactas.
+- **Listados de dos columnas.** Una hoja de código y cantidad también es una tabla para
+  `verHojasExcel`, `leerTablasExpediente` y las que calculan o cruzan. En un PDF o un Word, una línea con
+  una sola separación sigue siendo texto (`src/features/expediente/domain/tablas.ts`).
 - **Un error dice cómo seguir.** Nombra qué es el id equivocado y cuáles sirven, no solo que no sirve.
 
 `controlarHerramientas` (`src/lib/ai/control-herramientas.ts`) envuelve todas las de un turno, en los

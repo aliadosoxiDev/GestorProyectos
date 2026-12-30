@@ -113,6 +113,22 @@ describe("tablas partidas", () => {
     expect(celdas("| Sede | | X |")).toEqual(["Sede", "", "X"]);
   });
 
+  it("lee un listado de dos columnas, también las filas con la segunda vacía, y separa las hojas", () => {
+    const libro = ["## Hoja: Plantas", "Listado de obras", "Código | Obra", "ACV-001 | Planta", "ACV-005", "ACV-007 | Planta", "", "## Hoja: Tanques", "Código | Volumen", "ACV-001 | 20", "[Hoja recortada: se leyeron las primeras 5.000 de 7.200 filas.]"].join("\n");
+    const [plantas, tanques, ...otras] = tablasEnCeldas(libro, "Código");
+    expect(otras).toEqual([]);
+    expect(plantas).toMatchObject({ columnas: ["Código", "Obra"], filas: [["ACV-001", "Planta"], ["ACV-005"], ["ACV-007", "Planta"]] });
+    expect(plantas.titulo).toContain("Listado de obras");
+    expect(tanques).toMatchObject({ columnas: ["Código", "Volumen"], filas: [["ACV-001", "20"]], recortada: true });
+    expect(tablasEnCeldas(libro, "Tanques")).toHaveLength(1);
+  });
+
+  it("no toma por tabla una línea de dos partes en prosa ni en una hoja con más columnas", () => {
+    expect(encabezadosDe(["Tel. 123 | Pereira", "Calle 1 | Oficina 2"].join("\n")).tablas).toBe(0);
+    const hoja = ["## Hoja: Sedes", "Corte | octubre", "MUNICIPIO | SEDE | EQUIPOS", "APIA | SE LA NUBIA | 2"].join("\n");
+    expect(tablasEnCeldas(hoja, "equipos")[0].columnas).toEqual(["MUNICIPIO", "SEDE", "EQUIPOS"]);
+  });
+
   it("marca la tabla de una hoja recortada al extraer", () => {
     const hoja = ["## Hoja: Sedes", "SEDE | EQUIPOS | VEL", "SE TAUMA | 5 | 20", "[Hoja recortada: se leyeron las primeras 5.000 de 7.200 filas. No supongas el contenido del resto.]"].join("\n");
     expect(tablasEnCeldas(hoja, "equipos")[0].recortada).toBe(true);
