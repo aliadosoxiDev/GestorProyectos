@@ -40,7 +40,7 @@ export type DiferenciaAlcance = {
 };
 
 /** Lo que se hace con el alcance y queda atrás cuando cambia. */
-export type PiezaDelAlcance = "idea" | "formatos" | "presupuesto" | "mga" | "documento";
+export type PiezaDelAlcance = "idea" | "presupuesto" | "evaluacion" | "mga" | "formatos" | "documento";
 
 /** Quién revisó una pieza que se hizo con el alcance anterior, y cuándo (fecha ISO). */
 export type AlDiaAlcance = Partial<Record<PiezaDelAlcance, { en: string; por: string }>>;

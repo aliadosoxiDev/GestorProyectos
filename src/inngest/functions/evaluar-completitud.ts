@@ -56,7 +56,7 @@ export const evaluarCompletitudFn = inngest.createFunction(
       await marcarFallida({ evaluacionId, error: error.message });
     },
   },
-  async ({ event, step }) => {
+  async ({ event, step, attempt }) => {
     const { evaluacionId, proyectoId } = event.data;
 
     const yaNoCorre = () => new NonRetriableError(`La evaluación ${evaluacionId} ya no está en proceso`);
@@ -133,7 +133,7 @@ export const evaluarCompletitudFn = inngest.createFunction(
           if (insumos.documentos.length === 0) throw new NonRetriableError("El proyecto no tiene documentos");
 
           if (plan) await verificarPlan(insumos, plan);
-          const resultado = await vigilada((abortSignal) => evaluarExpediente({ ...insumos, corrida: numero, lectura, abortSignal }));
+          const resultado = await vigilada((abortSignal) => evaluarExpediente({ ...insumos, corrida: numero, reintento: attempt > 0, lectura, abortSignal }));
           // La huella y las versiones leídas salen de los mismos insumos que leyó la primera corrida.
           return {
             ...resultado,

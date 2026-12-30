@@ -6,7 +6,7 @@ import type { DocumentoExpedienteConMetadatos } from "@/db/expediente";
 import { muestreoDeterminista, nombreModelo } from "@/lib/ai/models";
 import { CORRIDAS_POR_EVALUACION, VERSION_CONSOLIDACION } from "../domain/consolidar";
 import { salidaEvaluadorSchema } from "../schemas";
-import { contextoEvaluacion, INSTRUCCIONES, seccionCriterios, seccionPresupuesto, type EntradaEvaluador } from "./agente-evaluador";
+import { contextoEvaluacion, INSTRUCCIONES, seccionAlcance, seccionCriterios, seccionPresupuesto, type EntradaEvaluador } from "./agente-evaluador";
 
 const sha256 = (valor: unknown) => createHash("sha256").update(JSON.stringify(valor)).digest("hex");
 
@@ -42,12 +42,14 @@ export async function huellaEvaluacion({
   documentos,
   presupuesto,
   criterios,
+  alcance,
 }: {
   proyecto: EntradaEvaluador["proyecto"];
   requisitos: Requisito[];
   documentos: DocumentoExpedienteConMetadatos[];
   presupuesto: EntradaEvaluador["presupuesto"];
   criterios: EntradaEvaluador["criterios"];
+  alcance: EntradaEvaluador["alcance"];
 }): Promise<string> {
   const { referencia } = await contextoEvaluacion(proyecto);
   return sha256({
@@ -84,5 +86,7 @@ export async function huellaEvaluacion({
     presupuesto: seccionPresupuesto({ proyecto, presupuesto }),
     // Si el equipo aprueba criterios nuevos para la línea, hay algo nuevo que revisar.
     criterios: seccionCriterios({ proyecto, criterios }),
+    // Solo si lo hay: sin alcance confirmado la huella es la misma de siempre.
+    ...(alcance ? { alcance: seccionAlcance({ alcance }) } : {}),
   });
 }

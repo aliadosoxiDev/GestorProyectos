@@ -18,7 +18,9 @@ export async function evaluarExpediente({
   documentos,
   presupuesto,
   criterios,
+  alcance,
   corrida,
+  reintento,
   lectura,
   abortSignal,
 }: {
@@ -27,17 +29,26 @@ export async function evaluarExpediente({
   documentos: DocumentoConTexto[];
   presupuesto: EntradaEvaluador["presupuesto"];
   criterios: EntradaEvaluador["criterios"];
+  alcance: EntradaEvaluador["alcance"];
   /** Número de la corrida dentro de la evaluación (ver `consolidarCorridas`). */
   corrida?: number;
+  /** Si la corrida ya falló una vez: se pide con otro muestreo. */
+  reintento?: boolean;
   lectura?: LecturaLotes;
   abortSignal?: AbortSignal;
 }) {
   // Los libros grandes llegan compactados, igual que a la lectura por lotes.
   const { entradas, compactadas } = compactarEntradas(await entradasExpediente(documentos, descargarDocumento));
   const seleccion = lectura ? aplicarLotes(entradas, lectura) : entradas;
-  const resultado = await evaluarCompletitud({ proyecto, requisitos, documentos: seleccion, presupuesto, criterios }, { corrida, abortSignal });
+  const resultado = await evaluarCompletitud({ proyecto, requisitos, documentos: seleccion, presupuesto, criterios, alcance }, { corrida, reintento, abortSignal });
   if (resultado.finishReason !== "stop") {
     throw new Error(`El modelo terminó con finishReason=${resultado.finishReason}`);
+  }
+  // Con pocos requisitos sin evaluar decide la votación. Con la mayoría, la corrida no sirve y daría una evaluación vacía.
+  const evaluados = new Set(resultado.salida.resultados.map((r) => r.codigo));
+  const sinEvaluar = requisitos.filter((r) => !evaluados.has(r.codigo)).length;
+  if (sinEvaluar * 2 >= requisitos.length) {
+    throw new Error(`Hugo dejó sin evaluar ${sinEvaluar} de ${requisitos.length} requisitos.`);
   }
   const cobertura = resultado.cobertura.map((estado, i) => {
     // Un libro con pestañas resumidas no llegó completo aunque su texto quepa.

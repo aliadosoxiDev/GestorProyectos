@@ -12,7 +12,7 @@ const alcance: AlcanceConfirmado = {
     { nombre: "Conectividad", activos: 90, cantidad: 90, sinCantidad: 0, porConfirmar: 3 },
   ],
   municipios: ["Apía", "Belén de Umbría"],
-  municipiosQueSalieron: ["Balboa", "Belén"],
+  municipiosQueSalieron: ["Balboa", "Belén"], sedesQueSalieron: [],
 };
 const parrafo = (texto: string): BloqueDocumento => ({ tipo: "parrafo", texto });
 const tabla = (...filas: string[][]): BloqueDocumento => ({ tipo: "tabla", titulo: "Sedes", columnas: ["Municipio", "Sedes"], filas, fuente: "Elaboración propia" });

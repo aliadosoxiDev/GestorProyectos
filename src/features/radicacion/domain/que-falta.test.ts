@@ -51,6 +51,7 @@ const enOrden: InsumosQueFalta = {
   catalogoDnp: new Map(),
   idea: { estado: "aprobada", validacion: { pasa: true } },
   documentos: 3,
+  alcance: { porConfirmar: 0, atrasadas: [] },
 };
 
 /** Un proyecto recién creado: sin idea, sin expediente y sin nada armado. */
@@ -63,6 +64,30 @@ const nuevo: InsumosQueFalta = {
   idea: null,
   documentos: 0,
 };
+
+describe("el alcance", () => {
+  it("un cambio sin confirmar va primero y no deja llegar a declararlo listo", () => {
+    expect(codigos({ ...enOrden, alcance: { porConfirmar: 1, atrasadas: [] } })).toEqual(["alcance_por_confirmar"]);
+  });
+
+  it("nombra en una sola entrada lo que se hizo con el anterior, en orden", () => {
+    const [pendiente, ...resto] = queFalta({ ...enOrden, alcance: { porConfirmar: 0, atrasadas: ["presupuesto", "evaluacion"] } }).pendientes;
+    expect(resto).toEqual([]);
+    expect(pendiente).toMatchObject({ codigo: "alcance_anterior", etapa: "estructuracion" });
+    expect(pendiente.detalle).toContain("Presupuesto y cronograma, Evaluación de requisitos");
+    expect(pendiente.detalle).toContain("sedes que ya salieron");
+  });
+
+  it("la idea vieja se rehace antes de aprobarla, y una nueva se aprueba antes de rehacer lo demás", () => {
+    const porAprobar = { ...enOrden, idea: { estado: "esperando_revision" as const, validacion: { pasa: true } } };
+    expect(codigos({ ...porAprobar, alcance: { porConfirmar: 0, atrasadas: ["idea", "mga"] } })).toEqual(["alcance_anterior", "idea"]);
+    expect(codigos({ ...porAprobar, alcance: { porConfirmar: 0, atrasadas: ["mga"] } })).toEqual(["idea", "alcance_anterior"]);
+  });
+
+  it("con el proyecto listo no pide nada", () => {
+    expect(codigos({ ...enOrden, estado: "listo", alcance: { porConfirmar: 1, atrasadas: ["documento"] } })).toEqual([]);
+  });
+});
 
 const codigos = (insumos: InsumosQueFalta) => queFalta(insumos).pendientes.map((p) => p.codigo);
 

@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import type { AlDiaAlcance } from "@/db/schema";
-import { alcances, cambiosAlcance, formatosLlenados, formulaciones, ideaciones, modelosMga, presupuestos } from "@/db/schema";
+import { alcances, cambiosAlcance, evaluaciones, formatosLlenados, formulaciones, ideaciones, modelosMga, presupuestos } from "@/db/schema";
 import { atrasadosPorAlcance, type Atrasado } from "../domain/atrasados";
 
 /**
@@ -27,7 +27,7 @@ export async function obtenerAtrasados(proyectoId: string): Promise<Atrasado[]> 
     .where(and(eq(cambiosAlcance.proyectoId, proyectoId), eq(cambiosAlcance.estado, "confirmado")));
   if (cambios.length === 0) return [];
 
-  const [[alcance], [idea], [formato], [presupuesto], [mga], [documento]] = await Promise.all([
+  const [[alcance], [idea], [formato], [presupuesto], [mga], [documento], [evaluacion]] = await Promise.all([
     db.select({ alDia: alcances.alDia }).from(alcances).where(eq(alcances.proyectoId, proyectoId)),
     // Una idea rechazada no pone al día la que sigue valiendo.
     db.select({ en: ideaciones.createdAt }).from(ideaciones).where(and(eq(ideaciones.proyectoId, proyectoId), isNotNull(ideaciones.perfil), ne(ideaciones.estado, "rechazada"))).orderBy(desc(ideaciones.createdAt)).limit(1),
@@ -47,7 +47,9 @@ export async function obtenerAtrasados(proyectoId: string): Promise<Atrasado[]> 
       .leftJoin(ideaciones, sql`${ideaciones.id}::text = ${modelosMga.fuentes}->>'ideacionId'`)
       .where(eq(modelosMga.proyectoId, proyectoId)),
     db.select({ en: formulaciones.createdAt }).from(formulaciones).where(and(eq(formulaciones.proyectoId, proyectoId), isNotNull(formulaciones.documento))).orderBy(desc(formulaciones.createdAt)).limit(1),
+    // Una rechazada sigue siendo la que se muestra: también cuenta.
+    db.select({ en: evaluaciones.createdAt }).from(evaluaciones).where(and(eq(evaluaciones.proyectoId, proyectoId), inArray(evaluaciones.estado, ["esperando_revision", "aprobada", "rechazada"]))).orderBy(desc(evaluaciones.createdAt)).limit(1),
   ]);
   const alDia = alcance?.alDia ?? {};
-  return atrasadosPorAlcance({ idea: idea?.en, formatos: formato?.en, presupuesto: presupuesto?.en, mga: mga && conSuIdea(mga, alDia), documento: documento?.en }, cambios, alDia);
+  return atrasadosPorAlcance({ idea: idea?.en, formatos: formato?.en, presupuesto: presupuesto?.en, mga: mga && conSuIdea(mga, alDia), documento: documento?.en, evaluacion: evaluacion?.en }, cambios, alDia);
 }

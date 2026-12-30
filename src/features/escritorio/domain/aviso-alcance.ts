@@ -4,6 +4,7 @@ import type { PiezaDelAlcance } from "@/db/schema";
 const SALE_DE: Record<PiezaDelAlcance, readonly PiezaDelAlcance[]> = {
   idea: [],
   presupuesto: ["idea"],
+  evaluacion: ["presupuesto"],
   mga: ["idea", "presupuesto"],
   formatos: ["idea", "presupuesto"],
   documento: ["idea", "presupuesto", "mga"],
@@ -13,6 +14,7 @@ const SALE_DE: Record<PiezaDelAlcance, readonly PiezaDelAlcance[]> = {
 export const YA_NO_SE_REHACE: Record<PiezaDelAlcance, string> = {
   idea: "La ficha solo se rehace en Ideación. Corrige en el presupuesto, la MGA y el documento lo que dependa de este cambio y márcala como revisada.",
   presupuesto: "En esta etapa el presupuesto no se vuelve a armar. Corrige a mano lo que cambie y márcalo como revisado.",
+  evaluacion: "Los requisitos no se pueden evaluar ahora. Revisa si Hugo ya está en eso o si falta la clasificación del proyecto.",
   mga: "En esta etapa el modelo no se vuelve a armar.",
   formatos: "Los formatos se llenan con la idea aprobada, y todavía no hay una.",
   documento: "En esta etapa el documento no se vuelve a redactar. Corrige lo que cambie y márcalo como revisado.",

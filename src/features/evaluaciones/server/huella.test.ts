@@ -19,6 +19,7 @@ vi.mock("@/features/referencia/server/indice", async () => {
 });
 
 const { huellaEvaluacion } = await import("./huella");
+const { seccionAlcance } = await import("./agente-evaluador");
 
 const proyecto: EntradaEvaluador["proyecto"] = {
   id: "6a0c3d1e-2f4b-4c5d-8e9f-0a1b2c3d4e5f",
@@ -54,7 +55,7 @@ const documento: DocumentoConTexto = {
   texto: { version: 3, estado: "texto", paginas: 1, texto: "hola" },
 };
 
-const base = { proyecto, requisitos: [requisito], documentos: [documento], presupuesto: null, criterios: null };
+const base = { proyecto, requisitos: [requisito], documentos: [documento], presupuesto: null, criterios: null, alcance: null };
 
 const presupuesto: Presupuesto = {
   componentes: [
@@ -157,6 +158,24 @@ describe("huellaEvaluacion", () => {
     const conRetiro = await huellaEvaluacion(base);
     indice.actual = INDICE_PRUEBA;
     expect(conRetiro).not.toBe(original);
+  });
+
+  it("cambia cuando el equipo confirma un alcance o lo cambia", async () => {
+    const alcance = { texto: "Sedes o activos: 161.", sedes: 161, componentes: [], municipios: ["Pereira"], municipiosQueSalieron: ["Balboa"], sedesQueSalieron: [] };
+    const original = await huellaEvaluacion(base);
+    const conAlcance = await huellaEvaluacion({ ...base, alcance });
+    expect(conAlcance).not.toBe(original);
+    expect(await huellaEvaluacion({ ...base, alcance: { ...alcance, texto: "Sedes o activos: 160." } })).not.toBe(conAlcance);
+  });
+
+  it("le dice al evaluador qué salió, sin alargarse", () => {
+    const alcance = { texto: "Municipios que salieron: Balboa.", sedes: 161, componentes: [], municipios: ["Pereira"], municipiosQueSalieron: ["Balboa"], sedesQueSalieron: Array.from({ length: 45 }, (_, i) => `Sede ${i}`) };
+    const texto = seccionAlcance({ alcance });
+    expect(texto).toContain("Municipios que salieron: Balboa.");
+    expect(texto).toContain("Sede 39, y 5 más.");
+    expect(texto).not.toContain("Sede 40");
+    expect(seccionAlcance({ alcance: { ...alcance, sedesQueSalieron: [] } })).not.toContain("Sedes que salieron");
+    expect(seccionAlcance({ alcance: null })).toBe("");
   });
 
   it("cambia al sumar otro departamento, pero no por la lista vacía", async () => {

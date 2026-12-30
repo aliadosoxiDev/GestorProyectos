@@ -1,7 +1,9 @@
 import { Suspense } from "react";
 import { AutoRefresco } from "@/components/estado/auto-refresco";
 import { SinEmpezar } from "@/features/escritorio/components/sin-empezar";
+import { AvisoAlcance } from "@/features/escritorio/components/aviso-alcance";
 import { cargarProyecto } from "@/features/escritorio/server/cargar-proyecto";
+import { obtenerAvisoAlcance } from "@/features/escritorio/server/obtener-aviso-alcance";
 import { AvisoCambiosExpediente } from "@/features/evaluaciones/components/aviso-cambios-expediente";
 import { PanelEvaluacion } from "@/features/evaluaciones/components/panel-evaluacion";
 import { evaluacionEnProceso } from "@/features/evaluaciones/domain/estados";
@@ -25,6 +27,7 @@ async function Requisitos({ params }: { params: PageProps<"/proyectos/[id]/evalu
 
   return (
     <SeccionEtapa id="requisitos" titulo={titulo} descripcion={descripcion}>
+      <AvisoAlcance aviso={await obtenerAvisoAlcance(proyecto, "evaluacion")} />
       <AutoRefresco activo={evaluando} />
       {motivo ? (
         <SinEmpezar motivo={motivo} />

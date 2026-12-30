@@ -1,4 +1,5 @@
-import type { EstadoIdeacion, EstadoProyecto } from "@/db/schema";
+import type { EstadoIdeacion, EstadoProyecto, PiezaDelAlcance } from "@/db/schema";
+import { PIEZAS_DEL_ALCANCE } from "@/features/alcance/domain/atrasados";
 import { revisarRadicacion, type ControlRadicacion, type InsumosRadicacion } from "./controles";
 
 /**
@@ -22,7 +23,7 @@ export const NOMBRE_ETAPA_PENDIENTE: Record<EtapaPendiente, string> = {
 };
 
 export type Pendiente = {
-  codigo: "idea" | "expediente" | ControlRadicacion["codigo"] | "declarar_listo";
+  codigo: "alcance_por_confirmar" | "alcance_anterior" | "idea" | "expediente" | ControlRadicacion["codigo"] | "declarar_listo";
   etapa: EtapaPendiente;
   titulo: string;
   /** Qué falta, dicho para el equipo. */
@@ -39,6 +40,8 @@ export type InsumosQueFalta = InsumosRadicacion & {
   idea: { estado: EstadoIdeacion; validacion: { pasa: boolean } | null } | null;
   /** Documentos vigentes del expediente. */
   documentos: number;
+  /** Propuestas de alcance sin resolver y lo que se hizo antes del último cambio, en el orden en que se pone al día. */
+  alcance: { porConfirmar: number; atrasadas: readonly PiezaDelAlcance[] };
 };
 
 export type QueFalta = {
@@ -106,7 +109,9 @@ export function queFalta(insumos: InsumosQueFalta): QueFalta {
 
   const { controles } = revisarRadicacion(insumos);
   const pendientes: Pendiente[] = [
-    ...pendienteIdea(insumos.idea),
+    ...alcancePorConfirmar(insumos.alcance.porConfirmar),
+    // Una idea con el alcance viejo se rehace antes de aprobarla.
+    ...(insumos.alcance.atrasadas.includes("idea") ? [...alcanceAnterior(insumos.alcance.atrasadas), ...pendienteIdea(insumos.idea)] : [...pendienteIdea(insumos.idea), ...alcanceAnterior(insumos.alcance.atrasadas)]),
     ...(insumos.documentos === 0
       ? [
           {
@@ -140,6 +145,45 @@ export function queFalta(insumos: InsumosQueFalta): QueFalta {
     });
   }
   return { pendientes, nota: null };
+}
+
+function alcancePorConfirmar(cuantos: number): Pendiente[] {
+  if (cuantos === 0) return [];
+  return [
+    {
+      codigo: "alcance_por_confirmar",
+      etapa: "ideacion",
+      titulo: "Alcance por confirmar",
+      detalle: cuantos === 1 ? "Hay un cambio de alcance sin confirmar. Lo demás sale de él." : `Hay ${cuantos} cambios de alcance sin confirmar. Lo demás sale de ellos.`,
+      resuelve: "Una persona, que lo confirma o lo descarta en la carpeta Alcance.",
+      pedido: null,
+    },
+  ];
+}
+
+const ETAPA_PIEZA: Record<PiezaDelAlcance, EtapaPendiente> = {
+  idea: "ideacion",
+  presupuesto: "estructuracion",
+  evaluacion: "estructuracion",
+  mga: "formulacion",
+  formatos: "formulacion",
+  documento: "formulacion",
+};
+
+/** Lo hecho con el alcance anterior trae cifras viejas aunque pase sus controles. */
+function alcanceAnterior(atrasadas: readonly PiezaDelAlcance[]): Pendiente[] {
+  if (atrasadas.length === 0) return [];
+  const nombres = atrasadas.map((p) => PIEZAS_DEL_ALCANCE[p].nombre).join(", ");
+  return [
+    {
+      codigo: "alcance_anterior",
+      etapa: ETAPA_PIEZA[atrasadas[0]],
+      titulo: "Poner al día con el alcance vigente",
+      detalle: `Se hizo antes del último cambio de alcance y puede traer sedes o cantidades viejas: ${nombres}.${atrasadas.includes("evaluacion") ? " Lo que la evaluación da por faltante puede ser de sedes que ya salieron." : ""}`,
+      resuelve: `Una persona, con el botón del aviso de cada página${atrasadas.length > 1 ? " y en ese orden" : ""}, o con Ya lo revisé si sus cifras no cambian.`,
+      pedido: null,
+    },
+  ];
 }
 
 function pendienteIdea(idea: InsumosQueFalta["idea"]): Pendiente[] {

@@ -16,6 +16,8 @@ import {
   requisitos,
   resultadosRequisito,
 } from "@/db/schema";
+import { contarCambiosPendientes } from "@/features/alcance/data/contar-cambios-pendientes";
+import { obtenerAtrasados } from "@/features/alcance/data/obtener-atrasados";
 import { obtenerProductosDnp } from "@/features/mga/data/obtener-productos-dnp";
 import { codigosDnp } from "@/features/mga/domain/coherencia";
 import { listarParametrosEvaluacion } from "@/features/evaluacion-economica/data/listar-parametros-evaluacion";
@@ -30,7 +32,7 @@ import type { InsumosQueFalta } from "../domain/que-falta";
  * no existe.
  */
 export async function obtenerInsumosRadicacion(proyectoId: string): Promise<InsumosQueFalta | null> {
-  const [proyecto, formulacion, evaluacion, presupuesto, idea, ultimaIdea, [expediente], modelo] = await Promise.all([
+  const [proyecto, formulacion, evaluacion, presupuesto, idea, ultimaIdea, [expediente], modelo, porConfirmar, atrasados] = await Promise.all([
     db.query.proyectos.findFirst({
       where: eq(proyectos.id, proyectoId),
       columns: { estado: true, modalidad: true, opcion: true, fase: true, lineaInversion: true, tipologia: true, departamento: true, municipios: true, otrosTerritorios: true },
@@ -64,6 +66,8 @@ export async function obtenerInsumosRadicacion(proyectoId: string): Promise<Insu
       .from(documentos)
       .where(and(eq(documentos.proyectoId, proyectoId), isNull(documentos.eliminadoEn), isNotNull(documentos.versionActualId))),
     db.query.modelosMga.findFirst({ where: eq(modelosMga.proyectoId, proyectoId), columns: { modelo: true } }),
+    contarCambiosPendientes(proyectoId),
+    obtenerAtrasados(proyectoId),
   ]);
   if (!proyecto) return null;
 
@@ -128,6 +132,7 @@ export async function obtenerInsumosRadicacion(proyectoId: string): Promise<Insu
     costoEstimado: idea?.perfil?.costoEstimado?.rango ?? null,
     idea: ultimaIdea ? { estado: ultimaIdea.estado, validacion: ultimaIdea.validacion ? { pasa: ultimaIdea.validacion.pasa } : null } : null,
     documentos: expediente?.n ?? 0,
+    alcance: { porConfirmar, atrasadas: atrasados.map((a) => a.pieza) },
     modelo: modelo?.modelo ?? null,
     soportes: await expedienteMga(proyectoId),
     catalogoDnp,

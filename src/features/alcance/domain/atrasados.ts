@@ -1,11 +1,12 @@
 import type { AlDiaAlcance, CambioAlcance, DiferenciaAlcance, PiezaDelAlcance } from "@/db/schema";
 
-/** Lo que se hace con el alcance, con la carpeta donde se ve. Los certificados llevan su propia vigencia. */
+/** Lo que se hace con el alcance, con la carpeta donde se ve y en el orden en que se pone al día. Los certificados llevan su propia vigencia. */
 export const PIEZAS_DEL_ALCANCE = {
   idea: { nombre: "Ficha de la idea", carpeta: "idea", pieza: "ficha" },
-  formatos: { nombre: "Formatos", carpeta: "idea", pieza: "formatos" },
   presupuesto: { nombre: "Presupuesto y cronograma", carpeta: "presupuesto", pieza: undefined },
+  evaluacion: { nombre: "Evaluación de requisitos", carpeta: "evaluacion", pieza: "requisitos" },
   mga: { nombre: "Modelo MGA", carpeta: "mga", pieza: "arboles" },
+  formatos: { nombre: "Formatos", carpeta: "idea", pieza: "formatos" },
   documento: { nombre: "Documento técnico", carpeta: "documento", pieza: undefined },
 } as const satisfies Record<PiezaDelAlcance, { nombre: string; carpeta: string; pieza: string | undefined }>;
 

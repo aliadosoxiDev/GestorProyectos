@@ -25,6 +25,7 @@ import { obtenerIndice } from "@/features/referencia/server/indice";
 import { partesDeReferencia, seleccionarReferencia } from "@/features/referencia/server/referencia";
 import { lineasIdentidad } from "@/features/proyectos/domain/identidad";
 import { NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
+import { textoAlcanceConfirmado, type AlcanceConfirmado } from "@/features/alcance/domain/confirmado";
 import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
 import { nombreTipologia, TIPOLOGIAS, type Tipologia } from "@/features/catalogos/tipologias";
 import { FASES_PROYECTO } from "@/features/catalogos/fases";
@@ -69,6 +70,8 @@ export type EntradaEvaluador = {
   presupuesto: { presupuesto: Presupuesto; cronograma: Cronograma | null } | null;
   /** Los criterios aprobados de la línea de inversión del proyecto. Null si no tiene línea o la línea no tiene. */
   criterios: string | null;
+  /** Lo que el equipo confirmó que cubre el proyecto. Null si no ha confirmado nada. */
+  alcance: AlcanceConfirmado | null;
 };
 
 /** Cómo lo cita el evaluador en los documentos de soporte. */
@@ -94,6 +97,33 @@ export function seccionPresupuesto({ proyecto, presupuesto }: Pick<EntradaEvalua
 export function seccionCriterios({ proyecto, criterios }: Pick<EntradaEvaluador, "proyecto" | "criterios">): string {
   if (!criterios || !proyecto.lineaInversion) return "";
   return `=== CRITERIOS DE LA LÍNEA: ${NOMBRES_LINEA_INVERSION[proyecto.lineaInversion].toUpperCase()} ===\n${criterios}`;
+}
+
+const MAX_SEDES_QUE_SALIERON = 40;
+
+/**
+ * Qué cubre hoy el proyecto, según el equipo. Va de último, junto a la tarea:
+ * los documentos anteriores traen otras sedes y no deben decidir qué se exige.
+ * Las reglas van aquí y no en INSTRUCCIONES: sin alcance no hacen falta y su
+ * huella no cambia. Vacío si no hay uno confirmado.
+ */
+export function seccionAlcance({ alcance }: Pick<EntradaEvaluador, "alcance">): string {
+  if (!alcance) return "";
+  const { sedesQueSalieron: sedes } = alcance;
+  const resto = sedes.length - MAX_SEDES_QUE_SALIERON;
+  return `${textoAlcanceConfirmado(alcance)}${
+    sedes.length > 0 ? `\nSedes que salieron de municipios que siguen: ${sedes.slice(0, MAX_SEDES_QUE_SALIERON).join("; ")}${resto > 0 ? `, y ${resto} más` : ""}.` : ""
+  }
+
+Cómo usarlo al evaluar:
+- Es la decisión del equipo sobre qué cubre el proyecto y manda sobre los documentos y el presupuesto. No la cuestiones ni pidas justificarla. Los documentos prueban los datos de cada sede, no deciden cuáles van.
+- Evalúa cada requisito solo para lo que está en el alcance. No pidas soportes, firmas ni certificados de los municipios, sedes o componentes que salieron, ni marques su falta como riesgo.
+- Un listado, diagnóstico, estudio o certificado que además incluye lo que salió sigue probando lo que se queda. No bajes el veredicto solo porque traiga más sedes o un total mayor.
+- Si un soporte no cubre algún municipio o sede del alcance, el requisito es "parcial" y dices cuáles faltan.
+- Una cifra anterior no anula el contenido de un documento. Responde cada comprobación y cada veredicto por lo que el documento trae, igual que si sus cifras fueran las vigentes: un documento técnico con su árbol de problemas lo tiene aunque diga más sedes.
+- Si la carta de presentación, el documento técnico, la MGA o el presupuesto traen otras cifras de sedes, municipios o cantidades, ponlo en un solo riesgo de severidad "media" que pida actualizarlos y diga la cifra vigente. Su requisito queda como mucho en "parcial". No pidas soportes para la cifra vieja.
+- Un componente del expediente que no está en el alcance y tampoco salió puede faltar por cargar. Evalúalo como siempre y pon un riesgo de severidad "media" que pida confirmarlo en la carpeta Alcance.
+- En la justificación, los riesgos, el resumen y la carta escribe las cifras vigentes. La carta a la entidad no menciona lo que salió.`;
 }
 
 export const INSTRUCCIONES = `Eres el agente evaluador de completitud de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia bajo la Metodología General Ajustada (MGA).
@@ -153,9 +183,10 @@ export function priorizarDocumento(d: DocumentoEntrada) {
  * Una corrida del agente. `corrida` numera las corridas de una misma
  * evaluación (ver `consolidarCorridas`) y queda como etiqueta en la traza.
  * Los requisitos con comprobaciones quedan con el veredicto que sale de las
- * respuestas (ver `../comprobaciones`).
+ * respuestas (ver `../comprobaciones`). En un `reintento` usa el muestreo del
+ * proveedor: con el determinista repetiría la respuesta que ya falló.
  */
-export async function evaluarCompletitud(entrada: EntradaEvaluador, { corrida = 1, abortSignal }: { corrida?: number; abortSignal?: AbortSignal } = {}) {
+export async function evaluarCompletitud(entrada: EntradaEvaluador, { corrida = 1, reintento = false, abortSignal }: { corrida?: number; reintento?: boolean; abortSignal?: AbortSignal } = {}) {
   const { proyecto, requisitos, documentos } = entrada;
 
   const comprobaciones = comprobacionesDelProyecto(requisitos, proyecto.tipologia);
@@ -215,6 +246,7 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador, { corrida = 
               ...partesDocumentos,
               { type: "text", text: seccionPresupuesto(entrada) },
               ...(seccionCriterios(entrada) ? [{ type: "text" as const, text: seccionCriterios(entrada) }] : []),
+              ...(entrada.alcance ? [{ type: "text" as const, text: seccionAlcance(entrada) }] : []),
               {
                 type: "text",
                 text:
@@ -225,7 +257,7 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador, { corrida = 
                   `${proyecto.tipoIntervencion ? `\nTipo de intervención: ${TIPOS_INTERVENCION[proyecto.tipoIntervencion].nombre}` : ""}` +
                   `${nombreTipologia(proyecto.tipologia) ? `\nTipología del Anexo 1: ${nombreTipologia(proyecto.tipologia)} (${TIPOLOGIAS[proyecto.tipologia as Tipologia].descripcion}). Aplica solo los requisitos sectoriales de esta tipología.` : ""}` +
                   `\nDocumentos en el expediente: ${documentos.length}` +
-                  `\n\nEvalúa la completitud del expediente frente al catálogo.`,
+                  `\n\nEvalúa la completitud del expediente frente al catálogo. En "resultados" va una entrada por cada uno de los ${requisitos.length} requisitos, sin omitir ninguno: ${requisitos.map((r) => r.codigo).join(", ")}.`,
               },
             ],
           },
@@ -233,7 +265,7 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador, { corrida = 
         output: Output.object({ schema: salidaEvaluadorSchema }),
         maxOutputTokens: 32_000,
         abortSignal,
-        ...muestreoDeterminista(),
+        ...(reintento ? {} : muestreoDeterminista()),
         providerOptions: opcionesAnthropic({ effort: "high" }),
         telemetry: { functionId: "agente-evaluador" },
       }).catch((err: unknown) => {

@@ -3,6 +3,9 @@ import type { PiezaDelAlcance, Proyecto } from "@/db/schema";
 import { listarCambiosAlcance } from "@/features/alcance/data/listar-cambios-alcance";
 import { cambiosDesde } from "@/features/alcance/domain/atrasados";
 import { alcanceCerrado } from "@/features/alcance/domain/estados";
+import { obtenerUltimaEvaluacion } from "@/features/evaluaciones/data/obtener-ultima-evaluacion";
+import { evaluacionEnProceso, evaluacionVencida } from "@/features/evaluaciones/domain/estados";
+import { motivoParaNoEvaluar } from "@/features/evaluaciones/server/lanzar-evaluacion";
 import { formatosEnProceso } from "@/features/formatos/domain/estados";
 import { formulacionEnProceso, formulacionVencida } from "@/features/formulacion/domain/estados";
 import { motivoParaNoRedactar } from "@/features/formulacion/server/lanzar-formulacion";
@@ -22,6 +25,10 @@ async function enMarcha(pieza: PiezaDelAlcance, proyecto: Proyecto): Promise<boo
     const vista = await obtenerFormatosPagina(proyecto);
     return vista.arrancando || formatosEnProceso(vista.formatos);
   }
+  if (pieza === "evaluacion") {
+    const ultima = await obtenerUltimaEvaluacion(proyecto.id);
+    return Boolean(ultima && evaluacionEnProceso(ultima.estado) && !evaluacionVencida(ultima));
+  }
   if (pieza === "documento") {
     const ultima = await obtenerFormulacionPagina(proyecto.id);
     return Boolean(ultima && formulacionEnProceso(ultima.estado) && !formulacionVencida(ultima));
@@ -37,6 +44,8 @@ async function sePuedeRehacer(pieza: PiezaDelAlcance, proyecto: Proyecto): Promi
       return (await obtenerFormatosPagina(proyecto)).ideaAprobada;
     case "presupuesto":
       return (await motivoParaNoArmar(proyecto.id)) === null;
+    case "evaluacion":
+      return (await motivoParaNoEvaluar(proyecto.id)) === null;
     case "mga":
       return modeloEditableEn(proyecto.estado);
     case "documento":

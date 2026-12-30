@@ -42,7 +42,7 @@ Al confirmar también se corrigen los municipios de la ficha, si la propuesta lo
 ## Lo que se hizo con el alcance anterior
 
 Cuando un cambio confirmado mueve sedes, municipios o cantidades, la carpeta muestra qué piezas son
-anteriores (`PIEZAS_DEL_ALCANCE`: idea, formatos, presupuesto, MGA y documento técnico) y el escritorio las
+anteriores (`PIEZAS_DEL_ALCANCE`: idea, presupuesto, evaluación de requisitos, MGA, formatos y documento técnico) y el escritorio las
 marca con *Cambió el alcance*. Los certificados llevan su propio aviso en su carpeta.
 
 La página de cada pieza abre con un aviso que dice qué cambió desde que se hizo (`AvisoAlcance`, en
@@ -52,6 +52,10 @@ también está atrás, o hay una idea nueva sin aprobar, en vez del botón manda
 Nada se rehace solo. El equipo rehace la pieza o, si sus cifras siguen sirviendo, la cierra con *Ya lo
 revisé*, que vale hasta el siguiente cambio. Un concepto o un soporte nuevos no marcan nada.
 Una idea rechazada no quita la marca.
+
+`queFalta` pone primero los cambios sin confirmar y nombra en una sola entrada las piezas anteriores, en el orden en
+que se ponen al día. Si la idea que espera aprobación es de antes del cambio, dice rehacerla antes de aprobarla. Es
+un aviso de Hugo: los controles de radicación no cambian y no impiden declarar listo el proyecto.
 
 ## Al rehacer la idea
 
@@ -86,6 +90,18 @@ Una idea rechazada no quita la marca.
 - La que fijó una persona o trae cita no cambia: la coherencia avisa si dice otra cifra.
 - El modelo sale de la idea y del presupuesto, así que se arma después de ellos. Sigue marcado con *Cambió el
   alcance* mientras su idea sea anterior.
+
+## Al evaluar los requisitos
+
+- El evaluador recibe el alcance de último, junto a su tarea, con lo que salió (`seccionAlcance`). No pide soportes de
+  esos municipios, sedes o componentes, y un listado que además los incluye sigue sirviendo como prueba.
+- Si la carta, el documento técnico, la MGA o el presupuesto traen otras cifras, queda un riesgo que pide
+  actualizarlos. Lo demás de ese documento se evalúa igual.
+- Un componente del expediente que no está en el alcance ni salió se evalúa como siempre, con un riesgo que pide
+  confirmarlo.
+- El alcance entra en la huella: si cambia, *Volver a evaluar* no responde que no hay cambios.
+- Una corrida que deja sin evaluar la mitad o más de los requisitos falla y se repite. El reintento usa otro
+  muestreo, porque con el mismo DeepSeek puede repetir el fallo.
 
 ## Al redactar el documento técnico
 
@@ -133,7 +149,7 @@ pendiente del formato. Las cantidades no las revisa el código.
 Hugo lo lee en todos los chats del proyecto, y Claude con `leerAlcance`. Los
 [certificados](certificados.md) toman de aquí sus sedes y cantidades, y también la idea, el
 [presupuesto](presupuesto.md), el [modelo MGA](modelo-mga.md), el [documento técnico](formulacion.md) y los
-[formatos](formatos.md) al rehacerlos. Lo que falta está en el
+[formatos](formatos.md) al rehacerlos. La evaluación de requisitos y `queFalta` también lo leen. Lo que falta está en el
 [plan del alcance vigente](../planes/2026-12-alcance-vigente.md).
 
 El código está en `src/features/alcance/`.

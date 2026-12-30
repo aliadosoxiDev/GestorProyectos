@@ -43,7 +43,8 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // Verifica que el proyecto exista, reutiliza el tipo del detalle del proyecto,
   // el texto extraído de los documentos, los catálogos y la biblioteca de referencia.
   // Lee el presupuesto y el cronograma que se armaron en Estructuración.
-  evaluaciones: ["catalogos", "expediente", "presupuesto", "proyectos", "referencia"],
+  // El alcance que confirmó el equipo decide de qué sedes se piden soportes.
+  evaluaciones: ["alcance", "catalogos", "expediente", "presupuesto", "proyectos", "referencia"],
   // Hilos, mensajes, pasos de trabajo de Hugo y piezas de interfaz comunes a
   // los agentes y al panel de Hugo. No depende de nadie: la elección del modelo
   // vive en lib/ai.
@@ -110,7 +111,8 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // Con la elegibilidad y la coherencia del modelo MGA suma sus controles.
   // Los requisitos incumplidos dicen desde qué etapa se exigen (catalogos), y
   // registra las excepciones internas y las observaciones de la radicación.
-  radicacion: ["catalogos", "elegibilidad", "evaluacion-economica", "expediente", "formulacion", "mga", "presupuesto", "proyectos"],
+  // queFalta dice qué cambios de alcance faltan por confirmar y qué se hizo con el anterior.
+  radicacion: ["alcance", "catalogos", "elegibilidad", "evaluacion-economica", "expediente", "formulacion", "mga", "presupuesto", "proyectos"],
   // Si el proyecto cabe en su régimen por territorio y línea de inversión: reglas
   // puras sobre las tablas de catalogos (ZOMAC, PDET, DIVIPOLA, líneas admitidas).
   elegibilidad: ["catalogos"],

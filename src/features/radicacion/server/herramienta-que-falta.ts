@@ -18,7 +18,7 @@ export function herramientaQueFalta(proyectoId: string) {
     queFalta: tool({
       description:
         "Lo que le falta al proyecto para llegar a radicar, en el orden de las etapas (Ideación, Estructuración, Formulación y Radicación): " +
-        "la idea, el expediente, el presupuesto, los requisitos, el documento técnico y la decisión de declararlo listo. " +
+        "el alcance por confirmar o hecho con cifras anteriores, la idea, el expediente, el presupuesto, los requisitos, el documento técnico y la decisión de declararlo listo. " +
         "Cada pendiente trae qué falta, quién lo resuelve y con qué herramienta o botón. El primero es el siguiente paso.",
       inputSchema: z.object({}),
       execute: async () => {

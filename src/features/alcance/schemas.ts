@@ -52,6 +52,6 @@ export const cambioAlcanceSchema = z.object({
   ...comunes,
 });
 
-export const darPorRevisadoSchema = z.object({ proyectoId: z.uuid(), pieza: z.enum(["idea", "formatos", "presupuesto", "mga", "documento"]) });
+export const darPorRevisadoSchema = z.object({ proyectoId: z.uuid(), pieza: z.enum(["idea", "presupuesto", "evaluacion", "mga", "formatos", "documento"]) });
 
 export const resolverCambioSchema = z.object({ proyectoId: z.uuid(), cambioId: z.uuid() });

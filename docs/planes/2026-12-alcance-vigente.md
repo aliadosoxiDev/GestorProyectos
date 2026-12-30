@@ -68,7 +68,14 @@ trabajando en Claude. El 28 de diciembre se comprobó en producción:
 - Hecho: DeepSeek a veces no entrega todos los capítulos de un grupo. En 3 de los 8 documentos que llegaron a la segunda
   ronda faltaron uno o dos al final. Ahora se piden hasta dos veces más los que faltan. Con un solo
   intento, en 18 redacciones se omitieron en 3 y se completaron 2.
-- Falta: la evaluación de requisitos y `queFalta` no leen el alcance.
+- Hecho: la evaluación de requisitos y `queFalta` leen el alcance. Se comparó con DeepSeek en local, sin guardar. Sin el
+  alcance escribía 306 sedes y 12 municipios, y una vez pidió devolver Balboa a la ficha. Con él, la carta lleva las
+  cifras vigentes y los veredictos varían entre corridas lo mismo que antes. La primera versión del texto dejaba la
+  evaluación sin veredictos: ahora la tarea enumera los requisitos y una corrida así falla y se repite.
+- Falta: esa prueba leyó el expediente recortado y no por lotes, que es como lo lee producción.
+- Falta: 7 de las 24 corridas de esa prueba no dieron una respuesta legible, 4 sin el alcance y 3 con él. De las 4 en que
+  se miró la causa, todas llegaron al máximo de salida. En producción se reintentan hasta dos veces, ahora con otro
+  muestreo, que solo se probó en una corrida.
 - Falta: en la base local, el alcance de Risaralda TIC solo tiene computadores. El equipo debe cargar muebles y
   conectividad, sin que vuelvan a entrar las sedes que salieron.
 - Falta probar los formatos dentro de la app y los botones del aviso.

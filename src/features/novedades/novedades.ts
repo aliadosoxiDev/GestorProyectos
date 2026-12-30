@@ -17,6 +17,25 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 31,
+    fecha: "2026-12-29",
+    cambios: [
+      {
+        tipo: "mejora",
+        titulo: "La evaluación de requisitos usa el alcance que confirmaron",
+        texto: "Hugo ya no pide soportes de las sedes y municipios que salieron, y la carta a la entidad lleva las cifras de hoy. Si el alcance cambia después de evaluar, la página de requisitos te avisa para evaluar otra vez.",
+        destacado: true,
+        lugar: { carpeta: "evaluacion" },
+      },
+      {
+        tipo: "mejora",
+        titulo: "Pregúntale a Hugo qué falta y te dirá qué quedó con el alcance anterior",
+        texto: "También te avisa si hay un cambio de alcance sin confirmar.",
+        lugar: "proyecto",
+      },
+    ],
+  },
+  {
     numero: 30,
     fecha: "2026-12-29",
     cambios: [

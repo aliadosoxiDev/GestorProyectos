@@ -3,12 +3,13 @@
 import { useState, useTransition } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import { BOTON_AGENTE, ErrorAgente } from "@/components/hugo/agente-hugo";
+import { solicitarEvaluacion } from "@/features/evaluaciones/actions";
 import { llenarFormatos } from "@/features/formatos/actions";
 import { solicitarFormulacion } from "@/features/formulacion/actions";
 import { actualizarIdeaConAlcance } from "@/features/ideacion/actions";
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
 
-type Pieza = "idea" | "formatos" | "documento";
+type Pieza = "idea" | "evaluacion" | "formatos" | "documento";
 
 const ACCIONES: Record<Pieza, { texto: string; confirmar: string; enHugo: boolean; lanzar: (proyectoId: string) => Promise<void> }> = {
   idea: {
@@ -16,6 +17,13 @@ const ACCIONES: Record<Pieza, { texto: string; confirmar: string; enHugo: boolea
     confirmar: "Hugo escribe otra versión de la idea con el alcance que confirmó el equipo. La versión de ahora se conserva y la nueva espera tu revisión.",
     enHugo: true,
     lanzar: actualizarIdeaConAlcance,
+  },
+  evaluacion: {
+    texto: "Evaluar con el alcance nuevo",
+    confirmar: "Hugo vuelve a revisar los requisitos con el alcance que confirmó el equipo. El resultado nuevo reemplaza al de ahora en esta página y espera tu revisión.",
+    enHugo: false,
+    // Se fuerza: el equipo ya vio que el alcance cambió y pidió evaluar otra vez.
+    lanzar: async (proyectoId) => void (await solicitarEvaluacion(proyectoId, { forzar: true })),
   },
   formatos: {
     texto: "Llenar otra vez",
