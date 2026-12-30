@@ -115,6 +115,7 @@ se crea con su primer documento.
 - [2026-12 Hugo en expedientes grandes: respaldo de lo que afirma, datos estructurados y memoria](planes/2026-12-hugo-en-expedientes-grandes.md)
 - [2026-12 Proyectos en varios departamentos: ficha hecha, faltan certificados, formatos y presupuesto](planes/2026-12-varios-departamentos.md)
 - [2026-12 Alcance vigente: lo que decidió el equipo manda sobre los documentos viejos](planes/2026-12-alcance-vigente.md)
+- [2026-12 Ideas de DeepSeek Harness para Hugo: qué se tomó, qué se descartó y qué falta](planes/2026-12-ideas-de-deepseek-harness.md)
 
 ### Incidentes
 
