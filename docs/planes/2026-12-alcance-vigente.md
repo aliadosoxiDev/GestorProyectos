@@ -72,10 +72,9 @@ trabajando en Claude. El 28 de diciembre se comprobó en producción:
   alcance escribía 306 sedes y 12 municipios, y una vez pidió devolver Balboa a la ficha. Con él, la carta lleva las
   cifras vigentes y los veredictos varían entre corridas lo mismo que antes. La primera versión del texto dejaba la
   evaluación sin veredictos: ahora la tarea enumera los requisitos y una corrida así falla y se repite.
-- Falta: esa prueba leyó el expediente recortado y no por lotes, que es como lo lee producción.
-- Falta: 7 de las 24 corridas de esa prueba no dieron una respuesta legible, 4 sin el alcance y 3 con él. De las 4 en que
-  se miró la causa, todas llegaron al máximo de salida. En producción se reintentan hasta dos veces, ahora con otro
-  muestreo, que solo se probó en una corrida.
+- Hecho: se repitió por lotes, como lo lee producción (47 lotes, sin fallos de lectura). De 12 dictámenes fallaron 2: uno
+  vacío y uno que repitió una lista de fichas hasta el máximo de salida. Desde que cada requisito cita como mucho 10
+  soportes (`MAX_SOPORTES`), salieron 16 de 16. En uno de los 16 la carta todavía dice «12 municipios».
 - Falta: en la base local, el alcance de Risaralda TIC solo tiene computadores. El equipo debe cargar muebles y
   conectividad, sin que vuelvan a entrar las sedes que salieron.
 - Falta probar los formatos dentro de la app y los botones del aviso.

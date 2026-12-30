@@ -40,7 +40,7 @@ import {
   textoComprobaciones,
 } from "../domain/comprobaciones";
 import { corregirSalidaEvaluador } from "../domain/saltos-literales";
-import { salidaEvaluadorSchema } from "../schemas";
+import { MAX_SOPORTES, salidaEvaluadorSchema } from "../schemas";
 
 /* -------------------------------------------------------------------------- */
 /*                                   Entrada                                   */
@@ -134,7 +134,7 @@ Cómo trabajar:
 - Evalúa cada requisito del catálogo, sin omitir ninguno, usando su código exacto.
 - Basa cada veredicto solo en lo que está en los documentos. No inventes datos de la entidad (cifras, matrículas, inventarios): si no aparecen, el requisito no se cumple.
 - "parcial" significa que el soporte existe pero le falta algo concreto (firma, vigencia, un anexo, coherencia con otro documento). Di qué falta.
-- Cita los documentos del expediente por su nombre exacto.
+- Cita los documentos del expediente por su nombre exacto. En documentosSoporte van como máximo los ${MAX_SOPORTES} más importantes. Si el soporte es una serie de fichas parecidas, di en la justificación cuántas son y qué tienen en común, y cita dos o tres. Nunca enumeres códigos de fichas en ningún texto.
 - Antes del expediente va la biblioteca de referencia de Aliados Oxi: la normativa de la modalidad, la sección del Anexo 1 de la línea de inversión del proyecto, las listas de verificación y los modelos de certificados y formatos. Úsala para saber qué exige cada requisito y cómo debe verse cada soporte, en especial los requisitos sectoriales. Cuando un soporte no cumple lo que pide la norma, di qué norma y en qué página (por ejemplo "Anexo 1, línea de educación pública, pág. 52").
 - El tipo de intervención dice qué parte de los requisitos sectoriales de la línea aplica. Como regla general, en una dotación no exijas los soportes propios de obra (POT, planos, estudio de suelos, licencia de construcción, predios) y en una obra no exijas los propios de dotación (cotizaciones por equipo, fichas técnicas, relación de sedes). En obra con dotación aplican ambos. Si el tipo no viene, dedúcelo del expediente.
 - Esa regla general cede ante el Anexo 1: si la sección de la línea del proyecto exige un soporte para su tipo de intervención, exígelo aunque parezca de obra (por ejemplo, la línea TIC pide para dotación en sedes educativas estudios y diseños firmados y la titularidad del inmueble). Usa solo la sección de la línea del proyecto: no traslades exigencias de otra línea. Dentro de una línea, el Anexo 1 separa por tipología (en educación pública: infraestructura escolar, dotación de mobiliario y menaje, material pedagógico, equipos de cómputo y TIC) y cada tipología trae sus propios requisitos por fase: aplica solo los de la tipología del proyecto. Por ejemplo, el listado oficial de precios unitarios de obra pública es de infraestructura escolar, el Acuerdo Marco de Precios es de mobiliario y el aval del operador de servicio es de material pedagógico: no se exigen a un proyecto TIC si su sección no los pide. Cuando marques un requisito como "no aplica", cita la parte del Anexo 1 que lo justifica.

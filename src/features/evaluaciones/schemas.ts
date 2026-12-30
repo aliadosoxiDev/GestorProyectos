@@ -14,6 +14,9 @@ const respuestaComprobacionSchema = z.object({
   evidencia: z.string().describe("Documento donde se vio y qué dice, o qué falta. Una o dos frases."),
 });
 
+/** Cuántos soportes cita un requisito. DeepSeek enumeraba fichas por decenas y a veces repetía la lista hasta agotar la salida. */
+export const MAX_SOPORTES = 10;
+
 /**
  * El veredicto del agente sobre un requisito. Las comprobaciones van antes
  * del veredicto para que el modelo las responda primero.
@@ -29,7 +32,7 @@ export const resultadoEvaluadorSchema = z.object({
     .describe("Por qué se asigna el veredicto, citando lo encontrado en los documentos."),
   documentosSoporte: z
     .array(z.string())
-    .describe("Nombres exactos de los documentos del expediente que soportan el veredicto."),
+    .describe(`Nombres exactos de los documentos del expediente que soportan el veredicto. Los ${MAX_SOPORTES} más importantes como máximo.`),
   accionRequerida: z
     .string()
     .nullable()
