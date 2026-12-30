@@ -15,7 +15,8 @@ cada dato. Si un documento anterior trae otras cifras, Hugo usa las del alcance 
    del equipo, y su nombre queda en el registro. Hasta entonces nada cambia.
 
 Si nadie ha definido el alcance, Hugo lo sabe y no habla de uno vigente. Antes de dejar la tarjeta para idear con
-otras sedes o cantidades, propone el cambio aquí, si el expediente trae el listado. Una propuesta sin confirmar no
+otras sedes o cantidades, propone el cambio aquí, si el expediente trae el listado. Corregir una cifra de una ficha
+o una carta no es definir el alcance: entrega el documento y ofrece proponerlo. Una propuesta sin confirmar no
 se edita: se confirma y se pide otro cambio, o se descarta.
 
 Al confirmar también se corrigen los municipios de la ficha, si la propuesta los trae.

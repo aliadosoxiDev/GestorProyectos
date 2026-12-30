@@ -69,7 +69,7 @@ const avisoAtrasados = (atrasados: readonly Atrasado[]) =>
 
 /** Sin decírselo, Hugo hablaba de un «alcance confirmado» que no existía y dejaba las cifras nuevas solo en el chat. */
 const SIN_DEFINIR = `=== ALCANCE SIN DEFINIR ===
-El equipo no ha confirmado qué cubre el proyecto: no digas que hay un alcance vigente o confirmado. Si te dan o corrigen municipios, sedes, componentes o cantidades, y el expediente trae el listado en Excel, propón el alcance con proponerAlcanceDesdeLibro en ese mismo turno. Si no hay listado, dilo y pide que lo suban.`;
+El equipo no ha confirmado qué cubre el proyecto: no digas que hay un alcance vigente o confirmado. Si el equipo dice qué cubre el proyecto, o corrige sus municipios, sedes, componentes o cantidades, y el expediente trae el listado en Excel, propón el alcance con proponerAlcanceDesdeLibro en ese mismo turno. Si no hay listado, dilo y pide que lo suban. Corregir o dar una cifra para una ficha, una carta u otro documento no es definir el alcance: entrega el documento y, si la cifra no está en el alcance, ofrece proponerlo en tu respuesta.`;
 
 /** El alcance para el turno de Hugo, también cuando nadie lo ha definido. */
 export async function contextoAlcance(proyectoId: string): Promise<string> {

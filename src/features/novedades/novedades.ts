@@ -17,6 +17,25 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 41,
+    fecha: "2026-12-30",
+    cambios: [
+      {
+        tipo: "arreglo",
+        titulo: "Corregir una ficha ya no te deja un alcance por confirmar",
+        texto: "En un proyecto sin alcance definido, Hugo podía proponerlo solo porque corregías una cifra de un documento. Ahora te entrega el documento, y propone el alcance cuando le dices qué cubre el proyecto.",
+        destacado: true,
+        lugar: "proyecto",
+      },
+      {
+        tipo: "mejora",
+        titulo: "Hugo cruza los listados de dos columnas",
+        texto: "Una hoja de Excel que solo trae código y cantidad, por ejemplo, ya se puede cruzar y sumar con los demás cuadros del expediente.",
+        lugar: "proyecto",
+      },
+    ],
+  },
+  {
     numero: 40,
     fecha: "2026-12-30",
     cambios: [

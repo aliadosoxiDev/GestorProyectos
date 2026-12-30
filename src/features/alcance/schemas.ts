@@ -5,7 +5,7 @@ const codigo = z.string().trim().min(1).max(60).transform((v) => v.toUpperCase()
 const municipio = z.string().trim().min(2).max(80);
 
 const comunes = {
-  motivo: z.string().trim().min(5).max(600).describe("Qué cambia y por qué, en una o dos frases que se entiendan sin leer el chat. Queda en el registro de decisiones."),
+  motivo: z.string().trim().min(5).max(600).describe("Qué cambia y por qué, en una o dos frases que se entiendan sin leer el chat. Queda en el registro de decisiones: no digas que el equipo definió o confirmó algo que no dijo."),
   fuente: z.string().trim().min(3).max(300).describe("De dónde sale: el nombre exacto del documento con su página, o quién lo decidió y cuándo. No la inventes: si no la sabes, pregúntala."),
   municipiosDeLaFicha: z.array(municipio).max(130).nullable().describe("La lista completa de municipios con que debe quedar la ficha en su departamento principal, para agregar alguno. Null si no cambia o si solo salen los de sacarMunicipios."),
 };

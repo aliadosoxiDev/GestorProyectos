@@ -74,7 +74,28 @@ Nada de esto está aprobado todavía.
 
 ## Por comprobar
 
-- **Otro expediente.** La medición es del mismo proyecto donde se encontraron los fallos.
+- **Otro expediente real.** El 30 de diciembre de 2026 se midió con uno inventado de acueductos veredales en
+  Cauca, porque en local solo hay uno real: seis archivos chicos y limpios, doce casos, tres veces cada uno,
+  con DeepSeek 1214. Las 27 respuestas de cifras y datos salieron bien, también los 27 cambios al modelo MGA,
+  las tres fichas corregidas y las tres cartas. Falta uno real, con cientos de archivos y escaneados.
+
+Esa medición dejó dos fallos, corregidos y medidos el mismo día con el mismo expediente:
+
+1. **Las hojas de Excel con dos columnas no se leían como tabla.** `encabezadosDelLibro` pedía tres textos en el
+   encabezado, y `leerTablasExpediente` y `cruzarTablasExpediente` tampoco las encontraban. Ahora una hoja que no
+   pasa de dos columnas se lee como listado. En las dos preguntas que cruzan esas hojas, los rechazos bajaron de
+   12 en 73 llamadas a 0 en 61, y los pasos de 5,5 a 4. Las respuestas ya eran correctas y lo siguen siendo.
+2. **Hugo proponía un alcance que nadie pidió.** Al corregir las cifras de una ficha, en un proyecto sin alcance
+   definido, propuso o intentó proponer el alcance en 2 de 13 corridas, con un motivo que el equipo no dijo. La
+   regla de `ALCANCE SIN DEFINIR` lo empujaba: ahora distingue decir qué cubre el proyecto de dar una cifra para
+   un documento. Después, 0 de 44. Cuando el equipo sí define el alcance, lo propuso en 8 de 8 corridas.
+
+También se repitió el caso de corregir sedes antes de rehacer la idea (`ideacion-alcance-risaralda.json`), ocho veces
+con cada versión. Propuso el alcance en 8 de 8 con las dos. La tarjeta salió en 8 con la anterior y en 7 con la nueva:
+la que falta se enredó tratando de corregir una propuesta sin confirmar, algo que todavía no se puede.
+
+En las 20 preguntas de Risaralda no se vio que algo empeorara. `quinchia-sedes` falla a veces (cuenta 84 sedes
+y no 85) con el código anterior y con el nuevo.
 
 Ya se revisó que el fallo de los `null` no dañó datos en producción. El 30 de diciembre de 2026 había un
 solo modelo MGA, en su versión 1, y ningún mensaje de Hugo lo había cambiado.
