@@ -7,6 +7,7 @@ import { archivosNombrados, compararVersiones, pasajesPorQuitar, tablasRepetidas
 import { pasajesInternos, pasajesSinResolver, referenciasInternas } from "@/features/conversaciones/domain/uso-externo";
 import { avisoCifrasDeMemoria, avisoSinConsulta } from "@/features/expediente/domain/citas-expediente";
 import { cifrasCitadas, cotejarCifras, observacionSinRespaldo } from "@/features/ideacion/domain/cotejo-cifras";
+import { planearCambio } from "@/features/expediente/domain/cambio-de-cronograma";
 import { revisarLibro } from "@/features/expediente/domain/revision-de-libro";
 import { fuentesSinArchivo } from "@/features/ideacion/domain/documento-de-fuente";
 import { cronograma, hojaDeTexto } from "./fixtures/cronograma";
@@ -78,6 +79,18 @@ const inicial = hojaDeTexto("Cronograma INICIAL", ["ITEM", "ACTIVIDAD"]);
 const original = [cronograma("CRONOGRAMA", { ano: 2026, mes: 6 }, barras([1, 3], [4, 59], [4, 7])), inicial];
 const corrido = (...b: Parameters<typeof barras>) => cronograma("CRONOGRAMA", { ano: 2026, mes: 10 }, barras(...b));
 
+/** Ese pedido hecho con cambiarCronograma: el código hace la cuenta y le dice a Hugo lo que el equipo debe saber. */
+const alCorrer = () => {
+  const r = planearCambio(original, {
+    actividades: [{ actividad: "2.3", inicio: "2026-12-14" }],
+    correrDemasCon: "2.3",
+    ajustes: [{ actividad: "4.3", inicio: "2026-12-21", fin: "2027-01-20", motivo: "Después del acta de inicio." }],
+    plazos: [{ actividad: "4.3", diasHabiles: 15, desde: "2026-05-31" }],
+  }, new Date("2026-12-31T17:00:00Z"));
+  if ("error" in r) throw new Error(r.error);
+  return r;
+};
+
 const nadie = () => [];
 
 type Caso = { error: string; detecta: () => unknown };
@@ -106,6 +119,11 @@ const CASOS: readonly Caso[] = [
   { error: "resume una lista, omite un taller no habilitado y dice que el resto no tiene restricción", detecta: nadie },
   { error: "corre un cronograma y el plazo de 14 meses queda en 13 y medio", detecta: () => revisarLibro([corrido([5, 5], [5, 59], [5, 8]), inicial], [original], [{ actividad: "2.3", inicio: "2026-12-14" }]).problemas },
   { error: "corre un cronograma y pierde las otras hojas del libro", detecta: () => revisarLibro([corrido([5, 5], [5, 61], [5, 8])], [original], [{ actividad: "2.3", inicio: "2026-12-14" }]).problemas },
+  // En un libro que cambia con código, y no con cambiarCronograma, estas tres dependen todavía de que Hugo lo note.
+  { error: "deja en días que ya pasaron actividades cuya fecha nadie dio, sin decirlo", detecta: () => alCorrer().yaPasaron },
+  { error: "mueve una actividad por su cuenta y no dice que la fecha la puso él", detecta: () => alCorrer().ajustadas },
+  { error: "cuenta de cabeza un plazo de 15 días hábiles y da el 19 de junio en vez del 23", detecta: () => alCorrer().plazos.filter((p) => p.includes("vencen el 23 de junio de 2026")) },
+  { error: "corre lo demás con la firma del contrato y no con su ejecución, y el cierre queda semanas tarde", detecta: () => { const r = planearCambio(original, { actividades: [{ actividad: "2.1", inicio: "2026-12-14" }, { actividad: "2.3", inicio: "2026-12-14" }], correrDemasCon: "2.1" }, new Date("2026-12-31T17:00:00Z")); return "error" in r ? r.error : []; } },
   { error: "dice que las duraciones siguen iguales y acortó una actividad", detecta: () => revisarLibro([corrido([5, 7], [5, 61], [5, 7]), inicial], [original], [{ actividad: "2.3", inicio: "2026-12-14" }]).cambios },
 
   // Respuestas en el chat.

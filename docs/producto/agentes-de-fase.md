@@ -124,8 +124,11 @@ quedan fuera tanto del resumen como de la búsqueda.
   con la cuenta del simulador de Colombia Compra y entrega el archivo oficial con la solicitud llena
   (ver [Precios de acuerdos marco](../referencia/precios-acuerdos-marco.md#el-simulador)).
 - `ejecutarCodigo` (`expediente/server/herramienta-codigo.ts`) corre Python sobre copias de los archivos del
-  expediente. Es un piloto: solo existe en los hilos de Ideación y Estructuración y en local, con `CODIGO_IMAGEN`. En producción está apagado
-  (ver [el plan](../planes/2026-12-hugo-ejecuta-codigo.md)). El código se despliega en cada paso de la línea de trabajo.
+  expediente. Solo existe en los hilos de Ideación y Estructuración, y donde haya con qué ejecutar: `CODIGO_IMAGEN` en local y
+  `CODIGO_VERCEL_IMAGEN` en producción (ver [el plan](../planes/2026-12-hugo-ejecuta-codigo.md)). El código se despliega en cada paso de la línea de trabajo.
+- `leerCronograma` y `cambiarCronograma` (`expediente/server/herramienta-cronograma.ts`) leen un cronograma de Excel y le
+  corren las barras a partir de fechas, donde exista `ejecutarCodigo`
+  (ver [Plazos y cronogramas](documentos-de-hugo.md#plazos-y-cronogramas)).
 - Cada turno termina con un recordatorio del sistema (`RECORDATORIO_TURNO` en
   `conversaciones/reglas-respuesta.ts`): cruzar con la herramienta, contestar en menos de 300 palabras,
   no repetir lo que ya está en el chat, buscar lo que ya se hizo antes de recalcularlo y avisar si lo
@@ -137,7 +140,8 @@ quedan fuera tanto del resumen como de la búsqueda.
   Si se vuelve a cortar y no había ningún archivo, el hilo le dice al equipo que la pida con un esfuerzo menor o más acotada.
 - A los 250 segundos el turno deja de trabajar y entrega lo que tenga (`domain/tiempo-del-turno.ts`): los archivos ya
   hechos, el último Excel que el control devolvió con la lista de lo que no cuadra, una respuesta corta con lo que
-  alcanzó y lo que faltó, y un botón para seguir. Si no alcanza a escribirla antes del segundo 283, la pone el código.
+  alcanzó y lo que faltó, y un botón para seguir. Si el archivo ya se había entregado, contesta como en un turno normal y
+  el botón no sale: seguir solo invitaba a cambiarlo sin necesidad. Si no alcanza a escribirla antes del segundo 283, la pone el código.
   Lo mismo pasa si la respuesta no cabe y ya había un archivo
   (ver [el incidente](../incidentes/2026-12-turno-largo-perdido-a-los-300-segundos.md)).
 - Mientras contesta, el botón de enviar se vuelve **Detener** (`detenerRespuestaEnFase`): queda una

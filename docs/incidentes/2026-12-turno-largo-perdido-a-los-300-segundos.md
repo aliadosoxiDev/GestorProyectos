@@ -31,7 +31,8 @@ El turno mira el reloj (`src/features/agentes/domain/tiempo-del-turno.ts`):
 2. Se entrega lo que haya. Si el último Excel se había devuelto para corregir, sale con la lista de lo que no cuadra.
 3. Hugo tiene hasta el segundo 283 para escribir una respuesta corta con lo que alcanzó y lo que faltó. Si no alcanza, la
    escribe el código.
-4. Queda un botón para seguir. El turno siguiente puede leer el script del archivo y partir de él.
+4. Queda un botón para seguir. El turno siguiente puede leer el script del archivo y partir de él. Si el archivo ya se había
+   entregado, el botón no sale.
 
 Lo mismo pasa si la respuesta no cabe en el tope de salida y ya había un archivo: antes se perdía.
 
@@ -59,7 +60,9 @@ el cronograma. El corte se forzó antes de tiempo. No se esperó a un turno real
 
 - **Un trabajo de más de 250 segundos no termina en un solo turno.** Falta que siga solo en otra ejecución desde donde iba.
 - **Si no hubo ningún archivo, el turno siguiente vuelve a leer todo.** Solo ve lo que quedó escrito en el chat.
-- **Hugo calcula las semanas de cada actividad pensando.** Ahí se va casi todo el tiempo. Falta que lo haga el código.
+- ~~Hugo calcula las semanas de cada actividad pensando.~~ Resuelto el mismo día para los cronogramas que ya existen: lo hace
+  el código y el mismo pedido toma entre 40 y 119 segundos
+  ([medición](../operaciones/eval-chat.md#correr-un-cronograma-con-la-herramienta)).
 - Los pasos siguen sin guardarse mientras trabaja, y al recargar desaparecen.
 - El chat personal tiene el mismo límite y no se cambió.
 

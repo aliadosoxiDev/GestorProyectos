@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { conInicioDeRescate, INICIO_CON_RESCATE, MAX_MS_CONTESTANDO, MAX_MS_TRABAJANDO, pedidoSinTiempo, respuestaSinTiempo } from "./tiempo-del-turno";
+import { conInicioDeRescate, INICIO_CON_RESCATE, MAX_MS_CONTESTANDO, MAX_MS_TRABAJANDO, pedidoSinTiempo, respuestaSinTiempo, yaEntrego } from "./tiempo-del-turno";
 import { MAX_MS_PARA_RETOMAR } from "./retomar-corte";
 
 /** `maxDuration` de src/app/api/inngest/route.ts. */
@@ -18,6 +18,15 @@ describe("el tiempo de un turno", () => {
     expect(conInicioDeRescate(`${INICIO_CON_RESCATE}\n\nFalta la gerencia.`)).toBe(esperado);
     // A medio escribir tampoco sale dos veces.
     expect(conInicioDeRescate(INICIO_CON_RESCATE.slice(0, 30))).toBe(INICIO_CON_RESCATE);
+  });
+
+  it("no manda a seguir si el archivo ya se entregó, y sí si falta corregirlo o solo hay gráficas", () => {
+    const entregado = { archivos: ["cronograma.xlsx"], rescatado: false };
+    expect(yaEntrego(entregado)).toBe(true);
+    expect(pedidoSinTiempo(entregado)).toContain("ni ofrezcas seguir");
+    expect(respuestaSinTiempo(entregado)).not.toContain("No alcancé a terminar");
+    expect(yaEntrego({ ...entregado, rescatado: true })).toBe(false);
+    expect(yaEntrego({ archivos: ["barras.png"], rescatado: false })).toBe(false);
   });
 
   it("no ofrece un archivo que no hay", () => {

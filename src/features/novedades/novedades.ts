@@ -17,6 +17,25 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 48,
+    fecha: "2026-12-31",
+    cambios: [
+      {
+        tipo: "mejora",
+        titulo: "Hugo corre un cronograma de Excel más rápido y sin barras corridas",
+        texto: "Dile qué fecha cambió y qué actividad arrastra a las demás. La app calcula las otras fechas, pinta las barras y conserva las duraciones, las hojas y los colores. Hugo te dice qué fechas puso él, cuáles ya pasaron y cuándo vence un plazo en días hábiles.",
+        destacado: true,
+        lugar: "proyecto",
+      },
+      {
+        tipo: "arreglo",
+        titulo: "Si el archivo ya quedó, Hugo no te pide que sigas",
+        texto: "El botón para seguir sale solo cuando de verdad faltó algo. También se quitó un aviso que decía que un resumen había perdido sus barras cuando seguían ahí.",
+        lugar: "proyecto",
+      },
+    ],
+  },
+  {
     numero: 47,
     fecha: "2026-12-31",
     cambios: [

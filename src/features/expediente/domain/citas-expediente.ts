@@ -9,6 +9,8 @@ export const HERRAMIENTAS_EXPEDIENTE: ReadonlySet<string> = new Set([
   "calcularTablasExpediente",
   "cruzarTablasExpediente",
   "ejecutarCodigo",
+  "leerCronograma",
+  "cambiarCronograma",
 ]);
 
 /** El aviso de antes, que no nombraba los documentos. Sigue en mensajes guardados: `separarAvisoSinConsulta` lo reconoce. */

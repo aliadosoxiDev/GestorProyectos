@@ -31,6 +31,8 @@ import { frasesDeTrabajoFase, pasosDeLlamadasFase } from "../trabajo";
 import { hayEjecutorCodigo } from "@/lib/codigo/ejecutor";
 import type { DocumentoConMetadatos } from "@/features/expediente/server/leer-documento-expediente";
 import { herramientaCodigo, RECORDATORIO_CODIGO, REGLA_CODIGO } from "@/features/expediente/server/herramienta-codigo";
+import { herramientasCronograma, REGLA_CRONOGRAMA } from "@/features/expediente/server/herramienta-cronograma";
+import { tallerDeCodigo } from "@/features/expediente/server/taller-codigo";
 import { herramientaSimulador, REGLA_SIMULADOR } from "@/features/expediente/server/herramienta-simulador";
 import { anunciaCambios, NOTA_SIN_CAMBIOS, PEDIDO_CAMBIOS_PENDIENTES } from "../domain/cambios-anunciados";
 import { esNotaExterna } from "../domain/nota-externa";
@@ -45,6 +47,7 @@ import {
   mensajesSinTiempo,
   opcionSeguir,
   respuestaSinTiempo,
+  yaEntrego,
 } from "../domain/tiempo-del-turno";
 import { ACOMPANAN, contestoYSugirio, respuestaDelTurno } from "@/features/conversaciones/respuesta-turno";
 
@@ -271,6 +274,7 @@ export async function responderEnFase({
           },
         })
       : herramientas;
+  const taller = expediente && tallerDeCodigo({ proyectoId: proyecto.id, documentos: expediente, agregarDescargas: descargas.agregarDescargas, alDevolver: (entregar) => (rescate.entregar = entregar) });
   const todas: ToolSet = {
     ...descargas.herramientas,
     buscarHilos: memoria.buscarHilos,
@@ -284,8 +288,9 @@ export async function responderEnFase({
     ...herramientasAlcance(proyecto.id, { origen: "hugo", usuarioId: null }),
     ...herramientaSimulador({ proyectoId: proyecto.id, agregarDescargas: descargas.agregarDescargas, cotejarAlcance: cotejarConAlcance(proyecto.id) }),
     ...propias,
-    ...(conCodigo && {
-      ejecutarCodigo: herramientaCodigo({ proyectoId: proyecto.id, documentos: expediente, agregarDescargas: descargas.agregarDescargas, alDevolver: (entregar) => (rescate.entregar = entregar) }),
+    ...(conCodigo && taller && {
+      ejecutarCodigo: herramientaCodigo(taller),
+      ...herramientasCronograma(taller, historial.filter((m) => m.de === "equipo").map((m) => m.texto).join("\n")),
     }),
   };
 
@@ -316,7 +321,7 @@ export async function responderEnFase({
     const terminados: StepResult<ToolSet>[] = [];
     const comunes = {
       model: elegido.modelo,
-      instructions: `${instrucciones}\n\n${REGLAS_COMUNES}\n\n${REGLAS_MEMORIA}\n\n${REGLA_ALCANCE}\n\n${REGLAS_DOCUMENTOS}\n\n${REGLA_LATEX}\n\n${REGLA_SIMULADOR}${conCodigo ? `\n\n${REGLA_CODIGO}` : ""}`,
+      instructions: `${instrucciones}\n\n${REGLAS_COMUNES}\n\n${REGLAS_MEMORIA}\n\n${REGLA_ALCANCE}\n\n${REGLAS_DOCUMENTOS}\n\n${REGLA_LATEX}\n\n${REGLA_SIMULADOR}${conCodigo ? `\n\n${REGLA_CRONOGRAMA}${REGLA_CODIGO}` : ""}`,
       tools: controlarHerramientas(todas, { alLlamar }),
       abortSignal: abortSignal ? AbortSignal.any([abortSignal, sinTiempo]) : sinTiempo,
       onAbort: () => {
@@ -420,7 +425,8 @@ export async function responderEnFase({
       await cierre.consumeStream();
       abortSignal?.throwIfAborted();
       console.warn(`conversar-${fase}: el turno no alcanzó a terminar en ${Math.round((Date.now() - empezo) / 1000)} s y se entregó lo que había (${archivos.length} archivos, ${rescatado ? "con" : "sin"} rescate, cierre: ${fin ?? "cortado"})`);
-      opciones = [opcionSeguir(archivos.length > 0)];
+      // Con el archivo ya entregado, seguir solo invita a dañarlo.
+      opciones = yaEntrego(entregado) ? [] : [opcionSeguir(rescatado)];
       return fin === "stop" && escrito.trim() ? conInicio(escrito.trim()) : respuestaSinTiempo(entregado);
     };
 

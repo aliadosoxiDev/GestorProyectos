@@ -153,7 +153,34 @@ salida ([los números](../operaciones/eval-chat.md#pedidos-que-se-cortan)).
 Si el Excel ya existe, Hugo cambia el original y conserva sus hojas, columnas y colores. Si una fecha pedida choca con un
 plazo, lo dice en la respuesta: qué choca, qué puso y qué debe confirmar el equipo. Eso son instrucciones.
 
-**Antes de entregar un Excel hecho con `ejecutarCodigo`, el código lo revisa** (`domain/revision-de-libro.ts`):
+**Para cambiar las fechas de un cronograma que ya existe, Hugo no escribe código ni calcula semanas.** Tiene dos herramientas
+(`expediente/server/herramienta-cronograma.ts`):
+
+- `leerCronograma` da cada actividad con su fila, sus textos y las fechas que cubre su barra, y aparte los títulos, las notas y
+  las convenciones con su celda.
+- `cambiarCronograma` recibe las fechas que dio el equipo y qué actividad arrastra a las demás. El código corre el resto lo
+  mismo, conserva las duraciones y pinta las casillas (`domain/cambio-de-cronograma.ts`). Cambia los meses del encabezado y
+  agrega meses al final si no caben. Las demás hojas, los colores, las notas y el resumen quedan como estaban.
+
+Con el archivo, la herramienta le devuelve a Hugo lo que el equipo tiene que saber:
+
+| Qué | Cómo sale |
+|---|---|
+| Actividades que quedaron en días que ya pasaron y cuya fecha nadie dio | Las compara con hoy |
+| Fechas que Hugo puso por su cuenta | Van en `ajustes`, con su motivo. Si las pasa como del equipo, el código mira si el día está en lo que escribieron en el chat (`domain/fechas-dichas.ts`). Las que daban lo mismo al correrse no cuentan |
+| Cuándo vence un plazo en días hábiles | Lo cuenta con los festivos de Colombia (`lib/dias-habiles.ts`) |
+| Actividades anteriores al primer mes | Quedan sin barra |
+
+- **Que Hugo lo diga en la respuesta sigue siendo una instrucción.**
+- **Si dos fechas del equipo piden corrimientos distintos, lo demás va con la actividad más larga.** Si Hugo escoge otra, la
+  herramienta se lo dice una vez y, si insiste, lo hace. Pasó al medir: corrió todo con la firma del contrato y no con su
+  ejecución, y el cierre quedó tres semanas tarde.
+- **Lo que no sabe leer lo devuelve a `ejecutarCodigo`**: semanas rotuladas con el día en que empiezan, otras columnas a la
+  derecha cuando faltan meses, barras con formato condicional y archivos que no son `.xlsx` ni `.xlsm`.
+- **Si las actividades van numeradas, lo que no tiene número no se corre.** Así no toca el resumen de plazos del final.
+- **Un informe de una casilla sigue siendo de una**, la que más días le cubre. Las demás barras pueden tocar una más.
+
+**Antes de entregar un Excel hecho con `cambiarCronograma` o con `ejecutarCodigo`, el código lo revisa** (`domain/revision-de-libro.ts`):
 
 | Qué compara | Con qué |
 |---|---|
@@ -168,7 +195,9 @@ plazo, lo dice en la respuesta: qué choca, qué puso y qué debe confirmar el e
 - **Si el tiempo del turno se acaba antes de la corrección**, sale el último Excel que se había devuelto, con su lista
   (ver [agentes de fase](agentes-de-fase.md)).
 - **Si una actividad cambió de largo o se quedó sin barra**, el archivo se entrega y ese aviso también sale: puede ser lo
-  que pidieron.
+  que pidieron. No sale si las fechas declaradas ya lo explican.
+- **En unas celdas unidas cuenta el color de la primera.** openpyxl se lo quita a las demás al guardar, y el control avisaba
+  que un resumen había perdido sus barras.
 - **Si movió barras y no declaró fechas**, se le piden. Si no declara todas, las que falten no se comparan.
 - **Si no puede leer las semanas**, lo dice. Lo que ya venía mal en el original no se le atribuye a Hugo.
 

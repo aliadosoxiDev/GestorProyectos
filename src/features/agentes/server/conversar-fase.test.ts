@@ -20,9 +20,12 @@ vi.mock("@/features/expediente/server/herramientas-expediente", () => ({ REGLA_C
 vi.mock("@/features/expediente/server/herramienta-drive", () => ({ REGLA_DRIVE: "", herramientaDrive: () => ({}) }));
 vi.mock("@/features/expediente/server/herramienta-simulador", () => ({ REGLA_SIMULADOR: "", herramientaSimulador: () => ({}) }));
 vi.mock("@/features/expediente/server/herramienta-codigo", () => ({ REGLA_CODIGO: "", RECORDATORIO_CODIGO: "", herramientaCodigo: m.herramientaCodigo }));
+vi.mock("@/features/expediente/server/herramienta-cronograma", () => ({ REGLA_CRONOGRAMA: "", herramientasCronograma: () => ({}) }));
+vi.mock("@/features/expediente/server/taller-codigo", () => ({ tallerDeCodigo: (opciones: unknown) => opciones }));
 vi.mock("@/features/radicacion/server/herramienta-que-falta", () => ({ REGLA_QUE_FALTA: "", herramientaQueFalta: () => ({}) }));
 vi.mock("@/features/conversaciones/data/listar-imagenes-expediente", () => ({ listarImagenesExpediente: vi.fn() }));
-vi.mock("../domain/tiempo-del-turno", async (original) => ({ ...(await original<typeof import("../domain/tiempo-del-turno")>()), MAX_MS_TRABAJANDO: 150, MAX_MS_CONTESTANDO: 400 }));
+// Tiempos cortos, pero con margen: con 150 ms, en un computador ocupado el corte llegaba antes de correr el código.
+vi.mock("../domain/tiempo-del-turno", async (original) => ({ ...(await original<typeof import("../domain/tiempo-del-turno")>()), MAX_MS_TRABAJANDO: 700, MAX_MS_CONTESTANDO: 1_600 }));
 
 import { responderEnFase } from "./conversar-fase";
 
@@ -114,12 +117,23 @@ describe("un turno que no alcanza a terminar", () => {
     expect((await responder(modeloCon("codigo", "piensa", "piensa"))).texto).toContain("ni a dejar un archivo");
   });
 
+  it("con el archivo ya entregado contesta como siempre, sin invitar a seguir", async () => {
+    conExcel("entregado");
+    const modelo = modeloCon("codigo", "piensa", { texto: "Quedó el cronograma." });
+    const r = await responder(modelo);
+    expect(r.texto).toMatch(/^Quedó el cronograma\./);
+    expect(r.texto).toContain(ARCHIVO.archivo);
+    expect(r.opciones).toEqual([]);
+    expect(JSON.stringify(modelo.doStreamCalls.at(-1)!.prompt)).toContain("Pasó la revisión");
+  });
+
   it("no pierde el archivo entregado si la respuesta no cabe", async () => {
     conExcel("entregado");
     const largo = { texto: "Una respuesta sin fin", fin: "length" as const };
     const r = await responder(modeloCon("codigo", largo, largo, { texto: "Quedó el cronograma." }));
     expect(r.texto).toContain("Quedó el cronograma.");
     expect(r.texto).toContain(ARCHIVO.archivo);
+    expect(r.opciones).toEqual([]);
   });
 
   it("si el equipo la detiene, no entrega ni contesta", async () => {

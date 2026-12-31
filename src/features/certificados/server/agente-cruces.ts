@@ -4,6 +4,7 @@ import { generateText, isStepCount, type ModelMessage, type ToolSet } from "ai";
 import type { FuenteAnexo, FuenteCruce } from "@/db/schema";
 import { textoInventario } from "@/features/expediente/domain/inventario";
 import { herramientaCodigo } from "@/features/expediente/server/herramienta-codigo";
+import { tallerDeCodigo } from "@/features/expediente/server/taller-codigo";
 import { textoFicha } from "@/features/ideacion/server/ficha";
 import { modelo, opcionesAnthropic } from "@/lib/ai/models";
 import { hayEjecutorCodigo } from "@/lib/codigo/ejecutor";
@@ -71,7 +72,7 @@ export async function buscarCruces({ insumos, anexo, abortSignal }: { insumos: I
   const cruce = herramientasCruce(leer, tabla);
   const herramientas: ToolSet = {
     ...cruce.herramientas,
-    ...(conCodigo && { ejecutarCodigo: herramientaCodigo({ proyectoId: proyecto.id, documentos }) }),
+    ...(conCodigo && { ejecutarCodigo: herramientaCodigo(tallerDeCodigo({ proyectoId: proyecto.id, documentos })) }),
   };
   const libros = documentos.filter((d) => /\.(xlsx|xlsm|xls|csv)$/i.test(d.nombre));
   const panorama: string[] = [];

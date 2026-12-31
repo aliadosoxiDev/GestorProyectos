@@ -182,7 +182,7 @@ Hugo avisa que hay que subir los archivos de nuevo.
 Al mover un proyecto de *Listo para radicar* a *Radicado* se guarda la fecha de radicación
 (`radicadoEn`). Devolverlo a *Listo para radicar* la borra. Desde esa fecha la app encadena los
 plazos máximos de cada etapa en días hábiles colombianos, sin fines de semana ni festivos
-(`features/proyectos/domain/plazos.ts` y `features/proyectos/domain/dias-habiles.ts`).
+(`features/proyectos/domain/plazos.ts` y `lib/dias-habiles.ts`).
 
 | Ruta | ART | ENC | DNP | Total |
 |---|---|---|---|---|

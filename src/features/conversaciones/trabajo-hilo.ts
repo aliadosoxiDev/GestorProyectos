@@ -112,6 +112,14 @@ function pasoDeLlamada(l: LlamadaHerramienta): PasoHugo[] {
       const ok = l.output === undefined ? null : !campo(l.output, "error");
       return proposito && codigo ? [{ tipo: "codigo", proposito, codigo, ok }] : [];
     }
+    case "leerCronograma": {
+      const documento = texto(campo(l.input, "documento"));
+      return documento ? [{ tipo: "expediente", documento }] : [];
+    }
+    case "cambiarCronograma": {
+      const proposito = texto(campo(l.input, "proposito"));
+      return proposito ? [{ tipo: "calculo", etiquetas: [proposito.slice(0, 160)] }] : [];
+    }
     case "cotizarSimulador":
       return [{ tipo: "calculo", etiquetas: ["Cotización en el simulador de dotaciones escolares"] }];
     case "revisarDrive":

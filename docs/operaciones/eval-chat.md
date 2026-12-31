@@ -282,6 +282,33 @@ cronograma, reconstruido, y con el de una obra inventada:
 - **Son pocas corridas.** Los cortes variaron entre 0 y 4 de 10 de una tanda a otra: con esto no se sabe si las reglas los
   cambian.
 
+## Correr un cronograma con la herramienta
+
+El 31 de diciembre de 2026 se midió `cambiarCronograma` con DeepSeek, en Medio y en local: el cronograma real de cuatro hojas
+con el pedido que se había cortado en producción, el de la obra inventada y una corrección después de entregarlo. Las barras
+se comprobaron leyendo las casillas de cada archivo.
+
+| Ronda definitiva | Turnos | Segundos | Barras del contrato principal en su sitio |
+|---|---|---|---|
+| Cronograma real | 6 | 40 a 119 | 6 de 6, del 14 de diciembre de 2026 al 13 de febrero de 2028 |
+| Obra inventada | 2 | 49 y 63 | 2 de 2 |
+| Corregir la interventoría después | 2 | 80 y 117 | 2 de 2, sin mover la gerencia |
+
+En producción, el mismo pedido había tomado dos turnos de unos cuatro minutos. Los diez avisaron que el plazo de 15 días
+hábiles venció el 23 de junio, ninguno trajo falsas alarmas y las otras tres hojas quedaron con los mismos textos.
+
+Lo que cambió en las rondas anteriores:
+
+- **Hugo calculaba a mano lo que la herramienta corre sola** y lo pasaba como fecha del equipo. Se separó en `ajustes` y el
+  código mira si el día está en el chat. El libro real bajó de 124 a 190 segundos a 51 a 136.
+- **Corrió lo demás con la firma del contrato** en 2 de 8 turnos del libro real, y el cierre quedó tres semanas tarde. Ahora
+  la herramienta lo devuelve. En los 8 turnos siguientes con ese libro, contando las correcciones, no volvió a pasar.
+- **Reabría el archivo ya entregado** en 5 de 5. Se le dice en la respuesta de la herramienta y dejó de hacerlo.
+- **Un propósito de 178 letras rechazó una llamada completa** por un tope de 160. El tope subió.
+
+Queda abierto qué depende de qué: en la corrección se pidió dejar lo demás igual, y un turno movió también la selección de la
+interventoría y el cierre. Lo dijo en la respuesta. Son pocas corridas.
+
 ## Cómo se corre
 
 ```bash

@@ -18,6 +18,12 @@ export const MAX_SALIDA_SIN_TIEMPO = 6_000;
 type Entregado = { archivos: readonly string[]; rescatado: boolean };
 
 /**
+ * Si ya va lo que el equipo pidió: un archivo que pasó sus controles. Una
+ * gráfica suelta suele ser parte de un informe que no alcanzó a salir.
+ */
+export const yaEntrego = ({ archivos, rescatado }: Entregado) => !rescatado && archivos.some((a) => !/\.png$/i.test(a));
+
+/**
  * Con qué empieza la respuesta si va un Excel rescatado. La pone el código: lo
  * último que leyó Hugo es que no se entregó, y una vez le dijo al equipo que
  * recibía el archivo sin cambios.
@@ -33,7 +39,15 @@ export function conInicioDeRescate(texto: string): string {
 }
 
 /** Lo que lee Hugo cuando se acabó el tiempo, o el espacio de la respuesta. */
-export function pedidoSinTiempo({ archivos, rescatado }: Entregado): string {
+export function pedidoSinTiempo(entregado: Entregado): string {
+  const { archivos, rescatado } = entregado;
+  if (yaEntrego(entregado)) {
+    return [
+      `Ya no puedes usar más herramientas en este turno. El equipo recibe con tu respuesta: ${archivos.join(", ")}. Pasó la revisión de la aplicación, que agrega el enlace.`,
+      "Contesta como al final de un turno normal: qué quedó hecho y los datos o choques que el equipo debe confirmar.",
+      "No digas que te faltó releerlo o comprobarlo, no hables del tiempo ni ofrezcas seguir. Solo si el equipo pidió además otra cosa que no hiciste, o si ya habías visto un error en el archivo, dilo en una frase.",
+    ].join(" ");
+  }
   return [
     "Este turno llegó a su límite y ya no puedes usar herramientas. Escríbele al equipo una respuesta corta: qué quedó hecho, qué faltó y los datos o choques que ya comprobaste.",
     archivos.length
@@ -52,18 +66,20 @@ export function mensajesSinTiempo(hechos: readonly ModelMessage[], entregado: En
 }
 
 /** Lo que lee el equipo si ni siquiera alcanzó a escribir la respuesta. */
-export function respuestaSinTiempo({ archivos, rescatado }: Entregado): string {
+export function respuestaSinTiempo(entregado: Entregado): string {
+  const { archivos, rescatado } = entregado;
+  if (yaEntrego(entregado)) return "Quedó el archivo, pero no alcancé a escribirte el detalle. Ábrelo y dime si quieres que te cuente qué cambió.";
   if (rescatado) return `${INICIO_CON_RESCATE} Pídeme que siga con lo que falte.`;
   return archivos.length
-    ? "No alcancé a terminar en este turno. Te dejo el archivo como quedó. Revísalo y pídeme que siga con lo que falte."
+    ? "No alcancé a terminar en este turno. Te dejo las gráficas que salieron. Pídeme que siga con lo que falte."
     : "No alcancé a terminar en este turno ni a dejar un archivo. Pídeme que siga, o divide el pedido en partes más pequeñas.";
 }
 
 /** El botón para continuar. Dice de dónde partir, porque el turno siguiente solo ve lo que quedó en el chat. */
-export function opcionSeguir(hayArchivo: boolean): OpcionHilo {
+export function opcionSeguir(hayExcel: boolean): OpcionHilo {
   return {
     etiqueta: "Sigue con lo que faltó",
-    mensaje: hayArchivo
+    mensaje: hayExcel
       ? "Sigue con lo que faltó. Lee primero el script del último archivo que me dejaste, parte de él y corrige solo lo que está por revisar."
       : "Sigue con lo que faltó de mi pedido anterior. Decide rápido y haz las cuentas en el código.",
   };

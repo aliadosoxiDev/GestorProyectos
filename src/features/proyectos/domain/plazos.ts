@@ -1,5 +1,5 @@
 import type { FaseProyecto, Modalidad, OpcionVinculacion } from "@/db/schema";
-import { diaEnColombia, diasHabilesEntre, sumarDiasHabiles } from "./dias-habiles";
+import { diaEnColombia, diasHabilesEntre, sumarDiasHabiles } from "@/lib/dias-habiles";
 
 /**
  * Plazos máximos de revisión de un proyecto radicado, según los manuales

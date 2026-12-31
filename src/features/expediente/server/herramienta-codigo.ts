@@ -1,33 +1,16 @@
 import "server-only";
 import { tool } from "ai";
 import { z } from "zod";
-import { nombreVisible, rutaArchivo, rutaFuente, type ArchivoHugo } from "@/features/conversaciones/documentos";
-import type { CodigoGuardado } from "@/features/conversaciones/server/generar-documento";
-import { documentoPorNombre, expedienteBuscable, type DocumentoConMetadatos } from "./leer-documento-expediente";
-import { hojasParaPandas } from "@/lib/libros";
-import { HOJA_DE_CALCULO, hojasDeLibro } from "./lector-libros";
 import { ejecutarPython, LIMITE_SEGUNDOS, SandboxNoDisponibleError } from "@/lib/codigo/ejecutor";
-import { hojasConColor } from "@/lib/documentos/hojas-con-color";
-import { descargarDocumento, subirArchivo } from "@/lib/storage";
-import { revisarLibro, type FechaDeActividad, type RevisionDeLibro } from "../domain/revision-de-libro";
+import { hojasParaPandas } from "@/lib/libros";
+import type { DocumentoConMetadatos } from "./leer-documento-expediente";
+import { HOJA_DE_CALCULO, hojasDeLibro } from "./lector-libros";
+import { conPorRevisar, MAX_BYTES_VISTA, type Taller } from "./taller-codigo";
 
 /** Archivos del expediente que entran en una ejecución. */
 const MAX_ARCHIVOS = 12;
 /** Peso total de los originales de una ejecución. */
 const MAX_BYTES = 40 * 1024 * 1024;
-
-/** Hasta qué peso se abre un libro para decir cómo se leen sus hojas: uno más grande demora el turno. */
-const MAX_BYTES_VISTA = 3 * 1024 * 1024;
-
-/** Veces por turno que se devuelve un Excel con problemas. Después se entrega con el aviso: el equipo no se queda sin archivo ni se entera tarde. */
-const MAX_DEVOLUCIONES = 2;
-
-/** Los archivos que el corredor deja salir (services/codigo/corredor.py). */
-const MIME: Record<string, string> = {
-  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  pdf: "application/pdf",
-  png: "image/png",
-};
 
 /** Cuándo usa Hugo `ejecutarCodigo`. Solo va en las instrucciones si hay dónde ejecutar. */
 export const REGLA_CODIGO =
@@ -44,87 +27,15 @@ export const REGLA_CODIGO =
 export const RECORDATORIO_CODIGO =
   "- Si la cuenta combina tres cuadros o más, o condiciones que calcularTablasExpediente no admite, hazla con ejecutarCodigo y no a mano.";
 
-const nombreSalida = (nombre: string) =>
-  nombre
-    .replace(/\.[a-z]+$/i, "")
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .slice(0, 80)
-    .replace(/^-+|-+$/g, "") || "resultado";
-
-const SIN_NOVEDAD: RevisionDeLibro = { problemas: [], porDeclarar: [], cambios: [] };
-
-type Archivo = { nombre: string; bytes: Uint8Array };
-
-/** Compara los Excel que dejó el script con los libros que leyó. Si uno no se puede leer aquí, se entrega sin revisar. */
-function revisarExcel(generados: readonly Archivo[], leidos: readonly Archivo[], fechas: readonly FechaDeActividad[]): RevisionDeLibro {
-  const libros = (archivos: readonly Archivo[]) => archivos.filter((a) => HOJA_DE_CALCULO.test(a.nombre) && a.bytes.length <= MAX_BYTES_VISTA);
-  const nuevos = libros(generados);
-  if (!nuevos.length) return SIN_NOVEDAD;
-  try {
-    const originales = libros(leidos).map((a) => hojasConColor(a.bytes));
-    const revisiones = nuevos.map((a) => revisarLibro(hojasConColor(a.bytes), originales, fechas));
-    return { problemas: revisiones.flatMap((r) => r.problemas), porDeclarar: revisiones.flatMap((r) => r.porDeclarar), cambios: revisiones.flatMap((r) => r.cambios) };
-  } catch (error) {
-    console.error("ejecutarCodigo: no se pudo revisar el Excel", error);
-    return SIN_NOVEDAD;
-  }
-}
-
 /** Si el script abre el documento por su nombre, entre comillas o al final de una ruta. */
 const loAbre = (codigo: string, nombre: string) => ['"', "'", "/"].some((antes) => ['"', "'"].some((despues) => codigo.includes(`${antes}${nombre}${despues}`)));
 
 /**
  * Python en un contenedor sin red sobre copias de los originales del
- * expediente. De un PDF o un Word va además su texto extraído. Los originales
- * se descargan una vez por turno: Hugo suele correr varias veces sobre el
- * mismo libro. Los Excel, PDF y PNG que deja en salida/ quedan como descargas.
+ * expediente. De un PDF o un Word va además su texto extraído. Los Excel, PDF y
+ * PNG que deja en salida/ quedan como descargas.
  */
-export function herramientaCodigo({
-  proyectoId,
-  documentos,
-  agregarDescargas,
-  alDevolver,
-}: {
-  proyectoId: string;
-  documentos: readonly DocumentoConMetadatos[];
-  /**
-   * Sin él, los archivos que deje el código no se guardan: solo cuenta lo que
-   * imprime. `revision` es lo que el equipo debe mirar: va bajo la respuesta.
-   */
-  agregarDescargas?: (archivos: readonly ArchivoHugo[], revision?: readonly string[]) => void;
-  /**
-   * Recibe cómo entregar, con su aviso, el último Excel que se devolvió para
-   * corregir. Sirve si el turno se queda sin tiempo antes de la corrección. Es
-   * null cuando ya se entregó uno.
-   */
-  alDevolver?: (entregar: (() => Promise<void>) | null) => void;
-}) {
-  const expediente = expedienteBuscable(documentos);
-  let devoluciones = 0;
-  let entregado = false;
-  /** Guarda los archivos con su script y los deja como descargas del turno. */
-  const entregar = async (archivos: readonly Archivo[], { codigo, archivosUsados }: CodigoGuardado, porRevisar: readonly string[]) => {
-    const generados = await Promise.all(
-      (agregarDescargas ? archivos.filter((a) => a.nombre.split(".").at(-1)!.toLowerCase() in MIME) : []).map(async ({ nombre, bytes }) => {
-        const extension = nombre.split(".").at(-1)!.toLowerCase();
-        const archivo: ArchivoHugo = { carpeta: proyectoId, archivo: `${crypto.randomUUID()}-${nombreSalida(nombre)}.${extension}` };
-        await subirArchivo(rutaArchivo(archivo), bytes, MIME[extension]);
-        // Sin el script el archivo se entrega igual: solo costaría más cambiarlo después.
-        const fuente = new TextEncoder().encode(JSON.stringify({ codigo, archivosUsados } satisfies CodigoGuardado));
-        await subirArchivo(rutaFuente(archivo), fuente, "application/json").catch((err: unknown) => console.error("No se guardó el script del archivo", err));
-        return { nombre: nombreVisible(archivo.archivo), archivo };
-      }),
-    );
-    agregarDescargas?.(generados.map((g) => g.archivo), porRevisar);
-    if (generados.some((g) => g.nombre.endsWith(".xlsx"))) {
-      entregado = true;
-      alDevolver?.(null);
-    }
-    return generados;
-  };
+export function herramientaCodigo({ documentos, expediente, entregaArchivos, original, buscar, entregarRevisado }: Taller) {
   /** Los libros cuyas hojas ya vio Hugo en este turno: no se repiten en cada fallo. */
   const mostrados = new Set<string>();
   /** Cómo se leen las hojas de los libros de un script que falló. */
@@ -138,24 +49,13 @@ export function herramientaCodigo({
         return [];
       }
     });
-  const descargados = new Map<string, Promise<Uint8Array>>();
-  const original = (ruta: string) => {
-    const previo = descargados.get(ruta);
-    if (previo) return previo;
-    const nuevo = descargarDocumento(ruta);
-    descargados.set(ruta, nuevo);
-    // Una descarga que falla no se guarda: el siguiente intento la repite.
-    nuevo.catch(() => descargados.delete(ruta));
-    return nuevo;
-  };
-
   return tool({
     description:
       `Corre un script de Python 3 (hasta ${LIMITE_SEGUNDOS} segundos, sin internet) sobre archivos del expediente y devuelve lo que imprime. ` +
       "Tiene pandas, numpy, openpyxl, python-calamine, pyxlsb, xlsxwriter, python-docx, pdfplumber y matplotlib. " +
       "Los archivos pedidos quedan en expediente/ con su nombre exacto. De un PDF o un Word queda además el texto extraído, en la misma ruta más .txt. " +
       "Cada ejecución empieza de cero: vuelve a leer los archivos y no conserva variables. Usa print para ver resultados. " +
-      (agregarDescargas ? "Un .xlsx, .pdf o .png guardado en salida/ se entrega al equipo como descarga: hazlo solo si lo pidió." : "Solo cuenta lo que imprime: los archivos que guarde se pierden."),
+      (entregaArchivos ? "Un .xlsx, .pdf o .png guardado en salida/ se entrega al equipo como descarga: hazlo solo si lo pidió." : "Solo cuenta lo que imprime: los archivos que guarde se pierden."),
     inputSchema: z.object({
       proposito: z.string().trim().min(3).max(160).describe("Qué calcula, en una frase corta para el equipo, por ejemplo: cruce de sedes, matrícula y equipos."),
       archivos: z.array(z.string().trim().min(2).max(250)).max(MAX_ARCHIVOS).describe("Nombres exactos del inventario. Vacío si el código no lee archivos."),
@@ -169,12 +69,8 @@ export function herramientaCodigo({
     execute: async ({ archivos, codigo, fechas }, { abortSignal }) => {
       const elegidos = new Map<string, DocumentoConMetadatos>();
       for (const nombre of archivos) {
-        const encontrado = documentoPorNombre(documentos, nombre);
-        if ("candidatos" in encontrado) {
-          return encontrado.candidatos.length
-            ? { error: `"${nombre}" coincide con varios documentos. Usa el nombre exacto.`, candidatos: encontrado.candidatos }
-            : { error: `Ningún documento del expediente se llama "${nombre}". Usa un nombre del inventario.` };
-        }
+        const encontrado = buscar(nombre);
+        if ("error" in encontrado) return encontrado;
         elegidos.set(encontrado.doc.id, encontrado.doc);
       }
       // Los que el script abre y Hugo olvidó pedir.
@@ -212,26 +108,6 @@ export function herramientaCodigo({
         const r = await ejecutarPython({ codigo, archivos: copias.flat() }, abortSignal);
 
         const leidos = rutas.map(({ doc, nombre }) => ({ documento: doc.nombre, ruta: `expediente/${nombre}` }));
-        const revision = agregarDescargas && r.estado === "ok" ? revisarExcel(r.archivos, copias.flat(), fechas ?? []) : SIN_NOVEDAD;
-        const script: CodigoGuardado = { codigo, archivosUsados: docs.map((d) => d.nombre) };
-        const problemas = [...revision.problemas, ...revision.porDeclarar];
-        if (problemas.length && devoluciones < MAX_DEVOLUCIONES) {
-          devoluciones++;
-          // Lo que solo le sirve a Hugo, el equipo lo lee como lo que es: algo que nadie comprobó.
-          const sinComprobar = revision.porDeclarar.length ? ["No alcancé a comprobar las fechas de las barras."] : [];
-          if (!entregado) alDevolver?.(async () => void (await entregar(r.archivos, script, [...revision.problemas, ...revision.cambios, ...sinComprobar])));
-          return {
-            documentos: leidos,
-            error: "El Excel no se entregó: no cuadra con el original o con las fechas.",
-            problemas,
-            salida: r.salida,
-            siguiente: "Corrige el script y vuelve a correrlo completo: lo que dejó en salida/ se perdió. Las barras se pintan con color de relleno en las celdas, no con formato condicional. Si el equipo pidió justo eso, como quitar una hoja, córrelo igual: se entrega con un aviso.",
-          };
-        }
-        const porRevisar = [...revision.problemas, ...revision.cambios];
-
-        const generados = await entregar(r.archivos, script, porRevisar);
-
         if (r.estado !== "ok") {
           const hojas = r.estado === "error" ? hojasDe(copias.flat()) : [];
           return {
@@ -244,12 +120,23 @@ export function herramientaCodigo({
             siguiente: "Corrige el código y vuelve a correrlo completo: lo que alcanzó a dejar en salida/ se perdió. No des cifras de una ejecución que falló.",
           };
         }
+        const entrega = await entregarRevisado(r.archivos, { codigo, archivosUsados: docs.map((d) => d.nombre) }, copias.flat(), fechas ?? []);
+        if (entrega.problemas) {
+          return {
+            documentos: leidos,
+            error: "El Excel no se entregó: no cuadra con el original o con las fechas.",
+            problemas: entrega.problemas,
+            salida: r.salida,
+            siguiente: "Corrige el script y vuelve a correrlo completo: lo que dejó en salida/ se perdió. Las barras se pintan con color de relleno en las celdas, no con formato condicional. Si el equipo pidió justo eso, como quitar una hoja, córrelo igual: se entrega con un aviso.",
+          };
+        }
+        const { generados, porRevisar } = entrega;
         return {
           documentos: leidos,
           salida: r.salida || "El código corrió y no imprimió nada. Usa print para ver el resultado.",
           ...(r.error && { avisos: r.error.slice(-2000) }),
           ...(generados.length && { descargas: generados.map((g) => g.nombre) }),
-          ...(porRevisar.length && { porRevisar, avisoRevision: "La aplicación le muestra esta lista al equipo bajo tu respuesta. No digas lo contrario, como que las duraciones quedaron iguales, y explica en una frase por qué cambió lo que cambió." }),
+          ...conPorRevisar(porRevisar),
           ...(r.omitidos.length && { omitidos: r.omitidos, avisoOmitidos: "No se entregan: solo salen hasta 6 archivos .xlsx, .pdf o .png, de 10 MB cada uno y 30 MB en total." }),
         };
       } catch (error) {

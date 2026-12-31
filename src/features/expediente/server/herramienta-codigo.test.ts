@@ -13,6 +13,7 @@ vi.mock("./textos-expediente", () => ({ entradasExpediente: vi.fn() }));
 import { SandboxNoDisponibleError } from "@/lib/codigo/ejecutor";
 import type { DocumentoConMetadatos } from "./leer-documento-expediente";
 import { herramientaCodigo } from "./herramienta-codigo";
+import { tallerDeCodigo } from "./taller-codigo";
 import { cronograma, hojaDeTexto } from "../../../../test/fixtures/cronograma";
 
 const PROYECTO = "11111111-1111-4111-8111-111111111111";
@@ -22,7 +23,7 @@ const doc = (id: string, nombre: string, tamanoBytes = 10) =>
 const agregarDescargas = vi.fn();
 const alDevolver = vi.fn();
 const correr = (documentos: DocumentoConMetadatos[], archivos: string[], codigo = "print(1)", fechas?: { actividad: string; inicio?: string; fin?: string }[]) => {
-  const h = herramientaCodigo({ proyectoId: PROYECTO, documentos, agregarDescargas, alDevolver });
+  const h = herramientaCodigo(tallerDeCodigo({ proyectoId: PROYECTO, documentos, agregarDescargas, alDevolver }));
   const una = () => h.execute!({ proposito: "prueba", archivos, codigo, fechas }, { toolCallId: "1", messages: [] } as never);
   return { una };
 };
