@@ -119,6 +119,7 @@ se crea con su primer documento.
 
 ### Incidentes
 
+- [2026-12 Hugo leyó un cronograma con la herramienta y lo pintó a mano](incidentes/2026-12-cronograma-pintado-con-codigo.md)
 - [2026-12 Un turno largo se perdió completo a los 300 segundos](incidentes/2026-12-turno-largo-perdido-a-los-300-segundos.md)
 - [2026-12 Un cronograma corrido perdió tres hojas y dejó cortas las barras](incidentes/2026-12-cronograma-corrido-con-barras-cortas.md)
 - [2026-12 El equipo corrigió sedes y equipos tres veces y las cifras quedaron solo en la tarjeta de la idea](incidentes/2026-12-correcciones-solo-en-la-tarjeta.md)

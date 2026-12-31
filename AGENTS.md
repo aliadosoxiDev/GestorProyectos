@@ -29,5 +29,6 @@ Lee `README.md` (stack, estructura y convenciones). Reglas clave:
   1. Anota el error en `test/errores-plantados.test.ts`, aunque nada lo detecte todavía.
   2. Usa el arreglo más firme que sirva: que lo calcule el código, que el código lo detecte y no entregue, que se entregue con un aviso visible, y solo al final una instrucción en el prompt.
   3. Prueba el control con archivos o trazas reales: qué atrapa, qué falsas alarmas da y qué no pudo revisar, que nunca pasa en silencio.
+  4. Mídelo también con archivos y pedidos de otra forma, que no hayas usado al programar. El ejemplo de una instrucción nunca es la respuesta del caso medido: Hugo la copia y la prueba pasa sola.
   - No lleva control lo que es de criterio (tono, extensión) ni lo que pasó una vez sin daño: se anota. Si cambia una cifra o una fecha, o le llega a un tercero, basta una vez.
 - Antes de terminar un cambio: `pnpm quality`. Si toca `data/` o el esquema, también `pnpm test:db` (Postgres real, `*.db.test.ts`).

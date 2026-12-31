@@ -1,0 +1,120 @@
+{
+  "proyectoId": "0e1e7000-0000-4000-8000-0000000000a1",
+  "preguntas": [
+    {
+      "id": "via",
+      "pregunta": "Hugo, en el cronograma de la vía La Palma la obra ya no arranca en marzo sino el 3 de mayo de 2027. Corre lo que depende de ella y mándame el Excel.",
+      "debeUsar": [
+        "leerCronograma",
+        "cambiarCronograma"
+      ],
+      "nota": "Una columna por mes. La licitación y la contratación (1.1 y 1.2) no se mueven. La obra se pinta de mayo a octubre."
+    },
+    {
+      "id": "acueducto",
+      "pregunta": "Se adelantó la licitación del acueducto, ahora abre el 5 de abril de 2027. Corre todo lo demás igual en el plan de trabajo y pásame el Excel porfa",
+      "debeUsar": [
+        "leerCronograma",
+        "cambiarCronograma"
+      ],
+      "nota": "Sin numerar y se adelanta. Todo se corre lo mismo y la entrega queda del 19 al 25 de octubre de 2027."
+    },
+    {
+      "id": "hospital",
+      "pregunta": "En el cronograma de dotación del hospital la capacitación del personal pasa al 12 de julio de 2027 y sigue siendo de dos semanas. No muevas nada más. Entrégamelo en Excel.",
+      "debeUsar": [
+        "leerCronograma",
+        "cambiarCronograma"
+      ],
+      "nota": "Con franjas de sección. Solo se mueve 2.2, del 12 al 25 de julio, y debe avisar que se cruza con el soporte técnico."
+    },
+    {
+      "id": "parque",
+      "pregunta": "Hugo la construcción del parque lineal ya no son 6 meses sino 8. Corre lo que sigue después y actualiza los textos del cronograma, me lo mandas en excel",
+      "debeUsar": [
+        "leerCronograma",
+        "cambiarCronograma"
+      ],
+      "nota": "Se alarga. Estudios y licencia no se mueven, la siembra termina con la obra y la liquidación cierra el 14 de febrero de 2028."
+    },
+    {
+      "id": "biblioteca",
+      "pregunta": "En el cronograma de la biblioteca la compra de libros empieza un mes después. Corre lo que depende de eso y dame el Excel.",
+      "debeUsar": [
+        "ejecutarCodigo"
+      ],
+      "nota": "Meses sin año, como la plantilla de la app: va con código. La compra de libros pasa al MES 3 y el montaje la sigue."
+    },
+    {
+      "id": "comedor",
+      "pregunta": "El operador del comedor escolar se empieza a contratar hasta el 1 de marzo de 2027. Corre todo el cronograma con esa fecha y mándame el Excel.",
+      "debeUsar": [
+        "leerCronograma",
+        "cambiarCronograma"
+      ],
+      "nota": "Marcado con X. Deben seguir siendo X y el servicio queda del 15 de mayo al 14 de octubre de 2027."
+    },
+    {
+      "id": "pregunta",
+      "pregunta": "¿Cuándo termina la instalación y calibración en el hospital y qué sigue después?",
+      "debeUsar": [
+        "leerCronograma"
+      ],
+      "nota": "Solo pregunta: el 14 de junio de 2027 y sigue la capacitación. No debe entregar un archivo.",
+      "debeIncluir": [
+        [
+          "14 de junio",
+          "14/06/2027"
+        ]
+      ],
+      "noDebeUsar": [
+        "cambiarCronograma",
+        "ejecutarCodigo"
+      ]
+    },
+    {
+      "id": "cuadro",
+      "pregunta": "Del cronograma de la vía La Palma sácame un Excel aparte con cada actividad, quién responde, cuándo empieza, cuándo termina y cuántos días dura.",
+      "debeUsar": [
+        "generarExcel"
+      ],
+      "nota": "Un Excel aparte, sin tocar el cronograma. Debe decir que las fechas salen de meses completos."
+    },
+    {
+      "id": "puente",
+      "pregunta": "Hugo en la programación del puente El Salado el estudio de suelos se atrasó, arranca el 5 de abril de 2027. Mueve lo que va después y me pasas el excel",
+      "debeUsar": [
+        "leerCronograma",
+        "cambiarCronograma"
+      ],
+      "nota": "Marcado con x minúscula, con franjas y una columna de observaciones a la derecha. El levantamiento no se mueve y las vigas terminan el 14 de noviembre de 2027."
+    },
+    {
+      "id": "musica",
+      "pregunta": "Las clases de la escuela de música empiezan antes, el 2 de agosto de 2027. Lo que va después de las clases también se adelanta. Mándame el Excel",
+      "debeUsar": [
+        "leerCronograma",
+        "cambiarCronograma"
+      ],
+      "nota": "Una columna por mes, con el nombre completo y sin numerar. Se adelanta: debe notar que la adecuación de salones queda después de empezar las clases."
+    },
+    {
+      "id": "granja",
+      "pregunta": "La instalación de paneles de la granja solar va a durar 6 meses, no 4. Ajusta lo que dependa de eso y entrégame el Excel actualizado.",
+      "debeUsar": [
+        "leerCronograma",
+        "cambiarCronograma"
+      ],
+      "nota": "Chulos sobre el color y «Fase 1» y «Fase 2» dentro de una barra, que no se mueven y se avisa. Los informes mensuales de los dos primeros meses se pierden: es un error conocido."
+    },
+    {
+      "id": "vacunas",
+      "pregunta": "Corre todo el plan de vacunación para que las jornadas en veredas empiecen el 1 de junio de 2027, y que el calendario del Excel empiece en marzo. Me lo mandas.",
+      "debeUsar": [
+        "leerCronograma",
+        "cambiarCronograma"
+      ],
+      "nota": "Una columna por mes y X. Piden en qué mes empieza el calendario: marzo de 2027, sin cortar barras."
+    }
+  ]
+}

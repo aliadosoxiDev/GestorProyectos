@@ -365,6 +365,32 @@ npx tsx scripts/con-entorno.ts .env.local no-produccion env IA_PROVEEDOR=deepinf
   npx tsx --conditions=react-server scripts/evaluar-chat.ts casos.json
 ```
 
+### Medir los cronogramas
+
+`test/archivos/cronogramas` tiene los diez cronogramas inventados y `test/fixtures/chat-cronogramas.json`, un pedido para cada
+uno, más una pregunta y un cuadro aparte. La cuenta de las fechas se prueba sin modelo en
+`test/cronogramas-de-otra-forma.test.ts`. Para medir a Hugo, el proyecto se crea en una copia de la base:
+
+```bash
+C=supabase_db_gestor-proyectos-local
+BASE=postgresql://postgres:postgres@127.0.0.1:56322/eval_cronogramas
+docker exec $C createdb -U postgres eval_cronogramas
+docker exec $C bash -c 'psql -U postgres -d eval_cronogramas -qc "create schema extensions; drop schema public"
+  pg_dump -U postgres --no-owner --no-privileges -n public -n auth postgres | psql -U postgres -d eval_cronogramas -q'
+npx tsx scripts/con-entorno.ts .env.local no-produccion env DATABASE_URL=$BASE npx tsx scripts/preparar-eval-cronogramas.ts
+
+npx tsx scripts/con-entorno.ts .env.local no-produccion env IA_PROVEEDOR=deepinfra DATABASE_URL=$BASE \
+  npx tsx --conditions=react-server scripts/evaluar-chat.ts \
+  test/fixtures/chat-cronogramas.json --esfuerzo medium --salida reporte.json
+
+npx tsx scripts/con-entorno.ts .env.local no-produccion env DATABASE_URL=$BASE npx tsx scripts/preparar-eval-cronogramas.ts --limpiar
+docker exec $C dropdb -U postgres eval_cronogramas
+```
+
+La calificación mira la herramienta y no las barras: cada `nota` dice cómo debe quedar, y hay que abrir el Excel. La medición de
+diciembre llamó directo al turno de Ideación (`contestarEnIdeacion`). Al arreglar algo, agrega un cronograma de otra forma en vez
+de ajustar con estos: ya se usaron.
+
 ### Medir en Formulación
 
 Mientras no haya un proyecto local en esa etapa, se prepara en una copia de la base. El contenedor es

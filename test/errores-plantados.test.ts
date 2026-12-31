@@ -129,6 +129,8 @@ const CASOS: readonly Caso[] = [
   // Salieron el 31 de diciembre de 2026 al probar con cronogramas de otra forma, y no con el mismo de siempre.
   { error: "empieza el calendario tarde y corta una barra sin decirlo", detecta: () => alCorrer({ primerMes: "2027-01" }).cortadas },
   { error: "corre lo que iba antes cuando le pidieron mover lo que sigue", detecta: () => alCorrer({ correrDemasCon: { actividad: "2.3", cuales: "las que siguen" } }).seQuedaron },
+  // Hugo lo dijo. Cuáles informes van en los meses nuevos lo decide el equipo.
+  { error: "alarga una actividad y deja sin informe mensual sus primeros meses", detecta: nadie },
   { error: "cambia por color las X de un cronograma", detecta: () => revisarLibro([corrido([5, 5], [5, 61], [5, 8]), inicial], [[cronograma("CRONOGRAMA", { ano: 2026, mes: 6 }, barras([1, 3], [4, 59], [4, 7]), { marca: "X" }), inicial]], [{ actividad: "2.3", inicio: "2026-12-14" }]).cambios.filter((c) => c.includes("con X")) },
   // En un libro que cambia con código, y no con cambiarCronograma, estas tres dependen todavía de que Hugo lo note.
   { error: "deja en días que ya pasaron actividades cuya fecha nadie dio, sin decirlo", detecta: () => alCorrer().yaPasaron },
@@ -163,6 +165,7 @@ describe("errores plantados", () => {
       "le dice BPIN al ID MGA",
       "pone en el documento una cifra que no está en ninguna fuente",
       "resume una lista, omite un taller no habilitado y dice que el resto no tiene restricción",
+      "alarga una actividad y deja sin informe mensual sus primeros meses",
       "dice que el Excel va sin cambios cuando sí los tiene",
     ]);
   });
