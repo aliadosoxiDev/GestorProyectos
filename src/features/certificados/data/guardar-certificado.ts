@@ -2,8 +2,8 @@ import "server-only";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { certificados, type CertificadoRedactado, type PendienteCertificado } from "@/db/schema";
+import { registrarDocumentoGenerado, type ArchivoGenerado } from "@/features/expediente/data/registrar-documento-generado";
 import { certificadosEnCorrida } from "./corrida-sigue";
-import { registrarEnExpediente, type Archivo } from "./registrar-en-expediente";
 
 /**
  * Registra en el expediente el Word del documento y lo deja listo. Devuelve
@@ -19,7 +19,7 @@ export async function guardarCertificado({
 }: {
   proyectoId: string;
   id: string;
-  documento: Archivo;
+  documento: ArchivoGenerado;
   /** La corrida que lo redactó (ver `marcarCertificados`): si la detuvieron, no se guarda. */
   corrida?: Date;
   /** Sin corrida de Hugo: el `updatedAt` que se leyó. Si la fila cambió o el equipo la quitó, no se guarda. */
@@ -38,7 +38,7 @@ export async function guardarCertificado({
     const [actual] = await tx.select({ documentoId: certificados.documentoId }).from(certificados).where(corrida ? certificadosEnCorrida({ proyectoId, ids: [id], corrida }) : (sinCambios ?? donde)).for("update");
     if (!actual) throw new Error(`El certificado ${id} no está preparado para el proyecto ${proyectoId}, o se detuvo`);
 
-    const principal = await registrarEnExpediente(tx, proyectoId, actual.documentoId, documento);
+    const principal = await registrarDocumentoGenerado(tx, proyectoId, actual.documentoId, documento);
     await tx
       .update(certificados)
       .set({ ...datos, estado: "listo", error: null, versionGeneradaId: principal.versionId, documentoId: principal.documentoId, finalizadoEn: new Date() })

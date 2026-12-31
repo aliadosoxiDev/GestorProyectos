@@ -2,8 +2,8 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { planesCertificados, type FichaMaestra, type FuenteAnexo } from "@/db/schema";
+import { registrarDocumentoGenerado, type ArchivoGenerado } from "@/features/expediente/data/registrar-documento-generado";
 import { planEnCorrida } from "./corrida-sigue";
-import { registrarEnExpediente, type Archivo } from "./registrar-en-expediente";
 
 /**
  * Deja listo el plan del paquete: la definición del anexo, lo que Hugo le
@@ -20,7 +20,7 @@ export async function guardarPlanCertificados({
 }: {
   proyectoId: string;
   anexo: FuenteAnexo | null;
-  archivo: Archivo | null;
+  archivo: ArchivoGenerado | null;
   /** La corrida que lo preparó (ver `marcarPlanCertificados`): si la detuvieron, no se guarda. */
   corrida?: Date;
   fichaMaestra: FichaMaestra;
@@ -35,7 +35,7 @@ export async function guardarPlanCertificados({
     const [actual] = await tx.select({ anexoDocumentoId: planesCertificados.anexoDocumentoId }).from(planesCertificados).where(corrida ? planEnCorrida({ proyectoId, corrida }) : donde).for("update");
     if (!actual) throw new Error(`El plan de certificados no está preparado para el proyecto ${proyectoId}, o se detuvo`);
 
-    const registrado = archivo ? await registrarEnExpediente(tx, proyectoId, actual.anexoDocumentoId, archivo) : null;
+    const registrado = archivo ? await registrarDocumentoGenerado(tx, proyectoId, actual.anexoDocumentoId, archivo) : null;
     await tx
       .update(planesCertificados)
       .set({

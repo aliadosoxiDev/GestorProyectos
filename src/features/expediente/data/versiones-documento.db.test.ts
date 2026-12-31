@@ -8,6 +8,7 @@ import { crearDocumento } from "./crear-documento";
 import { crearVersionDocumento } from "./crear-version-documento";
 import { eliminarDocumento } from "./eliminar-documento";
 import { listarVersionesDocumento } from "./listar-versiones-documento";
+import { registrarDocumentoGenerado } from "./registrar-documento-generado";
 
 const archivo = (proyectoId: string, ruta: string, sha256: string | null = null) => ({
   storagePath: `${proyectoId}/${ruta}`,
@@ -48,6 +49,45 @@ describe("versiones de documentos contra Postgres", () => {
     expect(
       await crearVersionDocumento({ proyectoId: otro.id, documentoId: deDrive.id, origen: "drive", creadaPor: null, ...archivo(otro.id, "y.pdf") }),
     ).toBeNull();
+  });
+
+  it("un archivo generado por Hugo queda como versión siguiente, y como documento nuevo si quitaron el anterior", async () => {
+    const proyecto = await crearProyecto();
+    const generado = (nombre: string, ruta: string) => ({ nombre, storagePath: `${proyecto.id}/${ruta}`, mimeType: "application/pdf", tamanoBytes: 50 });
+    const registrar = (anterior: string | null, nombre: string, ruta = nombre) =>
+      db.transaction((tx) => registrarDocumentoGenerado(tx, proyecto.id, anterior, generado(nombre, ruta)));
+
+    const primero = await registrar(null, "uno.pdf");
+    const segundo = await registrar(primero.documentoId, "dos.pdf");
+    const tercero = await registrar(primero.documentoId, "dos.pdf", "dos-rehecho.pdf");
+
+    expect([segundo.documentoId, tercero.documentoId]).toEqual([primero.documentoId, primero.documentoId]);
+    const historial = await listarVersionesDocumento(proyecto.id, primero.documentoId);
+    expect(historial.map((v) => [v.id, v.numero, v.actual])).toEqual([
+      [tercero.versionId, 3, true],
+      [segundo.versionId, 2, false],
+      [primero.versionId, 1, false],
+    ]);
+    const [doc] = await db.select().from(documentos).where(eq(documentos.id, primero.documentoId));
+    expect(doc).toMatchObject({ nombre: "dos.pdf", origen: "manual", subidoPor: null });
+
+    await db.update(documentos).set({ eliminadoEn: new Date() }).where(eq(documentos.id, primero.documentoId));
+    const cuarto = await registrar(primero.documentoId, "tres.pdf");
+    expect(cuarto.documentoId).not.toBe(primero.documentoId);
+  });
+
+  it("si falla la transacción de quien lo pidió, el archivo generado no queda en el expediente", async () => {
+    const proyecto = await crearProyecto();
+    const archivoGenerado = { nombre: "uno.pdf", storagePath: `${proyecto.id}/uno.pdf`, mimeType: "application/pdf", tamanoBytes: 50 };
+
+    await expect(
+      db.transaction(async (tx) => {
+        await registrarDocumentoGenerado(tx, proyecto.id, null, archivoGenerado);
+        throw new Error("se detuvo");
+      }),
+    ).rejects.toThrow("se detuvo");
+
+    expect(await db.select().from(documentos).where(eq(documentos.proyectoId, proyecto.id))).toEqual([]);
   });
 
   it("eliminar borra el documento y sus archivos si ninguna evaluación lo leyó", async () => {

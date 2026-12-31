@@ -206,6 +206,10 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   `server/` habla con terceros (IA, Storage, Inngest) y compone pasos. Un módulo que
   lee la BD y luego llama a un proveedor va en `server/`. Las features solo dependen
   de las declaradas en `DEPENDENCIAS` de `test/arquitectura.test.ts`.
+- **Cada tabla tiene una feature dueña** (`TABLAS`, en la misma prueba). Cualquiera puede
+  leerla, pero solo la dueña la escribe. Otra feature guarda llamando a una operación de la
+  dueña, que recibe la transacción si hace falta: por ejemplo, Certificados y Formatos
+  registran sus archivos con `expediente/data/registrar-documento-generado.ts`.
 - **Reglas de negocio.** En `domain/` van los cálculos, validaciones, estados y
   conversiones de datos del negocio, sin efectos externos (lo que Hugo puede editar,
   cómo se vuelve presupuesto lo que propone el agente, qué citas valen). En ejecución

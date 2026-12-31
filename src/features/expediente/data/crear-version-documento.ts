@@ -3,7 +3,7 @@ import { and, eq, isNull, max } from "drizzle-orm";
 import { db } from "@/db";
 import { documentos, versionesDocumento, type OrigenDocumento } from "@/db/schema";
 
-type Transaccion = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type Transaccion = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 type ArchivoVersion = { storagePath: string; mimeType: string; tamanoBytes: number; sha256: string | null };
 

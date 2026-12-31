@@ -78,7 +78,8 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // redacta la sección Certificados (su catálogo decide cuáles).
   // La cadena de valor de la plantilla MGA lleva los costos transversales del presupuesto,
   // y la carta su valor y su plazo. Cada formato se llena en su etapa, que sale de proyectos.
-  formatos: ["alcance", "certificados", "ideacion", "mga", "presupuesto", "proyectos", "referencia"],
+  // El archivo lleno se registra con expediente.
+  formatos: ["alcance", "certificados", "expediente", "ideacion", "mga", "presupuesto", "proyectos", "referencia"],
   // Presupuesto y cronograma que Hugo arma en Estructuración: las cuentas de
   // la plantilla, las alertas de los Anexos 13 y 23 y lo que el equipo corrigió.
   // El agente lee el expediente y la biblioteca de referencia como el formulador.
@@ -138,6 +139,66 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // trabajo de Hugo usa la acción de su feature. Ninguna feature depende de esta:
   // las carpetas y sus rutas están en proyectos.
   escritorio: ["alcance", "certificados", "elegibilidad", "evaluacion-economica", "evaluaciones", "formatos", "formulacion", "ideacion", "mga", "presupuesto", "proyectos", "radicacion"],
+};
+
+/**
+ * Qué feature escribe cada tabla. Leer una tabla ajena está permitido (los
+ * agentes arman su contexto con todo el proyecto), pero escribirla no: las
+ * reglas de guardado quedarían repetidas en cada sitio. Si otra feature
+ * necesita guardar ahí, llama a la operación de la dueña, que puede recibir la
+ * transacción (ver `expediente/data/registrar-documento-generado.ts`).
+ */
+const TABLAS: Record<string, readonly string[]> = {
+  // `accesos` se llena a mano en la base (docs/operaciones/accesos.md).
+  auth: ["accesos"],
+  alcance: ["alcances", "cambiosAlcance"],
+  agentes: ["mensajesFase"],
+  biblioteca: ["carpetasBiblioteca", "documentosBiblioteca", "parametrosEvaluacion", "seccionesBiblioteca", "sincronizacionesBiblioteca"],
+  certificados: ["certificados", "planesCertificados"],
+  chat: ["conversaciones", "mensajesChat"],
+  conversaciones: ["hilos", "memoriaProyecto"],
+  criterios: ["criteriosLinea", "propuestasCriterios"],
+  evaluaciones: ["evaluaciones", "evaluacionVersiones", "resultadosRequisito"],
+  expediente: ["archivosDrive", "carpetasDrive", "documentos", "fragmentosDocumento", "textosDocumento", "versionesDocumento"],
+  formatos: ["formatosLlenados"],
+  formulacion: ["formulaciones"],
+  ideacion: ["avancesIdeacion", "ideaciones", "mensajesHilo"],
+  mga: ["modelosMga", "versionesModeloMga"],
+  novedades: ["novedadesVistas"],
+  presupuesto: ["presupuestos"],
+  proyectos: ["proyectos"],
+  radicacion: ["excepcionesRadicacion", "observacionesRadicacion"],
+  requisitos: ["requisitos"],
+  // Los catálogos del DNP los carga `src/db/cargar-productos-dnp.ts`, que también usa el seed.
+  db: ["catalogoIndicadoresDnp", "catalogoProductosDnp"],
+};
+
+/**
+ * Escrituras en tablas ajenas que ya existían cuando se puso la regla. La lista
+ * solo debería encogerse: agregar una es una decisión de diseño.
+ */
+const ESCRITURAS_AJENAS: Record<string, readonly string[]> = {
+  // Hugo cambia varias fases en una sola transacción y la deshace igual.
+  "src/features/agentes/data/cambiar-en-sitio.ts": ["formulaciones", "ideaciones", "modelosMga", "presupuestos", "resultadosRequisito"],
+  "src/features/agentes/data/guardar-idea-del-turno.ts": ["ideaciones"],
+  // Cada mensaje nuevo actualiza la fecha de su hilo.
+  "src/features/agentes/data/agregar-mensaje-fase.ts": ["hilos"],
+  "src/features/ideacion/data/agregar-mensaje-hilo.ts": ["hilos"],
+  // La nota de Claude es un hilo del proyecto con sus dos mensajes.
+  "src/features/mcp/data/guardar-nota.ts": ["hilos", "mensajesFase"],
+  // Confirmar el alcance cambia los municipios de la ficha en la misma transacción.
+  "src/features/alcance/data/confirmar-cambio-alcance.ts": ["proyectos"],
+  // Datos de la ficha que el equipo completa desde Certificados.
+  "src/features/certificados/data/guardar-id-mga.ts": ["proyectos"],
+  "src/features/certificados/data/guardar-modalidad.ts": ["proyectos"],
+  // El estado del proyecto acompaña al de su evaluación.
+  "src/features/evaluaciones/data/guardar-resultados.ts": ["proyectos"],
+  "src/features/evaluaciones/data/marcar-en-curso.ts": ["proyectos"],
+  "src/features/evaluaciones/data/marcar-fallida.ts": ["proyectos"],
+  "src/features/evaluaciones/data/registrar-revision.ts": ["proyectos"],
+  // Las sugerencias para el modelo se guardan con el texto de donde salen.
+  "src/features/mga/data/descartar-sugerencia.ts": ["textosDocumento"],
+  "src/features/mga/data/guardar-sugerencias.ts": ["textosDocumento"],
 };
 
 /**
@@ -479,6 +540,55 @@ function globalesDeRed(archivo: string): string[] {
   return usados;
 }
 
+/** Tablas que declara el esquema (`export const x = pgTable(…)`). */
+function tablasDelEsquema(): Set<string> {
+  const tablas = new Set<string>();
+  for (const archivo of TODOS.filter((a) => rel(a).startsWith("src/db/schema/"))) {
+    for (const s of fuenteDe(archivo).statements) {
+      if (!ts.isVariableStatement(s)) continue;
+      for (const d of s.declarationList.declarations) {
+        if (!ts.isIdentifier(d.name) || !d.initializer) continue;
+        if (/^pgTable\b/.test(d.initializer.getText(fuenteDe(archivo)))) tablas.add(d.name.text);
+      }
+    }
+  }
+  return tablas;
+}
+
+const ESCRIBE = new Set(["insert", "update", "delete"]);
+const SQL_QUE_ESCRIBE = /^`\s*(insert\s+into|update\s|delete\s+from|merge\s+into|truncate\s)/i;
+
+/**
+ * Tablas que escribe un archivo con `insert`, `update` o `delete` de Drizzle.
+ * Una escritura cuya tabla no se puede leer (una variable, SQL a mano) sale con
+ * `?`, para que la regla la rechace.
+ */
+function escrituras(fuente: ts.SourceFile, tablas: ReadonlySet<string>): string[] {
+  const nombres = new Map<string, string>();
+  for (const s of fuente.statements) {
+    const enlaces = ts.isImportDeclaration(s) ? s.importClause?.namedBindings : undefined;
+    if (!enlaces || !ts.isNamedImports(enlaces)) continue;
+    for (const e of enlaces.elements) nombres.set(e.name.text, (e.propertyName ?? e.name).text);
+  }
+  const halladas = new Set<string>();
+  const visitar = (nodo: ts.Node): void => {
+    if (ts.isTaggedTemplateExpression(nodo) && nodo.tag.getText(fuente).startsWith("sql") && SQL_QUE_ESCRIBE.test(nodo.template.getText(fuente))) {
+      halladas.add("? SQL a mano");
+    }
+    if (ts.isCallExpression(nodo) && ts.isPropertyAccessExpression(nodo.expression) && ESCRIBE.has(nodo.expression.name.text)) {
+      const [tabla] = nodo.arguments;
+      const nombre =
+        tabla && ts.isIdentifier(tabla) ? nombres.get(tabla.text) : tabla && ts.isPropertyAccessExpression(tabla) ? tabla.name.text : undefined;
+      // `Map.delete(x)` y `hash.update(x)` no son escrituras: cuentan las que llevan una tabla o salen de la conexión.
+      if (nombre && tablas.has(nombre)) halladas.add(nombre);
+      else if (/^(db|tx)$/.test(nodo.expression.expression.getText(fuente))) halladas.add(`? ${tabla?.getText(fuente) ?? ""}`);
+    }
+    ts.forEachChild(nodo, visitar);
+  };
+  visitar(fuente);
+  return [...halladas];
+}
+
 function encontrarCiclo(grafo: Record<string, readonly string[]>): string[] | null {
   const visitados = new Set<string>();
   const activos = new Set<string>();
@@ -714,6 +824,24 @@ describe("arquitectura", { timeout: 20_000 }, () => {
     expect(violaciones).toEqual([]);
   });
 
+  it("cada tabla tiene una feature dueña", () => {
+    const declaradas = Object.values(TABLAS).flat();
+    expect([...declaradas].sort()).toEqual([...tablasDelEsquema()].sort());
+  });
+
+  it("cada tabla la escribe solo su feature", () => {
+    const tablas = tablasDelEsquema();
+    const ajenas: Record<string, string[]> = {};
+    for (const archivo of TODOS.filter((a) => !/\.test\.tsx?$/.test(a))) {
+      const r = rel(archivo);
+      const propias = TABLAS[featureDe(r) ?? (r.startsWith("src/db/") ? "db" : "")] ?? [];
+      const otras = escrituras(fuenteDe(archivo), tablas).filter((t) => !propias.includes(t));
+      if (otras.length > 0) ajenas[r] = otras.sort();
+    }
+    // Igualdad exacta: una excepción que ya no hace falta también falla, para que se quite.
+    expect(ajenas).toEqual(ESCRITURAS_AJENAS);
+  });
+
   it("data/ no usa globales de red", () => {
     const alcanzados = modulosAlcanzadosDesdeData();
     const violaciones = [...alcanzados.keys()].flatMap((archivo) =>
@@ -834,6 +962,28 @@ describe("detección de páginas que leen sin sesión", () => {
     ["en una función interna", "async function C() { const f = async () => { await requireUser(); }; return leer(); }", ["C"]],
     ["la valida otro componente", "async function A() { await requireUser(); }\nasync function B() { return leer(); }", ["B"]],
   ])("rechaza: %s", (_caso, codigo, esperado) => {
+    expect(revisar(codigo)).toEqual(esperado);
+  });
+});
+
+describe("detección de escrituras", () => {
+  const revisar = (cuerpo: string) =>
+    escrituras(
+      ts.createSourceFile("prueba.ts", `import { hilos, proyectos as p } from "@/db/schema";\n${cuerpo}`, ts.ScriptTarget.Latest, true),
+      new Set(["hilos", "proyectos"]),
+    );
+
+  it.each([
+    ["insert", "await db.insert(hilos).values(v);", ["hilos"]],
+    ["en una transacción", "await tx.update(hilos).set(v);", ["hilos"]],
+    ["después de with", "await db.with(c).delete(hilos);", ["hilos"]],
+    ["con alias", "await db.update(p).set(v);", ["proyectos"]],
+    ["por espacio de nombres", "await db.update(schema.proyectos).set(v);", ["proyectos"]],
+    ["tabla en una variable", "await db.insert(tabla).values(v);", ["? tabla"]],
+    ["SQL a mano", "await db.execute(sql`delete from hilos`);", ["? SQL a mano"]],
+    ["una lectura", "await db.select().from(hilos).for('update');", []],
+    ["un Map y un hash", "mapa.delete(clave); createHash('sha256').update(texto);", []],
+  ])("%s", (_caso, codigo, esperado) => {
     expect(revisar(codigo)).toEqual(esperado);
   });
 });
