@@ -217,6 +217,31 @@ Debe terminar el 13 de octubre de 2027.
   de bloques o de municipios, no cada documento completo.
 - **7 de 52 pedidos de cronograma en Excel o de solicitud se cortaron** por el máximo de largo y no entregaron nada: 4 de 12
   sin cambios, 0 de 12 releyendo y 3 de 28 con las dos versiones de la regla. Son pocos para atribuirlo a una versión.
+- **Todo esto corrió con esfuerzo Bajo**, el que usa `eval:chat` si no se le pasa `--esfuerzo`. La app usa Medio. En Medio,
+  al medir los cortes, los 16 cronogramas entregados con la regla terminaron la gerencia el 13 de octubre, y uno puso el
+  cierre después.
+
+## Pedidos que se cortan
+
+Un pedido se corta cuando el modelo gasta el tope de salida en un solo paso, y el razonamiento cuenta en ese tope: 16.000
+tokens en Bajo y 24.000 en Medio (`MAX_SALIDA_CON_DOCUMENTOS`). El 31 de diciembre de 2026 se midió con el mismo expediente
+inventado y **con `--esfuerzo medium`, el de la app**, el cronograma en Excel de la sección anterior:
+
+| | Cortados | Gerencia hasta el 13 de octubre de 2027 |
+|---|---|---|
+| Sin la regla de plazos | 3 de 20 | no se contó |
+| Con la regla de plazos | 4 de 20 | los 16 entregados |
+| Con la regla de plazos y la de dibujo | 0 de 34 | los 34 |
+
+- **La causa.** Los cuatro cortes gastaron los 24.000 tokens razonando, unos dos minutos, sin escribir el archivo. Dudaban
+  qué casilla pintar cuando una fecha cae a mitad de semana. La regla de dibujo está en `REGLA_CODIGO`.
+- **No es garantía.** Con la regla, el paso más largo llegó a 23.619 tokens. Por eso un turno cortado se retoma una vez
+  (`features/agentes/domain/retomar-corte.ts`).
+- **Retomar.** Con un tope más bajo en el primer intento, para forzar el corte, el código que quedó entregó sus archivos en
+  los 8 turnos cortados, 5 cronogramas y 3 solicitudes, y un borrador casi igual en 7 de 7 solicitudes. Tomó entre 29 y 86
+  segundos más. En los 14 cronogramas corridos con las dos cosas y el tope normal no hizo falta.
+- **La solicitud de cotización no se cortó** en 20 corridas en Medio. En Bajo, 1 de 20 cronogramas y 1 de 20 solicitudes.
+- **Lo que no arregla.** En 1 de los 14 cronogramas con las dos cosas, el cierre quedó antes del fin de la gerencia.
 
 ## Cómo se corre
 

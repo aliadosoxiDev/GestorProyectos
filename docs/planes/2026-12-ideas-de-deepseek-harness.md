@@ -110,8 +110,10 @@ Nada de esto está aprobado todavía.
 4. **Corregir antes de contestar** cuando Hugo cita un documento que no abrió. Hoy sale un aviso: 4 de 96 respuestas en
    producción.
 5. **Pedidos que se cortan por el máximo de largo.** Al medir los plazos, 7 de 52 pedidos de un cronograma en Excel o de una
-   solicitud de cotización terminaron sin archivo. Hugo avisa y pide repetir. Falta ver en qué gasta el tope, que ya se
-   subió por [un incidente parecido](../incidentes/2026-12-documento-cortado-en-consultas.md).
+   solicitud de cotización terminaron sin archivo, con esfuerzo Bajo. Hecho el 31 de diciembre de 2026 para los hilos del
+   proyecto: Hugo gastaba el tope ubicando a mano las semanas del cronograma. Ahora las decide el código, y un turno
+   cortado se retoma una vez. Los números están en [Pedidos que se cortan](../operaciones/eval-chat.md#pedidos-que-se-cortan).
+   En el chat de inicio sigue el aviso, sin retomar.
 
 ## Por comprobar
 

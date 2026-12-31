@@ -17,6 +17,25 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 44,
+    fecha: "2026-12-31",
+    cambios: [
+      {
+        tipo: "arreglo",
+        titulo: "Los cronogramas en Excel ya no se quedan a medias",
+        texto: "A veces Hugo se quedaba sin espacio al rehacer un cronograma y te pedía repetir el pedido. Ahora pone las fechas de inicio y de fin en columnas y pinta las semanas a partir de ellas.",
+        destacado: true,
+        lugar: "proyecto",
+      },
+      {
+        tipo: "mejora",
+        titulo: "Si una respuesta se corta, Hugo la retoma solo",
+        texto: "En los chats del proyecto sigue desde lo último que alcanzó a hacer, sin que se lo pidas de nuevo. Puede tardar un poco más. Si tampoco le alcanza, te avisa.",
+        lugar: "proyecto",
+      },
+    ],
+  },
+  {
     numero: 43,
     fecha: "2026-12-30",
     cambios: [

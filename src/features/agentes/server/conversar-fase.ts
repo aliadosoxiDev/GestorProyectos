@@ -36,6 +36,7 @@ import { anunciaCambios, NOTA_SIN_CAMBIOS, PEDIDO_CAMBIOS_PENDIENTES } from "../
 import { esNotaExterna } from "../domain/nota-externa";
 import { avisoPaginasSinAbrir } from "../domain/paginas-citadas";
 import { esperaConfirmacion, vaConTarjeta } from "../domain/propuestas";
+import { MAX_MS_PARA_RETOMAR, mensajesParaRetomar } from "../domain/retomar-corte";
 import { ACOMPANAN, contestoYSugirio, respuestaDelTurno } from "@/features/conversaciones/respuesta-turno";
 
 /** Búsquedas en internet por turno: cada una se cobra aparte de los tokens. */
@@ -63,7 +64,7 @@ const INTERVALO_MS = 150;
 export const MENSAJE_RESPUESTA_CORTADA_FASE =
   "Mi respuesta superó el máximo de largo del modelo y quedó cortada. Escríbemelo de nuevo con un esfuerzo menor o pídeme algo más acotado.";
 
-/** La respuesta no cupo en el tope de salida: con el mismo hilo volvería a cortarse. */
+/** La respuesta no cupo en el tope de salida, ni al retomarla: con el mismo hilo volvería a cortarse. */
 export class RespuestaFaseCortadaError extends Error {
   constructor() {
     super(MENSAJE_RESPUESTA_CORTADA_FASE);
@@ -214,6 +215,7 @@ export async function responderEnFase({
   abortSignal?: AbortSignal;
 }): Promise<SalidaFase> {
   despertarCompilador();
+  const empezo = Date.now();
   const [elegido, memoria, alcance] = await Promise.all([modeloElegido("asistente", eleccion, "low"), contextoMemoria(proyecto.id, hiloId), contextoAlcance(proyecto.id)]);
   const web = busquedaWeb({ maxUses: MAX_BUSQUEDAS });
 
@@ -319,10 +321,11 @@ export async function responderEnFase({
     // La respuesta al equipo: lo que escribe antes de una herramienta se
     // descarta si es un anuncio ("voy a buscar") y se conserva si ya contesta.
     // Las de `ACOMPANAN` suelen ir al final: lo escrito antes se conserva siempre.
-    const respuesta = respuestaDelTurno();
-    const turno = streamText({
+    let respuesta = respuestaDelTurno();
+    const correr = (previos: readonly ModelMessage[], cambios: Partial<Pick<typeof comunes, "reasoning" | "providerOptions">> = {}) => streamText({
       ...comunes,
-      messages: mensajes,
+      ...cambios,
+      messages: [...mensajes, ...previos],
       stopWhen: [({ steps }) => steps.length >= tope(), ({ steps }) => contestoYSugirio(steps.at(-1))],
       prepareStep: ({ stepNumber }) => (stepNumber >= tope() - 1 ? { toolChoice: "none" as const } : {}),
       onChunk: async ({ chunk }) => {
@@ -350,9 +353,27 @@ export async function responderEnFase({
         fallo = error;
       },
     });
+    let turno = correr([]);
     await turno.consumeStream();
     abortSignal?.throwIfAborted();
     if (fallo) throw fallo;
+
+    // Lo que alcanzó a hacer antes de un corte: sigue contando en la conversación, el trabajo y los tokens.
+    let previos: ModelMessage[] = [];
+    const pasosPrevios: Awaited<typeof turno.steps> = [];
+    const uso: Awaited<typeof turno.totalUsage>[] = [];
+    if ((await turno.finishReason) === "length" && Date.now() - empezo < MAX_MS_PARA_RETOMAR) {
+      // Se quedó sin espacio, casi siempre razonando: retoma una vez, con menos esfuerzo.
+      previos = mensajesParaRetomar(await turno.responseMessages);
+      pasosPrevios.push(...(await turno.steps));
+      uso.push(await turno.totalUsage);
+      for (const s of await turno.sources) if (s.sourceType === "url" && !paginas.has(s.url)) paginas.set(s.url, s.title ?? null);
+      respuesta = respuestaDelTurno();
+      turno = correr(previos, { reasoning: elegido.esfuerzoMinimo, providerOptions: opcionesAnthropic({ effort: elegido.esfuerzoMinimo }) });
+      await turno.consumeStream();
+      abortSignal?.throwIfAborted();
+      if (fallo) throw fallo;
+    }
 
     const fin = await turno.finishReason;
     if (fin === "length") throw new RespuestaFaseCortadaError();
@@ -363,7 +384,7 @@ export async function responderEnFase({
     for (const s of await turno.sources) if (s.sourceType === "url" && !paginas.has(s.url)) paginas.set(s.url, s.title ?? null);
     anotarPaginas();
 
-    const uso = [await turno.totalUsage];
+    uso.push(await turno.totalUsage);
     let texto = respuesta.texto();
     if (!texto) {
       // Terminó con una herramienta y sin texto: se le pide la respuesta, ya sin herramientas.
@@ -371,6 +392,7 @@ export async function responderEnFase({
         ...comunes,
         messages: [
           ...mensajes,
+          ...previos,
           ...(await turno.responseMessages),
           { role: "user", content: "Terminaste el trabajo de este turno. Escríbele al equipo tu respuesta con lo que encontraste y hiciste, con la fuente junto a cada dato." },
         ],
@@ -392,14 +414,14 @@ export async function responderEnFase({
       uso.push(await cierre.totalUsage);
       texto = texto.trim();
     }
-    const pasos = [...(await turno.steps)];
+    const pasos = [...pasosPrevios, ...(await turno.steps)];
     const sinCumplir = () => Boolean(huboCambios && !huboCambios() && !accion() && anunciaCambios(texto));
     if (sinCumplir()) {
       // Dijo que cambió algo y ninguna herramienta lo registró: una oportunidad más, con las mismas herramientas.
       const corregida = respuestaDelTurno();
       const pendientes = streamText({
         ...comunes,
-        messages: [...mensajes, ...(await turno.responseMessages), { role: "user", content: PEDIDO_CAMBIOS_PENDIENTES }],
+        messages: [...mensajes, ...previos, ...(await turno.responseMessages), { role: "user", content: PEDIDO_CAMBIOS_PENDIENTES }],
         stopWhen: [isStepCount(MAX_PASOS_PENDIENTES), ({ steps }) => contestoYSugirio(steps.at(-1))],
         prepareStep: ({ stepNumber }) => (stepNumber >= MAX_PASOS_PENDIENTES - 1 ? { toolChoice: "none" as const } : {}),
         onChunk: async ({ chunk }) => {

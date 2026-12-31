@@ -133,8 +133,10 @@ ya no recibe mensajes y se borra en un deploy posterior (ver
   no repetir lo que ya está en el chat, buscar lo que ya se hizo antes de recalcularlo y avisar si lo
   que se valora no está en la ficha, una sola vez por chat. Va después del mensaje del equipo y fuera del caché.
 - Un turno tiene hasta 16 pasos y en el último ya no puede usar herramientas. Si termina sin texto,
-  una segunda llamada sin herramientas le pide la respuesta. Una respuesta cortada por el tope de
-  salida no se reintenta.
+  una segunda llamada sin herramientas le pide la respuesta. Si la respuesta se corta por el tope de
+  salida, Hugo la retoma una vez desde el último paso que terminó, con el esfuerzo más bajo del modelo
+  (`domain/retomar-corte.ts`). No la retoma si el turno ya pasó de 170 segundos, porque la función tiene 300.
+  Si se vuelve a cortar, el hilo le dice al equipo que la pida con un esfuerzo menor o más acotada.
 - Mientras contesta, el botón de enviar se vuelve **Detener** (`detenerRespuestaEnFase`): queda una
   respuesta detenida en el hilo, el turno corta el modelo y no guarda ni lanza nada.
 - Los turnos de un proyecto van de a uno, y mientras Hugo contesta en un hilo no se puede escribir

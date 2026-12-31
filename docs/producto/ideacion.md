@@ -339,9 +339,10 @@ por sí sola: se guardan con la respuesta. Antes una segunda llamada clasificaba
 estructurada. Se quitó en diciembre de 2026, después de medir las mismas decisiones con los dos motores
 (`test/fixtures/ideacion-decisiones-risaralda.json`). Si el trabajo termina sin texto, una llamada
 sin herramientas pide la respuesta, y si tampoco trae texto falla el turno, que se reintenta una vez y si
-no deja el aviso de error. Una respuesta cortada por el tope de salida no se reintenta (repetiría las
-búsquedas para cortarse igual): el hilo le dice al equipo que la pida con un esfuerzo menor o más
-acotada. Lo mismo vale para el dictamen del validador, con tope de 16.000 tokens.
+no deja el aviso de error. Una respuesta cortada por el tope de salida se retoma una vez desde
+lo último que terminó, sin repetir las búsquedas
+([cómo lo hace](agentes-de-fase.md)). Si se vuelve a cortar, el hilo le dice al equipo que la pida con un
+esfuerzo menor o más acotada. El dictamen del validador, con tope de 16.000 tokens, no se retoma.
 
 - **Lo que hizo** queda en el mensaje (`trabajo`, un `TrabajoMensaje`): cada búsqueda, página,
   consulta a la biblioteca, edición de la ficha y validación en orden, y las páginas que pudo citar. El hilo lo muestra plegado sobre la
