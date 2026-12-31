@@ -1,9 +1,9 @@
 import { claveEncabezado } from "@/lib/libros";
 
 /**
- * Leer un cronograma de Excel dibujado con casillas de color: qué días cubre
- * cada columna y qué casillas tiene pintadas cada actividad. Lo usan el control
- * que revisa los Excel de Hugo y la herramienta que corre las barras.
+ * Leer un cronograma de Excel dibujado con casillas de color o marcadas con X:
+ * qué días cubre cada columna y qué casillas ocupa cada actividad. Lo usan el
+ * control que revisa los Excel de Hugo y la herramienta que corre las barras.
  */
 export type Celda = { texto: string; color: string | null };
 export type Hoja = { nombre: string; filas: readonly (readonly Celda[])[] };
@@ -129,8 +129,14 @@ export function calendarioDe(hoja: Hoja): Calendario | null {
   return casillas && { fila, casillas, meses: partes, conFechas: !numeradas };
 }
 
-/** `fila` es su lugar en `hoja.filas` y `pintadas`, sus lugares en `casillas`. */
-export type Barra = { fila: number; clave: string; codigo: string | null; actividad: string; nombre: string; responsable: string; pintadas: number[]; fechas: Pick<FechaDeActividad, "inicio" | "fin"> };
+/** Lo que se escribe en una casilla para marcarla cuando no se pinta, o encima del color. */
+export const esMarca = (texto: string | undefined) => /^(?:x|✓|✔|■|█|●|•|\*)+$/i.test(texto ?? "");
+
+/**
+ * `fila` es su lugar en `hoja.filas` y `pintadas`, sus lugares en `casillas`.
+ * `sinColor` si las barras de la hoja son marcas y su color no dice nada.
+ */
+export type Barra = { sinColor: boolean; fila: number; clave: string; codigo: string | null; actividad: string; nombre: string; responsable: string; pintadas: number[]; fechas: Pick<FechaDeActividad, "inicio" | "fin"> };
 
 const CODIGO = /^\d+(?:\.\d+)+\.?$/;
 
@@ -153,8 +159,8 @@ const fechaEscrita = (texto: string | undefined) => {
 };
 
 /**
- * Las actividades de un cronograma con las casillas pintadas. Una franja de
- * sección, pintada entera, no es una barra. Sin ninguna pintada no hay qué
+ * Las actividades de un cronograma con las casillas pintadas o marcadas. Una
+ * franja de sección, pintada entera, no es una barra. Sin ninguna no hay qué
  * comparar: las barras pueden ir con formato condicional.
  */
 export function barrasDe(hoja: Hoja, { fila, casillas }: Calendario): Barra[] {
@@ -164,17 +170,22 @@ export function barrasDe(hoja: Hoja, { fila, casillas }: Calendario): Barra[] {
   // Con los encabezados unidos hacia abajo, este puede estar en una fila de más arriba.
   const deResponsable = hoja.filas.slice(0, fila + 2).map((f) => f.slice(0, casillas[0].columna).findIndex((c) => /^responsables?\b/.test(claveEncabezado(c.texto)))).find((c) => c >= 0) ?? -1;
   const [deInicio, deFin] = [columna(/^(?:fecha (?:de )?)?inicio$/), columna(/^(?:fecha (?:de )?)?(?:fin|final|terminacion)$/)];
-  const barras = filas.flatMap((celdas, i) => {
+  const leer = (sinColor: boolean) => filas.flatMap((celdas, i): Barra[] => {
     const [primera, segunda] = celdas.slice(0, casillas[0].columna).map((c) => c.texto).filter(Boolean);
     if (!primera) return [];
-    const pintadas = casillas.flatMap((c, k) => (celdas[c.columna]?.color && celdas[c.columna].color !== fondo ? [k] : []));
-    if (pintadas.length === casillas.length) return [];
+    const ocupada = (c: Celda | undefined) => (sinColor ? esMarca(c?.texto) : !!c?.color && c.color !== fondo);
+    const pintadas = casillas.flatMap((c, k) => (ocupada(celdas[c.columna]) ? [k] : []));
+    if (!sinColor && pintadas.length === casillas.length) return [];
     const codigo = CODIGO.test(primera) ? primera.replace(/\.$/, "") : null;
     const actividad = codigo ? (segunda ?? "") : primera;
     const corta = actividad.length > 60 ? `${actividad.slice(0, 57).trimEnd()}...` : actividad;
-    return [{ fila: fila + 1 + i, clave: codigo ?? claveEncabezado(actividad), codigo, actividad, nombre: `«${codigo ? `${codigo} ` : ""}${corta}»`, responsable: celdas[deResponsable]?.texto ?? "", pintadas, fechas: { inicio: fechaEscrita(celdas[deInicio]?.texto), fin: fechaEscrita(celdas[deFin]?.texto) } }];
+    return [{ sinColor, fila: fila + 1 + i, clave: codigo ?? claveEncabezado(actividad), codigo, actividad, nombre: `«${codigo ? `${codigo} ` : ""}${corta}»`, responsable: celdas[deResponsable]?.texto ?? "", pintadas, fechas: { inicio: fechaEscrita(celdas[deInicio]?.texto), fin: fechaEscrita(celdas[deFin]?.texto) } }];
   });
-  return barras.some((b) => b.pintadas.length) ? barras : [];
+  const conBarra = (barras: readonly Barra[]) => barras.filter((b) => b.pintadas.length).length;
+  // Una X sobre el color es la misma barra. Si hay más filas con X que con color, el color es otra cosa.
+  const [deColor, deMarca] = [leer(false), leer(true)];
+  const barras = conBarra(deMarca) > conBarra(deColor) ? deMarca : deColor;
+  return conBarra(barras) ? barras : [];
 }
 
 /**
@@ -200,6 +211,13 @@ export function mesesDe(actividad: string): number | null {
   const plazos = new Set([...texto.matchAll(/(?<![\d.,])(\d{1,2})\)?\s*mes(?:es)?\b/g)].map((m) => Number(m[1])));
   return plazos.size === 1 ? [...plazos][0] : null;
 }
+
+/**
+ * Con una columna por mes, seis meses desde el 3 de mayo tocan siete columnas:
+ * la última solo por dos días. Hasta una semana del mes no se pinta.
+ */
+const MAX_DIAS_SIN_PINTAR = 7;
+export const apenasTocaElMes = (casilla: Casilla, dia: number) => casilla.hasta - casilla.desde >= 27 * DIA && dia >= casilla.desde && dia < casilla.desde + MAX_DIAS_SIN_PINTAR * DIA;
 
 export const casillaDe = (casillas: readonly Casilla[], dia: number) => casillas.find((c) => c.desde <= dia && dia <= c.hasta);
 

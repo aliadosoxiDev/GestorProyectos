@@ -170,11 +170,21 @@ Con el archivo, la herramienta le devuelve a Hugo lo que el equipo tiene que sab
 | Fechas que Hugo puso por su cuenta | Van en `ajustes`, con su motivo. Si las pasa como del equipo, el código mira si el día está en lo que escribieron en el chat (`domain/fechas-dichas.ts`). Las que daban lo mismo al correrse no cuentan |
 | Cuándo vence un plazo en días hábiles | Lo cuenta con los festivos de Colombia (`lib/dias-habiles.ts`) |
 | Actividades anteriores al primer mes | Quedan sin barra |
+| Actividades que no se movieron porque iban antes | Las separa el código cuando Hugo pide correr «las que siguen» |
+| Barras cuyo último mes no se pintó | En un cronograma de una columna por mes, si solo lo toca una semana o menos |
 
 - **Que Hugo lo diga en la respuesta sigue siendo una instrucción.**
 - **Si dos fechas del equipo piden corrimientos distintos, lo demás va con la actividad más larga.** Si Hugo escoge otra, la
   herramienta se lo dice una vez y, si insiste, lo hace. Pasó al medir: corrió todo con la firma del contrato y no con su
   ejecución, y el cierre quedó tres semanas tarde.
+- **Hugo siempre dice si se corren todas o solo las que siguen, y el código las separa.** Siguen las que empezaban con la que
+  arrastra o después. Si esa solo cambia de duración, siguen las que empezaban después y terminaban con ella o más tarde.
+- **El calendario no corta barras.** Empieza en el mes donde caben todas. Si Hugo pide otro y corta alguna, se le devuelve una
+  vez. Si insiste, porque el equipo pidió ese mes, sale con el aviso.
+- **También lee y conserva los cronogramas marcados con X**, un chulo o un punto en vez de color. Si la marca va encima del
+  color, se mueven los dos. Otro texto dentro del calendario, como «Fase 1», no se mueve y sale el aviso.
+- **En un cronograma de una columna por mes, seis meses se ven como seis.** Del 3 de mayo al 2 de noviembre se pinta de mayo a
+  octubre. Si el equipo dio ese fin, noviembre sí se pinta.
 - **Las fechas de las notas las pone el código.** Hugo escribe `{inicio 3.10}` o `{fin 3.10}` y sale la fecha en que quedó la
   actividad (`domain/fechas-en-textos.ts`). Si escribe una con el mes en letras que no es de una actividad, ni la dio el equipo,
   ni estaba en la hoja, se le devuelve una vez. Si insiste, sale con el aviso. Lo mismo si cuenta un plazo desde un día que
@@ -186,8 +196,8 @@ Con el archivo, la herramienta le devuelve a Hugo lo que el equipo tiene que sab
   fechas y conserva las mismas actividades, el Excel se devuelve para `cambiarCronograma`. Si insiste, a la tercera sale con el
   aviso de que se movió con código. Agregar o quitar actividades sí va con código. Pasó en producción el 31 de diciembre: leyó
   el cronograma, dudó de cómo se corrían las demás y lo pintó a mano, todo cuatro meses exactos.
-- **Lo que no sabe leer lo devuelve a `ejecutarCodigo`**: semanas rotuladas con el día en que empiezan, otras columnas a la
-  derecha cuando faltan meses, barras con formato condicional y archivos que no son `.xlsx` ni `.xlsm`.
+- **Lo que no sabe leer lo devuelve a `ejecutarCodigo`**: meses sin año, como los «MES 0» de la plantilla de la app, semanas
+  rotuladas con el día en que empiezan, otras columnas a la derecha cuando faltan meses, barras con formato condicional y archivos que no son `.xlsx` ni `.xlsm`.
 - **Si las actividades van numeradas, lo que no tiene número no se corre.** Así no toca el resumen de plazos del final.
 - **Un informe de una casilla sigue siendo de una**, la que más días le cubre. Las demás barras pueden tocar una más.
 
@@ -208,8 +218,8 @@ Con el archivo, la herramienta le devuelve a Hugo lo que el equipo tiene que sab
 - **Si una actividad cambió de largo o se quedó sin barra**, el archivo se entrega y ese aviso también sale: puede ser lo
   que pidieron. No sale si las fechas declaradas ya lo explican.
 - **Si algo empieza antes que el contrato de su responsable** y en el original no, sale el aviso: los términos de referencia
-  que hace la gerencia, dos semanas antes de contratarla. Mira la columna de responsable y la actividad que dice cuántos
-  meses se ejecuta su contrato. Sin esa columna o sin ese plazo escrito, no lo revisa.
+  que hace la gerencia, dos semanas antes de contratarla. Mira la columna de responsable y, entre sus actividades, la
+  que dice durar más meses. Sin esa columna o sin ese plazo escrito, no lo revisa.
 - **En unas celdas unidas cuenta el color de la primera.** openpyxl se lo quita a las demás al guardar, y el control avisaba
   que un resumen había perdido sus barras.
 - **Si movió barras y no declaró fechas**, se le piden. Si no declara todas, las que falten no se comparan.

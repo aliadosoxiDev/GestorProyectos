@@ -90,16 +90,28 @@ if agregar:
             hoja.merge_cells(start_row=f1, end_row=f2, start_column=c1, end_column=c2 + ancho * len(agregar["meses"]))
 
 columnas = plan["columnas"]
-rellenos = {(b["color"]["fila"], b["color"]["columna"]): copy(primera(b["color"]["fila"], b["color"]["columna"]).fill) for f in plan["filas"] for b in f["barras"]}
+modelos = {}
+for f in plan["filas"]:
+    for b in f["barras"]:
+        m = primera(b["modelo"]["fila"], b["modelo"]["columna"])
+        modelos[(b["modelo"]["fila"], b["modelo"]["columna"])] = (copy(m.fill), copy(m.font), copy(m.alignment), m.value)
 for f in plan["filas"]:
     for r in [r for r in hoja.merged_cells.ranges if r.min_row <= f["fila"] <= r.max_row and r.max_col >= columnas[0]]:
         hoja.unmerge_cells(str(r))
-    vacia = copy(hoja.cell(f["fila"], f["vacia"]).fill)
-    for c in columnas:
-        hoja.cell(f["fila"], c).fill = copy(vacia)
+    for c in f["marcadas"]:
+        hoja.cell(f["fila"], c).value = None
+    if f["vacia"]:
+        vacia = copy(hoja.cell(f["fila"], f["vacia"]).fill)
+        for c in columnas:
+            hoja.cell(f["fila"], c).fill = copy(vacia)
     for b in f["barras"]:
+        relleno, letra, alineacion, marca = modelos[(b["modelo"]["fila"], b["modelo"]["columna"])]
         for c in b["columnas"]:
-            hoja.cell(f["fila"], c).fill = copy(rellenos[(b["color"]["fila"], b["color"]["columna"])])
+            celda = hoja.cell(f["fila"], c)
+            if f["vacia"]:
+                celda.fill = copy(relleno)
+            if b["modelo"]["marca"]:
+                celda.value, celda.font, celda.alignment = marca, copy(letra), copy(alineacion)
 
 cambiadas = set()
 for t in d["textos"]:

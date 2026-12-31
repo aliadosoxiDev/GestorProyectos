@@ -1,12 +1,14 @@
 import { diaEnColombia, sumarDiasHabiles } from "@/lib/dias-habiles";
 import type { Quedo } from "./fechas-en-textos";
 import {
+  apenasTocaElMes,
   barraDe,
   barrasDe,
   calendarioDe,
   casillaDe,
   DIA,
   diaIso,
+  esMarca,
   fechaLarga,
   finDelPlazo,
   mesesDe,
@@ -128,8 +130,11 @@ export type CambioDeCronograma = {
   actividades: readonly { actividad: string; inicio?: string; fin?: string }[];
   /** Las que mueve Hugo por su cuenta porque corridas quedarían mal. Aparte, para que el equipo sepa que esa fecha no la dio. */
   ajustes?: readonly { actividad: string; inicio?: string; fin?: string; motivo: string }[];
-  /** La actividad que arrastra a las demás: se corren lo mismo que ella. Sin esto, las demás no cambian de fecha. */
-  correrDemasCon?: string;
+  /**
+   * La actividad que arrastra a las demás: se corren lo mismo que ella. Sin esto, las demás no cambian de fecha.
+   * Con «las que siguen», el código deja quietas las que iban antes que ella.
+   */
+  correrDemasCon?: { actividad: string; cuales: "todas" | "las que siguen" };
   /** Si ya se avisó que otra fecha del equipo pide una corrida distinta y aun así es esa. */
   arrastreConfirmado?: boolean;
   /** Las que no se corren con las demás. */
@@ -148,8 +153,11 @@ export type InstruccionesDeCronograma = {
   /** Los meses que se agregan al final, con la forma del último. */
   agregar: { desde: number; hasta: number; meses: { ano: number; mes: number }[] } | null;
   columnas: number[];
-  /** `vacia` es una casilla sin barra de la misma fila y `color`, una de la barra original. */
-  filas: { fila: number; vacia: number; barras: { columnas: number[]; color: { fila: number; columna: number } }[] }[];
+  /**
+   * `vacia` es una casilla sin barra de la misma fila, o null si las barras son marcas y el color no se toca.
+   * `marcadas` son las que tienen una X y `modelo`, una casilla de la barra original.
+   */
+  filas: { fila: number; vacia: number | null; marcadas: number[]; barras: { columnas: number[]; modelo: { fila: number; columna: number; marca: boolean } }[] }[];
 };
 
 type Resultado =
@@ -163,6 +171,14 @@ type Resultado =
       fechas: string[];
       /** Actividades que quedan antes del primer mes: sin barra. */
       antesDelCalendario: string[];
+      /** Empiezan antes del primer mes que se pidió: su barra saldría cortada o no saldría. */
+      cortadas: string[];
+      /** Las que el código dejó quietas porque iban antes que la que arrastra. */
+      seQuedaron: string[];
+      /** Terminan en los primeros días de un mes que no se pintó. */
+      finSinPintar: string[];
+      /** Textos dentro del calendario, que no se mueven con la barra. */
+      textosQuietos: string[];
       /** Terminan antes de hoy y su fecha la puso la cuenta, no el equipo. */
       yaPasaron: string[];
       plazos: string[];
@@ -209,15 +225,15 @@ export function planearCambio(hojas: readonly Hoja[], cambio: CambioDeCronograma
   const leido = cambio.hoja ? leidos.find((l) => l.hoja.nombre.trim() === cambio.hoja!.trim()) : leidos[0];
   if (!leido) {
     return leidos.length
-      ? { error: `La hoja «${cambio.hoja}» no tiene un cronograma con barras pintadas. Las que sí: ${leidos.map((l) => `«${l.hoja.nombre}»`).join(", ")}.` }
-      : { error: "No encontré un cronograma con los meses y su año en el encabezado y las barras pintadas en las celdas. Cámbialo con ejecutarCodigo.", conCodigo: true };
+      ? { error: `La hoja «${cambio.hoja}» no tiene un cronograma con barras. Las que sí: ${leidos.map((l) => `«${l.hoja.nombre}»`).join(", ")}.` }
+      : { error: "No encontré un cronograma con los meses y su año en el encabezado y las barras pintadas o marcadas con X en las celdas. Cámbialo con ejecutarCodigo.", conCodigo: true };
   }
   const { hoja, calendario, barras } = leido;
   if (calendario.conFechas) return { error: "Las semanas de este cronograma van rotuladas con el día en que empiezan. Cámbialo con ejecutarCodigo.", conCodigo: true };
 
   const pedidas = new Map<Barra, CambioDeCronograma["actividades"][number]>();
   const dadas = [...(cambio.ajustes ?? []), ...cambio.actividades];
-  const nombradas = [...dadas.map((a) => a.actividad), ...(cambio.dejarIgual ?? []), ...(cambio.correrDemasCon ? [cambio.correrDemasCon] : [])];
+  const nombradas = [...dadas.map((a) => a.actividad), ...(cambio.dejarIgual ?? []), ...(cambio.correrDemasCon ? [cambio.correrDemasCon.actividad] : [])];
   const noEstan = [...new Set(nombradas.filter((n) => !barraDe(n, barras)))];
   if (noEstan.length) return { error: `En la hoja «${hoja.nombre}» no están estas actividades: ${noEstan.map((n) => `«${n}»`).join(", ")}. Usa su número o su nombre exacto.` };
   for (const a of dadas) {
@@ -241,7 +257,7 @@ export function planearCambio(hojas: readonly Hoja[], cambio: CambioDeCronograma
   };
   const parecidas = (a: Corrida | null, b: Corrida | null) => a !== null && b !== null && Math.abs((a.meses - b.meses) * 30 + a.dias - b.dias) <= HOLGURA_DIAS;
   const conservaDuracion = (b: Barra) => parecidas(corridaDe(b), corridaDelFin(b));
-  const ancla = cambio.correrDemasCon ? barraDe(cambio.correrDemasCon, barras)! : null;
+  const ancla = cambio.correrDemasCon ? barraDe(cambio.correrDemasCon.actividad, barras)! : null;
   // Dos fechas del equipo pueden pedir corridas distintas: una contratación que era de tres semanas y la ejecución de
   // catorce meses que le sigue. Lo demás va con la más larga. Corrido con la firma, todo quedaba tres semanas tarde.
   const delEquipo = new Set(cambio.actividades.map((a) => barraDe(a.actividad, barras)!));
@@ -257,10 +273,23 @@ export function planearCambio(hojas: readonly Hoja[], cambio: CambioDeCronograma
   if (ancla && !arrastre) return { error: `${ancla.nombre} va en correrDemasCon: necesita su fecha en actividades y una barra en el original.` };
   const iguales = new Set((cambio.dejarIgual ?? []).map((n) => barraDe(n, barras)!));
 
+  const deAncla = ancla ? tramosDe(ancla, calendario.casillas) : [];
+  const soloCambioElFin = ancla !== null && parecidas(corridaDe(ancla), { meses: 0, dias: 0 }) && !conservaDuracion(ancla);
+  /**
+   * Si iba después que la que arrastra. Cuando esa solo se alarga o se acorta,
+   * lo que depende de su final es lo que terminaba con ella o después.
+   */
+  const sigue = (b: Barra) => {
+    const [suyos, inicio] = [tramosDe(b, calendario.casillas), deAncla[0]?.desde];
+    if (cambio.correrDemasCon?.cuales === "todas" || !suyos.length || inicio === undefined) return true;
+    return soloCambioElFin ? suyos[0].desde > inicio && suyos.at(-1)!.hasta >= deAncla.at(-1)!.hasta : suyos[0].desde >= inicio;
+  };
+  const seCorre = (b: Barra) => !!arrastre && !iguales.has(b) && sigue(b);
+
   const nuevas = barras.map((b) => {
     const tramos = tramosDe(b, calendario.casillas);
     const a = pedidas.get(b);
-    if (!a) return { b, tramos: arrastre && !iguales.has(b) ? tramos.map((t) => correrTramo(t, arrastre)) : tramos };
+    if (!a) return { b, tramos: arrastre && seCorre(b) ? tramos.map((t) => correrTramo(t, arrastre)) : tramos };
     const [inicio, fin] = [diaIso(a.inicio), diaIso(a.fin)];
     if (inicio !== null && fin !== null) return { b, tramos: [{ desde: inicio, hasta: fin }] };
     const meses = mesesDe(b.actividad);
@@ -272,7 +301,7 @@ export function planearCambio(hojas: readonly Hoja[], cambio: CambioDeCronograma
   const ajustadas = (cambio.ajustes ?? []).flatMap((a) => {
     const b = barraDe(a.actividad, barras)!;
     if (delEquipo.has(b)) return [];
-    const corridos = tramosDe(b, calendario.casillas).map((t) => (arrastre && !iguales.has(b) ? correrTramo(t, arrastre) : t));
+    const corridos = tramosDe(b, calendario.casillas).map((t) => (arrastre && seCorre(b) ? correrTramo(t, arrastre) : t));
     const quedo = nuevas.find((n) => n.b === b)!.tramos;
     if (enTexto(quedo) === enTexto(corridos)) return [];
     return [`${b.nombre}: ${enTexto(quedo)}. Al correrse daba ${enTexto(corridos)}. ${a.motivo}`];
@@ -281,10 +310,23 @@ export function planearCambio(hojas: readonly Hoja[], cambio: CambioDeCronograma
   const [ano, mes] = cambio.primerMes?.split("-").map(Number) ?? [];
   const original = calendario.meses[0];
   const inicioOriginal = Date.UTC(original.ano, original.mes, 1);
-  // Sin primer mes, el calendario se corre con las demás. Empieza antes si una fecha dada cabía en el original.
-  const automatico = new Date(Math.min(arrastre ? sumarMeses(inicioOriginal, arrastre.meses) : inicioOriginal, ...nuevas.flatMap(({ tramos }) => tramos.filter((t) => t.desde >= inicioOriginal).map((t) => t.desde))));
+  // Sin primer mes, el calendario se corre con las demás. Empieza antes si una fecha dada cabía en el original o si
+  // cortaría una barra. Un hecho anterior que dio el equipo no lo alarga: queda sin barra.
+  const caben = nuevas.flatMap(({ b, tramos }) => tramos.filter((t) => t.desde >= inicioOriginal || b === ancla || !pedidas.has(b)));
+  const desdeLasBarras = Math.min(arrastre && cambio.correrDemasCon?.cuales === "todas" ? sumarMeses(inicioOriginal, arrastre.meses) : inicioOriginal, ...caben.map((t) => t.desde));
+  const automatico = new Date(
+    nuevas.flatMap(({ tramos }) => tramos).sort((a, b) => b.desde - a.desde).reduce((abre, t) => (t.desde < abre && t.hasta >= abre ? t.desde : abre), desdeLasBarras),
+  );
   const primero = ano ? { ano, mes: mes - 1 } : { ano: automatico.getUTCFullYear(), mes: automatico.getUTCMonth() };
-  const ultimoDia = Math.max(...nuevas.flatMap(({ tramos }) => tramos.map((t) => t.hasta)));
+  // En un calendario de una columna por mes, el que apenas se toca al final no se pinta, salvo que el equipo haya dado ese fin.
+  const porMeses = calendario.meses.every((m) => m.columnas.length === 1);
+  const aPintar = (b: Barra, t: Tramo): Tramo => {
+    const mes = new Date(t.hasta);
+    const primeroDeMes = Date.UTC(mes.getUTCFullYear(), mes.getUTCMonth(), 1);
+    const toca = { columna: 0, nombre: "", desde: primeroDeMes, hasta: sumarMeses(primeroDeMes, 1) - DIA };
+    return porMeses && !pedidas.get(b)?.fin && t.desde < primeroDeMes && apenasTocaElMes(toca, t.hasta) ? { desde: t.desde, hasta: primeroDeMes - DIA } : t;
+  };
+  const ultimoDia = Math.max(...nuevas.flatMap(({ b, tramos }) => tramos.map((t) => aPintar(b, t).hasta)));
   const nuevo = calendarioDesde(calendario.meses, primero, ultimoDia);
   if (!nuevo) return { error: "No pude leer cómo están partidas las semanas de este cronograma. Cámbialo con ejecutarCodigo.", conCodigo: true };
   if (casillaDe(nuevo.casillas, ultimoDia) === undefined && ultimoDia >= nuevo.casillas[0].desde) return { error: `Hay una actividad que termina el ${fechaLarga(ultimoDia)}, demasiado lejos del primer mes. Revisa los años.` };
@@ -295,26 +337,33 @@ export function planearCambio(hojas: readonly Hoja[], cambio: CambioDeCronograma
     return { error: `Faltan ${agregados.length} meses al final y a la derecha del calendario hay otras columnas. Empieza el calendario más tarde con primerMes, o cámbialo con ejecutarCodigo.`, conCodigo: true };
   }
 
+  const modeloDe = (fila: number, columna: number) => ({ fila: fila + 1, columna: columna + 1, marca: esMarca(hoja.filas[fila][columna]?.texto) });
   const [abre, hoy] = [nuevo.casillas[0].desde, diaEnColombia(ahora).getTime()];
   const filas = nuevas.flatMap(({ b, tramos }) => {
     if (!b.pintadas.length && !pedidas.has(b)) return [];
     const originales = tramosDe(b, calendario.casillas);
     const pintadas = new Set(b.pintadas);
-    const vacia = calendario.casillas.findIndex((_, i) => !pintadas.has(i));
+    const vacia = calendario.casillas.find((_, i) => !pintadas.has(i));
+    const marcada = (fila: number, columna: number) => esMarca(hoja.filas[fila][columna]?.texto);
     // Sin barra en el original se copia el color de la primera que haya.
     const conColor = b.pintadas.length ? b : barras.find((x) => x.pintadas.length)!;
     return [{
       fila: b.fila + 1,
-      vacia: calendario.casillas[vacia].columna + 1,
+      vacia: b.sinColor || !vacia ? null : vacia.columna + 1,
+      marcadas: calendario.casillas.filter((c) => marcada(b.fila, c.columna)).map((c) => c.columna + 1),
       barras: tramos.map((t, k) => ({
-        columnas: casillasDe(t, nuevo.casillas, !pedidas.has(b) && calendario.casillas.some((c) => c.desde === originales[k]?.desde && c.hasta === originales[k].hasta)).map((c) => c.columna + 1),
+        columnas: casillasDe(aPintar(b, t), nuevo.casillas, !pedidas.has(b) && calendario.casillas.some((c) => c.desde === originales[k]?.desde && c.hasta === originales[k].hasta)).map((c) => c.columna + 1),
         // Cada barra de la fila puede tener su color.
-        color: {
-          fila: conColor.fila + 1,
-          columna: (calendario.casillas.find((c) => conColor === b && c.desde === originales[k]?.desde) ?? calendario.casillas[conColor.pintadas[0]]).columna + 1,
-        },
+        modelo: modeloDe(conColor.fila, (calendario.casillas.find((c) => conColor === b && c.desde === originales[k]?.desde) ?? calendario.casillas[conColor.pintadas[0]]).columna),
       })).filter((x) => x.columnas.length),
     }];
+  });
+  const cortadas = nuevas.filter(({ b, tramos }) => tramos.some((t) => t.desde < abre && t.hasta >= abre) || (ano && !delEquipo.has(b) && tramos.length && tramos.at(-1)!.hasta < abre));
+  const textosQuietos = filas.flatMap((f) => {
+    const [b, columnas] = [barras.find((x) => x.fila === f.fila - 1)!, f.barras.flatMap((x) => x.columnas)];
+    const textos = calendario.casillas.map((c) => hoja.filas[b.fila][c.columna]?.texto).filter((t) => t && !esMarca(t));
+    const igual = columnas.join() === b.pintadas.map((i) => calendario.casillas[i].columna + 1).join();
+    return textos.length && !igual ? [`${b.nombre}: ${textos.slice(0, 3).map((t) => `«${t}»`).join(", ")}${textos.length > 3 ? ` y ${textos.length - 3} más` : ""}`] : [];
   });
 
   return {
@@ -328,6 +377,10 @@ export function planearCambio(hojas: readonly Hoja[], cambio: CambioDeCronograma
     quedaron: nuevas.flatMap(({ b, tramos }) => (tramos.length ? [{ barra: b, inicio: tramos[0].desde, fin: tramos.at(-1)!.hasta }] : [])),
     fechas: nuevas.filter(({ b, tramos }) => tramos.length || b.pintadas.length).map(({ b, tramos }) => `${b.nombre}: ${enTexto(tramos)}, antes ${enTexto(tramosDe(b, calendario.casillas))}`),
     antesDelCalendario: nuevas.filter(({ tramos }) => tramos.length && tramos.at(-1)!.hasta < abre).map(({ b }) => b.nombre),
+    cortadas: cortadas.map(({ b, tramos }) => `${b.nombre}, que va del ${fechaLarga(tramos[0].desde)} al ${fechaLarga(tramos.at(-1)!.hasta)}`),
+    seQuedaron: nuevas.filter(({ b, tramos }) => arrastre && tramos.length && !pedidas.has(b) && !iguales.has(b) && !sigue(b)).map(({ b }) => b.nombre),
+    finSinPintar: nuevas.flatMap(({ b, tramos }) => tramos.filter((t) => aPintar(b, t) !== t).map((t) => `${b.nombre}, que termina el ${fechaLarga(t.hasta)}`)),
+    textosQuietos,
     ajustadas,
     yaPasaron: nuevas.filter(({ b, tramos }) => !delEquipo.has(b) && tramos.length && tramos.at(-1)!.hasta < hoy).map(({ b, tramos }) => `${b.nombre}, hasta el ${fechaLarga(tramos.at(-1)!.hasta)}`),
     plazos: (cambio.plazos ?? []).flatMap((p) => {

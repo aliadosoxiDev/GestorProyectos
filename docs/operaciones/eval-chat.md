@@ -329,6 +329,27 @@ veces el vencimiento del plazo, que estaba bien. Se arregló después y solo tie
 Queda abierto: en un turno puso en junio, por su cuenta, una actividad con el plazo vencido. Lo dijo y pidió confirmar. Las notas
 que dicen «Mes 1 a Mes 14» a veces quedan igual, aunque la barra llegue a la mitad del Mes 15.
 
+### Con cronogramas de otra forma
+
+Todo lo anterior se midió con uno o dos cronogramas, y la instrucción traía de ejemplo la respuesta del caso real. Para ver si la
+solución solo servía para ese archivo, se inventaron seis con otra forma: una columna por mes, sin numerar, con franjas, con X y
+con meses sin año. Salieron cuatro fallas que el de siempre no mostraba. Los arreglos se midieron con esos y con **cuatro
+nuevos que no se usaron al programar**: puente, escuela de música, granja solar y vacunación.
+
+| Pedido | Antes | Después |
+|---|---|---|
+| Correr la obra de una vía y lo que depende de ella | 1 de 2, también corrió la licitación | 1 de 1 |
+| Correr un cronograma marcado con X | 0 de 2 | 1 de 1 |
+| Cronograma real, sin barras cortadas | 2 de 4 | 2 de 2 |
+| Los cuatro nuevos, con el puente dos veces | Sin medir | 5 de 5 |
+
+Los nueve turnos tomaron entre 9 y 56 segundos, y ninguno terminó con código. Son pocas corridas por caso. En ninguna
+Hugo pidió un mes que cortara barras, así que ese control solo tiene prueba automática. Queda abierto: al alargar una instalación
+de 4 a 6 meses, los cuatro informes mensuales se corrieron con el final y los dos primeros meses quedaron sin informe. Lo dijo.
+
+Un arreglo de Hugo se mide también con archivos y pedidos de otra forma, y los ejemplos de las instrucciones no salen del caso
+que se mide.
+
 ## Cómo se corre
 
 ```bash

@@ -17,6 +17,31 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 50,
+    fecha: "2026-12-31",
+    cambios: [
+      {
+        tipo: "mejora",
+        titulo: "Hugo corre solo lo que sigue, si eso le pides",
+        texto: "Si le dices que corra lo que depende de una actividad, la app deja quietas las que iban antes y Hugo te dice cuáles son. Si le pides correr todo el cronograma, se mueven todas.",
+        destacado: true,
+        lugar: "proyecto",
+      },
+      {
+        tipo: "mejora",
+        titulo: "También corre los cronogramas marcados con X",
+        texto: "Antes solo reconocía las barras de color y a veces cambiaba las X por color. Ahora las mueve y deja el archivo como lo tenías.",
+        lugar: "proyecto",
+      },
+      {
+        tipo: "arreglo",
+        titulo: "Las barras del cronograma ya no salen cortadas",
+        texto: "El calendario empieza en el mes donde caben todas las actividades. Si cada columna es un mes, una obra de seis meses se ve de seis columnas y no de siete.",
+        lugar: "proyecto",
+      },
+    ],
+  },
+  {
     numero: 49,
     fecha: "2026-12-31",
     cambios: [

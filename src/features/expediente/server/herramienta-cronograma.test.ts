@@ -19,7 +19,7 @@ const doc = (nombre: string) => ({ id: nombre, nombre, versionId: "v", storagePa
 const GERENCIA = "Ejecución de la gerencia (plazo: 14 meses)";
 const libro = (mes: { ano: number; mes: number }, barra: [number, number]) => [cronograma("CRONOGRAMA", mes, [{ codigo: "2.3", actividad: GERENCIA, barra }]), hojaDeTexto("CONTROL", ["No."])];
 const ORIGINAL = libro({ ano: 2026, mes: 6 }, [4, 59]);
-const PEDIDO = { proposito: "correr la gerencia", documento: "Cronograma.xlsx", actividades: [{ actividad: "2.3", inicio: "2026-12-14" }], correrDemasCon: "2.3", nombreArchivo: "Cronograma ajustado" };
+const PEDIDO = { proposito: "correr la gerencia", documento: "Cronograma.xlsx", actividades: [{ actividad: "2.3", inicio: "2026-12-14" }], correrDemasCon: { actividad: "2.3", cuales: "todas" as const }, nombreArchivo: "Cronograma ajustado" };
 
 const agregarDescargas = vi.fn();
 const alDevolver = vi.fn();
@@ -127,4 +127,11 @@ it("con el archivo entregado no deja que lo busque ni que vuelva a abrir el orig
   expect(ejecutarPython).not.toHaveBeenCalled();
   await abrir();
   expect(ejecutarPython).toHaveBeenCalledTimes(1);
+});
+
+it("devuelve una vez el mes que corta una barra, y si insiste avisa al equipo", async () => {
+  const { cambiarCronograma } = herramientas("La gerencia arranca el 14 de diciembre de 2026");
+  const tarde = { ...PEDIDO, primerMes: "2027-01" };
+  expect(await cambiarCronograma.execute!(tarde, opciones)).toMatchObject({ error: expect.stringContaining("cortaría la barra"), cortadas: expect.arrayContaining([expect.stringContaining("«2.3")]) });
+  expect(await cambiarCronograma.execute!(tarde, opciones)).not.toHaveProperty("cortadas");
 });

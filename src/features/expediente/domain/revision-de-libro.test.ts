@@ -43,7 +43,7 @@ describe("revisarLibro", () => {
   });
 
   it("avisa qué quedó antes de contratar a su responsable, si en el original no era así", () => {
-    const aviso = "Empiezan antes que «2.3 Inicio y ejecución del contrato de Gerencia (plazo de eje...», que es el contrato de su responsable, y en el original no: «4.3 Términos de referencia de proveedores».";
+    const aviso = "Empiezan antes que «2.3 Inicio y ejecución del contrato de Gerencia (plazo de eje...», que es el plazo más largo de su responsable, y en el original no: «4.3 Términos de referencia de proveedores».";
     expect(revisarLibro(corrido([5, 61], [4, 7]), [original], FECHAS).cambios).toEqual([aviso]);
     // La contratación ya iba antes que la ejecución.
     expect(revisarLibro(corrido([5, 61], [6, 9]), [original], FECHAS).cambios).toEqual([]);

@@ -1,6 +1,7 @@
 import { claveEncabezado } from "@/lib/libros";
 import {
   anoEquivocado,
+  apenasTocaElMes,
   barraDe,
   barrasDe,
   calendarioDe,
@@ -68,13 +69,16 @@ function barrasFueraDeFecha(fechas: readonly FechaDeActividad[], barras: readonl
       return cabe ? [`${b.nombre} quedó sin barra y su fecha sí cabe en el cronograma.`] : [];
     }
     const [primera, ultima] = [casillas[b.pintadas[0]], casillas[b.pintadas.at(-1)!]];
+    // Si el fin sale del plazo y no lo dio nadie, el mes que apenas toca puede quedar sin pintar.
+    const siguiente = casillaDe(casillas, ultima.hasta + DIA);
+    const finPintado = fin !== null && !f.fin && siguiente && apenasTocaElMes(siguiente, fin) ? ultima.hasta : fin;
     const mal = (dia: number | null, casilla: Casilla, verbo: string) => {
       if (dia === null || (casilla.desde <= dia && dia <= casilla.hasta)) return [];
       if ((dia < abre && casilla === casillas[0]) || (dia > cierra && casilla === casillas.at(-1))) return [];
       const debida = casillaDe(casillas, dia);
       return [`${b.nombre} ${verbo} el ${fechaLarga(dia)}${debida ? `, que es ${debida.nombre},` : ""} y su barra ${verbo} en ${casilla.nombre}.`];
     };
-    return [...mal(inicio, primera, "empieza"), ...mal(fin, ultima, "termina")];
+    return [...mal(inicio, primera, "empieza"), ...mal(finPintado, ultima, "termina")];
   });
 }
 
@@ -83,11 +87,17 @@ const responsables = (texto: string) => new Set(texto.split(/\s+-\s+|[/,;+]|\s+y
 /**
  * Las actividades que empiezan antes que el contrato de su responsable y en el
  * original no: los términos de referencia que hace la gerencia, dos semanas
- * antes de contratarla. El contrato es la actividad que dice cuántos meses se
- * ejecuta.
+ * antes de contratarla. El contrato es la actividad de ese responsable que dice
+ * durar más meses: una obra, una interventoría o la ejecución de una gerencia.
  */
 function antesDeSuContrato(barras: readonly Barra[], casillas: readonly Casilla[], previas: ReadonlyMap<string, Barra>, casillasPrevias: readonly Casilla[]): string[] {
-  const contratos = barras.filter((b) => b.pintadas.length && b.responsable && mesesDe(b.actividad) && /\bejecucion\b/.test(claveEncabezado(b.actividad)));
+  const conPlazo = barras.filter((b) => b.pintadas.length && b.responsable && mesesDe(b.actividad));
+  const masLargo = new Map<string, Barra>();
+  for (const b of conPlazo) {
+    const quien = claveEncabezado(b.responsable);
+    if ((mesesDe(masLargo.get(quien)?.actividad ?? "") ?? 0) < mesesDe(b.actividad)!) masLargo.set(quien, b);
+  }
+  const contratos = [...masLargo.values()];
   return contratos.flatMap((contrato) => {
     const suyos = responsables(contrato.responsable);
     const contratoAntes = previas.get(contrato.clave);
@@ -99,7 +109,7 @@ function antesDeSuContrato(barras: readonly Barra[], casillas: readonly Casilla[
       return [...suyos].every((r) => deEl.has(r)) && casillasPrevias[antes.pintadas[0]].desde >= casillasPrevias[contratoAntes.pintadas[0]].desde && casillas[b.pintadas[0]].desde < casillas[contrato.pintadas[0]].desde;
     });
     if (!adelantadas.length) return [];
-    return [`Empiezan antes que ${contrato.nombre}, que es el contrato de su responsable, y en el original no: ${adelantadas.map((b) => b.nombre).join(", ")}.`];
+    return [`Empiezan antes que ${contrato.nombre}, que es el plazo más largo de su responsable, y en el original no: ${adelantadas.map((b) => b.nombre).join(", ")}.`];
   });
 }
 
@@ -197,6 +207,7 @@ export function revisarLibro(nuevo: readonly Hoja[], originales: readonly (reado
       if (conLargoDado.has(b) || malas.has(b.clave) || (mesesDe(b.actividad) && seguida(b.pintadas))) continue;
       cambios.push(`${b.nombre} pasó de ${previa.pintadas.length} a ${b.pintadas.length} casillas.`);
     }
+    if (antes.barras[0]?.sinColor && !barras[0]?.sinColor) cambios.push("Las barras del original van con X y en este van con color.");
     // Pasa al empezar el calendario más tarde. Puede ser lo pedido, pero el equipo tiene que saberlo.
     const cumplidas = new Set(fechas.filter((f) => (diaIso(f.fin ?? f.inicio) ?? Infinity) < casillas[0].desde).map((f) => barraDe(f.actividad, barras)));
     const sinBarra = barras.filter((b) => !b.pintadas.length && previas.get(b.clave)?.pintadas.length && !cumplidas.has(b));
