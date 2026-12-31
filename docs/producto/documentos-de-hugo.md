@@ -146,9 +146,14 @@ las fechas se revisan antes de enviar. La medición está en
 [Medir a Hugo](../operaciones/eval-chat.md#plazos-y-relectura).
 
 En un cronograma por semanas hecho con código, Hugo escribe la fecha de inicio y la de fin de cada actividad y **el código
-decide las casillas**: se pinta toda la que toque el rango, y dos actividades seguidas pueden compartir una. El Excel lleva
-también las dos fechas en columnas. Antes ubicaba las casillas razonando y a veces gastaba ahí todo el tope de salida
-([los números](../operaciones/eval-chat.md#pedidos-que-se-cortan)).
+decide las casillas**: se pinta toda la que toque el rango, y dos actividades seguidas pueden compartir una. Un Excel
+nuevo lleva también las dos fechas en columnas. Antes ubicaba las casillas razonando y a veces gastaba ahí todo el tope de
+salida ([los números](../operaciones/eval-chat.md#pedidos-que-se-cortan)).
+
+Si el Excel ya existe, Hugo cambia el original y conserva sus hojas, columnas y colores. Si una fecha pedida choca con un
+plazo, lo dice en la respuesta: qué choca, qué puso y qué debe confirmar el equipo. También son instrucciones, y la barra de
+un contrato todavía puede quedar corta
+([los números](../operaciones/eval-chat.md#cronogramas-que-ya-existen)).
 
 ## Repaso después de un cambio
 

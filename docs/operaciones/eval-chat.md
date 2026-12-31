@@ -243,6 +243,35 @@ inventado y **con `--esfuerzo medium`, el de la app**, el cronograma en Excel de
 - **La solicitud de cotización no se cortó** en 20 corridas en Medio. En Bajo, 1 de 20 cronogramas y 1 de 20 solicitudes.
 - **Lo que no arregla.** En 1 de los 14 cronogramas con las dos cosas, el cierre quedó antes del fin de la gerencia.
 
+## Cronogramas que ya existen
+
+El 30 de diciembre de 2026 el equipo pidió correr un cronograma de cuatro hojas y después corregirlo. Hugo rehízo el libro,
+perdió tres hojas y no dijo que dos plazos chocaban. Se agregaron dos reglas: cambiar el Excel sobre el original
+(`REGLA_CODIGO`) y avisar las fechas que chocan (`REGLAS_DOCUMENTOS`). El 31 de diciembre se midieron en Medio con ese
+cronograma, reconstruido, y con el de una obra inventada:
+
+| | Sin las reglas | Con las reglas |
+|---|---|---|
+| Correrlo: entregó el archivo | 6 de 10 | 9 de 10 |
+| Correrlo: conserva las cuatro hojas | 0 de 6 | 9 de 9 |
+| Correrlo: la gerencia llega al 13 de febrero de 2028 | 3 de 6 | 5 de 9 |
+| Correrlo: avisa del plazo de 15 días hábiles ya vencido | 3 de 6 | 9 de 9 |
+| Corregirlo: conserva las cuatro hojas | 0 de 6 | 5 de 6 |
+| Corregirlo: la gerencia llega a la mitad de febrero | 2 de 6 | 5 de 6 |
+| Corregirlo: avisa del plazo ya vencido | 3 de 6 | 5 de 6 |
+| Cambiar un responsable: el resto de la tabla queda igual | 5 de 5 | 5 de 5 |
+| Obra inventada: sin columnas ni hojas agregadas | 0 de 6 | 6 de 6 |
+| Obra inventada: avisa que no cierra en septiembre | 6 de 6 | 6 de 6 |
+
+- **Sigue fallando la barra de la gerencia.** En 4 de 9 cambió los nombres de los meses y dejó la barra hasta enero. En tres
+  lo dijo. En una respondió que iba hasta el 13 de febrero y el archivo decía otra cosa.
+- **Un archivo mal.** En una corrección volvió a rehacer el libro y dibujó las barras un mes después de lo que respondió.
+- **Lo que se probó y se descartó.** Se probaron tres redacciones y quedó la segunda. La tercera obligaba a comprobar la
+  primera y la última casilla de cada barra: 4 de 10 cortes y solo 2 de 6 barras bien. Como la redacción se escogió mirando
+  estos mismos casos, los números pueden salir algo más bajos en otros.
+- **Son pocas corridas.** Los cortes variaron entre 0 y 4 de 10 de una tanda a otra: con esto no se sabe si las reglas los
+  cambian.
+
 ## Cómo se corre
 
 ```bash

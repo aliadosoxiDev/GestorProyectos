@@ -17,6 +17,25 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 45,
+    fecha: "2026-12-31",
+    cambios: [
+      {
+        tipo: "mejora",
+        titulo: "Hugo cambia tu Excel sin rehacerlo",
+        texto: "Cuando le pides correr un cronograma o corregir un cuadro, trabaja sobre tu archivo y conserva las demás hojas, las columnas y los colores. Antes solía armar uno nuevo y se perdían hojas.",
+        destacado: true,
+        lugar: "proyecto",
+      },
+      {
+        tipo: "mejora",
+        titulo: "Hugo te avisa si una fecha choca con un plazo",
+        texto: "Si un plazo ya venció o un contrato no cabe en los meses que pediste, te lo dice en la respuesta, con las fechas y lo que debes confirmar. Revisa las barras antes de enviar el cronograma, porque alguna puede quedar corta.",
+        lugar: "proyecto",
+      },
+    ],
+  },
+  {
     numero: 44,
     fecha: "2026-12-31",
     cambios: [
