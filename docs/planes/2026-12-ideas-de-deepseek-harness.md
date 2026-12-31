@@ -100,7 +100,9 @@ Nada de esto está aprobado todavía.
      no tiene restricción.
    - Un plazo de 14 meses que arranca a mitad de mes termina dos semanas antes en el cronograma. Corregido el mismo día con
      una regla de plazos en `REGLAS_DOCUMENTOS`.
-   - Una actividad con plazo legal desde la fiducia quedó seis meses después de ella, al correr todo en bloque.
+   - Una actividad con plazo legal desde la fiducia quedó seis meses después de ella, al correr todo en bloque. Desde el
+     31 de diciembre de 2026 Hugo tiene la regla de avisar las fechas que chocan con un plazo. Al correr ese cronograma,
+     avisó en 9 de 9 ([Cronogramas que ya existen](../operaciones/eval-chat.md#cronogramas-que-ya-existen)).
    - Hugo avisó en el chat de una contradicción entre el texto y la tabla, y el documento se quedó con ella.
    - Un precio techo es el mayor de dos proveedores, sin decirlo. El simulador del equipo usa el menor.
 
@@ -114,6 +116,14 @@ Nada de esto está aprobado todavía.
    proyecto: Hugo gastaba el tope ubicando a mano las semanas del cronograma. Ahora las decide el código, y un turno
    cortado se retoma una vez. Los números están en [Pedidos que se cortan](../operaciones/eval-chat.md#pedidos-que-se-cortan).
    En el chat de inicio sigue el aviso, sin retomar.
+6. **Comprobar las barras de un cronograma en el código.** Al correr el cronograma del 30 de diciembre, la barra de la
+   gerencia quedó corta en 4 de 9, y en una de ellas la respuesta decía la fecha correcta. Se probaron tres redacciones de
+   la regla y ninguna lo resolvió. Lo siguiente es que el código compare las barras con las fechas antes de entregar el
+   Excel, no otra instrucción. Los números están en
+   [Cronogramas que ya existen](../operaciones/eval-chat.md#cronogramas-que-ya-existen).
+7. **Respuestas que salen solo con el enlace del archivo.** Pasó una vez al medir, con una redacción que no quedó, cuando
+   Hugo gastó sus 16 pasos. Si termina sin texto se le pide la respuesta, pero si esa también llega vacía nadie lo nota:
+   `src/features/agentes/server/conversar-fase.ts` agrega los enlaces antes de revisar que haya texto.
 
 ## Por comprobar
 
