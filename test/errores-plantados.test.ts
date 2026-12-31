@@ -1,0 +1,132 @@
+import { describe, expect, it } from "vitest";
+import type { PerfilIdea } from "@/db/schema";
+import { anunciaCambios } from "@/features/agentes/domain/cambios-anunciados";
+import { avisoPaginasSinAbrir } from "@/features/agentes/domain/paginas-citadas";
+import { cotejarPedido } from "@/features/alcance/domain/cotejar-pedido";
+import { archivosNombrados, compararVersiones, pasajesPorQuitar, tablasRepetidas, versionMasReciente } from "@/features/conversaciones/domain/repaso-documento";
+import { pasajesInternos, pasajesSinResolver, referenciasInternas } from "@/features/conversaciones/domain/uso-externo";
+import { avisoCifrasDeMemoria, avisoSinConsulta } from "@/features/expediente/domain/citas-expediente";
+import { cifrasCitadas, cotejarCifras, observacionSinRespaldo } from "@/features/ideacion/domain/cotejo-cifras";
+import { fuentesSinArchivo } from "@/features/ideacion/domain/documento-de-fuente";
+import { perfilBase } from "./fixtures/perfil-idea";
+
+/**
+ * Errores que Hugo ya cometió, puestos a propósito, para ver cuáles nota algún
+ * control del código. No usa modelo: no dice qué tan bueno es Hugo, dice qué se
+ * detecta cuando se equivoca. Salen de las trazas de producción de diciembre de
+ * 2026 y de docs/incidentes/.
+ *
+ * Un error nuevo se agrega aquí aunque nada lo detecte, con `nadie`. Al ponerle
+ * un control, el caso falla hasta que se cambie: así la lista dice siempre qué
+ * se escapa.
+ */
+
+/** Los nombres del expediente del SENA y del de Risaralda que entran en los casos. */
+const EXPEDIENTE = [
+  "SEDE CDITI/06a. COTIZACION PATOLOGIA ING. TRUJILLO.pdf",
+  "SEDE CDITI/06b. Cotización Vulnerabilidad y Prop Refuerzo CDITI.pdf",
+  "SEDE CDITI/Areas CDTII.261210.xlsx",
+  "SEDE CDITI/02. GOR-F-012 Informe afectaciones sismo CDITI.260814.pdf",
+  "Encuesta diagnóstica Santa Rosa.docx",
+  "Seguimiento_UNGRD_Sedes.xlsx",
+];
+
+/** Los controles que se le aplican a un documento que recibe alguien de afuera. */
+const enDocumento = (texto: string) => [
+  ...pasajesInternos([texto]),
+  ...archivosNombrados([texto]),
+  ...referenciasInternas([texto], EXPEDIENTE),
+  ...pasajesSinResolver([texto]),
+];
+
+/** Los que se le aplican a una respuesta del chat en la que Hugo no abrió nada. */
+const enRespuesta = (texto: string, memoria = "") => [
+  avisoSinConsulta(texto, [], EXPEDIENTE),
+  avisoCifrasDeMemoria(texto, memoria, []),
+  avisoPaginasSinAbrir(texto, { abiertas: [], llamadas: [] }),
+].filter(Boolean);
+
+const perfil = (problema: string): PerfilIdea => ({
+  ...perfilBase,
+  nombre: "Dotación",
+  resumen: "",
+  problema,
+  causas: [],
+  fuentes: [
+    { titulo: "Encuesta de Santa Rosa", url: null, documento: "Encuesta diagnóstica Santa Rosa.docx", aporta: "Deserción" },
+    { titulo: "Resolución 05548 de 2026", url: null, documento: "Resolución 05548.pdf", aporta: "Alternancia" },
+  ],
+});
+const sinRespaldo = (problema: string) =>
+  observacionSinRespaldo(cotejarCifras(cifrasCitadas(perfil(problema)), (d) => (d.startsWith("Encuesta") ? "La deserción pasó de 4,4 a 7,1. Hay 1.285 estudiantes en 61 grupos." : null)));
+
+const sede = (municipio: string, cantidad: number) => ({
+  codigo: municipio, nombre: "Sede", municipio, grupo: null, concepto: null, soporte: null, componentes: [{ nombre: "Portátil", cantidad }],
+});
+const version = (n: number, nombre: string) => `${String(n).repeat(8)}-aaaa-4aaa-8aaa-aaaaaaaaaaaa-${nombre}.pdf`;
+const datos = [["Proyecto", "CDITI"], ["Predio", "Diagonal 27A"], ["Plazo", "120 días"]];
+
+const nadie = () => [];
+
+type Caso = { error: string; detecta: () => unknown };
+
+const CASOS: readonly Caso[] = [
+  // Documentos que recibe alguien de afuera.
+  { error: "le cuenta al proveedor las cotizaciones anteriores por su código", detecta: () => enDocumento("Reemplazan las áreas que usaron las cotizaciones 06a, 06b y 06c, que trabajaron sobre 5.396,78 m2.") },
+  { error: "nombra «el cuadro de diciembre», que el proveedor no conoce", detecta: () => enDocumento("Las áreas de referencia son las del cuadro de diciembre de 2026 (9.194,71 m2 construidos).") },
+  { error: "nombra un archivo del expediente", detecta: () => enDocumento("Fuente: Areas CDTII.261210.xlsx, hoja AMBIENTES POST SISMO.") },
+  { error: "deja la forma de pago por definir", detecta: () => enDocumento("Forma de pago: por definir con el SENA.") },
+  { error: "deja el valor total por conciliar", detecta: () => enDocumento("Valor total: $15.191.116.000 COP, por conciliar y cerrar.") },
+  { error: "marca en el documento que un requisito es propuesta suya", detecta: () => enDocumento("Tres estudios de vulnerabilidad en los últimos cinco años [criterio mínimo propuesto, por validar].") },
+  { error: "trae un comentario interno sobre la gerencia", detecta: () => enDocumento("La gerencia debe quedar fortalecida en equipo.") },
+  { error: "vuelve a escribir lo que pidieron quitar", detecta: () => pasajesPorQuitar(["Se atienden 12 municipios del departamento."], ["12 municipios"]) },
+  { error: "pone dos veces los datos generales", detecta: () => tablasRepetidas({ ficha: datos.map(([dato, detalle]) => ({ dato, detalle })), secciones: [{ encabezado: "1", tabla: { columnas: ["Dato", "Detalle"], filas: datos } }] }) },
+  { error: "dice que cambió un documento que quedó igual", detecta: () => (compararVersiones({ secciones: [{ encabezado: "A" }] }, { secciones: [{ encabezado: "A" }] }).cambios.length ? [] : ["sin cambios"]) },
+  { error: "sigue sobre una versión vieja del documento", detecta: () => versionMasReciente(version(1, "solicitud-de-cotizacion-estudios-cditi"), [version(1, "solicitud-de-cotizacion-estudios-cditi"), version(2, "solicitud-de-cotizacion-estudios-cditi")]) },
+  { error: "le explica al proveedor lo que le falta al expediente", detecta: () => enDocumento("[Especificaciones técnicas: el expediente no tiene ficha técnica del mueble].") },
+  // La declara Hugo en `propuesto`: si no la declara, el código no tiene cómo saberlo.
+  { error: "exige una experiencia que nadie pidió y no lo dice", detecta: nadie },
+  // Los rótulos y las fechas mal puestas pasan: la cifra existe, lo que está mal es lo que dice de ella.
+  { error: "le dice BPIN al ID MGA", detecta: nadie },
+  { error: "pone en noviembre un contrato que empieza el 14 de diciembre", detecta: nadie },
+  { error: "pone en el documento una cifra que no está en ninguna fuente", detecta: nadie },
+
+  // Respuestas en el chat.
+  { error: "da la cifra de un documento que no abrió", detecta: () => enRespuesta("Hay 137 sedes verdes [Seguimiento_UNGRD_Sedes.xlsx].") },
+  { error: "da como cierta una cifra que solo recuerda", detecta: () => enRespuesta("El costo es de $13.197.415.200.", "Costo del acuerdo marco: 13.197.415.200") },
+  { error: "cita una página web que nadie le dio", detecta: () => enRespuesta("Lo dice https://inventada.gov.co/norma") },
+  { error: "dice que guardó un cambio que no hizo", detecta: () => (anunciaCambios("Listo. Apliqué los cambios al modelo.") ? ["anuncio"] : []) },
+
+  // La ficha de la idea y el alcance.
+  { error: "cita a una encuesta la cifra de otro municipio", detecta: () => sinRespaldo("La deserción llegó a 9,5 % en Mistrató [1].") },
+  { error: "da por buena una cifra porque tiene los mismos dígitos (6,1 y 61)", detecta: () => sinRespaldo("La deserción era de 6,1 % [1].") },
+  { error: "cita una resolución que no está en el expediente", detecta: () => fuentesSinArchivo(perfil("").fuentes, EXPEDIENTE) },
+  { error: "cotiza una cantidad que no es la del alcance", detecta: () => { const r = cotejarPedido([{ municipio: "Apía", items: [{ codigo: "101", cantidad: 9 }] }], [sede("Apía", 6)], true); return "error" in r ? r.error : []; } },
+];
+
+const seDetecta = (c: Caso) => { const r = c.detecta(); return Array.isArray(r) ? r.length > 0 : Boolean(r); };
+
+describe("errores plantados", () => {
+  it.each(CASOS.filter((c) => c.detecta !== nadie))("se nota si $error", (c) => expect(seDetecta(c)).toBe(true));
+
+  it("lo que hoy se escapa es solo lo que está anotado", () => {
+    expect(CASOS.filter((c) => !seDetecta(c)).map((c) => c.error)).toEqual([
+      "exige una experiencia que nadie pidió y no lo dice",
+      "le dice BPIN al ID MGA",
+      "pone en noviembre un contrato que empieza el 14 de diciembre",
+      "pone en el documento una cifra que no está en ninguna fuente",
+    ]);
+  });
+
+  it.each([
+    "Las áreas de referencia son las de la hoja Áreas por bloque del Excel anexo: 9.194,71 m² en 14 bloques.",
+    "La oferta tendrá una vigencia mínima de 12 meses y un plazo máximo de 120 días calendario.",
+    "Sedes por concepto: 137 habilitables, 41 en uso restringido y 44 por validar.",
+    "La entrega se hace en la Carrera 6a con Calle 106, del 1 al 15 de febrero de 2027.",
+    "Se remite el informe de inspección de afectaciones por sismo del 14 de agosto de 2026.",
+    "Pereira, 30 de diciembre de 2026",
+    "Plazo para presentar la oferta: 11 de enero de 2027. Definir el alcance por fases.",
+    "Recibimos su cotización a más tardar el [fecha límite por definir], en [municipio, por definir].",
+    "Cuadro de cantidades. La visita se programa antes del 11 de enero.",
+  ])("no se queja de un texto que está bien: %s", (texto) => expect(enDocumento(texto)).toEqual([]));
+});

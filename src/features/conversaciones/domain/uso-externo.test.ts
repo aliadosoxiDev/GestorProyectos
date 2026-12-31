@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pasajesInternos } from "./uso-externo";
+import { pasajesInternos, pasajesSinResolver, referenciasInternas } from "./uso-externo";
 
 describe("pasajesInternos", () => {
   it("encuentra lo que se filtró en el informe para la secretaría", () => {
@@ -22,5 +22,20 @@ describe("pasajesInternos", () => {
         "La gerencia del proyecto coordina la ejecución.",
       ]),
     ).toEqual([]);
+  });
+});
+
+describe("pasajesSinResolver", () => {
+  it("separa un dato sin cerrar del espacio que llena quien recibe", () => {
+    expect(pasajesSinResolver(["Forma de pago: por definir con el SENA.", "Correo: [por definir]. El valor queda por conciliar.", "Mínimo 114 [por confirmar con el alcance vigente]"])).toHaveLength(3);
+    expect(pasajesSinResolver(["A más tardar el [fecha por definir].", "44 sedes por validar", "Definir el alcance", "Por definir"])).toEqual([]);
+  });
+});
+
+describe("referenciasInternas", () => {
+  it("reconoce el código de un archivo solo si está en el expediente", () => {
+    const texto = ["Se tomó de la cotización 06a."];
+    expect(referenciasInternas(texto, ["SENA/06a. Cotización.pdf"])).toHaveLength(1);
+    expect(referenciasInternas(texto, ["06. Cotización.pdf", "2026 Informe.pdf"])).toEqual([]);
   });
 });

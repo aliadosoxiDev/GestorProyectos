@@ -110,6 +110,33 @@ Hugo lo reescriba. Es una lista de casos conocidos: no reemplaza leer el documen
 Tampoco debe nombrar archivos del expediente (`.pdf`, `.xlsx`), que quien lo recibe no tiene. Eso es un aviso y no
 frena la entrega, porque puede ser un anexo que va con el documento. Vale también para el Excel externo.
 
+Recibe otros dos avisos, con la misma regla:
+
+- **Cómo le dice el equipo a sus archivos.** El código con que empieza el nombre de un archivo del expediente («06a») o
+  el mes («el cuadro de diciembre»). Los códigos se sacan de los nombres del expediente de cada proyecto.
+- **Datos sin cerrar**, como «por definir» o «por conciliar». Entre corchetes no cuenta, porque es
+  el espacio que llena quien lo recibe, salvo que hable del expediente, del alcance vigente o de validar algo. Tampoco
+  cuenta una celda que solo dice «Por definir», como el contribuyente en una ficha.
+
+El LaTeX propio no recibe estos dos avisos.
+
+## Lo que propone Hugo
+
+En una solicitud o una carta, Hugo a veces agrega condiciones que nadie le pidió. A una firma le pidió cinco años de
+experiencia y tres estudios, y el equipo se enteró al preguntar de dónde salían. Ahora las declara en `propuesto` y **la
+aplicación las muestra bajo la respuesta**, en los hilos y en el chat de inicio (`notaPropuesto` en
+`features/conversaciones/documentos.ts`).
+
+- Se guardan con el documento. Si otro día preguntan de dónde salió una, Hugo lo lee con `leerDocumentoGenerado`.
+- Al editar solo se muestran las nuevas. Las que se quitaron del texto dejan de estar guardadas.
+- No sale en un documento interno, en un Excel ni en LaTeX.
+
+- No van las que las instrucciones ya mandan pedir en una cotización, como la vigencia de doce meses.
+
+El código no puede saber si una condición tiene fuente: depende de que Hugo la declare. La medición está en
+[Medir a Hugo](../operaciones/eval-chat.md#condiciones-que-hugo-agrega). Los errores conocidos y cuáles detecta el
+código están en `test/errores-plantados.test.ts`: uno nuevo se agrega ahí aunque nada lo detecte.
+
 ## Repaso después de un cambio
 
 `editarDocumento` compara la versión nueva con la anterior (`domain/repaso-documento.ts`) y le devuelve a Hugo:

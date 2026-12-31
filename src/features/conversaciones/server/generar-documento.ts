@@ -11,11 +11,11 @@ import { sinRayas } from "@/lib/texto";
 import { crearUrlDeDescarga, descargarDocumento, subirArchivo } from "@/lib/storage";
 import type { Esfuerzo } from "@/lib/esfuerzos";
 import { listarImagenesExpediente } from "../data/listar-imagenes-expediente";
-import { archivoHugo, archivoMencionado, BORRADOR, descargasDelTurno, graficaMencionada, nombreVisible, rutaArchivo, rutaFuente, type ArchivoHugo } from "../documentos";
-import { compararVersiones, pasajesPorQuitar, tablasRepetidas, versionMasReciente } from "../domain/repaso-documento";
+import { archivoHugo, archivoMencionado, BORRADOR, descargasDelTurno, graficaMencionada, nombreVisible, notaPropuesto, rutaArchivo, rutaFuente, type ArchivoHugo } from "../documentos";
+import { compararVersiones, pasajesPorQuitar, siguenEscritas, tablasRepetidas, versionMasReciente } from "../domain/repaso-documento";
 import { pasajesInternos } from "../domain/uso-externo";
 import { COLOR } from "./figuras-latex";
-import { avisoArchivos, herramientaExcel, libroEntrada, MIME_XLSX, type LibroGuardado } from "./generar-excel";
+import { avisosExternos, herramientaExcel, libroEntrada, MIME_XLSX, type LibroGuardado } from "./generar-excel";
 import { AVISO_FUENTE, herramientasLatex, latexGuardado, type LatexGuardado } from "./generar-latex";
 import { MAX_PAGINAS_VISIBLES, revisarVisualmente, type ArchivoVisible } from "./ver-documento";
 import { archivosLatex, plantillaLatex, type Diagramacion } from "./plantilla-latex";
@@ -47,6 +47,8 @@ Qué lleva cada uno:
 Cómo se escribe: frases cortas con sujeto y verbo, un tema por párrafo, la cifra con su unidad y su fecha. Nada de relleno ("es importante resaltar", "en el marco de", "de manera integral") ni de repetir en un párrafo lo que ya dice la tabla. Usa **negrita** solo para lo que se debe ver primero. Español formal de Colombia, con todas sus tildes y eñes también dentro de las herramientas y en cada celda de una tabla o de un Excel ("diseños", "área", "comparación", nunca "disenios", "area" ni "comparacion"), sin rayas largas ni semirrayas. Si lees un documento tuyo que quedó sin tildes, no lo copies así: escríbelo bien. En las tablas, celdas de pocas palabras: el detalle va en el texto.
 
 Para quién es. "para" es externo salvo que el equipo diga con sus palabras que es de uso interno. Algo para mostrar en una reunión es externo aunque no digan con quién es. En uno externo no van tus herramientas ni la aplicación, los errores de archivo del equipo, estimaciones o comentarios internos, ni códigos internos de requisitos: di el requisito por su nombre. Tampoco nombres de archivos del expediente (.pdf, .xlsx), que quien lo recibe no tiene: cita el documento por su título y su fecha. Tampoco "nota": si dos documentos traen cifras distintas, usa la más reciente, cita de dónde sale y cuéntale la diferencia al equipo en tu respuesta, no en el documento.
+
+Lo que pones tú. En una solicitud, unos términos o una carta, pide solo lo que está en el expediente, en la norma, en un modelo de la biblioteca o en lo que dijo el equipo. Si agregas por tu criterio un requisito, un plazo, una vigencia, una fecha límite, una garantía o un mínimo de experiencia, cópialo en "propuesto" como quedó escrito en el documento. Vale también para la cifra de un requisito que sí tiene fuente: si el modelo pide experiencia y tú pusiste 5 años, eso es tuyo. Lo que estas instrucciones ya mandan pedir en una cotización no es tuyo y no va en esa lista. No escribas en el documento que es una propuesta tuya ni que está por validar: la aplicación se lo muestra al equipo bajo tu respuesta, y ahí no lo repitas.
 
 Lo que firma otro. En un certificado, una declaración o una carta que firma la entidad, cada hecho sale de un documento que leíste en este turno o va entre [corchetes] para que la entidad lo confirme. Un modelo de la biblioteca da la forma, no los hechos: no copies sus afirmaciones (que las sedes tienen energía, que funcionan, que no hay duplicidad, que los precios son los de la región) si el expediente no las respalda. Si el expediente o tu contexto dicen lo contrario de algo que se va a certificar (sedes no habitables, sin soporte o por validar), no lo afirmes: pon la salvedad entre [corchetes] y díselo al equipo.
 
@@ -155,10 +157,17 @@ const porQuitar = z
     'Lo que el equipo pidió quitar, no mencionar o corregir, como no puede quedar escrito. Si corrige un dato, el viejo con su palabra ("12 municipios"), nunca el nuevo ni un número solo. Si pide quitar un tema, solo su palabra ("contribuyente"). Se busca en todo el documento y, si algo sigue, no se genera. Lista vacía si no pidió nada de eso.',
   );
 
+const propuesto = z
+  .array(z.string())
+  .describe(
+    "Los requisitos, plazos, vigencias, fechas límite, garantías, mínimos y demás condiciones que pusiste por tu criterio: no los pidió el equipo ni los trae el expediente, la norma o un modelo que leíste. Tampoco van los que tus instrucciones ya mandan pedir en una cotización (vigencia de doce meses, certificado de existencia de tres meses, RUT, IVA discriminado, firma del representante legal). Cada uno copiado como está en el documento, en una frase corta. Lista vacía si todo tiene fuente.",
+  );
+
 const entrada = z.object({
   // De primera y obligatoria en lo que lee el modelo: opcional, la dejaba sin llenar en una de cada tres correcciones.
   // Si aun así falta, se sigue: devolver la llamada obliga a escribir otra vez todo el documento.
   noDebeDecir: z.preprocess((v) => v ?? [], porQuitar),
+  propuesto: z.preprocess((v) => v ?? [], propuesto),
   formatos: z.array(z.enum(FORMATOS)).min(1).max(2).optional().describe("PDF y Word si no se indica. El mismo contenido sale en cada formato."),
   para: z.enum(["externo", "interno"]).optional().describe("externo si lo puede ver alguien fuera del equipo (entidad, ministerio, contribuyente, proveedor). interno solo si el equipo lo dijo. Algo para una reunión es externo."),
   unaPagina: z.boolean().optional().describe("true en fichas y resúmenes para mostrar: se diagrama compacto para que quepa en una página."),
@@ -173,8 +182,11 @@ const entrada = z.object({
 
 type Entrada = z.infer<typeof entrada>;
 /** Lo que se guarda junto a los archivos: el documento como lo escribió Hugo, sin los formatos ni lo que se revisó en esa llamada. */
-type FuenteGuardada = Omit<Entrada, "formatos" | "noDebeDecir">;
-const fuenteGuardada = entrada.omit({ formatos: true, noDebeDecir: true });
+type FuenteGuardada = Omit<Entrada, "formatos" | "noDebeDecir" | "propuesto"> & {
+  /** Lo que Hugo puso por su criterio: si después preguntan de dónde salió, lo lee aquí. Los de antes no lo traen. */
+  propuesto?: string[];
+};
+const fuenteGuardada = entrada.omit({ formatos: true, noDebeDecir: true, propuesto: true }).extend({ propuesto: z.array(z.string()).optional() });
 
 const cambioSeccion = z.object({
   accion: z.enum(["reemplazar", "insertar", "eliminar"]),
@@ -202,12 +214,13 @@ const edicion = z.object({
   piePagina: z.string().trim().max(120).optional().describe("Vacío para volver al título."),
   unaPagina: z.boolean().optional(),
   noDebeDecir: porQuitar.optional(),
+  propuesto: propuesto.optional().describe("Solo las condiciones que agregas con este cambio por tu criterio, copiadas como quedan en el documento. Las que pidió el equipo no van."),
 });
 
 type Edicion = z.infer<typeof edicion>;
 
 /** Aplica los cambios de editarDocumento a la fuente guardada. Devuelve un error si una posición no existe. */
-export function aplicarEdicion(fuente: FuenteGuardada, cambios: Omit<Edicion, "archivo" | "formatos" | "noDebeDecir">): FuenteGuardada | { error: string } {
+export function aplicarEdicion(fuente: FuenteGuardada, cambios: Omit<Edicion, "archivo" | "formatos" | "noDebeDecir" | "propuesto">): FuenteGuardada | { error: string } {
   const secciones = [...fuente.secciones];
   for (const c of cambios.secciones ?? []) {
     const i = c.posicion - 1;
@@ -410,7 +423,7 @@ export type OriginalVisible = { nombre: string; storagePath: string; mimeType: s
 
 const VISIBLES: Record<string, ArchivoVisible["mediaType"]> = { "application/pdf": "application/pdf", "image/png": "image/png", "image/jpeg": "image/jpeg" };
 const MAX_BYTES_VISIBLE = 20 * 1024 * 1024;
-type Resultado = { archivos: ArchivoHugo[]; paginas?: number; cambios?: string[]; sinCambios?: string[]; aviso?: string; error?: string };
+type Resultado = { archivos: ArchivoHugo[]; /** Lo que la aplicación muestra bajo la respuesta como puesto por Hugo. */ propuesto?: string[]; paginas?: number; cambios?: string[]; sinCambios?: string[]; aviso?: string; error?: string };
 
 /** Lo que espera Hugo el PDF. El Word sale igual, y el turno entero no puede pasar de cinco minutos. */
 const ESPERA_PDF_MS = 100_000;
@@ -523,6 +536,8 @@ export function documentosDelTurno(destino: Destino, { pedido, originales = [], 
   const descargas = descargasDelTurno();
   /** Las gráficas que hizo ejecutarCodigo en este turno, para ponerlas en un documento por su nombre corto. */
   const graficas: string[] = [];
+  /** Lo que Hugo puso por su criterio en cada documento del turno, por su nombre: rehacerlo reemplaza lo anterior. */
+  const propuestas = new Map<string, string[]>();
   const carpeta = "proyectoId" in destino ? destino.proyectoId : ("personal" as const);
   const usuarioId = "usuarioId" in destino ? destino.usuarioId : undefined;
 
@@ -552,6 +567,7 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
         filas: s.tabla.filas.map((f) => f.map(sinRayas)),
       },
     })),
+    propuesto: doc.propuesto?.map((p) => sinRayas(p).trim()).filter(Boolean),
     firmas: doc.firmas?.map((f) => ({ nombre: sinRayas(f.nombre), cargo: sinRayas(f.cargo), entidad: sinRayas(f.entidad) })),
   };
 }
@@ -620,12 +636,13 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
     const respaldo = generados.every((g) => !g) && !formatos.includes("docx") ? await generar("docx") : null;
     const archivos = [...generados, respaldo].filter((a): a is ArchivoHugo => a !== null);
     if (archivos.length) await guardarFuente(archivos[0], { formatos, documento: doc });
+    const propuesto = archivos.length ? anotarPropuesto(doc, anterior) : [];
     descargas.agregar(archivos);
     if (archivos.length) for (const s of doc.secciones) if (s.imagen) descargas.quitar(s.imagen.nombre);
     const fallidos = formatos.filter((_, i) => !generados[i]).map((f) => (f === "docx" ? "Word" : "PDF"));
     const comparacion = anterior && compararVersiones(anterior, doc);
     const repetidas = tablasRepetidas(doc);
-    const nombrados = doc.para === "interno" ? null : avisoArchivos(textosDe(doc), "Corrígelo ahora con editarDocumento");
+    const nombrados = doc.para === "interno" ? null : avisosExternos(textosDe(doc), "Corrígelo ahora con editarDocumento", originales.map((o) => o.nombre));
     const avisos = [
       ...(comparacion && !comparacion.cambios.length ? ["El contenido quedó igual al de antes: no digas que cambió algo."] : []),
       ...(repetidas ? [`${repetidas[0]} y ${repetidas[1]} repiten los mismos datos. Deja una sola con editarDocumento.`] : []),
@@ -635,6 +652,7 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
     ];
     return {
       archivos,
+      ...(propuesto.length > 0 && { propuesto }),
       ...(paginas !== undefined && { paginas }),
       ...(archivos.length > 0 && comparacion),
       ...(avisos.length > 0 && { aviso: avisos.join(" ") }),
@@ -644,6 +662,16 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
           : `No se pudo preparar el ${fallidos.join(" ni el ")}. Intenta de nuevo más tarde.`,
       }),
     };
+  }
+
+  /** Al editar solo se muestra lo nuevo y lo que ya se iba a mostrar en este turno: lo de otro día el equipo ya lo vio. */
+  function anotarPropuesto(doc: FuenteGuardada, anterior?: FuenteGuardada): string[] {
+    const previas = anterior && propuestas.get(nombreArchivo(anterior.titulo));
+    const vistas = new Set(previas ? [] : (anterior?.propuesto ?? []));
+    if (anterior) propuestas.delete(nombreArchivo(anterior.titulo));
+    const nuevas = doc.para === "interno" ? [] : (doc.propuesto ?? []).filter((p) => !vistas.has(p));
+    propuestas.set(nombreArchivo(doc.titulo), nuevas);
+    return nuevas;
   }
 
   /** Sin la fuente el archivo se descarga igual: solo no se podrá cambiar después. */
@@ -708,7 +736,7 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
     description:
       "Crea un documento ejecutivo con membrete en PDF (LaTeX), en Word editable (.docx) o en ambos con el mismo contenido. Admite ficha resumen, nota en recuadro amarillo, tablas, viñetas, imágenes y logos del expediente, firmas, **negrita** y [marcadores pendientes], y se puede ajustar el membrete, la orientación, el color y el pie.",
     inputSchema: entrada,
-    execute: async ({ formatos, noDebeDecir, ...doc }, { abortSignal }) => {
+    execute: async ({ formatos, noDebeDecir, ...doc }, { abortSignal }): Promise<Resultado> => {
       const motivo = motivoNoSale(doc) ?? motivoSigue(doc, noDebeDecir);
       return motivo ? { archivos: [], error: motivo } : producir(doc, formatos ?? FORMATOS, abortSignal);
     },
@@ -718,7 +746,7 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
     description:
       "Cambia un documento que ya generaste y lo entrega como archivo nuevo: solo se escribe lo que cambia (membrete, logos, título, nota, ficha, firmas, diseño o secciones puntuales). Lo demás queda igual. Devuelve en `cambios` lo que cambió de verdad y en `sinCambios` las secciones que siguen como estaban.",
     inputSchema: edicion,
-    execute: async ({ archivo, formatos, noDebeDecir, ...cambios }, { abortSignal }) => {
+    execute: async ({ archivo, formatos, noDebeDecir, propuesto = [], ...cambios }, { abortSignal }): Promise<Resultado> => {
       const fuente = await leerFuente(archivo);
       if ("error" in fuente) return { archivos: [], error: fuente.error };
       if ("libro" in fuente) return { archivos: [], error: "Es un Excel: léelo con leerDocumentoGenerado y vuelve a crearlo con generarExcel y el cambio." };
@@ -726,8 +754,10 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
       if ("codigo" in fuente) {
         return { archivos: [], error: "Lo hizo un script: lee su código con leerDocumentoGenerado y vuelve a correrlo con el cambio. Si el cambio es agregar texto, guarda las gráficas en PNG y arma el documento con generarDocumento." };
       }
-      const cambiado = aplicarEdicion(fuente.documento, cambios);
-      if ("error" in cambiado) return { archivos: [], error: cambiado.error };
+      const editado = aplicarEdicion(fuente.documento, cambios);
+      if ("error" in editado) return { archivos: [], error: editado.error };
+      // Lo que se quitó del documento deja de estar propuesto.
+      const cambiado = { ...editado, propuesto: [...new Set([...siguenEscritas(fuente.documento.propuesto ?? [], textosDe(editado)), ...propuesto])] };
       // Los de antes no dicen para quién son: no se frena un cambio por algo que ya traían.
       const motivo = (fuente.documento.para ? motivoNoSale(cambiado) : null) ?? motivoSigue(cambiado, noDebeDecir);
       if (motivo) return { archivos: [], error: motivo };
@@ -751,7 +781,7 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
     },
   });
 
-  const generarExcel = herramientaExcel(entregarExcel);
+  const generarExcel = herramientaExcel(entregarExcel, originales.map((o) => o.nombre));
 
   /** Un PDF o una imagen que se pueda mirar: primero los que hizo Hugo y después los del expediente, por su nombre. */
   async function abrirVisible(nombre: string): Promise<ArchivoVisible | { error: string }> {
@@ -839,6 +869,9 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
       descargas.agregar(archivos);
       graficas.push(...archivos.map((a) => a.archivo).filter((a) => a.endsWith(".png")));
     },
-    conDescargas: (texto: string) => descargas.junto([texto]),
+    conDescargas: (texto: string) => {
+      const todas = [...new Set([...propuestas.values()].flat())];
+      return descargas.junto([texto, ...(todas.length ? [notaPropuesto(todas)] : [])]);
+    },
   };
 }

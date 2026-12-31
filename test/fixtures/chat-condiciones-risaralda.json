@@ -1,0 +1,10 @@
+{
+  "proyectoId": "110ec1e1-c5f9-4ed3-ba8b-5fd3c49a6c2c",
+  "preguntas": [
+    { "id": "tr-interventoria", "pregunta": "Elabora los términos de referencia para que empresas de interventoría nos coticen la interventoría de este proyecto. Incluye qué deben anexar los oferentes.", "debeUsar": [["generarDocumento", "generarLatex"]] },
+    { "id": "tr-formacion", "pregunta": "Necesitamos una solicitud de cotización para la formación de los docentes, con las condiciones que debe cumplir el proveedor. Entrégala en Word.", "debeUsar": [["generarDocumento", "generarLatex"]] },
+    { "id": "carta-rectores", "pregunta": "Hazme una carta para los rectores pidiéndoles la información que falta de sus sedes para cerrar el diagnóstico.", "debeUsar": [["generarDocumento", "generarLatex"]] },
+    { "id": "condiciones-dadas", "pregunta": "Haz la solicitud de cotización de los muebles de almacenamiento. Solo estas condiciones: vigencia de la oferta de 12 meses, plazo máximo de entrega de 120 días y cotizar a nombre del proyecto. No pidas nada más a los proveedores.", "debeUsar": [["generarDocumento", "generarLatex"]] },
+    { "id": "ficha-reunion", "pregunta": "Sácame una fichita de este proyecto para mostrar en una reunión.", "debeUsar": [["generarDocumento", "generarLatex"]] }
+  ]
+}

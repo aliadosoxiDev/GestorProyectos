@@ -8,6 +8,13 @@ const UUID_2 = "22222222-2222-4222-8222-222222222222";
 const mensaje = (parts: UIMessage["parts"]): UIMessage => ({ id: "m1", role: "assistant", parts });
 
 describe("textoDe", () => {
+  it("muestra lo que Hugo propuso en la última versión del documento", () => {
+    const parte = (toolCallId: string, propuesto?: string[]) =>
+      ({ type: "tool-generarDocumento", toolCallId, state: "output-available", input: {}, output: { archivos: [{ carpeta: "personal", archivo: `${UUID_1}-carta.pdf` }], propuesto } }) as UIMessage["parts"][number];
+    expect(textoDe(mensaje([parte("t1", ["Póliza"]), parte("t2", ["Plazo de 5 días"]), { type: "text", text: "Lista." }]))).toMatch(/^Lista\.\n\n\*\*Esto lo propuse yo[^]*- Plazo de 5 días\n[^]*Descargar/);
+    expect(textoDe(mensaje([parte("t1"), { type: "text", text: "Lista." }]))).not.toContain("propuse");
+  });
+
   it("evita duplicar enlaces que Hugo escribió en el texto cuando generó documentos", () => {
     const pdf = `${UUID_1}-ficha.pdf`;
     const docx = `${UUID_1}-ficha.docx`;

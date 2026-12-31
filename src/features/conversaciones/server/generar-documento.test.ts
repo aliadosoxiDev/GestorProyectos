@@ -19,7 +19,7 @@ vi.mock("@/env", () => ({ env: { LATEX_URL: "http://localhost:8891", LATEX_TOKEN
 const PROYECTO = "6f1c2a4e-8b3d-4c5e-9f7a-1b2c3d4e5f60";
 
 const contenido = {
-  noDebeDecir: [],
+  noDebeDecir: [], propuesto: [],
   titulo: "Inversión & metas",
   subtitulo: "Departamento de Risaralda",
   nota: "Validar [cifra de docentes] antes de radicar.",
@@ -203,7 +203,7 @@ describe("documentos del turno", () => {
     vi.stubGlobal("fetch", fetchMock);
     try {
       const turno = documentosDelTurno({ proyectoId: PROYECTO });
-      const datos = { formatos: ["pdf" as const], noDebeDecir: [], titulo: "Prueba", secciones: [{ encabezado: "", texto: "x" }] };
+      const datos = { formatos: ["pdf" as const], noDebeDecir: [], propuesto: [], titulo: "Prueba", secciones: [{ encabezado: "", texto: "x" }] };
       const salida = await turno.generarDocumento.execute!(datos, { toolCallId: "1", messages: [], context: {} });
       expect(salida).toMatchObject({ archivos: [], error: expect.stringContaining("no tiene contenido") });
       expect(fetchMock).not.toHaveBeenCalled();
@@ -284,6 +284,47 @@ describe("documentos del turno", () => {
     const esquema = asSchema(documentosDelTurno({ usuarioId: "ana" }).generarDocumento.inputSchema);
     expect((await esquema.jsonSchema).required).toContain("noDebeDecir");
     expect(await esquema.validate!({ ...contenido, noDebeDecir: undefined })).toMatchObject({ success: true, value: { noDebeDecir: [] } });
+  });
+
+  it("muestra lo que Hugo puso por su criterio, sin repetir lo que el equipo ya vio ni lo que se quitó", async () => {
+    const guardado = new Map<string, Uint8Array>();
+    vi.mocked(subirArchivo).mockImplementation(async (ruta, bytes) => void guardado.set(ruta, bytes));
+    vi.mocked(descargarDocumento).mockImplementation(async (ruta) => new Uint8Array(guardado.get(ruta)!));
+    const opciones = { toolCallId: "1", messages: [], context: {} };
+    const experiencia = "Cinco años de experiencia en estudios sísmicos";
+    const poliza = "Póliza de seriedad del 10 %";
+    const seccion = (vinetas: string[]) => ({ encabezado: "Condiciones", texto: "La oferta debe traer lo que sigue para poder compararla.", vinetas });
+    const datos = { titulo: "Solicitud", formatos: ["docx" as const], noDebeDecir: [], secciones: [seccion([experiencia, poliza])] };
+
+    const turno = documentosDelTurno({ proyectoId: PROYECTO });
+    const primera = await turno.generarDocumento.execute!({ ...datos, propuesto: [experiencia, poliza] }, opciones);
+    expect(primera).toMatchObject({ propuesto: [experiencia, poliza] });
+    expect(turno.conDescargas("Listo.")).toMatch(/^Listo\.\n\n\*\*Esto lo propuse yo[^]*- Cinco años[^]*- Póliza[^]*\n\n\[Descargar/);
+
+    // Otro día quitan la póliza: no se repite la experiencia, y sigue guardada por si preguntan de dónde salió.
+    const { archivo } = archivoHugo.parse((primera as { archivos: unknown[] }).archivos[0]);
+    const otroDia = documentosDelTurno({ proyectoId: PROYECTO });
+    const plazo = "Entrega en 30 días";
+    const editada = await otroDia.editarDocumento.execute!({ archivo, propuesto: [plazo], secciones: [{ accion: "reemplazar", posicion: 1, seccion: seccion([experiencia, plazo]) }] }, opciones);
+    expect(editada).toMatchObject({ propuesto: [plazo] });
+    expect(otroDia.conDescargas("Listo.")).not.toContain("Cinco años");
+    const nueva = archivoHugo.parse((editada as { archivos: unknown[] }).archivos[0]).archivo;
+    expect(await otroDia.leerDocumentoGenerado.execute!({ archivo: nueva }, opciones)).toMatchObject({ propuesto: [experiencia, plazo] });
+
+    // Uno para el equipo no lleva la nota.
+    const interno = documentosDelTurno({ proyectoId: PROYECTO });
+    await interno.generarDocumento.execute!({ ...datos, para: "interno", propuesto: [experiencia] }, opciones);
+    expect(interno.conDescargas("Listo.")).not.toContain("propuse");
+  });
+
+  it("avisa si un documento para afuera nombra los archivos del equipo o deja datos sin cerrar", async () => {
+    const original = { nombre: "SENA/06a. Cotización.pdf", storagePath: "x", mimeType: "application/pdf", tamanoBytes: 1 };
+    const turno = documentosDelTurno({ proyectoId: PROYECTO }, { originales: [original] });
+    const datos = { ...contenido, formatos: ["docx" as const], secciones: [{ encabezado: "Áreas", texto: "Reemplazan las de la cotización 06a. Forma de pago: por definir con el SENA." }] };
+    const opciones = { toolCallId: "1", messages: [], context: {} };
+    const externo = await turno.generarDocumento.execute!(datos, opciones);
+    expect(externo).toMatchObject({ archivos: [expect.anything()], aviso: expect.stringMatching(/no conoce: «[^»]*06a[^]*sin cerrar: «[^»]*por definir/) });
+    expect(((await turno.generarDocumento.execute!({ ...datos, para: "interno" }, opciones)) as { aviso?: string }).aviso ?? "").not.toMatch(/06a|sin cerrar/);
   });
 
   it("reparte todo el ancho de la página entre las columnas de una tabla", () => {

@@ -151,3 +151,9 @@ export function pasajesPorQuitar(textos: readonly string[], terminos: readonly s
     return [];
   });
 }
+
+/** Las frases que siguen escritas tal cual en el documento, sin mirar tildes, mayúsculas ni espacios. */
+export function siguenEscritas(frases: readonly string[], textos: readonly string[]): string[] {
+  const llanos = textos.map(plano);
+  return frases.filter((f) => llanos.some((t) => t.includes(plano(f))));
+}

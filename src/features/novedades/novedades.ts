@@ -17,6 +17,25 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 42,
+    fecha: "2026-12-30",
+    cambios: [
+      {
+        tipo: "mejora",
+        titulo: "Hugo te muestra las condiciones que propuso él",
+        texto: "Si en una solicitud o una carta agrega un requisito, un plazo o un mínimo de experiencia que nadie pidió, lo ves en una lista bajo su respuesta, antes de enviar el documento. Le dices cuál no va y lo quita.",
+        destacado: true,
+        lugar: "proyecto",
+      },
+      {
+        tipo: "mejora",
+        titulo: "Menos notas del equipo en los documentos para afuera",
+        texto: "Hugo revisa si el documento nombra archivos de trabajo, como «el cuadro de diciembre», o deja datos por definir, y recibe el aviso para corregirlo antes de entregártelo.",
+        lugar: "proyecto",
+      },
+    ],
+  },
+  {
     numero: 41,
     fecha: "2026-12-30",
     cambios: [

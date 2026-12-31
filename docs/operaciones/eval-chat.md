@@ -167,6 +167,32 @@ Antes de cambiar la búsqueda del expediente, `pnpm eval:busqueda-expediente cas
 la de Postgres con la de memoria sobre las preguntas de los mismos casos, sin modelo y sin gasto
 (ver [la arquitectura](../arquitectura/expediente-en-el-contexto.md#búsqueda-en-postgres)).
 
+## Condiciones que Hugo agrega
+
+`test/fixtures/chat-condiciones-risaralda.json` pide dos solicitudes de cotización abiertas, una carta, una solicitud con las
+condiciones ya dadas y una ficha. Las dos últimas son el control: ahí no debe proponer nada. La calificación solo mira
+que entregue un documento. Lo que agregó está en `entrada` de cada llamada, en el reporte de `--salida`.
+
+Con DeepSeek 1214, el 30 de diciembre de 2026, antes y después de que Hugo declare lo que propone. Son cinco
+corridas por caso, y otras seis de las dos solicitudes abiertas con las dos versiones intercaladas:
+
+| | Antes | Después |
+|---|---|---|
+| Condiciones con cifra sin fuente (años, contratos, días) en 27 pedidos de carta o solicitud | 27 | 5 |
+| De esas, las que la aplicación le muestra al equipo | 0 | 5 |
+| Condiciones propuestas en los dos controles | no se declaraban | 0 |
+| Segundos por respuesta, en las 12 corridas intercaladas | 55 | 61 |
+
+- **No declara todo.** En las solicitudes quedaron sin declarar algunas sin cifra, como «certificaciones de experiencia».
+- **Las cifras se contaron con patrones**, no leyendo cada documento completo. Es un solo expediente.
+- **La solicitud con condiciones dadas a veces no trae la carta**: Hugo la manda a la carpeta Certificados. Pasó en 4 de
+  15 corridas antes y en 5 de 10 con las dos versiones del cambio. Son pocas para saber si el cambio influye.
+- **El esquema rechazó 3 llamadas de `generarDocumento` con el cambio y ninguna antes**, por un subtítulo largo y
+  secciones mal formadas, no por el campo nuevo. Hugo la repitió y entregó.
+  En las corridas intercaladas no hubo rechazos con ninguna de las dos.
+- **La demora no quedó clara.** Los 6 segundos de más caben en lo que varía una corrida: en interventoría la mediana bajó
+  de 61 a 57 y en formación subió de 47 a 54.
+
 ## Cómo se corre
 
 ```bash

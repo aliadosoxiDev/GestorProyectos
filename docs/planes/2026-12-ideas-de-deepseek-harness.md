@@ -66,6 +66,24 @@ Cómo funciona hoy está en
   que la había quitado, y entregó también el Word cuando solo pidieron PDF. Se reconsidera si en las
   trazas de producción aparecen puntos saltados. Es un solo expediente y son pedidos inventados.
 
+## Errores reales de producción
+
+Las trazas del 10 al 30 de diciembre de 2026 mostraron qué corrige el equipo en los documentos: condiciones que Hugo pone
+por su cuenta y notas internas en lo que va para afuera. Ya se hizo:
+
+- **Errores plantados**: `test/errores-plantados.test.ts` dice cuáles detecta el código y cuáles se escapan.
+- **[Lo que propone Hugo](../producto/documentos-de-hugo.md#lo-que-propone-hugo)** se le muestra al equipo.
+- **Avisos** por nombrar archivos de trabajo y dejar datos sin cerrar.
+
+En 27 pedidos de carta o solicitud, las condiciones con cifra que nadie pidió bajaron de 27 a 5, y las 5 las ve el equipo.
+Las cifras y sus límites están en [Medir a Hugo](../operaciones/eval-chat.md#condiciones-que-hugo-agrega). Queda abierto:
+
+- **LaTeX y Excel.** La lista de lo propuesto no sale en ninguno de los dos, y los avisos nuevos no aplican en LaTeX.
+- **Condiciones sin cifra.** Hugo a veces no las declara, y el código no puede notarlo.
+- **La carpeta Certificados.** Al pedir una solicitud con las condiciones ya dadas, a veces manda a la carpeta en vez de
+  entregar la carta: 4 de 15 corridas antes y 5 de 10 ahora. Hay que mirar en producción si aumentó.
+- **Fichas muy largas.** El equipo pidió acortar una tres veces seguidas. No se ha trabajado.
+
 ## Lo que falta, en orden
 
 Nada de esto está aprobado todavía.
@@ -74,6 +92,10 @@ Nada de esto está aprobado todavía.
    al equipo el [29 de diciembre](../incidentes/2026-12-correcciones-solo-en-la-tarjeta.md#lo-que-queda-abierto) y
    volvió a salir al medir. Tampoco viene del harness.
 2. **Código que llama herramientas**, para hacer varias consultas en un solo paso.
+3. **Cifras de los archivos.** Nada comprueba que una cifra de un documento esté en su fuente. Primero hay que cotejar unos
+   ya entregados, para saber si el problema existe.
+4. **Corregir antes de contestar** cuando Hugo cita un documento que no abrió. Hoy sale un aviso: 4 de 96 respuestas en
+   producción.
 
 ## Por comprobar
 

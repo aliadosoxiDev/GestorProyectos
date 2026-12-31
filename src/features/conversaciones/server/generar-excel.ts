@@ -3,7 +3,7 @@ import { tool } from "ai";
 import { z } from "zod";
 import { restituirTildes } from "@/lib/ai/restituir-tildes";
 import { archivosNombrados } from "../domain/repaso-documento";
-import { pasajesInternos } from "../domain/uso-externo";
+import { pasajesInternos, pasajesSinResolver, referenciasInternas } from "../domain/uso-externo";
 import { FormulaInvalidaError, numeroDe, plano } from "../domain/hoja-calculo";
 import type { ArchivoHugo } from "../documentos";
 import { xlsxHugo } from "./xlsx-hugo";
@@ -60,6 +60,27 @@ export function avisoArchivos(textos: readonly string[], como: string): string |
   return `Lo recibe alguien de afuera y nombra archivos que no conoce: ${nombres.slice(0, 5).map((n) => `«${n}»`).join(", ")}. ${como}: di el documento por su título y su fecha. Si es un anexo que se envía con él, déjalo.`;
 }
 
+const citar = (pasajes: readonly string[]) => pasajes.slice(0, 5).map((p) => `«${p}»`).join(", ");
+
+/**
+ * Lo que se le avisa a Hugo de algo que recibe alguien de afuera, o null.
+ * Ninguno frena la entrega: a veces ese texto está bien ahí. `archivos` son los
+ * nombres del expediente, para reconocer sus códigos.
+ */
+export function avisosExternos(textos: readonly string[], como: string, archivos: readonly string[] = []): string | null {
+  const internas = referenciasInternas(textos, archivos);
+  const abiertos = pasajesSinResolver(textos);
+  return (
+    [
+      avisoArchivos(textos, como),
+      internas.length > 0 && `Se refiere a archivos de trabajo del equipo que quien lo recibe no conoce: ${citar(internas)}. ${como}: da el dato sin decir de qué archivo interno salió ni a cuál reemplaza, o nombra el anexo que sí va con el documento.`,
+      abiertos.length > 0 && `Deja datos sin cerrar: ${citar(abiertos)}. Si el dato está en el expediente o te lo dieron, ponlo. Si no, quita la mención y pídeselo al equipo en tu respuesta. Déjalo solo si lo debe llenar quien lo recibe o lo firma.`,
+    ]
+      .filter(Boolean)
+      .join(" ") || null
+  );
+}
+
 /** Lo que está mal armado en un libro, o no puede salir de la oficina, antes de escribirlo. */
 export function problemaDelLibro(libro: LibroGuardado): string | null {
   if (libro.para === "externo") {
@@ -109,8 +130,8 @@ async function conTildes(libro: LibroGuardado, abortSignal?: AbortSignal) {
   return { libro: { ...valor, hojas }, sinCorregir };
 }
 
-/** `entregar` guarda el archivo con su contenido y lo deja como descarga del turno. */
-export function herramientaExcel(entregar: (libro: LibroGuardado, bytes: Uint8Array) => Promise<ArchivoHugo>) {
+/** `entregar` guarda el archivo con su contenido y lo deja como descarga del turno. `archivos` son los nombres del expediente. */
+export function herramientaExcel(entregar: (libro: LibroGuardado, bytes: Uint8Array) => Promise<ArchivoHugo>, archivos: readonly string[] = []) {
   return tool({
     description:
       "Crea un Excel (.xlsx) terminado: título, instrucciones, encabezado fijo, formato de pesos, fórmulas, celdas amarillas para llenar, total y varias hojas. " +
@@ -130,7 +151,7 @@ export function herramientaExcel(entregar: (libro: LibroGuardado, bytes: Uint8Ar
         throw error;
       }
       try {
-        const nombrados = libro.para === "externo" ? avisoArchivos(textosDelLibro(libro), "Corrígelo con generarExcel") : null;
+        const nombrados = libro.para === "externo" ? avisosExternos(textosDelLibro(libro), "Corrígelo con generarExcel", archivos) : null;
         const aviso = [nombrados, sinCorregir && "No se pudieron revisar todas las tildes. Dile al equipo que revise la ortografía antes de enviarlo."].filter(Boolean).join(" ");
         return { archivos: [await entregar(libro, bytes)], ...(aviso && { aviso }) };
       } catch (error) {

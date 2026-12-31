@@ -1,5 +1,5 @@
 import { getToolName, isToolUIPart, type UIMessage } from "ai";
-import { archivosDeSalida, BORRADOR, descargasDelTurno } from "@/features/conversaciones/documentos";
+import { archivosDeSalida, BORRADOR, descargasDelTurno, notaPropuesto } from "@/features/conversaciones/documentos";
 import { sinLlamadasEscritas } from "./pasos";
 
 const ENTREGAN_ARCHIVOS = new Set(["generarDocumento", "editarDocumento", "generarExcel", "generarLatex", "editarLatex"]);
@@ -13,6 +13,8 @@ export function textoDe(m: UIMessage): string {
   const descargas = descargasDelTurno();
   const textos: string[] = [];
   let ultimoLatex: string | undefined;
+  /** Lo que Hugo puso por su criterio, del último documento del turno. */
+  let propuesto: string[] = [];
 
   for (const p of m.parts) {
     if (isToolUIPart(p) && ENTREGAN_ARCHIVOS.has(getToolName(p)) && p.state === "output-available") {
@@ -24,6 +26,7 @@ export function textoDe(m: UIMessage): string {
         ultimoLatex = archivos[0].archivo;
       }
       descargas.agregar(archivos);
+      if (archivos.length && (herramienta === "generarDocumento" || herramienta === "editarDocumento")) propuesto = (p.output as { propuesto?: string[] }).propuesto ?? [];
       continue;
     }
     if (p.type === "text") {
@@ -32,5 +35,5 @@ export function textoDe(m: UIMessage): string {
     }
   }
 
-  return descargas.junto(textos);
+  return descargas.junto([...textos, ...(propuesto.length ? [notaPropuesto(propuesto)] : [])]);
 }
