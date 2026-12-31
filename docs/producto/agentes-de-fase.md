@@ -84,9 +84,7 @@ quedan fuera tanto del resumen como de la búsqueda.
 
 `escribirAHugoEnFase` guarda el mensaje y manda `fase/mensaje`. La función de Inngest
 `conversar-fase` contesta en las tres etapas: `server/turno-ideacion.ts` trabaja sobre la idea y
-`server/turno-etapa.ts`, sobre el proyecto desde Estructuración. `conversar-idea`
-ya no recibe mensajes y se borra en un deploy posterior (ver
-[el plan](../planes/2026-12-un-solo-chat-con-hugo.md)).
+`server/turno-etapa.ts`, sobre el proyecto desde Estructuración.
 
 `conversar-fase` (`inngest/functions/conversar-fase.ts`) contesta con el motor
 `responderEnFase` (`features/agentes/server/conversar-fase.ts`), que comparte lo del ideador:

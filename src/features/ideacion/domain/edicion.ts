@@ -554,21 +554,6 @@ export function sumarCambios(previos: CambioPerfil[], nuevos: CambioPerfil[]): C
 }
 
 /**
- * Instrucción para el ideador cuando los cambios no se pueden aplicar en el
- * sitio (la idea se aprobó mientras Hugo los hacía): pide la nueva versión
- * con esos cambios tal cual.
- */
-export function ajusteDesdeCambios(cambios: CambioPerfil[]): string {
-  const lineas = cambios.map((c) => {
-    const etiqueta = etiquetaCambio(c.campo, c.indice);
-    if (c.operacion === "agregar") return `- Agrega en ${etiqueta}: «${c.despues}»`;
-    if (c.operacion === "quitar") return `- Quita ${etiqueta}: «${c.antes}»`;
-    return `- ${etiqueta}: «${c.despues}»`;
-  });
-  return `Haz estos cambios en el perfil y usa los textos tal cual. Ajusta solo lo que los cambios arrastran y deja el resto de la idea igual.\n${lineas.join("\n")}`;
-}
-
-/**
  * Si entre las dos fichas solo cambió el nombre: es lo único que se cambia en
  * una idea ya aprobada sin rehacerla.
  */

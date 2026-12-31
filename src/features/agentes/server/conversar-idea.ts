@@ -141,7 +141,7 @@ export function decisionesDelTurno(propuesta?: Propuesta) {
  * como la dejó con editarFicha, el dictamen si validó, lo que buscó y leyó y
  * lo que encontró con fuente.
  */
-export type SalidaHilo = {
+type SalidaHilo = {
   texto: string;
   /** La instrucción del ajuste. Null si contestó. */
   ajuste: string | null;

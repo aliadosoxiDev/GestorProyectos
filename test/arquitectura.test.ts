@@ -872,6 +872,26 @@ describe("arquitectura", { timeout: 20_000 }, () => {
     expect([...PAGINAS_SIN_SESION].filter((r) => !paginas.map(rel).includes(r))).toEqual([]);
   });
 
+  it("alguien envía cada evento de Inngest", () => {
+    // Un evento que nadie envía deja una función muerta que se sigue manteniendo.
+    const eventos = exportaciones(fuenteDe(path.join(SRC, "inngest", "events.ts"))).map((e) => e.nombre);
+    const enviados = new Set<string>();
+    const visitar = (nodo: ts.Node): void => {
+      if (
+        ts.isCallExpression(nodo) &&
+        ts.isPropertyAccessExpression(nodo.expression) &&
+        nodo.expression.name.text === "create" &&
+        ts.isIdentifier(nodo.expression.expression)
+      ) {
+        enviados.add(nodo.expression.expression.text);
+      }
+      ts.forEachChild(nodo, visitar);
+    };
+    for (const archivo of TODOS) if (!/\.test\.tsx?$/.test(archivo)) visitar(fuenteDe(archivo));
+    expect(eventos.length).toBeGreaterThan(0);
+    expect(eventos.filter((e) => !enviados.has(e))).toEqual([]);
+  });
+
   it("cada Server Action exportada llama a requireUser()", () => {
     const acciones = DE_FEATURES.filter((a) => a.endsWith("/actions.ts"));
     const sinSesion = acciones.flatMap((archivo) =>

@@ -10,15 +10,6 @@ export function hugoContestando(conversacion: MensajeIdea[], ahora = new Date())
 }
 
 /**
- * La respuesta de Hugo a `mensajeId` que ya quedó guardada, si la hay. Si
- * `conversar-idea` se reintenta después de guardarla, la reusa en vez de
- * contestar dos veces.
- */
-export function respuestaGuardada<M extends MensajeIdea>(mensajes: readonly M[], mensajeId: string): M | null {
-  return mensajes.find((m) => m.de === "hugo" && m.respondeA === mensajeId && !m.error) ?? null;
-}
-
-/**
  * Cómo lanzar el ajuste que Hugo decidió, según cómo está la idea ahora y no
  * cuando empezó a contestar: si sigue en revisión, primero queda con ajustes
  * pedidos. Si ya se aprobó (también mientras Hugo escribía), la nueva versión

@@ -112,21 +112,6 @@ export const ideacionRespondida = eventType("ideacion/respondida", {
   }),
 });
 
-/** El equipo le escribió a Hugo sobre una idea ya propuesta: Hugo responde o lanza un ajuste. */
-export const ideacionMensaje = eventType("ideacion/mensaje", {
-  schema: z.object({
-    /** Null si el equipo pregunta antes de que haya una idea. */
-    ideacionId: z.uuid().nullable(),
-    proyectoId: z.uuid(),
-    /** El hilo donde se escribió el mensaje: Hugo contesta ahí. */
-    hiloId: z.uuid(),
-    mensajeId: z.uuid(),
-    ...eleccionModeloSchema.shape,
-    /** Lo que la persona tenía abierto en el escritorio al escribir. */
-    pantalla: pantallaSchema.optional(),
-  }),
-});
-
 /** El equipo le escribió a Hugo en un hilo del proyecto, con la etapa en que estaba. */
 export const faseMensaje = eventType("fase/mensaje", {
   schema: z.object({

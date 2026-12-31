@@ -127,10 +127,10 @@ Lo que se aprendió en el camino:
 1. **Probar en producción**, con DeepSeek: preguntar, cambiar y deshacer, aprobar con la tarjeta y pasar a
    Estructuración. Tampoco se ha visto en pantalla responder las preguntas que Hugo hace al idear, ni
    deshacer un cambio guardado en el chat anterior.
-2. **Borrar `conversar-idea`** y lo que solo ella usa, en un deploy posterior y sin turnos en curso.
-   Cambiarle los pasos a una función con corridas activas ya causó
-   [un incidente](../incidentes/2026-12-ideacion-cortada-por-deploy.md). Deshacer los cambios viejos de
-   `mensajes_hilo` debe seguir funcionando hasta la U3.
+2. **Quitar de la pantalla lo que esperaba respuesta en el chat anterior**: `detenerRespuestaHugo` y
+   `ajusteEnCamino`. La función `conversar-idea` se borró el 31 de diciembre, sin corridas en curso, y
+   `mensajes_hilo` ya no recibe mensajes. Conviene hacerlo al partir `agente-fase.tsx`. Leer y deshacer
+   los cambios viejos de `mensajes_hilo` debe seguir funcionando hasta la U3.
 3. **Probar el chat único con dos o tres personas del equipo** en un proyecto real.
 4. **La U3**, si las lecturas dobles estorban.
 

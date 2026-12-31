@@ -276,7 +276,7 @@ sigue en `mensajes_hilo` y se lee de ahí (ver
 
 Mientras la idea está en revisión, Hugo cambia la ficha con dos herramientas
 (`features/ideacion/server/herramientas-ficha.ts`) que trabajan sobre un borrador del perfil durante
-el turno. Al terminar, `conversar-idea` guarda el borrador junto con la respuesta en la misma
+el turno. Al terminar, `conversar-fase` guarda el borrador junto con la respuesta en la misma
 escritura, y solo si la idea sigue en revisión.
 
 - **`editarFicha`** recibe una lista de operaciones (`operacionFichaSchema`): reescribir cualquier

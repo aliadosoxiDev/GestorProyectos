@@ -4,7 +4,7 @@ import type { OpcionHilo } from "@/db/schema";
  * Tiempo tras el que un mensaje del equipo sin respuesta se da por perdido
  * (la corrida se perdió sin avisar): el hilo deja de esperar y se puede
  * escribir otra vez. Vale para todos los hilos: cubre los dos intentos de
- * `conversar-idea` y de `conversar-fase`, de hasta 5 minutos cada uno (el
+ * `conversar-fase`, de hasta 5 minutos cada uno (el
  * `maxDuration` del endpoint de Inngest), más la cola. Si aun así Hugo contesta
  * tarde, su respuesta se descarta (ver `agregarMensajeHilo` y `agregarMensajeFase`).
  */

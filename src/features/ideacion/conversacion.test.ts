@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MensajeHilo, MensajeIdea } from "@/db/schema";
 import { conOpcionIdear, daPorAprobada, limpiarOpciones, MAX_OPCIONES, pideAprobar, pideConfirmar, MAX_TEXTO_MENSAJE } from "@/features/conversaciones/conversacion";
-import { cadenaDeVersiones, MAX_MENSAJES_HILO, mensajesParaHugo, notaDeEdicion, pasoDelAjuste, respuestaGuardada, textoConversacionPrevia, textoHistoria, type VersionEnCadena } from "./conversacion";
+import { cadenaDeVersiones, MAX_MENSAJES_HILO, mensajesParaHugo, notaDeEdicion, pasoDelAjuste, textoConversacionPrevia, textoHistoria, type VersionEnCadena } from "./conversacion";
 
 const version = (valores: Partial<VersionEnCadena> & Pick<VersionEnCadena, "id">): VersionEnCadena => ({
   basadaEn: null,
@@ -145,34 +145,6 @@ describe("textoConversacionPrevia", () => {
     expect(texto).toContain(`Equipo: ${pedido}`);
     expect(texto).toContain("[el sistema recortó el resto de esta respuesta]");
     expect(texto).not.toContain("No pude responder.");
-  });
-});
-
-describe("respuestaGuardada", () => {
-  const contesta = (pregunta: MensajeIdea, texto: string): MensajeIdea => ({ ...mensaje("hugo", texto), respondeA: pregunta.id });
-
-  it("devuelve la respuesta de Hugo a ese mensaje", () => {
-    const pregunta = mensaje("equipo", "¿De dónde sale la población?");
-    const respuesta = contesta(pregunta, "Del DANE.");
-    expect(respuestaGuardada([pregunta, respuesta], pregunta.id)).toBe(respuesta);
-  });
-
-  it("es null si Hugo todavía no contesta o el mensaje no está", () => {
-    const pregunta = mensaje("equipo", "¿De dónde sale la población?");
-    expect(respuestaGuardada([pregunta], pregunta.id)).toBeNull();
-    expect(respuestaGuardada([pregunta, contesta(pregunta, "Del DANE.")], "otro")).toBeNull();
-  });
-
-  it("no cuenta un aviso de error como respuesta", () => {
-    const pregunta = mensaje("equipo", "¿De dónde sale la población?");
-    const aviso = { ...contesta(pregunta, "No me llegó tu mensaje."), error: true };
-    expect(respuestaGuardada([pregunta, aviso], pregunta.id)).toBeNull();
-  });
-
-  it("no toma la respuesta a un mensaje anterior", () => {
-    const viejo = mensaje("equipo", "¿De dónde sale la población?");
-    const nuevo = mensaje("equipo", "¿Y el costo?");
-    expect(respuestaGuardada([viejo, contesta(viejo, "Del DANE."), nuevo], nuevo.id)).toBeNull();
   });
 });
 

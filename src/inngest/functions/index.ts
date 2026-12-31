@@ -11,7 +11,6 @@ import { extraerTextoBibliotecaFn } from "./extraer-texto-biblioteca";
 import { formularDocumentoFn } from "./formular-documento";
 import { avisarSinSaldoFn, vigilarSinSaldoFn } from "./avisar-sin-saldo";
 import { conversarFaseFn } from "./conversar-fase";
-import { conversarIdeaFn } from "./conversar-idea";
 import { idearProyectoFn } from "./idear-proyecto";
 import { limpiarBorradoresFn } from "./limpiar-borradores";
 import { llenarFormatosFn } from "./llenar-formatos";
@@ -22,4 +21,4 @@ import { programarSincronizacionArtFn, sincronizarBibliotecaArtFn } from "./sinc
 import { programarSincronizacionDriveFn, sincronizarCarpetaDriveFn } from "./sincronizar-carpeta-drive";
 import { validarIdeaEntregadaFn } from "./validar-idea-entregada";
 
-export const functions = [evidenciaMgaFn, entrevistarProyectoFn, actualizarMemoriaFn, aprenderCriteriosFn, evaluarCompletitudFn, extraerTextoFn, clasificarSoporteFn, extraerTextoBibliotecaFn, idearProyectoFn, validarIdeaEntregadaFn, conversarIdeaFn, conversarFaseFn, llenarFormatosFn, redactarCertificadosFn, redactarCertificadosTipoFn, revisarCertificadosFn, formularDocumentoFn, armarPresupuestoFn, recompilarDocumentoFn, actualizarDocumentoFn, sincronizarCarpetaDriveFn, programarSincronizacionDriveFn, sincronizarBibliotecaArtFn, programarSincronizacionArtFn, limpiarBorradoresFn, proponerNombresCortosFn, vigilarSinSaldoFn, avisarSinSaldoFn];
+export const functions = [evidenciaMgaFn, entrevistarProyectoFn, actualizarMemoriaFn, aprenderCriteriosFn, evaluarCompletitudFn, extraerTextoFn, clasificarSoporteFn, extraerTextoBibliotecaFn, idearProyectoFn, validarIdeaEntregadaFn, conversarFaseFn, llenarFormatosFn, redactarCertificadosFn, redactarCertificadosTipoFn, revisarCertificadosFn, formularDocumentoFn, armarPresupuestoFn, recompilarDocumentoFn, actualizarDocumentoFn, sincronizarCarpetaDriveFn, programarSincronizacionDriveFn, sincronizarBibliotecaArtFn, programarSincronizacionArtFn, limpiarBorradoresFn, proponerNombresCortosFn, vigilarSinSaldoFn, avisarSinSaldoFn];

@@ -98,8 +98,8 @@ export const ESPERA_AJUSTE_MS = 2 * 60 * 1000;
 
 /**
  * Si Hugo acaba de decir en un hilo que prepara otra versión y esa versión
- * todavía no existe: `conversar-idea` guarda la respuesta y después, en otro
- * paso, crea la ideación. Mientras tanto la página debe seguir refrescándose
+ * todavía no existe. Solo pasa con los mensajes del chat de Ideación anterior
+ * (`mensajes_hilo`), que ya no recibe nuevos. Mientras tanto la página debe seguir refrescándose
  * para ver a Hugo idear. Si no la lanza, deja un aviso en el hilo y esto deja
  * de valer. `ultimaId` es la última ideación del proyecto.
  */

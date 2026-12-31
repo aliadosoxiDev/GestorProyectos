@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { perfilBase } from "@test/fixtures/perfil-idea";
 import type { MensajeIdea, PerfilIdea } from "@/db/schema";
 import {
-  ajusteDesdeCambios,
   aplicarOperaciones,
   camposEditados,
   etiquetaCambio,
@@ -213,20 +212,6 @@ describe("sumarCambios con listas", () => {
     const quitar = aplicarOperaciones(agregar.perfil, [{ operacion: "quitar", campo: "vacios", indice: 1 }], sinFuentes);
     expect(sumarCambios(agregar.cambios, quitar.cambios)).toEqual([]);
     expect(quitar.perfil).toEqual(perfilBase);
-  });
-});
-
-describe("ajusteDesdeCambios", () => {
-  it("pide usar los textos tal cual en la nueva versión", () => {
-    const texto = ajusteDesdeCambios([
-      { campo: "causas", indice: 1, antes: "a", despues: "Daño estructural de las sedes" },
-      { campo: "efectos", indice: 3, antes: "", despues: "Más deserción", operacion: "agregar" },
-      { campo: "productos", indice: 2, antes: "Dotación", despues: "", operacion: "quitar" },
-    ]);
-    expect(texto).toContain("tal cual");
-    expect(texto).toContain("- Causa 1: «Daño estructural de las sedes»");
-    expect(texto).toContain("- Agrega en Efecto 3: «Más deserción»");
-    expect(texto).toContain("- Quita Producto 2: «Dotación»");
   });
 });
 
