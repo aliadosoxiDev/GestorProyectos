@@ -193,6 +193,31 @@ corridas por caso, y otras seis de las dos solicitudes abiertas con las dos vers
 - **La demora no quedó clara.** Los 6 segundos de más caben en lo que varía una corrida: en interventoría la mediana bajó
   de 61 a 57 y en formación subió de 47 a 54.
 
+## Plazos y relectura
+
+El 30 de diciembre de 2026, con DeepSeek 1214, se probaron dos cambios contra los fallos que dejó cotejar documentos
+entregados: pedirle a Hugo que relea la fuente antes de contestar, y una regla para contar plazos. El expediente es
+inventado: ambientes por bloque, sedes por municipio, un informe de inspección y un cronograma en Excel que dibuja cada mes
+con cuatro semanas. El pedido fue correr el cronograma con la gerencia, de 10 meses, desde el 14 de diciembre de 2026.
+Debe terminar el 13 de octubre de 2027.
+
+| | Antes | Releer la fuente | Regla de plazos |
+|---|---|---|---|
+| Cronogramas entregados con ese fin de la gerencia | 1 de 10 | 5 de 12 | 13 de 14 |
+| Cartas e informes con una cuenta que no cuadra con su lista | 4 de 40 | 6 de 40 | no se midió |
+
+- **La regla quedó en `REGLAS_DOCUMENTOS`.** Una primera versión arreglaba la gerencia y dejaba la interventoría o el cierre
+  terminando antes que ella. Por eso la regla pide conservar lo que terminaba junto.
+- **No siempre se cumple.** Un cronograma dejó la gerencia hasta el 22 de agosto y otro puso el cierre después de ella.
+- **Control.** Al pedir correr solo una actividad, las demás quedaron en su sitio en las 4 corridas con la regla y en las 4
+  sin ella.
+- **Releer no se puso.** Después de generar casi nunca vuelve a abrir la fuente.
+- **Las listas salieron completas en todas las versiones**, así que esto no dice cómo evitar la que omitió un taller.
+- **Cuentas en palabras.** Escribe «cuatro bloques sin novedad» y nombra tres. Se contaron leyendo las frases con un número
+  de bloques o de municipios, no cada documento completo.
+- **7 de 52 pedidos de cronograma en Excel o de solicitud se cortaron** por el máximo de largo y no entregaron nada: 4 de 12
+  sin cambios, 0 de 12 releyendo y 3 de 28 con las dos versiones de la regla. Son pocos para atribuirlo a una versión.
+
 ## Cómo se corre
 
 ```bash

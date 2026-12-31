@@ -137,6 +137,14 @@ El código no puede saber si una condición tiene fuente: depende de que Hugo la
 [Medir a Hugo](../operaciones/eval-chat.md#condiciones-que-hugo-agrega). Los errores conocidos y cuáles detecta el
 código están en `test/errores-plantados.test.ts`: uno nuevo se agrega ahí aunque nada lo detecte.
 
+## Plazos y cronogramas
+
+Un plazo en meses se cuenta de fecha a fecha, aunque el cronograma dibuje cada mes con cuatro semanas. Al correr un
+cronograma, lo que terminaba junto con un contrato sigue terminando con él, y un plazo que se cuenta desde un hecho, como la
+constitución de la fiducia, se mueve con ese hecho. Es una instrucción, no un control del código: casi siempre se cumple y
+las fechas se revisan antes de enviar. La medición está en
+[Medir a Hugo](../operaciones/eval-chat.md#plazos-y-relectura).
+
 ## Repaso después de un cambio
 
 `editarDocumento` compara la versión nueva con la anterior (`domain/repaso-documento.ts`) y le devuelve a Hugo:

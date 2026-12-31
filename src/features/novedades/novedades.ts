@@ -17,6 +17,19 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 43,
+    fecha: "2026-12-30",
+    cambios: [
+      {
+        tipo: "arreglo",
+        titulo: "Los plazos en meses de un cronograma llegan hasta su día",
+        texto: "Hugo contaba cada mes como cuatro semanas, y un contrato de 10 meses le terminaba casi un mes antes. Ahora los cuenta de fecha a fecha, y lo que terminaba junto con el contrato se mueve con él. Revisa las fechas antes de enviar el cronograma.",
+        destacado: true,
+        lugar: "proyecto",
+      },
+    ],
+  },
+  {
     numero: 42,
     fecha: "2026-12-30",
     cambios: [

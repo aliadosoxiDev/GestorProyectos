@@ -98,12 +98,20 @@ Nada de esto está aprobado todavía.
    de los fallos, así que no se hace. Lo que falló:
    - Una lista resumida omitió un grupo de la fuente, un taller no habilitado, y el texto siguiente dice que «el resto»
      no tiene restricción.
-   - Un plazo de 14 meses que arranca a mitad de mes termina dos semanas antes en el cronograma.
+   - Un plazo de 14 meses que arranca a mitad de mes termina dos semanas antes en el cronograma. Corregido el mismo día con
+     una regla de plazos en `REGLAS_DOCUMENTOS`.
    - Una actividad con plazo legal desde la fiducia quedó seis meses después de ella, al correr todo en bloque.
    - Hugo avisó en el chat de una contradicción entre el texto y la tabla, y el documento se quedó con ella.
    - Un precio techo es el mayor de dos proveedores, sin decirlo. El simulador del equipo usa el menor.
+
+   Se midió pedirle que relea la fuente antes de contestar, y se descartó: casi nunca la vuelve a abrir y no baja los
+   errores. La lista incompleta no se repitió con un expediente inventado, así que sigue sin arreglo probado. Los números
+   están en [Plazos y relectura](../operaciones/eval-chat.md#plazos-y-relectura).
 4. **Corregir antes de contestar** cuando Hugo cita un documento que no abrió. Hoy sale un aviso: 4 de 96 respuestas en
    producción.
+5. **Pedidos que se cortan por el máximo de largo.** Al medir los plazos, 7 de 52 pedidos de un cronograma en Excel o de una
+   solicitud de cotización terminaron sin archivo. Hugo avisa y pide repetir. Falta ver en qué gasta el tope, que ya se
+   subió por [un incidente parecido](../incidentes/2026-12-documento-cortado-en-consultas.md).
 
 ## Por comprobar
 
