@@ -37,6 +37,15 @@ import { esNotaExterna } from "../domain/nota-externa";
 import { avisoPaginasSinAbrir } from "../domain/paginas-citadas";
 import { esperaConfirmacion, vaConTarjeta } from "../domain/propuestas";
 import { MAX_MS_PARA_RETOMAR, mensajesParaRetomar } from "../domain/retomar-corte";
+import {
+  conInicioDeRescate,
+  MAX_MS_CONTESTANDO,
+  MAX_MS_TRABAJANDO,
+  MAX_SALIDA_SIN_TIEMPO,
+  mensajesSinTiempo,
+  opcionSeguir,
+  respuestaSinTiempo,
+} from "../domain/tiempo-del-turno";
 import { ACOMPANAN, contestoYSugirio, respuestaDelTurno } from "@/features/conversaciones/respuesta-turno";
 
 /** Búsquedas en internet por turno: cada una se cobra aparte de los tokens. */
@@ -225,6 +234,9 @@ export async function responderEnFase({
     for (const [url, titulo] of web.registro.fuentes) if (!paginas.has(url)) paginas.set(url, titulo);
   };
 
+  /** Cómo entregar el Excel que se devolvió para corregir, si el tiempo se acaba antes. */
+  const rescate: { entregar: (() => Promise<void>) | null } = { entregar: null };
+
   let opciones: OpcionHilo[] = [];
   const sugerirRespuestas = tool({
     description:
@@ -273,7 +285,7 @@ export async function responderEnFase({
     ...herramientaSimulador({ proyectoId: proyecto.id, agregarDescargas: descargas.agregarDescargas, cotejarAlcance: cotejarConAlcance(proyecto.id) }),
     ...propias,
     ...(conCodigo && {
-      ejecutarCodigo: herramientaCodigo({ proyectoId: proyecto.id, documentos: expediente, agregarDescargas: descargas.agregarDescargas }),
+      ejecutarCodigo: herramientaCodigo({ proyectoId: proyecto.id, documentos: expediente, agregarDescargas: descargas.agregarDescargas, alDevolver: (entregar) => (rescate.entregar = entregar) }),
     }),
   };
 
@@ -297,11 +309,23 @@ export async function responderEnFase({
   mensajes.push({ role: "user", content: [RECORDATORIO_TURNO, hoy, ...(conCodigo ? [RECORDATORIO_CODIGO] : [])].join("\n") });
 
   return propagateAttributes({ traceName: `conversar-${fase}`, sessionId: proyecto.id, ...(autor && { userId: autor }), tags: [fase] }, async (): Promise<SalidaFase> => {
+    // Al cumplirse el tiempo se corta el trabajo, pero no el turno: lo que alcanzó a hacer se entrega.
+    const sinTiempo = AbortSignal.timeout(Math.max(0, MAX_MS_TRABAJANDO - (Date.now() - empezo)));
+    let seAcabo = false;
+    /** Los pasos que terminó en todo el turno. Si el tiempo corta un stream, sus promesas se rechazan y solo queda esto. */
+    const terminados: StepResult<ToolSet>[] = [];
     const comunes = {
       model: elegido.modelo,
       instructions: `${instrucciones}\n\n${REGLAS_COMUNES}\n\n${REGLAS_MEMORIA}\n\n${REGLA_ALCANCE}\n\n${REGLAS_DOCUMENTOS}\n\n${REGLA_LATEX}\n\n${REGLA_SIMULADOR}${conCodigo ? `\n\n${REGLA_CODIGO}` : ""}`,
       tools: controlarHerramientas(todas, { alLlamar }),
-      abortSignal,
+      abortSignal: abortSignal ? AbortSignal.any([abortSignal, sinTiempo]) : sinTiempo,
+      onAbort: () => {
+        seAcabo = true;
+      },
+      onStepEnd: (paso: StepResult<ToolSet>) => {
+        terminados.push(paso);
+        for (const s of paso.sources) if (s.sourceType === "url" && !paginas.has(s.url)) paginas.set(s.url, s.title ?? null);
+      },
       maxOutputTokens: MAX_SALIDA_CON_DOCUMENTOS[elegido.esfuerzo],
       reasoning: elegido.esfuerzo,
       providerOptions: opcionesAnthropic({ effort: elegido.esfuerzo }),
@@ -353,6 +377,53 @@ export async function responderEnFase({
         fallo = error;
       },
     });
+
+    /**
+     * Cierra un turno que no alcanzó a terminar: entrega lo que quedó listo y
+     * pide una respuesta corta. Si tampoco alcanza para eso, la escribe el código.
+     */
+    const contestarSinTiempo = async (hechos: readonly ModelMessage[]): Promise<string> => {
+      const entregarDevuelto = rescate.entregar;
+      let rescatado = false;
+      try {
+        await entregarDevuelto?.();
+        rescatado = entregarDevuelto !== null;
+      } catch (err) {
+        console.error("No se pudo rescatar el último Excel del turno:", err);
+      }
+      const archivos = descargas.entregados();
+      const entregado = { archivos, rescatado };
+      const conInicio = (texto: string) => (rescatado ? conInicioDeRescate(texto) : texto);
+      const plazo = AbortSignal.timeout(Math.max(1_000, MAX_MS_CONTESTANDO - (Date.now() - empezo)));
+      let escrito = "";
+      let fin: string | undefined;
+      const cierre = streamText({
+        ...comunes,
+        abortSignal: abortSignal ? AbortSignal.any([abortSignal, plazo]) : plazo,
+        maxOutputTokens: MAX_SALIDA_SIN_TIEMPO,
+        reasoning: elegido.esfuerzoMinimo,
+        providerOptions: opcionesAnthropic({ effort: elegido.esfuerzoMinimo }),
+        messages: [...mensajes, ...mensajesSinTiempo(hechos, entregado)],
+        toolChoice: "none",
+        onChunk: async ({ chunk }) => {
+          if (chunk.type !== "text-delta") return;
+          escrito += chunk.text;
+          await publicar(conInicio(escrito));
+        },
+        onStepEnd: (paso) => {
+          terminados.push(paso);
+          fin = paso.finishReason;
+        },
+        telemetry: { functionId: `conversar-${fase}-sin-tiempo` },
+        onError: ({ error }) => console.error("No se pudo escribir la respuesta de un turno sin tiempo:", error),
+      });
+      await cierre.consumeStream();
+      abortSignal?.throwIfAborted();
+      console.warn(`conversar-${fase}: el turno no alcanzó a terminar en ${Math.round((Date.now() - empezo) / 1000)} s y se entregó lo que había (${archivos.length} archivos, ${rescatado ? "con" : "sin"} rescate, cierre: ${fin ?? "cortado"})`);
+      opciones = [opcionSeguir(archivos.length > 0)];
+      return fin === "stop" && escrito.trim() ? conInicio(escrito.trim()) : respuestaSinTiempo(entregado);
+    };
+
     let turno = correr([]);
     await turno.consumeStream();
     abortSignal?.throwIfAborted();
@@ -360,14 +431,11 @@ export async function responderEnFase({
 
     // Lo que alcanzó a hacer antes de un corte: sigue contando en la conversación, el trabajo y los tokens.
     let previos: ModelMessage[] = [];
-    const pasosPrevios: Awaited<typeof turno.steps> = [];
-    const uso: Awaited<typeof turno.totalUsage>[] = [];
-    if ((await turno.finishReason) === "length" && Date.now() - empezo < MAX_MS_PARA_RETOMAR) {
+    let pasosPrevios = 0;
+    if (!seAcabo && (await turno.finishReason) === "length" && Date.now() - empezo < MAX_MS_PARA_RETOMAR) {
       // Se quedó sin espacio, casi siempre razonando: retoma una vez, con menos esfuerzo.
       previos = mensajesParaRetomar(await turno.responseMessages);
-      pasosPrevios.push(...(await turno.steps));
-      uso.push(await turno.totalUsage);
-      for (const s of await turno.sources) if (s.sourceType === "url" && !paginas.has(s.url)) paginas.set(s.url, s.title ?? null);
+      pasosPrevios = terminados.length;
       respuesta = respuestaDelTurno();
       turno = correr(previos, { reasoning: elegido.esfuerzoMinimo, providerOptions: opcionesAnthropic({ effort: elegido.esfuerzoMinimo }) });
       await turno.consumeStream();
@@ -375,25 +443,31 @@ export async function responderEnFase({
       if (fallo) throw fallo;
     }
 
-    const fin = await turno.finishReason;
-    if (fin === "length") throw new RespuestaFaseCortadaError();
-    const termino = fin === "stop" || (fin === "tool-calls" && contestoYSugirio((await turno.steps).at(-1)));
-    if (!termino || (await turno.rawFinishReason) === "pause_turn") {
-      throw new Error(`El turno en el hilo de ${fase} terminó con finishReason=${fin}`);
+    const delTurno = terminados.slice(pasosPrevios);
+    const ultimo = delTurno.at(-1);
+    const fin = ultimo?.finishReason;
+    // Si ya había contestado cuando se acabó el tiempo, su respuesta vale.
+    const termino = fin === "stop" || (fin === "tool-calls" && contestoYSugirio(ultimo));
+    // Una respuesta muy larga también se cierra así si ya había un archivo: antes se perdía.
+    const quedoAlgo = rescate.entregar !== null || descargas.entregados().length > 0;
+    const sinTerminar = !termino && (seAcabo || (fin === "length" && quedoAlgo));
+    if (!sinTerminar) {
+      if (fin === "length") throw new RespuestaFaseCortadaError();
+      if (!termino || ultimo?.rawFinishReason === "pause_turn") {
+        throw new Error(`El turno en el hilo de ${fase} terminó con finishReason=${fin}`);
+      }
     }
-    for (const s of await turno.sources) if (s.sourceType === "url" && !paginas.has(s.url)) paginas.set(s.url, s.title ?? null);
+    const hechos = [...previos, ...delTurno.flatMap((p) => p.response.messages)];
     anotarPaginas();
 
-    uso.push(await turno.totalUsage);
-    let texto = respuesta.texto();
+    let texto = sinTerminar ? await contestarSinTiempo(hechos) : respuesta.texto();
     if (!texto) {
       // Terminó con una herramienta y sin texto: se le pide la respuesta, ya sin herramientas.
       const cierre = streamText({
         ...comunes,
         messages: [
           ...mensajes,
-          ...previos,
-          ...(await turno.responseMessages),
+          ...hechos,
           { role: "user", content: "Terminaste el trabajo de este turno. Escríbele al equipo tu respuesta con lo que encontraste y hiciste, con la fuente junto a cada dato." },
         ],
         toolChoice: "none",
@@ -410,18 +484,17 @@ export async function responderEnFase({
       await cierre.consumeStream();
       abortSignal?.throwIfAborted();
       if (fallo) throw fallo;
-      if ((await cierre.finishReason) === "length") throw new RespuestaFaseCortadaError();
-      uso.push(await cierre.totalUsage);
-      texto = texto.trim();
+      if (!seAcabo && terminados.at(-1)?.finishReason === "length") throw new RespuestaFaseCortadaError();
+      texto = seAcabo ? await contestarSinTiempo(hechos) : texto.trim();
     }
-    const pasos = [...pasosPrevios, ...(await turno.steps)];
     const sinCumplir = () => Boolean(huboCambios && !huboCambios() && !accion() && anunciaCambios(texto));
-    if (sinCumplir()) {
+    if (sinCumplir() && seAcabo) texto = `${texto}\n\n${NOTA_SIN_CAMBIOS}`;
+    else if (sinCumplir()) {
       // Dijo que cambió algo y ninguna herramienta lo registró: una oportunidad más, con las mismas herramientas.
       const corregida = respuestaDelTurno();
       const pendientes = streamText({
         ...comunes,
-        messages: [...mensajes, ...previos, ...(await turno.responseMessages), { role: "user", content: PEDIDO_CAMBIOS_PENDIENTES }],
+        messages: [...mensajes, ...hechos, { role: "user", content: PEDIDO_CAMBIOS_PENDIENTES }],
         stopWhen: [isStepCount(MAX_PASOS_PENDIENTES), ({ steps }) => contestoYSugirio(steps.at(-1))],
         prepareStep: ({ stepNumber }) => (stepNumber >= MAX_PASOS_PENDIENTES - 1 ? { toolChoice: "none" as const } : {}),
         onChunk: async ({ chunk }) => {
@@ -439,15 +512,14 @@ export async function responderEnFase({
       await pendientes.consumeStream();
       abortSignal?.throwIfAborted();
       if (fallo) throw fallo;
-      if ((await pendientes.finishReason) === "length") throw new RespuestaFaseCortadaError();
-      uso.push(await pendientes.totalUsage);
-      pasos.push(...(await pendientes.steps));
+      if (!seAcabo && terminados.at(-1)?.finishReason === "length") throw new RespuestaFaseCortadaError();
       anotarPaginas();
-      texto = corregida.texto() || texto;
+      // Si el tiempo la cortó, vale la respuesta que ya estaba completa.
+      if (!seAcabo) texto = corregida.texto() || texto;
       if (sinCumplir()) texto = `${texto}\n\n${NOTA_SIN_CAMBIOS}`;
       await publicar(texto, true);
     }
-    const llamadas = pasos.flatMap(llamadasDelPaso);
+    const llamadas = terminados.flatMap(llamadasDelPaso);
     // Hugo ve el inventario del expediente, no su texto: una cita sin consultarlo no salió del documento.
     const aviso = texto ? avisoSinConsulta(texto, llamadas, documentos, conocidos, respaldo) : null;
     // Las cifras que solo recuerda: ni el contexto, ni el chat, ni una herramienta del turno las trae.
@@ -476,13 +548,13 @@ export async function responderEnFase({
       accion: dejada,
       medicion: {
         modelo: elegido.id,
-        pasos: pasos.length,
-        alTope: (await turno.steps).length >= tope(),
+        pasos: terminados.length,
+        alTope: delTurno.length >= tope(),
         llamadas,
         tokens: {
-          entrada: uso.reduce((t, u) => t + (u.inputTokens ?? 0), 0),
-          cacheLectura: uso.reduce((t, u) => t + (u.inputTokenDetails?.cacheReadTokens ?? 0), 0),
-          salida: uso.reduce((t, u) => t + (u.outputTokens ?? 0), 0),
+          entrada: terminados.reduce((t, { usage: u }) => t + (u.inputTokens ?? 0), 0),
+          cacheLectura: terminados.reduce((t, { usage: u }) => t + (u.inputTokenDetails?.cacheReadTokens ?? 0), 0),
+          salida: terminados.reduce((t, { usage: u }) => t + (u.outputTokens ?? 0), 0),
         },
       },
     };

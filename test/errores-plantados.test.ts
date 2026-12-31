@@ -112,6 +112,8 @@ const CASOS: readonly Caso[] = [
   { error: "da la cifra de un documento que no abrió", detecta: () => enRespuesta("Hay 137 sedes verdes [Seguimiento_UNGRD_Sedes.xlsx].") },
   { error: "da como cierta una cifra que solo recuerda", detecta: () => enRespuesta("El costo es de $13.197.415.200.", "Costo del acuerdo marco: 13.197.415.200") },
   { error: "cita una página web que nadie le dio", detecta: () => enRespuesta("Lo dice https://inventada.gov.co/norma") },
+  // Pasó midiendo el cierre de un turno sin tiempo. No se detecta: el código escribe antes que el Excel sí va (`INICIO_CON_RESCATE`).
+  { error: "dice que el Excel va sin cambios cuando sí los tiene", detecta: nadie },
   { error: "dice que guardó un cambio que no hizo", detecta: () => (anunciaCambios("Listo. Apliqué los cambios al modelo.") ? ["anuncio"] : []) },
 
   // La ficha de la idea y el alcance.
@@ -132,6 +134,7 @@ describe("errores plantados", () => {
       "le dice BPIN al ID MGA",
       "pone en el documento una cifra que no está en ninguna fuente",
       "resume una lista, omite un taller no habilitado y dice que el resto no tiene restricción",
+      "dice que el Excel va sin cambios cuando sí los tiene",
     ]);
   });
 

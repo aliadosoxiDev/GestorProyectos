@@ -20,8 +20,9 @@ const doc = (id: string, nombre: string, tamanoBytes = 10) =>
   ({ id, nombre, versionId: `v-${id}`, storagePath: `ruta/${id}`, tamanoBytes, texto: null, referencia: null }) as unknown as DocumentoConMetadatos;
 
 const agregarDescargas = vi.fn();
+const alDevolver = vi.fn();
 const correr = (documentos: DocumentoConMetadatos[], archivos: string[], codigo = "print(1)", fechas?: { actividad: string; inicio?: string; fin?: string }[]) => {
-  const h = herramientaCodigo({ proyectoId: PROYECTO, documentos, agregarDescargas });
+  const h = herramientaCodigo({ proyectoId: PROYECTO, documentos, agregarDescargas, alDevolver });
   const una = () => h.execute!({ proposito: "prueba", archivos, codigo, fechas }, { toolCallId: "1", messages: [] } as never);
   return { una };
 };
@@ -103,6 +104,15 @@ describe("ejecutarCodigo", () => {
       expect(subirArchivo).not.toHaveBeenCalled();
       expect(await una()).toMatchObject({ descargas: ["cronograma.xlsx"], porRevisar: [expect.any(String), expect.any(String)] });
       expect(agregarDescargas).toHaveBeenCalledWith([expect.anything()], [expect.stringContaining("«INICIAL»"), expect.stringContaining("13 de febrero de 2028")]);
+    });
+
+    it("deja cómo entregarlo por si el tiempo se acaba antes de corregirlo", async () => {
+      const { una } = entrega([corrido(60)]);
+      await una();
+      expect(subirArchivo).not.toHaveBeenCalled();
+      await alDevolver.mock.calls.at(-1)![0]();
+      expect(agregarDescargas).toHaveBeenCalledWith([expect.anything()], [expect.stringContaining("«INICIAL»"), expect.stringContaining("13 de febrero de 2028")]);
+      expect(alDevolver).toHaveBeenLastCalledWith(null);
     });
 
     it("lo entrega de una si cuadra, y cuenta lo que quedó más corto", async () => {

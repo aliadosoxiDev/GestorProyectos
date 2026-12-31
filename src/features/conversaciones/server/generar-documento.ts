@@ -876,6 +876,8 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
       for (const { archivo } of archivos) if (archivo.endsWith(".xlsx")) revisiones.set(nombreVisible(archivo), revision);
       graficas.push(...archivos.map((a) => a.archivo).filter((a) => a.endsWith(".png")));
     },
+    /** Los archivos que el equipo recibe con la respuesta. */
+    entregados: descargas.nombres,
     conDescargas: (texto: string) => {
       const todas = [...new Set([...propuestas.values()].flat())];
       const porRevisar = [...new Set([...revisiones.values()].flat())];

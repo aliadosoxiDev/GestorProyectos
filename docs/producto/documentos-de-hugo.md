@@ -165,6 +165,8 @@ plazo, lo dice en la respuesta: qué choca, qué puso y qué debe confirmar el e
 
 - **Si no cuadra, no se entrega.** Hugo recibe la lista y corrige, hasta dos veces por turno. A la tercera se entrega y la
   lista sale bajo la respuesta, en «Revisa esto en el Excel antes de usarlo».
+- **Si el tiempo del turno se acaba antes de la corrección**, sale el último Excel que se había devuelto, con su lista
+  (ver [agentes de fase](agentes-de-fase.md)).
 - **Si una actividad cambió de largo o se quedó sin barra**, el archivo se entrega y ese aviso también sale: puede ser lo
   que pidieron.
 - **Si movió barras y no declaró fechas**, se le piden. Si no declara todas, las que falten no se comparan.

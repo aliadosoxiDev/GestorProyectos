@@ -310,7 +310,7 @@ export function revisarLibro(nuevo: readonly Hoja[], originales: readonly (reado
     if (!barras.length) {
       // Sin original ni fechas puede ser una plantilla por llenar.
       const debia = fechas.length > 0 || (antes && calendarioAntes && barrasDe(antes, calendarioAntes).length > 0);
-      if (debia) problemas.push(`El cronograma de la hoja «${hoja.nombre}» no tiene barras. Píntalas con color de relleno en las celdas, no con formato condicional.`);
+      if (debia) problemas.push(`El cronograma de la hoja «${hoja.nombre}» no tiene barras.`);
       return [];
     }
     return [{

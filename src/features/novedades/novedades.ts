@@ -17,6 +17,19 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 47,
+    fecha: "2026-12-31",
+    cambios: [
+      {
+        tipo: "arreglo",
+        titulo: "Si a Hugo no le alcanza el tiempo, no pierdes lo que hizo",
+        texto: "En los pedidos largos dentro de un proyecto, Hugo para antes del límite y te entrega lo que alcanzó: el archivo como quedó, la lista de lo que hay que revisar y qué le faltó. Abajo sale un botón para que siga. Antes el pedido fallaba y había que empezar de nuevo.",
+        destacado: true,
+        lugar: "proyecto",
+      },
+    ],
+  },
+  {
     numero: 46,
     fecha: "2026-12-31",
     cambios: [

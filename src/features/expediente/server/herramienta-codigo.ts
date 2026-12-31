@@ -86,6 +86,7 @@ export function herramientaCodigo({
   proyectoId,
   documentos,
   agregarDescargas,
+  alDevolver,
 }: {
   proyectoId: string;
   documentos: readonly DocumentoConMetadatos[];
@@ -94,9 +95,36 @@ export function herramientaCodigo({
    * imprime. `revision` es lo que el equipo debe mirar: va bajo la respuesta.
    */
   agregarDescargas?: (archivos: readonly ArchivoHugo[], revision?: readonly string[]) => void;
+  /**
+   * Recibe cómo entregar, con su aviso, el último Excel que se devolvió para
+   * corregir. Sirve si el turno se queda sin tiempo antes de la corrección. Es
+   * null cuando ya se entregó uno.
+   */
+  alDevolver?: (entregar: (() => Promise<void>) | null) => void;
 }) {
   const expediente = expedienteBuscable(documentos);
   let devoluciones = 0;
+  let entregado = false;
+  /** Guarda los archivos con su script y los deja como descargas del turno. */
+  const entregar = async (archivos: readonly Archivo[], { codigo, archivosUsados }: CodigoGuardado, porRevisar: readonly string[]) => {
+    const generados = await Promise.all(
+      (agregarDescargas ? archivos.filter((a) => a.nombre.split(".").at(-1)!.toLowerCase() in MIME) : []).map(async ({ nombre, bytes }) => {
+        const extension = nombre.split(".").at(-1)!.toLowerCase();
+        const archivo: ArchivoHugo = { carpeta: proyectoId, archivo: `${crypto.randomUUID()}-${nombreSalida(nombre)}.${extension}` };
+        await subirArchivo(rutaArchivo(archivo), bytes, MIME[extension]);
+        // Sin el script el archivo se entrega igual: solo costaría más cambiarlo después.
+        const fuente = new TextEncoder().encode(JSON.stringify({ codigo, archivosUsados } satisfies CodigoGuardado));
+        await subirArchivo(rutaFuente(archivo), fuente, "application/json").catch((err: unknown) => console.error("No se guardó el script del archivo", err));
+        return { nombre: nombreVisible(archivo.archivo), archivo };
+      }),
+    );
+    agregarDescargas?.(generados.map((g) => g.archivo), porRevisar);
+    if (generados.some((g) => g.nombre.endsWith(".xlsx"))) {
+      entregado = true;
+      alDevolver?.(null);
+    }
+    return generados;
+  };
   /** Los libros cuyas hojas ya vio Hugo en este turno: no se repiten en cada fallo. */
   const mostrados = new Set<string>();
   /** Cómo se leen las hojas de los libros de un script que falló. */
@@ -185,31 +213,24 @@ export function herramientaCodigo({
 
         const leidos = rutas.map(({ doc, nombre }) => ({ documento: doc.nombre, ruta: `expediente/${nombre}` }));
         const revision = agregarDescargas && r.estado === "ok" ? revisarExcel(r.archivos, copias.flat(), fechas ?? []) : SIN_NOVEDAD;
+        const script: CodigoGuardado = { codigo, archivosUsados: docs.map((d) => d.nombre) };
         const problemas = [...revision.problemas, ...revision.porDeclarar];
         if (problemas.length && devoluciones < MAX_DEVOLUCIONES) {
           devoluciones++;
+          // Lo que solo le sirve a Hugo, el equipo lo lee como lo que es: algo que nadie comprobó.
+          const sinComprobar = revision.porDeclarar.length ? ["No alcancé a comprobar las fechas de las barras."] : [];
+          if (!entregado) alDevolver?.(async () => void (await entregar(r.archivos, script, [...revision.problemas, ...revision.cambios, ...sinComprobar])));
           return {
             documentos: leidos,
             error: "El Excel no se entregó: no cuadra con el original o con las fechas.",
             problemas,
             salida: r.salida,
-            siguiente: "Corrige el script y vuelve a correrlo completo: lo que dejó en salida/ se perdió. Si el equipo pidió justo eso, como quitar una hoja, córrelo igual: se entrega con un aviso.",
+            siguiente: "Corrige el script y vuelve a correrlo completo: lo que dejó en salida/ se perdió. Las barras se pintan con color de relleno en las celdas, no con formato condicional. Si el equipo pidió justo eso, como quitar una hoja, córrelo igual: se entrega con un aviso.",
           };
         }
         const porRevisar = [...revision.problemas, ...revision.cambios];
 
-        const generados = await Promise.all(
-          (agregarDescargas ? r.archivos.filter((a) => a.nombre.split(".").at(-1)!.toLowerCase() in MIME) : []).map(async ({ nombre, bytes }) => {
-            const extension = nombre.split(".").at(-1)!.toLowerCase();
-            const archivo: ArchivoHugo = { carpeta: proyectoId, archivo: `${crypto.randomUUID()}-${nombreSalida(nombre)}.${extension}` };
-            await subirArchivo(rutaArchivo(archivo), bytes, MIME[extension]);
-            // Sin el script el archivo se entrega igual: solo costaría más cambiarlo después.
-            const fuente = new TextEncoder().encode(JSON.stringify({ codigo, archivosUsados: docs.map((d) => d.nombre) } satisfies CodigoGuardado));
-            await subirArchivo(rutaFuente(archivo), fuente, "application/json").catch((err: unknown) => console.error("No se guardó el script del archivo", err));
-            return { nombre: nombreVisible(archivo.archivo), archivo };
-          }),
-        );
-        agregarDescargas?.(generados.map((g) => g.archivo), porRevisar);
+        const generados = await entregar(r.archivos, script, porRevisar);
 
         if (r.estado !== "ok") {
           const hojas = r.estado === "error" ? hojasDe(copias.flat()) : [];

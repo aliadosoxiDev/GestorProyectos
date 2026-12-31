@@ -134,7 +134,12 @@ quedan fuera tanto del resumen como de la búsqueda.
   una segunda llamada sin herramientas le pide la respuesta. Si la respuesta se corta por el tope de
   salida, Hugo la retoma una vez desde el último paso que terminó, con el esfuerzo más bajo del modelo
   (`domain/retomar-corte.ts`). No la retoma si el turno ya pasó de 170 segundos, porque la función tiene 300.
-  Si se vuelve a cortar, el hilo le dice al equipo que la pida con un esfuerzo menor o más acotada.
+  Si se vuelve a cortar y no había ningún archivo, el hilo le dice al equipo que la pida con un esfuerzo menor o más acotada.
+- A los 250 segundos el turno deja de trabajar y entrega lo que tenga (`domain/tiempo-del-turno.ts`): los archivos ya
+  hechos, el último Excel que el control devolvió con la lista de lo que no cuadra, una respuesta corta con lo que
+  alcanzó y lo que faltó, y un botón para seguir. Si no alcanza a escribirla antes del segundo 283, la pone el código.
+  Lo mismo pasa si la respuesta no cabe y ya había un archivo
+  (ver [el incidente](../incidentes/2026-12-turno-largo-perdido-a-los-300-segundos.md)).
 - Mientras contesta, el botón de enviar se vuelve **Detener** (`detenerRespuestaEnFase`): queda una
   respuesta detenida en el hilo, el turno corta el modelo y no guarda ni lanza nada.
 - Los turnos de un proyecto van de a uno, y mientras Hugo contesta en un hilo no se puede escribir

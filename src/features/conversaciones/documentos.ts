@@ -115,6 +115,7 @@ export function descargasDelTurno() {
       if (enlaces.get(nombre)?.includes(archivo)) enlaces.delete(nombre);
     },
     hay: () => enlaces.size > 0,
+    nombres: () => [...enlaces.keys()],
     /** El nombre completo de una descarga del turno que Hugo nombra sin su identificador. */
     completo: (nombre: string) => archivoEnlazado(enlaces.get(nombre.split("/").at(-1)!.trim())),
     /** Los textos en párrafos, con las descargas al final. Si hay descargas, quita los enlaces que Hugo escribió. */
