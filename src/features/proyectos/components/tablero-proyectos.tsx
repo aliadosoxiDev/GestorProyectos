@@ -272,15 +272,23 @@ function Columna({
           )}
         </span>
       </header>
-      {/* Cada columna desplaza sus tarjetas por dentro. */}
-      <ul className="scroll-sutil flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
+      {/*
+       * Cada columna desplaza sus tarjetas por dentro. El espacio de la barra se reserva desde el inicio: si aparece
+       * después, angosta las tarjetas, parte un título en dos líneas y Safari puede dejar la tarjeta con el alto viejo,
+       * debajo de la siguiente. Por lo mismo las tarjetas no se encogen (`shrink-0`).
+       */}
+      <ul
+        className={`scroll-sutil flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2 ${
+          proyectos.length > 0 ? "[scrollbar-gutter:stable]" : ""
+        }`}
+      >
         {proyectos.length === 0 ? (
           <li className="flex flex-1 items-center justify-center px-2 py-6 text-center text-xs text-slate-400 dark:text-slate-500">
             {VACIO_COLUMNA[id] ?? "Sin proyectos"}
           </li>
         ) : (
           proyectos.map((p) => (
-            <li key={p.id}>
+            <li key={p.id} className="shrink-0">
               <TarjetaArrastrable proyecto={p} subestado={agrupa} recienArrastrado={recienArrastrado} />
             </li>
           ))
