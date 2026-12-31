@@ -1,4 +1,5 @@
 import { diaEnColombia, sumarDiasHabiles } from "@/lib/dias-habiles";
+import type { Quedo } from "./fechas-en-textos";
 import {
   barraDe,
   barrasDe,
@@ -49,6 +50,28 @@ export function cronogramasDe(hojas: readonly Hoja[]): Leido[] {
     const calendario = calendarioDe(hoja);
     const barras = calendario ? soloActividades(barrasDe(hoja, calendario)) : [];
     return calendario && barras.some((b) => b.pintadas.length) ? [{ hoja, calendario, barras }] : [];
+  });
+}
+
+/** Los que `planearCambio` sabe correr: las semanas rotuladas con el día en que empiezan van con código. */
+const seCorren = (hojas: readonly Hoja[]) => cronogramasDe(hojas).filter((c) => !c.calendario.conFechas);
+
+export const hayCronogramaQueCorrer = (hojas: readonly Hoja[]) => seCorren(hojas).length > 0;
+
+/**
+ * Las hojas de un Excel hecho con código que son un cronograma con las mismas
+ * actividades de su original y otras fechas: lo mismo que hace cambiarCronograma.
+ * Si le agregaron o le quitaron actividades, eso solo se puede con código.
+ */
+export function corridosConCodigo(nuevo: readonly Hoja[], originales: readonly (readonly Hoja[])[]): string[] {
+  const previos = originales.flatMap(seCorren);
+  const claves = (c: Leido) => c.barras.map((b) => b.clave).sort().join("|");
+  const fechas = (c: Leido) => new Map(c.barras.map((b) => [b.clave, enTexto(tramosDe(b, c.calendario.casillas))]));
+  return seCorren(nuevo).flatMap((c) => {
+    const iguales = previos.filter((p) => claves(p) === claves(c));
+    // Un libro con varias versiones del cronograma: basta con que esté igual a una.
+    const movido = iguales.length > 0 && iguales.every((p) => { const antes = fechas(p); return [...fechas(c)].some(([clave, f]) => antes.get(clave) !== f); });
+    return movido ? [c.hoja.nombre] : [];
   });
 }
 
@@ -130,9 +153,12 @@ export type InstruccionesDeCronograma = {
 };
 
 type Resultado =
-  | { error: string }
+  /** `conCodigo` si este cronograma no se puede cambiar aquí y va con ejecutarCodigo. */
+  | { error: string; conCodigo?: true }
   | {
       instrucciones: InstruccionesDeCronograma;
+      /** El primer y el último día de cada actividad con barra, para las notas. */
+      quedaron: Quedo[];
       /** Lo que quedó, una línea por actividad. */
       fechas: string[];
       /** Actividades que quedan antes del primer mes: sin barra. */
@@ -184,10 +210,10 @@ export function planearCambio(hojas: readonly Hoja[], cambio: CambioDeCronograma
   if (!leido) {
     return leidos.length
       ? { error: `La hoja «${cambio.hoja}» no tiene un cronograma con barras pintadas. Las que sí: ${leidos.map((l) => `«${l.hoja.nombre}»`).join(", ")}.` }
-      : { error: "No encontré un cronograma con los meses y su año en el encabezado y las barras pintadas en las celdas. Cámbialo con ejecutarCodigo." };
+      : { error: "No encontré un cronograma con los meses y su año en el encabezado y las barras pintadas en las celdas. Cámbialo con ejecutarCodigo.", conCodigo: true };
   }
   const { hoja, calendario, barras } = leido;
-  if (calendario.conFechas) return { error: "Las semanas de este cronograma van rotuladas con el día en que empiezan. Cámbialo con ejecutarCodigo." };
+  if (calendario.conFechas) return { error: "Las semanas de este cronograma van rotuladas con el día en que empiezan. Cámbialo con ejecutarCodigo.", conCodigo: true };
 
   const pedidas = new Map<Barra, CambioDeCronograma["actividades"][number]>();
   const dadas = [...(cambio.ajustes ?? []), ...cambio.actividades];
@@ -260,13 +286,13 @@ export function planearCambio(hojas: readonly Hoja[], cambio: CambioDeCronograma
   const primero = ano ? { ano, mes: mes - 1 } : { ano: automatico.getUTCFullYear(), mes: automatico.getUTCMonth() };
   const ultimoDia = Math.max(...nuevas.flatMap(({ tramos }) => tramos.map((t) => t.hasta)));
   const nuevo = calendarioDesde(calendario.meses, primero, ultimoDia);
-  if (!nuevo) return { error: "No pude leer cómo están partidas las semanas de este cronograma. Cámbialo con ejecutarCodigo." };
+  if (!nuevo) return { error: "No pude leer cómo están partidas las semanas de este cronograma. Cámbialo con ejecutarCodigo.", conCodigo: true };
   if (casillaDe(nuevo.casillas, ultimoDia) === undefined && ultimoDia >= nuevo.casillas[0].desde) return { error: `Hay una actividad que termina el ${fechaLarga(ultimoDia)}, demasiado lejos del primer mes. Revisa los años.` };
 
   const agregados = nuevo.partes.slice(calendario.meses.length);
   const ultimaColumna = calendario.casillas.at(-1)!.columna;
   if (agregados.length && hoja.filas.some((f) => f.slice(ultimaColumna + 1).some((c) => c.texto || c.color))) {
-    return { error: `Faltan ${agregados.length} meses al final y a la derecha del calendario hay otras columnas. Empieza el calendario más tarde con primerMes, o cámbialo con ejecutarCodigo.` };
+    return { error: `Faltan ${agregados.length} meses al final y a la derecha del calendario hay otras columnas. Empieza el calendario más tarde con primerMes, o cámbialo con ejecutarCodigo.`, conCodigo: true };
   }
 
   const [abre, hoy] = [nuevo.casillas[0].desde, diaEnColombia(ahora).getTime()];
@@ -299,6 +325,7 @@ export function planearCambio(hojas: readonly Hoja[], cambio: CambioDeCronograma
       columnas: nuevo.casillas.map((c) => c.columna + 1),
       filas,
     },
+    quedaron: nuevas.flatMap(({ b, tramos }) => (tramos.length ? [{ barra: b, inicio: tramos[0].desde, fin: tramos.at(-1)!.hasta }] : [])),
     fechas: nuevas.filter(({ b, tramos }) => tramos.length || b.pintadas.length).map(({ b, tramos }) => `${b.nombre}: ${enTexto(tramos)}, antes ${enTexto(tramosDe(b, calendario.casillas))}`),
     antesDelCalendario: nuevas.filter(({ tramos }) => tramos.length && tramos.at(-1)!.hasta < abre).map(({ b }) => b.nombre),
     ajustadas,

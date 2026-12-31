@@ -78,6 +78,31 @@ function barrasFueraDeFecha(fechas: readonly FechaDeActividad[], barras: readonl
   });
 }
 
+const responsables = (texto: string) => new Set(texto.split(/\s+-\s+|[/,;+]|\s+y\s+/i).map(claveEncabezado).filter(Boolean));
+
+/**
+ * Las actividades que empiezan antes que el contrato de su responsable y en el
+ * original no: los términos de referencia que hace la gerencia, dos semanas
+ * antes de contratarla. El contrato es la actividad que dice cuántos meses se
+ * ejecuta.
+ */
+function antesDeSuContrato(barras: readonly Barra[], casillas: readonly Casilla[], previas: ReadonlyMap<string, Barra>, casillasPrevias: readonly Casilla[]): string[] {
+  const contratos = barras.filter((b) => b.pintadas.length && b.responsable && mesesDe(b.actividad) && /\bejecucion\b/.test(claveEncabezado(b.actividad)));
+  return contratos.flatMap((contrato) => {
+    const suyos = responsables(contrato.responsable);
+    const contratoAntes = previas.get(contrato.clave);
+    if (!contratoAntes?.pintadas.length) return [];
+    const adelantadas = barras.filter((b) => {
+      const antes = previas.get(b.clave);
+      if (b === contrato || !b.pintadas.length || !antes?.pintadas.length) return false;
+      const deEl = responsables(b.responsable);
+      return [...suyos].every((r) => deEl.has(r)) && casillasPrevias[antes.pintadas[0]].desde >= casillasPrevias[contratoAntes.pintadas[0]].desde && casillas[b.pintadas[0]].desde < casillas[contrato.pintadas[0]].desde;
+    });
+    if (!adelantadas.length) return [];
+    return [`Empiezan antes que ${contrato.nombre}, que es el contrato de su responsable, y en el original no: ${adelantadas.map((b) => b.nombre).join(", ")}.`];
+  });
+}
+
 /** Con menos actividades en común pueden ser dos cuadros distintos. */
 const MIN_EN_COMUN = 3;
 const PARTE_EN_COMUN = 0.6;
@@ -176,6 +201,7 @@ export function revisarLibro(nuevo: readonly Hoja[], originales: readonly (reado
     const cumplidas = new Set(fechas.filter((f) => (diaIso(f.fin ?? f.inicio) ?? Infinity) < casillas[0].desde).map((f) => barraDe(f.actividad, barras)));
     const sinBarra = barras.filter((b) => !b.pintadas.length && previas.get(b.clave)?.pintadas.length && !cumplidas.has(b));
     if (sinBarra.length) cambios.push(`Estas actividades tenían barra en el original y ya no: ${sinBarra.map((b) => b.nombre).join(", ")}.`);
+    cambios.push(...antesDeSuContrato(barras, casillas, previas, antes.casillas));
     const quedan = new Set(barras.map((b) => b.clave));
     const quitadas = antes.barras.filter((b) => b.codigo && !quedan.has(b.clave));
     if (quitadas.length) cambios.push(`Ya no están estas actividades del original: ${quitadas.map((b) => b.nombre).join(", ")}.`);

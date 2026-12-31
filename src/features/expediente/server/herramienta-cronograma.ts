@@ -4,7 +4,9 @@ import { z } from "zod";
 import type { CodigoGuardado } from "@/features/conversaciones/server/generar-documento";
 import { ejecutarPython, SandboxNoDisponibleError } from "@/lib/codigo/ejecutor";
 import { hojasConColor } from "@/lib/documentos/hojas-con-color";
-import { cronogramasDe, describirCronograma, planearCambio } from "../domain/cambio-de-cronograma";
+import { cronogramasDe, describirCronograma, hayCronogramaQueCorrer, planearCambio } from "../domain/cambio-de-cronograma";
+import { fechasSinRespaldo, llenarFechas } from "../domain/fechas-en-textos";
+import { diaIso, fechaLarga } from "../domain/lectura-de-cronograma";
 import { diasDichos, laDijoElEquipo } from "../domain/fechas-dichas";
 import { HOJA_DE_CALCULO } from "./lector-libros";
 import { scriptDeCronograma } from "./script-cronograma";
@@ -17,16 +19,25 @@ export const REGLA_CRONOGRAMA =
   "Hazlo todo en una sola llamada y contesta: el archivo sale revisado y no hay que volver a abrirlo. Para corregir uno que ya entregaste, lee su script con leerDocumentoGenerado, que trae la llamada completa, y repítela con el cambio. " +
   "ejecutarCodigo queda para lo que esta herramienta diga que no puede. ";
 
+/**
+ * Va con lo que lee Hugo. Con el cronograma delante dudaba de cómo se corren
+ * las demás, las calculaba a mano y terminaba pintándolas con código.
+ */
+const COMO_SE_CORRE =
+  "Si pidieron mover fechas, lo que sigue es llamar a cambiarCronograma, sin calcular nada antes. Las demás actividades se corren los mismos meses y días que la que va en correrDemasCon, así que cada una conserva su duración y su distancia con ella: si esa pasa del 1 de agosto al 14 de diciembre, todas se corren 4 meses y 13 días. No las redondees a meses completos, aunque un archivo anterior de este chat haya quedado así. El calendario arranca solo en el mes que toca y un hecho anterior queda sin barra. En actividades van solo las fechas del equipo. En textos, la fecha de una actividad va como {inicio 3.10} o {fin 3.10} y el código pone la que quedó. Si al ver el resultado una quedó mal, repite la llamada con ese ajuste.";
+
 const actividad = z.string().trim().min(1).max(200).describe("Su número en el cronograma, como 2.3, o su nombre exacto.");
 
 /**
  * Leer un cronograma y correrle las barras sin que Hugo escriba código ni
  * calcule fechas. `dicho` es lo que ha escrito el equipo en el chat.
  */
-export function herramientasCronograma({ original, buscar, entregarRevisado }: Taller, dicho: string) {
+export function herramientasCronograma({ original, buscar, cronogramas, entregarRevisado }: Taller, dicho: string) {
   const dichos = diasDichos(dicho);
   /** Con cuáles actividades ya se avisó que otra pide una corrida distinta: si insiste, vale. */
   const avisadas = new Set<string>();
+  /** Si ya se le devolvieron las fechas sin respaldo: si insiste, el archivo sale y el equipo las ve en la lista. */
+  let dudasDevueltas = false;
   const abrir = async (nombre: string) => {
     const encontrado = buscar(nombre);
     if ("error" in encontrado) return encontrado;
@@ -56,8 +67,11 @@ export function herramientasCronograma({ original, buscar, entregarRevisado }: T
           hojas: libro.hojas.map((h) => h.nombre),
         };
       }
+      // El que se puede correr aquí ya no se corre con código. Uno que ya se intentó sigue como estaba.
+      const seCorre = hayCronogramaQueCorrer([elegido.hoja]);
+      if (seCorre && !cronogramas.has(libro.doc.id)) cronogramas.set(libro.doc.id, "leido");
       const otras = todos.filter((c) => c !== elegido).map((c) => c.hoja.nombre);
-      return { documentos: [{ documento: libro.doc.nombre }], ...describirCronograma(elegido), hojasDelLibro: libro.hojas.map((h) => h.nombre), ...(otras.length && { otrosCronogramas: otras }) };
+      return { documentos: [{ documento: libro.doc.nombre }], ...describirCronograma(elegido), hojasDelLibro: libro.hojas.map((h) => h.nombre), ...(otras.length && { otrosCronogramas: otras }), ...(seCorre && { siguiente: COMO_SE_CORRE }) };
     },
   });
 
@@ -86,12 +100,12 @@ export function herramientasCronograma({ original, buscar, entregarRevisado }: T
         .array(z.object({ actividad, diasHabiles: z.number().int().min(1).max(400), desde: z.iso.date() }))
         .max(20)
         .optional()
-        .describe("Los plazos en días hábiles que digan las actividades, como «máximo 15 días hábiles desde la fiducia», con la fecha desde la que se cuentan. Devuelve cuándo vencen."),
+        .describe("Los plazos en días hábiles que digan las actividades, como «máximo 15 días hábiles desde la fiducia», con la fecha desde la que se cuentan: el día del hecho, no el siguiente. Devuelve cuándo vencen."),
       textos: z
         .array(z.object({ celda: z.string().regex(/^[A-Z]{1,3}[1-9]\d{0,4}$/), texto: z.string().max(3_000) }))
         .max(60)
         .optional()
-        .describe("Los textos que cambian, con su celda y completos: lo que pidió el equipo y lo que queda falso con las fechas nuevas. Los meses del encabezado no van aquí."),
+        .describe("Los textos que cambian, con su celda y completos: lo que pidió el equipo y lo que queda falso con las fechas nuevas. Si nombras el inicio o el fin de una actividad, escribe {inicio 3.10} o {fin 3.10}: el código pone la fecha, con su año. No la calcules. Los meses del encabezado no van aquí."),
       acomodarTextos: z.boolean().optional().describe("true si pidieron que los textos se lean completos: ajusta el alto de las filas."),
       nombreArchivo: z.string().trim().min(3).max(200).describe("Nombre del archivo que se entrega, sin extensión. Si corriges uno de este mismo turno, el mismo nombre: lo reemplaza."),
     }),
@@ -103,20 +117,39 @@ export function herramientasCronograma({ original, buscar, entregarRevisado }: T
       const sinDecir = pedido.actividades.filter((a) => !delEquipo.includes(a)).map((a) => ({ ...a, motivo: "Esta fecha no está en lo que escribió el equipo." }));
       const plan = planearCambio(libro.hojas, { ...pedido, actividades: delEquipo, ajustes: [...(pedido.ajustes ?? []), ...sinDecir], arrastreConfirmado: avisadas.has(pedido.correrDemasCon ?? "") }, new Date());
       if ("error" in plan && pedido.correrDemasCon) avisadas.add(pedido.correrDemasCon);
-      if ("error" in plan) return plan;
+      if ("error" in plan) {
+        if (plan.conCodigo) cronogramas.set(libro.doc.id, "con codigo");
+        return { error: plan.error };
+      }
+
+      const { textos, sinFecha } = llenarFechas(pedido.textos ?? [], plan.quedaron);
+      if (sinFecha.length) return { error: `En textos hay fechas de actividades que no están en el cronograma o no tienen barra: ${sinFecha.join(", ")}.`, fechas: plan.fechas };
+      const enLaHoja = libro.hojas.find((h) => h.nombre === plan.instrucciones.hoja)!.filas.flatMap((f) => f.map((c) => c.texto).filter(Boolean)).join(" | ");
+      const escritas = fechasSinRespaldo(textos, plan.quedaron, dichos, [enLaHoja, ...plan.plazos].join(" | "));
+      const deActividad = new Set(plan.quedaron.flatMap((q) => [q.inicio, q.fin]));
+      const contados = (pedido.plazos ?? []).filter((p) => !dichos.has(p.desde.slice(5)) && !deActividad.has(diaIso(p.desde)!));
+      const dudas = [
+        ...(escritas.length ? [`En los textos hay fechas que no dio el equipo ni son el inicio o el fin de una actividad: ${escritas.join(", ")}.`] : []),
+        ...contados.map((p) => `El plazo de «${p.actividad}» se contó desde el ${fechaLarga(diaIso(p.desde)!)}, que no lo dio el equipo ni es de una actividad.`),
+      ];
+      if (dudas.length && !dudasDevueltas) {
+        dudasDevueltas = true;
+        return { error: "No se cambió el archivo: hay fechas sin respaldo.", dudas, fechas: plan.fechas, siguiente: "Corrige esas fechas y repite la llamada: las de una actividad van como {inicio 3.10} o {fin 3.10} y un plazo se cuenta desde el día del hecho. Si alguna sale de un documento, repítela igual: el archivo sale con un aviso." };
+      }
 
       const nombre = libro.doc.nombre.normalize("NFC").replace(/[/\\\0]/g, "_");
       const salida = `${pedido.nombreArchivo.replace(/\.xlsx$/i, "").replace(/[/\\\0]/g, "-")}.xlsx`;
-      const codigo = scriptDeCronograma({ archivo: nombre, salida, textos: pedido.textos ?? [], acomodarTextos: pedido.acomodarTextos ?? false, instrucciones: plan.instrucciones }, pedido);
+      const codigo = scriptDeCronograma({ archivo: nombre, salida, textos, acomodarTextos: pedido.acomodarTextos ?? false, instrucciones: plan.instrucciones }, pedido);
       const copia = { nombre, bytes: libro.bytes };
       try {
         const r = await ejecutarPython({ codigo, archivos: [copia] }, abortSignal);
         if (r.estado !== "ok" || !r.archivos.length) {
           console.error("cambiarCronograma:", r.estado, r.error);
+          cronogramas.set(libro.doc.id, "con codigo");
           return { error: "No se pudo cambiar este libro. Hazlo con ejecutarCodigo.", detalle: r.error.slice(-800) };
         }
         const script: CodigoGuardado = { codigo, archivosUsados: [libro.doc.nombre] };
-        const entrega = await entregarRevisado(r.archivos, script, [copia], [...(pedido.ajustes ?? []), ...pedido.actividades]);
+        const entrega = await entregarRevisado(r.archivos, script, [copia], [...(pedido.ajustes ?? []), ...pedido.actividades], { avisos: dudas });
         const quedo = {
           fechas: plan.fechas,
           ...(plan.plazos.length && { plazos: plan.plazos }),
@@ -127,7 +160,9 @@ export function herramientasCronograma({ original, buscar, entregarRevisado }: T
         if (entrega.problemas) {
           return { error: "El Excel no se entregó: no cuadra con lo que dicen sus actividades.", problemas: entrega.problemas, ...quedo, siguiente: "Revisa las fechas que diste y repite cambiarCronograma. Si el equipo pidió justo eso, repítela igual: se entrega con un aviso." };
         }
-        return { documentos: [{ documento: libro.doc.nombre }], descargas: entrega.generados.map((g) => g.nombre), ...quedo, ...conPorRevisar(entrega.porRevisar), siguiente: "El archivo ya salió y la aplicación revisó sus barras y sus hojas: contesta con estas fechas, sin volver a abrirlo. No está en el expediente." };
+        cronogramas.set(libro.doc.id, "entregado");
+        const alturas = pedido.acomodarTextos ? "Cada actividad y cada texto que cambiaste quedó con el alto que necesita para que se lean completos." : "Los textos que cambiaste se leen completos y los demás quedaron como estaban. Si pidieron que se lean completos, repite la llamada con acomodarTextos.";
+        return { documentos: [{ documento: libro.doc.nombre }], descargas: entrega.generados.map((g) => g.nombre), ...quedo, alturas, ...conPorRevisar(entrega.porRevisar), siguiente: "El archivo ya salió y la aplicación revisó sus barras y sus hojas: contesta con estas fechas, sin volver a abrirlo. No está en el expediente." };
       } catch (error) {
         if (abortSignal?.aborted) throw error;
         console.error("cambiarCronograma:", error);

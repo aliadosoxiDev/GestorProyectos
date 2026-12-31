@@ -175,6 +175,17 @@ Con el archivo, la herramienta le devuelve a Hugo lo que el equipo tiene que sab
 - **Si dos fechas del equipo piden corrimientos distintos, lo demás va con la actividad más larga.** Si Hugo escoge otra, la
   herramienta se lo dice una vez y, si insiste, lo hace. Pasó al medir: corrió todo con la firma del contrato y no con su
   ejecución, y el cierre quedó tres semanas tarde.
+- **Las fechas de las notas las pone el código.** Hugo escribe `{inicio 3.10}` o `{fin 3.10}` y sale la fecha en que quedó la
+  actividad (`domain/fechas-en-textos.ts`). Si escribe una con el mes en letras que no es de una actividad, ni la dio el equipo,
+  ni estaba en la hoja, se le devuelve una vez. Si insiste, sale con el aviso. Lo mismo si cuenta un plazo desde un día que
+  nadie dio. No revisa las fechas en números, los meses sin día ni los «Mes 1 a Mes 14».
+- **Con el archivo entregado, no lo vuelve a abrir.** La respuesta le dice si los textos se leen completos, y buscar ese archivo
+  o abrir otra vez el original se le devuelve una vez. En una medición gastó ahí tres minutos.
+- **Un cronograma que la herramienta sabe correr no sale pintado con código.** Si ya lo leyó con `leerCronograma`, abrirlo con
+  `ejecutarCodigo` se le devuelve una vez, sin correr nada: si era para otra cosa, repite la llamada. Si un script le mueve las
+  fechas y conserva las mismas actividades, el Excel se devuelve para `cambiarCronograma`. Si insiste, a la tercera sale con el
+  aviso de que se movió con código. Agregar o quitar actividades sí va con código. Pasó en producción el 31 de diciembre: leyó
+  el cronograma, dudó de cómo se corrían las demás y lo pintó a mano, todo cuatro meses exactos.
 - **Lo que no sabe leer lo devuelve a `ejecutarCodigo`**: semanas rotuladas con el día en que empiezan, otras columnas a la
   derecha cuando faltan meses, barras con formato condicional y archivos que no son `.xlsx` ni `.xlsm`.
 - **Si las actividades van numeradas, lo que no tiene número no se corre.** Así no toca el resumen de plazos del final.
@@ -196,6 +207,9 @@ Con el archivo, la herramienta le devuelve a Hugo lo que el equipo tiene que sab
   (ver [agentes de fase](agentes-de-fase.md)).
 - **Si una actividad cambió de largo o se quedó sin barra**, el archivo se entrega y ese aviso también sale: puede ser lo
   que pidieron. No sale si las fechas declaradas ya lo explican.
+- **Si algo empieza antes que el contrato de su responsable** y en el original no, sale el aviso: los términos de referencia
+  que hace la gerencia, dos semanas antes de contratarla. Mira la columna de responsable y la actividad que dice cuántos
+  meses se ejecuta su contrato. Sin esa columna o sin ese plazo escrito, no lo revisa.
 - **En unas celdas unidas cuenta el color de la primera.** openpyxl se lo quita a las demás al guardar, y el control avisaba
   que un resumen había perdido sus barras.
 - **Si movió barras y no declaró fechas**, se le piden. Si no declara todas, las que falten no se comparan.

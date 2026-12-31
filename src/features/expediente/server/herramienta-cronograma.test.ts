@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { ejecutarPython, descargarDocumento, subirArchivo, hojasConColor } = vi.hoisted(() => ({ hojasConColor: vi.fn(), ejecutarPython: vi.fn(), descargarDocumento: vi.fn(), subirArchivo: vi.fn() }));
-vi.mock("@/lib/codigo/ejecutor", () => ({ ejecutarPython, SandboxNoDisponibleError: class extends Error {} }));
+vi.mock("@/lib/codigo/ejecutor", () => ({ ejecutarPython, LIMITE_SEGUNDOS: 60, SandboxNoDisponibleError: class extends Error {} }));
 vi.mock("@/lib/documentos/hojas-con-color", () => ({ hojasConColor }));
 vi.mock("@/lib/storage", () => ({ descargarDocumento, subirArchivo }));
 vi.mock("../data/textos-de-versiones", () => ({ textosDeVersiones: vi.fn() }));
@@ -10,6 +10,7 @@ vi.mock("./indexar-texto", () => ({ indexarVersion: vi.fn() }));
 vi.mock("./textos-expediente", () => ({ entradasExpediente: vi.fn() }));
 
 import type { DocumentoConMetadatos } from "./leer-documento-expediente";
+import { herramientaCodigo } from "./herramienta-codigo";
 import { herramientasCronograma } from "./herramienta-cronograma";
 import { tallerDeCodigo } from "./taller-codigo";
 import { cronograma, hojaDeTexto } from "../../../../test/fixtures/cronograma";
@@ -55,6 +56,24 @@ describe("cambiarCronograma", () => {
     expect(await herramientas().cambiarCronograma.execute!(PEDIDO, opciones)).not.toHaveProperty("ajustadas");
   });
 
+  it("devuelve una vez las fechas sin respaldo de los textos y los plazos, y si insiste avisa al equipo", async () => {
+    quedando(libro({ ano: 2026, mes: 10 }, [5, 61]));
+    const { cambiarCronograma } = herramientas();
+    const conDudas = { ...PEDIDO, textos: [{ celda: "A9", texto: "Del {inicio 2.3} al 13 de enero de 2028" }], plazos: [{ actividad: "2.3", diasHabiles: 15, desde: "2026-06-01" }] };
+    expect(await cambiarCronograma.execute!(conDudas, opciones)).toMatchObject({ dudas: [expect.stringContaining("13 de ene de 2028"), expect.stringContaining("1 de junio de 2026")] });
+    expect(ejecutarPython).not.toHaveBeenCalled();
+    expect(await cambiarCronograma.execute!(conDudas, opciones)).toMatchObject({ descargas: expect.any(Array), porRevisar: [expect.stringContaining("13 de ene"), expect.stringContaining("se contó desde")] });
+    expect(ejecutarPython.mock.calls[0][0].codigo).toContain("Del 14 de diciembre de 2026 al 13 de enero de 2028");
+  });
+
+  it("no duda del vencimiento que contó el código", async () => {
+    quedando(libro({ ano: 2026, mes: 10 }, [5, 61]));
+    const plazos = [{ actividad: "2.3", diasHabiles: 15, desde: "2026-05-31" }];
+    const r = await herramientas("La fiducia fue el 31 de mayo de 2026 y la gerencia arranca el 14 de diciembre").cambiarCronograma.execute!({ ...PEDIDO, plazos, textos: [{ celda: "A9", texto: "Venció el 23 de junio de 2026" }] }, opciones);
+    expect(r).not.toHaveProperty("dudas");
+    expect(r).toHaveProperty("descargas");
+  });
+
   it("pasa por el mismo control: si las barras no cuadran no entrega, y deja cómo rescatarlo", async () => {
     quedando(libro({ ano: 2026, mes: 10 }, [5, 59]));
     expect(await herramientas().cambiarCronograma.execute!(PEDIDO, opciones)).toMatchObject({ error: expect.stringContaining("no se entregó"), problemas: expect.any(Array) });
@@ -83,4 +102,29 @@ it("leerCronograma da las actividades con sus fechas y nombra las demás hojas",
     actividades: [expect.stringContaining("barra: 2026-08-01 a 2027-09-30")],
     hojasDelLibro: ["CRONOGRAMA", "CONTROL"],
   });
+});
+
+it("al leer uno que se puede correr dice cómo se corre, y desde ahí ya no va con código", async () => {
+  const taller = tallerDeCodigo({ proyectoId: "11111111-1111-4111-8111-111111111111", documentos: [doc("Cronograma.xlsx")], agregarDescargas, alDevolver });
+  const { leerCronograma, cambiarCronograma } = herramientasCronograma(taller, "La gerencia arranca el 14 de diciembre de 2026");
+  expect(await leerCronograma.execute!({ documento: "Cronograma.xlsx" }, opciones)).toMatchObject({ siguiente: expect.stringContaining("cambiarCronograma") });
+  expect(taller.cronogramas.get("Cronograma.xlsx")).toBe("leido");
+  // Si la herramienta no puede, queda libre para hacerlo con código.
+  ejecutarPython.mockResolvedValue({ estado: "error", salida: "", error: "KeyError", archivos: [], omitidos: [] });
+  await cambiarCronograma.execute!(PEDIDO, opciones);
+  expect(taller.cronogramas.get("Cronograma.xlsx")).toBe("con codigo");
+});
+
+it("con el archivo entregado no deja que lo busque ni que vuelva a abrir el original, salvo que insista", async () => {
+  quedando(libro({ ano: 2026, mes: 10 }, [5, 61]));
+  const taller = tallerDeCodigo({ proyectoId: "11111111-1111-4111-8111-111111111111", documentos: [doc("Cronograma.xlsx")], agregarDescargas, alDevolver });
+  const { cambiarCronograma, leerCronograma } = herramientasCronograma(taller, "La gerencia arranca el 14 de diciembre de 2026");
+  expect(await cambiarCronograma.execute!({ ...PEDIDO, acomodarTextos: true }, opciones)).toMatchObject({ alturas: expect.stringContaining("se lean completos") });
+  expect(await leerCronograma.execute!({ documento: "cronograma-ajustado.xlsx" }, opciones)).toMatchObject({ error: expect.stringContaining("ya se le entregó") });
+  const abrir = () => herramientaCodigo(taller).execute!({ proposito: "verificar", archivos: ["Cronograma.xlsx"], codigo: "print(1)" }, opciones);
+  ejecutarPython.mockClear();
+  expect(await abrir()).toMatchObject({ error: expect.stringContaining("ya salió") });
+  expect(ejecutarPython).not.toHaveBeenCalled();
+  await abrir();
+  expect(ejecutarPython).toHaveBeenCalledTimes(1);
 });

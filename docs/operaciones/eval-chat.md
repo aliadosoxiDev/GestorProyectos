@@ -309,6 +309,26 @@ Lo que cambió en las rondas anteriores:
 Queda abierto qué depende de qué: en la corrección se pidió dejar lo demás igual, y un turno movió también la selección de la
 interventoría y el cierre. Lo dijo en la respuesta. Son pocas corridas.
 
+### Con los intentos anteriores en el chat
+
+En producción, ese mismo día, Hugo leyó el cronograma con la herramienta y lo pintó con código: 250 segundos, lo demás corrido
+cuatro meses exactos y los términos de referencia de la gerencia (4.3) dos semanas antes de contratarla. La medición anterior
+partía de un chat vacío. Esta usó el chat real, con sus quince mensajes y su memoria, en Ideación y en Medio.
+
+| Versión | Turnos | Segundos | Se fue por código | Archivo con las barras en su sitio |
+|---|---|---|---|---|
+| La que falló | 3 | 79 a 254 | 1 | 2 de 3, el otro no entregó archivo |
+| Con el control, repetir el pedido | 6 | 41 a 125 | 0 | 6 de 6 |
+| Con el control, corregir la 4.3 después | 2 | 46 y 64 | 0 | 2 de 2 |
+| Agregar una actividad, que sí va con código | 1 | 89 | 1 | 1 de 1 |
+
+Antes de esa ronda se corrigió lo que salió en las dos primeras: tres fechas mal puestas en las notas, un plazo contado desde el
+día siguiente y un turno de 239 segundos porque siguió abriendo el libro ya entregado. En la última, el control devolvió dos
+veces el vencimiento del plazo, que estaba bien. Se arregló después y solo tiene prueba automática.
+
+Queda abierto: en un turno puso en junio, por su cuenta, una actividad con el plazo vencido. Lo dijo y pidió confirmar. Las notas
+que dicen «Mes 1 a Mes 14» a veces quedan igual, aunque la barra llegue a la mitad del Mes 15.
+
 ## Cómo se corre
 
 ```bash

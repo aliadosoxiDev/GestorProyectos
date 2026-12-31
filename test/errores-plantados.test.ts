@@ -7,9 +7,10 @@ import { archivosNombrados, compararVersiones, pasajesPorQuitar, tablasRepetidas
 import { pasajesInternos, pasajesSinResolver, referenciasInternas } from "@/features/conversaciones/domain/uso-externo";
 import { avisoCifrasDeMemoria, avisoSinConsulta } from "@/features/expediente/domain/citas-expediente";
 import { cifrasCitadas, cotejarCifras, observacionSinRespaldo } from "@/features/ideacion/domain/cotejo-cifras";
-import { planearCambio } from "@/features/expediente/domain/cambio-de-cronograma";
+import { corridosConCodigo, planearCambio } from "@/features/expediente/domain/cambio-de-cronograma";
 import { revisarLibro } from "@/features/expediente/domain/revision-de-libro";
 import { fuentesSinArchivo } from "@/features/ideacion/domain/documento-de-fuente";
+import { fechasSinRespaldo } from "@/features/expediente/domain/fechas-en-textos";
 import { cronograma, hojaDeTexto } from "./fixtures/cronograma";
 import { perfilBase } from "./fixtures/perfil-idea";
 
@@ -119,6 +120,11 @@ const CASOS: readonly Caso[] = [
   { error: "resume una lista, omite un taller no habilitado y dice que el resto no tiene restricción", detecta: nadie },
   { error: "corre un cronograma y el plazo de 14 meses queda en 13 y medio", detecta: () => revisarLibro([corrido([5, 5], [5, 59], [5, 8]), inicial], [original], [{ actividad: "2.3", inicio: "2026-12-14" }]).problemas },
   { error: "corre un cronograma y pierde las otras hojas del libro", detecta: () => revisarLibro([corrido([5, 5], [5, 61], [5, 8])], [original], [{ actividad: "2.3", inicio: "2026-12-14" }]).problemas },
+  // El 31 de diciembre de 2026 leyó el cronograma con la herramienta y luego lo pintó con código, todo corrido por meses completos.
+  { error: "corre con código un cronograma que la herramienta sabe correr", detecta: () => corridosConCodigo([corrido([5, 5], [5, 61], [5, 8]), inicial], [original]) },
+  { error: "pone a trabajar a la gerencia dos semanas antes de contratarla", detecta: () => revisarLibro([corrido([5, 5], [5, 61], [4, 7]), inicial], [original], [{ actividad: "2.3", inicio: "2026-12-14" }]).cambios.filter((c) => c.includes("contrato de su responsable")) },
+  // Al medirlo escribió las notas antes de saber cómo quedaba cada actividad.
+  { error: "pone en una nota del cronograma un fin que no es el de la actividad", detecta: () => fechasSinRespaldo([{ celda: "A64", texto: "La gerencia va del 14 de diciembre de 2026 al 16 de marzo de 2028." }], alCorrer().quedaron, new Set(), "") },
   // En un libro que cambia con código, y no con cambiarCronograma, estas tres dependen todavía de que Hugo lo note.
   { error: "deja en días que ya pasaron actividades cuya fecha nadie dio, sin decirlo", detecta: () => alCorrer().yaPasaron },
   { error: "mueve una actividad por su cuenta y no dice que la fecha la puso él", detecta: () => alCorrer().ajustadas },

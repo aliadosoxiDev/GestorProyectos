@@ -16,7 +16,7 @@ const MAX_BYTES = 40 * 1024 * 1024;
 export const REGLA_CODIGO =
   "Con ejecutarCodigo corres Python sobre los archivos del expediente. Úsala cuando calcularTablasExpediente y cruzarTablasExpediente no alcanzan: cruzar tres cuadros o más, buscar duplicados, recalcular un presupuesto, comparar versiones de un libro, filtrar por rangos o condiciones combinadas, o entregar un Excel con las filas de los libros del expediente. Un formato, un cuadro para llenar o una tabla corta va con generarExcel. Para una suma, un conteo o un cruce de dos cuadros siguen primero esas herramientas. " +
   "Imprime primero las hojas, las columnas y unas filas, y calcula en la siguiente ejecución. Muchos libros no empiezan en la fila 1: si ya viste las hojas con verHojasExcel, lee cada una con header=filaEncabezado-1. Si el código falla, el error trae en hojas cómo se lee cada una y sus columnas exactas. Imprime también cuántas filas entraron, cuántas quedaron por fuera y por qué (vacías, sin número, sin pareja), y dilo en la respuesta si cambia la cifra. Si el código falla, corrígelo y vuelve a correrlo. No des una cifra que el código no imprimió. " +
-  "Cambiar un Excel que ya existe (correr un cronograma, corregir unas celdas, actualizar un cuadro) no es hacer uno nuevo: ábrelo con openpyxl.load_workbook, cambia solo las celdas del pedido y guárdalo en salida/. Se conservan todas sus hojas, también las de control y las versiones anteriores, sus columnas, colores, celdas unidas, notas y convenciones. No lo rehagas con xlsxwriter ni le agregues hojas, columnas o notas que no pidieron: lo que haya que explicar va en tu respuesta. Actualiza los títulos, encabezados y notas que queden falsos con el cambio. Si corriges un archivo tuyo que salió de un libro del expediente, parte otra vez de ese libro y aplica todos los cambios hablados en el chat. Si cambias las barras de un cronograma, pasa en fechas la actividad y el inicio o el fin que dio el equipo: la aplicación compara las hojas y las barras con eso y con el original, y no entrega el archivo si no cuadran. Si algo no se pudo conservar, como una gráfica, dilo en la respuesta. " +
+  "Cambiar un Excel que ya existe (corregir unas celdas, actualizar un cuadro, agregarle actividades a un cronograma) no es hacer uno nuevo: ábrelo con openpyxl.load_workbook, cambia solo las celdas del pedido y guárdalo en salida/. Se conservan todas sus hojas, también las de control y las versiones anteriores, sus columnas, colores, celdas unidas, notas y convenciones. No lo rehagas con xlsxwriter ni le agregues hojas, columnas o notas que no pidieron: lo que haya que explicar va en tu respuesta. Actualiza los títulos, encabezados y notas que queden falsos con el cambio. Si corriges un archivo tuyo que salió de un libro del expediente, parte otra vez de ese libro y aplica todos los cambios hablados en el chat. Si cambias las barras de un cronograma, pasa en fechas la actividad y el inicio o el fin que dio el equipo: la aplicación compara las hojas y las barras con eso y con el original, y no entrega el archivo si no cuadran. Si algo no se pudo conservar, como una gráfica, dilo en la respuesta. " +
   "Cuando hagas un Excel nuevo aquí, entrégalo como un archivo de trabajo terminado, con xlsxwriter: título y fecha, encabezado con color y texto en negrita, columnas con el ancho de su contenido, miles y pesos con formato de número, encabezado fijo y filtros. Escribe los encabezados en español claro, no el nombre interno de la columna: Portátiles nuevos y no Portatiles_nuevos. Los códigos DANE van como texto, y en una lista de sedes va el de la sede: si un código se repite en varias sedes, es el de la institución y el de la sede está en otra columna. Totales y cuentas van como fórmulas, y pásale a write_formula también el valor calculado, para que se vean en la vista previa. Un resumen por municipio, estado u otro grupo también: cada conteo con COUNTIFS y cada suma con SUMIFS sobre las filas de la hoja de detalle del mismo libro, no con el número escrito, para que cambie si el equipo corrige una fila. El criterio apunta a la celda del grupo y su texto es igual al del detalle. Cada archivo se recalcula al terminar y no se entrega si una fórmula no da el valor que le guardaste. Agrega una hoja Fuentes con los documentos usados y lo que quedó por fuera. Antes de contestar, vuelve a leer el archivo en el mismo script e imprime sus hojas, filas y totales. Pedir un Excel o una revisión de un archivo no es pedir un cambio: no toques la ficha, el presupuesto ni los requisitos por eso. " +
   "Gráficas: las haces aquí con matplotlib, que ya trae un estilo limpio con la letra y los colores. Entrega en el formato que pidieron: PDF con fig.savefig('salida/nombre.pdf') o PNG, y varias gráficas en un solo PDF con PdfPages, una por página. Un Excel solo si pidieron Excel. En matplotlib solo van el título, los rótulos y la fuente. Si las gráficas llevan explicación, análisis o van en un informe, guarda cada una en PNG y arma el PDF con generarDocumento en el mismo turno: una sección por gráfica, su nombre en imagen, la fuente en el pie de la imagen y la explicación en textoDespues. Esos PNG van con figsize=(8, 4) y sin título ni fuente adentro, porque ya los pone el documento. Así el texto queda con márgenes, letra y membrete. Para cambiar un archivo que ya hiciste con código, lee primero su script con leerDocumentoGenerado y parte de él, salvo que sea la versión cambiada de un libro del expediente: ahí parte del libro. " +
   "Antes de dibujar comprueba con assert que las partes suman el total que dice el título. Las celdas vacías también son un grupo (sin concepto, sin dato) y pandas las descarta al agrupar: usa dropna=False. Cada gráfica lleva un título corto, de unas 60 letras, que dice la conclusión, la unidad, los valores escritos al final de las barras con miles con punto y la fuente al pie, siempre con fig.supxlabel('Fuente: ...', x=0.01, ha='left', fontsize=9): con ax.text o fig.text se monta sobre el eje. Con los valores escritos, quita los números del eje. Barras horizontales ordenadas si los nombres son largos, una sola escala por gráfica y un solo color si hay una sola serie. No pongas en la misma gráfica cifras de unidades distintas ni el total junto a sus partes. No sumes grupos que se cruzan: una sede puede recibir portátiles, computadores y muebles, y sumar los tres listados la cuenta varias veces. No uses plt.tight_layout ni cambies la letra: el estilo ya acomoda los textos. " +
@@ -27,6 +27,10 @@ export const REGLA_CODIGO =
 export const RECORDATORIO_CODIGO =
   "- Si la cuenta combina tres cuadros o más, o condiciones que calcularTablasExpediente no admite, hazla con ejecutarCodigo y no a mano.";
 
+/** Lo que se le contesta a Hugo cuando va a mover con código un cronograma que la herramienta sabe correr. */
+const USA_CRONOGRAMA =
+  "Para mover sus fechas llama ya a cambiarCronograma: pinta las barras, conserva las duraciones y entrega el archivo con sus hojas, colores y formato. Ahí van las fechas que dio el equipo, la actividad que arrastra a las demás y los textos que cambian. No necesitas ver celdas, colores ni columnas.";
+
 /** Si el script abre el documento por su nombre, entre comillas o al final de una ruta. */
 const loAbre = (codigo: string, nombre: string) => ['"', "'", "/"].some((antes) => ['"', "'"].some((despues) => codigo.includes(`${antes}${nombre}${despues}`)));
 
@@ -35,7 +39,7 @@ const loAbre = (codigo: string, nombre: string) => ['"', "'", "/"].some((antes) 
  * expediente. De un PDF o un Word va además su texto extraído. Los Excel, PDF y
  * PNG que deja en salida/ quedan como descargas.
  */
-export function herramientaCodigo({ documentos, expediente, entregaArchivos, original, buscar, entregarRevisado }: Taller) {
+export function herramientaCodigo({ documentos, expediente, entregaArchivos, original, buscar, cronogramas, entregarRevisado }: Taller) {
   /** Los libros cuyas hojas ya vio Hugo en este turno: no se repiten en cada fallo. */
   const mostrados = new Set<string>();
   /** Cómo se leen las hojas de los libros de un script que falló. */
@@ -81,6 +85,17 @@ export function herramientaCodigo({ documentos, expediente, entregaArchivos, ori
         if (!yaVa && loAbre(script, doc.nombre.normalize("NFC"))) elegidos.set(doc.id, doc);
       }
       const docs = [...elegidos.values()];
+      const yaSalio = docs.find((d) => cronogramas.get(d.id) === "entregado");
+      if (yaSalio) {
+        cronogramas.set(yaSalio.id, "avisado");
+        return { error: `No corrí el código: el cronograma de ${yaSalio.nombre} ya salió corrido en este turno y la aplicación lo revisó.`, siguiente: "Contesta con las fechas que te dio cambiarCronograma. Para cambiarle algo, repite esa llamada con el cambio. Si abres el libro para otra parte del pedido, repite esta llamada igual." };
+      }
+      const leido = docs.find((d) => cronogramas.get(d.id) === "leido");
+      if (leido) {
+        // Una vez por libro: también puede abrirlo para contar o compararlo con otro cuadro.
+        cronogramas.set(leido.id, "avisado");
+        return { error: `No corrí el código: ${leido.nombre} ya lo leíste completo con leerCronograma.`, siguiente: USA_CRONOGRAMA + " Si es para otra cosa, como agregar o quitar actividades, repite esta llamada igual." };
+      }
       if (docs.reduce((t, d) => t + d.tamanoBytes, 0) > MAX_BYTES) {
         return { error: "Los archivos pesan más de 40 MB en total. Pide menos archivos por ejecución." };
       }
@@ -120,7 +135,10 @@ export function herramientaCodigo({ documentos, expediente, entregaArchivos, ori
             siguiente: "Corrige el código y vuelve a correrlo completo: lo que alcanzó a dejar en salida/ se perdió. No des cifras de una ejecución que falló.",
           };
         }
-        const entrega = await entregarRevisado(r.archivos, { codigo, archivosUsados: docs.map((d) => d.nombre) }, copias.flat(), fechas ?? []);
+        const entrega = await entregarRevisado(r.archivos, { codigo, archivosUsados: docs.map((d) => d.nombre) }, copias.flat(), fechas ?? [], { aMano: !docs.some((d) => cronogramas.get(d.id) === "con codigo") });
+        if (entrega.corridos) {
+          return { documentos: leidos, error: `El Excel no se entregó: moviste con código las fechas de un cronograma que cambiarCronograma sabe correr (${entrega.corridos.join(", ")}).`, siguiente: USA_CRONOGRAMA + " No corrijas el script." };
+        }
         if (entrega.problemas) {
           return {
             documentos: leidos,

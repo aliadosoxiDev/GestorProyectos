@@ -23,7 +23,10 @@ const doc = (id: string, nombre: string, tamanoBytes = 10) =>
 const agregarDescargas = vi.fn();
 const alDevolver = vi.fn();
 const correr = (documentos: DocumentoConMetadatos[], archivos: string[], codigo = "print(1)", fechas?: { actividad: string; inicio?: string; fin?: string }[]) => {
-  const h = herramientaCodigo(tallerDeCodigo({ proyectoId: PROYECTO, documentos, agregarDescargas, alDevolver }));
+  const taller = tallerDeCodigo({ proyectoId: PROYECTO, documentos, agregarDescargas, alDevolver });
+  // Aquí se prueba el control de lo que sí va con código: cambiarCronograma ya dijo que no puede.
+  for (const d of documentos) taller.cronogramas.set(d.id, "con codigo");
+  const h = herramientaCodigo(taller);
   const una = () => h.execute!({ proposito: "prueba", archivos, codigo, fechas }, { toolCallId: "1", messages: [] } as never);
   return { una };
 };
@@ -83,10 +86,10 @@ describe("ejecutarCodigo", () => {
 
   describe("cuando el Excel sale de un cronograma del expediente", () => {
     const [ORIGINAL, NUEVO] = [new Uint8Array([1]), new Uint8Array([2])];
-    const actividades = (fin: number, tdr = 7) => [
+    const actividades = (fin: number, tdr = fin === 59 ? 7 : 8) => [
       { codigo: "2.3", actividad: "Ejecución de la gerencia (14 meses)", barra: [fin === 59 ? 4 : 5, fin] as [number, number] },
       { codigo: "4.2", actividad: "Selección", barra: [8, 12] as [number, number] },
-      { codigo: "4.3", actividad: "Términos de referencia", barra: [4, tdr] as [number, number] },
+      { codigo: "4.3", actividad: "Términos de referencia", barra: [fin === 59 ? 4 : 5, tdr] as [number, number] },
     ];
     const entrega = (hojas: unknown[]) => {
       ejecutarPython.mockResolvedValue({ estado: "ok", salida: "ok", error: "", archivos: [{ nombre: "Cronograma.xlsx", bytes: NUEVO }], omitidos: [] });
@@ -117,7 +120,7 @@ describe("ejecutarCodigo", () => {
     });
 
     it("lo entrega de una si cuadra, y cuenta lo que quedó más corto", async () => {
-      expect(await entrega([corrido(61, 6), hojaDeTexto("INICIAL", ["ITEM", "ACTIVIDAD"])]).una()).toMatchObject({ descargas: ["cronograma.xlsx"], porRevisar: ["«4.3 Términos de referencia» pasó de 4 a 3 casillas."] });
+      expect(await entrega([corrido(61, 7), hojaDeTexto("INICIAL", ["ITEM", "ACTIVIDAD"])]).una()).toMatchObject({ descargas: ["cronograma.xlsx"], porRevisar: ["«4.3 Términos de referencia» pasó de 4 a 3 casillas."] });
     });
 
     it("lo entrega sin revisar si no se puede leer", async () => {
@@ -125,6 +128,52 @@ describe("ejecutarCodigo", () => {
       const { una } = entrega([]);
       hojasConColor.mockImplementation(() => { throw new Error("libro dañado"); });
       expect(await una()).toMatchObject({ descargas: ["cronograma.xlsx"] });
+    });
+  });
+
+  describe("un cronograma que cambiarCronograma sabe correr", () => {
+    const con = (mes: number, barra: [number, number], extra: { codigo: string; actividad: string; barra: [number, number] }[] = []) => [
+      cronograma("CRONOGRAMA", { ano: 2026, mes }, [{ codigo: "2.3", actividad: "Ejecución de la gerencia (14 meses)", barra }, ...extra]),
+      hojaDeTexto("CONTROL", ["No."]),
+    ];
+    const taller = () => tallerDeCodigo({ proyectoId: PROYECTO, documentos: [doc("a", "Cronograma.xlsx")], agregarDescargas, alDevolver });
+    const abrirCon = (t: ReturnType<typeof taller>, fechas?: { actividad: string; inicio: string }[]) => () => herramientaCodigo(t).execute!({ proposito: "prueba", archivos: ["Cronograma.xlsx"], codigo: "print(1)", fechas }, { toolCallId: "1", messages: [] } as never);
+    const GERENCIA = [{ actividad: "2.3", inicio: "2026-12-14" }];
+    const quedando = (nuevo: ReturnType<typeof con>) => {
+      hojasConColor.mockImplementation((b: Uint8Array) => (b[0] === 2 ? nuevo : con(6, [4, 59])));
+      ejecutarPython.mockResolvedValue({ estado: "ok", salida: "", error: "", archivos: [{ nombre: "Nuevo.xlsx", bytes: new Uint8Array([2]) }], omitidos: [] });
+    };
+
+    it("corrido con código no sale aunque cuadre, y si insiste sale con el aviso", async () => {
+      quedando(con(10, [5, 61]));
+      const una = abrirCon(taller(), GERENCIA);
+      expect(await una()).toMatchObject({ error: expect.stringContaining("cambiarCronograma"), siguiente: expect.stringContaining("cambiarCronograma") });
+      expect(agregarDescargas).not.toHaveBeenCalled();
+      expect(alDevolver).toHaveBeenCalledWith(expect.any(Function));
+      await una();
+      expect(await una()).toMatchObject({ descargas: ["nuevo.xlsx"], porRevisar: [expect.stringContaining("se movieron con código")] });
+    });
+
+    it("sale si la herramienta ya dijo que no puede, si no movió fechas o si le agregó actividades", async () => {
+      quedando(con(10, [5, 61]));
+      const cedido = taller();
+      cedido.cronogramas.set("a", "con codigo");
+      expect(await abrirCon(cedido, GERENCIA)()).toHaveProperty("descargas");
+      quedando(con(6, [4, 59]));
+      expect(await abrirCon(taller())()).toHaveProperty("descargas");
+      quedando(con(10, [5, 61], [{ codigo: "2.4", actividad: "Liquidación", barra: [61, 64] }]));
+      expect(await abrirCon(taller(), GERENCIA)()).toHaveProperty("descargas");
+    });
+
+    it("si ya lo leyó completo no lo vuelve a abrir con código, salvo que insista", async () => {
+      quedando(con(6, [4, 59]));
+      const t = taller();
+      t.cronogramas.set("a", "leido");
+      const una = abrirCon(t);
+      expect(await una()).toMatchObject({ error: expect.stringContaining("leerCronograma") });
+      expect(ejecutarPython).not.toHaveBeenCalled();
+      await una();
+      expect(ejecutarPython).toHaveBeenCalledTimes(1);
     });
   });
 

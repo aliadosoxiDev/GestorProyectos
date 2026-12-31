@@ -17,6 +17,31 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 49,
+    fecha: "2026-12-31",
+    cambios: [
+      {
+        tipo: "mejora",
+        titulo: "Hugo te avisa si algo arranca antes de contratar a su responsable",
+        texto: "Al correr un cronograma de Excel, la app mira si una actividad quedó antes del contrato de quien la hace, como unos términos de referencia de la gerencia antes de contratarla. Si pasa, sale en la lista de lo que hay que revisar.",
+        destacado: true,
+        lugar: "proyecto",
+      },
+      {
+        tipo: "arreglo",
+        titulo: "Las demás actividades se corren lo mismo que la que cambió",
+        texto: "A veces Hugo movía el resto del cronograma por meses completos y quedaban semanas de diferencia. Ahora esa cuenta la hace la app, también si en el chat hay intentos anteriores.",
+        lugar: "proyecto",
+      },
+      {
+        tipo: "arreglo",
+        titulo: "Las notas del cronograma dicen la misma fecha que las barras",
+        texto: "La app pone en las notas la fecha en que quedó cada actividad. Si Hugo escribe otra que nadie dio, tiene que corregirla o te sale en la lista de lo que hay que revisar.",
+        lugar: "proyecto",
+      },
+    ],
+  },
+  {
     numero: 48,
     fecha: "2026-12-31",
     cambios: [

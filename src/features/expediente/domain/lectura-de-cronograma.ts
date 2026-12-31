@@ -130,7 +130,7 @@ export function calendarioDe(hoja: Hoja): Calendario | null {
 }
 
 /** `fila` es su lugar en `hoja.filas` y `pintadas`, sus lugares en `casillas`. */
-export type Barra = { fila: number; clave: string; codigo: string | null; actividad: string; nombre: string; pintadas: number[]; fechas: Pick<FechaDeActividad, "inicio" | "fin"> };
+export type Barra = { fila: number; clave: string; codigo: string | null; actividad: string; nombre: string; responsable: string; pintadas: number[]; fechas: Pick<FechaDeActividad, "inicio" | "fin"> };
 
 const CODIGO = /^\d+(?:\.\d+)+\.?$/;
 
@@ -161,6 +161,8 @@ export function barrasDe(hoja: Hoja, { fila, casillas }: Calendario): Barra[] {
   const filas = hoja.filas.slice(fila + 1);
   const fondo = fondoDe(filas, casillas);
   const columna = (nombre: RegExp) => hoja.filas[fila].slice(0, casillas[0].columna).findIndex((c) => nombre.test(claveEncabezado(c.texto)));
+  // Con los encabezados unidos hacia abajo, este puede estar en una fila de más arriba.
+  const deResponsable = hoja.filas.slice(0, fila + 2).map((f) => f.slice(0, casillas[0].columna).findIndex((c) => /^responsables?\b/.test(claveEncabezado(c.texto)))).find((c) => c >= 0) ?? -1;
   const [deInicio, deFin] = [columna(/^(?:fecha (?:de )?)?inicio$/), columna(/^(?:fecha (?:de )?)?(?:fin|final|terminacion)$/)];
   const barras = filas.flatMap((celdas, i) => {
     const [primera, segunda] = celdas.slice(0, casillas[0].columna).map((c) => c.texto).filter(Boolean);
@@ -170,7 +172,7 @@ export function barrasDe(hoja: Hoja, { fila, casillas }: Calendario): Barra[] {
     const codigo = CODIGO.test(primera) ? primera.replace(/\.$/, "") : null;
     const actividad = codigo ? (segunda ?? "") : primera;
     const corta = actividad.length > 60 ? `${actividad.slice(0, 57).trimEnd()}...` : actividad;
-    return [{ fila: fila + 1 + i, clave: codigo ?? claveEncabezado(actividad), codigo, actividad, nombre: `«${codigo ? `${codigo} ` : ""}${corta}»`, pintadas, fechas: { inicio: fechaEscrita(celdas[deInicio]?.texto), fin: fechaEscrita(celdas[deFin]?.texto) } }];
+    return [{ fila: fila + 1 + i, clave: codigo ?? claveEncabezado(actividad), codigo, actividad, nombre: `«${codigo ? `${codigo} ` : ""}${corta}»`, responsable: celdas[deResponsable]?.texto ?? "", pintadas, fechas: { inicio: fechaEscrita(celdas[deInicio]?.texto), fin: fechaEscrita(celdas[deFin]?.texto) } }];
   });
   return barras.some((b) => b.pintadas.length) ? barras : [];
 }
