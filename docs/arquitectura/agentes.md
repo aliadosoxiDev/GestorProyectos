@@ -5,6 +5,9 @@ fijos, que llaman al modelo con un papel distinto en cada paso. No hay un orques
 tareas entre subagentes. El porqué está en
 [la decisión](../decisiones/2026-12-un-agente-con-flujos-durables.md).
 
+El recorrido completo, en una página, está en el [diagrama de Hugo](hugo.excalidraw). Se abre y se edita
+en [Excalidraw](https://excalidraw.com). Si cambia un flujo o una decisión de los que muestra, se actualiza también.
+
 ## Las tres piezas
 
 | Pieza | Quién decide el siguiente paso | Dónde vive |
