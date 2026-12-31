@@ -90,6 +90,9 @@ const CASOS: readonly Caso[] = [
   { error: "le dice BPIN al ID MGA", detecta: nadie },
   { error: "pone en noviembre un contrato que empieza el 14 de diciembre", detecta: nadie },
   { error: "pone en el documento una cifra que no está en ninguna fuente", detecta: nadie },
+  // Salieron de cotejar documentos entregados con su expediente: las cifras estaban bien.
+  { error: "resume una lista, omite un taller no habilitado y dice que el resto no tiene restricción", detecta: nadie },
+  { error: "corre un cronograma y el plazo de 14 meses queda en 13 y medio", detecta: nadie },
 
   // Respuestas en el chat.
   { error: "da la cifra de un documento que no abrió", detecta: () => enRespuesta("Hay 137 sedes verdes [Seguimiento_UNGRD_Sedes.xlsx].") },
@@ -115,6 +118,8 @@ describe("errores plantados", () => {
       "le dice BPIN al ID MGA",
       "pone en noviembre un contrato que empieza el 14 de diciembre",
       "pone en el documento una cifra que no está en ninguna fuente",
+      "resume una lista, omite un taller no habilitado y dice que el resto no tiene restricción",
+      "corre un cronograma y el plazo de 14 meses queda en 13 y medio",
     ]);
   });
 

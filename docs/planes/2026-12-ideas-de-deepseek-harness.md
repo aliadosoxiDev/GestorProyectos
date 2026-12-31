@@ -92,8 +92,16 @@ Nada de esto está aprobado todavía.
    al equipo el [29 de diciembre](../incidentes/2026-12-correcciones-solo-en-la-tarjeta.md#lo-que-queda-abierto) y
    volvió a salir al medir. Tampoco viene del harness.
 2. **Código que llama herramientas**, para hacer varias consultas en un solo paso.
-3. **Cifras de los archivos.** Nada comprueba que una cifra de un documento esté en su fuente. Primero hay que cotejar unos
-   ya entregados, para saber si el problema existe.
+3. **Lo que un documento dice de una cifra.** El 30 de diciembre de 2026 se cotejaron cinco documentos ya entregados en
+   producción contra su expediente. Las cifras están bien: las áreas, las sedes, la matrícula y los once precios de una
+   ficha son los de la fuente, y las sumas y los productos dan. Buscar cada cifra en su fuente no habría encontrado ninguno
+   de los fallos, así que no se hace. Lo que falló:
+   - Una lista resumida omitió un grupo de la fuente, un taller no habilitado, y el texto siguiente dice que «el resto»
+     no tiene restricción.
+   - Un plazo de 14 meses que arranca a mitad de mes termina dos semanas antes en el cronograma.
+   - Una actividad con plazo legal desde la fiducia quedó seis meses después de ella, al correr todo en bloque.
+   - Hugo avisó en el chat de una contradicción entre el texto y la tabla, y el documento se quedó con ella.
+   - Un precio techo es el mayor de dos proveedores, sin decirlo. El simulador del equipo usa el menor.
 4. **Corregir antes de contestar** cuando Hugo cita un documento que no abrió. Hoy sale un aviso: 4 de 96 respuestas en
    producción.
 
