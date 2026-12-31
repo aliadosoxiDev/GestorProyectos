@@ -68,9 +68,11 @@ infra/searxng/              SearXNG local en Docker Compose: búsqueda en intern
 `src/features/conversaciones/` reúne la creación y consulta de hilos, lo común a sus
 mensajes (títulos, espera de respuesta, respuestas sugeridas), la selección de modelo,
 los pasos de trabajo de Hugo y los componentes que comparten los agentes de las distintas
-fases. No depende de ninguna otra feature. Cada agente guarda sus mensajes: los de
-Ideación en `mensajes_hilo`, atados a una versión de la idea (`ideacion/mensajes-hilo.ts`),
-y los de Estructuración y Formulación en `mensajes_fase` (`agentes/mensajes.ts`). Las
+fases. No depende de ninguna otra feature. También arma los documentos de Hugo en PDF, Word y
+Excel (`server/generar-documento.ts` y los que usa). Los mensajes de las tres etapas se guardan en
+`mensajes_fase` (`agentes/mensajes.ts`), y los de Ideación van atados a una versión de la idea. Lo que
+se escribió en Ideación antes del chat común sigue en `mensajes_hilo` y se lee de ahí
+(`ideacion/mensajes-hilo.ts`). Las
 operaciones de edición y revisión de una idea, y los hallazgos que se suman a su informe,
 siguen en `ideacion/`.
 
@@ -217,7 +219,8 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   la interfaz), `expediente/canal-drive.ts` (el canal del popup de OAuth) y
   `biblioteca/slug.ts` (utilidad genérica).
 - **Sesión en el punto de entrada.** Las páginas, route handlers y cada Server Action
-  llaman a `requireUser()` antes de usar `data/`. Los módulos de `data/` no validan
+  llaman a `requireUser()` antes de usar `data/` o `server/`. En una página va en el
+  componente que lee los datos: la del layout no protege a la página. Los módulos de `data/` no validan
   sesión para que Inngest pueda reutilizarlos. Las tablas tienen RLS activo sin
   políticas, así que la llave pública de Supabase no puede leerlas.
 - **Fronteras cliente/servidor.** Todo `data/` y `server/` empieza con
@@ -345,8 +348,11 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   construcción, respectivamente. El script valida los tres anexos antes de escribir.
   Las fuentes y los meses disponibles se incluyen en el archivo generado.
 - **Trabajo largo** (llamadas a modelos, documentos grandes) va en funciones de Inngest,
-  nunca en una Server Action. Los binarios se usan dentro del mismo `step.run`. Única
-  excepción: el chat, que responde en vivo desde un route handler.
+  nunca en una Server Action. Los binarios se usan dentro del mismo `step.run`. Hay dos
+  excepciones, que responden en vivo desde un route handler:
+  [el chat](docs/decisiones/2026-12-chat-en-route-handler.md) y
+  [la lectura del expediente](docs/decisiones/2026-12-lectura-expediente-en-route-handler.md)
+  al crear un proyecto.
 - **Texto visible**: lo que lee el usuario (páginas, botones, errores, títulos) no usa raya
   (—), semirraya (–), punto y coma ni interpunto (·). Se escribe con punto o coma, y los datos
   se separan con espaciado (`gap-x-*` en un contenedor flex) o, si hace falta una marca, con
@@ -375,7 +381,6 @@ Cada descarga requiere sesión y obtiene una URL firmada nueva.
 
 ## Pendiente
 
-- OCR para escaneados (hoy un PDF sin texto solo llega al modelo como archivo).
-- Expedientes de más de 30 MB (lotes o Files API).
-- Anexos de Formulación (MGA, presupuesto y cronograma en Excel, carta) y exportación a Word.
-- Importar carpetas desde Google Drive.
+- Exportar a Word el documento técnico de Formulación (hoy sale en PDF y en su fuente LaTeX).
+
+El trabajo abierto está en `docs/planes/` (ver el [índice](docs/README.md)).

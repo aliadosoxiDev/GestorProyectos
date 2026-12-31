@@ -56,10 +56,9 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   chat: ["catalogos", "conversaciones", "proyectos", "referencia"],
   // Agente de ideación: lee la ficha y el expediente del proyecto, completa el
   // asistente con la clasificación propuesta y usa la biblioteca de referencia.
-  // Hugo lee lo pendiente del proyecto con queFalta, de radicación.
   // Al aprobar la idea arma el modelo MGA.
   // El alcance que confirmó el equipo manda sobre las cifras de los documentos.
-  ideacion: ["alcance", "catalogos", "conversaciones", "expediente", "mga", "proyectos", "radicacion", "referencia"],
+  ideacion: ["alcance", "catalogos", "conversaciones", "expediente", "mga", "proyectos", "referencia"],
   // Edición del catálogo de requisitos: las listas de la ART por modalidad,
   // opción y fase, con los documentos de la biblioteca de donde salen.
   requisitos: ["catalogos", "referencia"],
@@ -163,6 +162,14 @@ const RUTAS_SIN_SESION: ReadonlySet<string> = new Set([
   // El conector de Claude valida el token OAuth de cada llamada (features/mcp/server/autenticar.ts).
   "src/app/api/mcp/route.ts",
   "src/app/api/mcp/recurso/route.ts",
+]);
+
+/** Páginas y layouts que se ven sin sesión: el layout raíz y las pantallas de acceso. */
+const PAGINAS_SIN_SESION: ReadonlySet<string> = new Set([
+  "src/app/layout.tsx",
+  "src/app/login/page.tsx",
+  "src/app/login/recuperar/page.tsx",
+  "src/app/login/registro/page.tsx",
 ]);
 const METODOS_HTTP = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]);
 
@@ -365,6 +372,12 @@ function exportaciones(fuente: ts.SourceFile): { nombre: string; funcion: Funcio
   });
 }
 
+const esRequireUser = (nodo: ts.Node): boolean =>
+  ts.isAwaitExpression(nodo) &&
+  ts.isCallExpression(nodo.expression) &&
+  ts.isIdentifier(nodo.expression.expression) &&
+  nodo.expression.expression.text === "requireUser";
+
 /**
  * True si la función espera `requireUser()` en su propio cuerpo. No cuenta un
  * comentario, una llamada sin `await` (no detiene nada) ni la de una función
@@ -373,14 +386,7 @@ function exportaciones(fuente: ts.SourceFile): { nombre: string; funcion: Funcio
 function validaSesion(funcion: Funcion | null): boolean {
   const visitar = (nodo: ts.Node): boolean => {
     if (ts.isFunctionLike(nodo)) return false;
-    if (
-      ts.isAwaitExpression(nodo) &&
-      ts.isCallExpression(nodo.expression) &&
-      ts.isIdentifier(nodo.expression.expression) &&
-      nodo.expression.expression.text === "requireUser"
-    ) {
-      return true;
-    }
+    if (esRequireUser(nodo)) return true;
     return ts.forEachChild(nodo, visitar) ?? false;
   };
   return funcion?.body ? visitar(funcion.body) : false;
@@ -388,6 +394,44 @@ function validaSesion(funcion: Funcion | null): boolean {
 
 const exportadasSinSesion = (fuente: ts.SourceFile): string[] =>
   exportaciones(fuente).filter((e) => !validaSesion(e.funcion)).map((e) => e.nombre);
+
+/** Módulos que leen datos o hablan con terceros: usarlos exige haber validado la sesión. */
+const LEE_DATOS = /^src\/(features\/[^/]+\/(data|server)\/|db($|\/(?!schema)))/;
+
+/**
+ * Funciones de una página o layout que usan algo de `data/`, `server/` o `db/`
+ * sin haber esperado antes `requireUser()`. En una página la sesión se valida en
+ * el componente que va dentro de `<Suspense>`, no en la función exportada, así
+ * que se mira cada función de primer nivel. Un layout no protege a sus páginas:
+ * Next.js los pinta por separado.
+ */
+function lecturasSinSesion(archivo: string, fuente: ts.SourceFile): string[] {
+  const deDatos = new Set<string>();
+  for (const s of fuente.statements) {
+    if (!ts.isImportDeclaration(s) || !ts.isStringLiteral(s.moduleSpecifier) || !s.importClause) continue;
+    if (s.importClause.isTypeOnly || !LEE_DATOS.test(resolver(archivo, s.moduleSpecifier.text) ?? "")) continue;
+    if (s.importClause.name) deDatos.add(s.importClause.name.text);
+    const enlaces = s.importClause.namedBindings;
+    if (enlaces && ts.isNamespaceImport(enlaces)) deDatos.add(enlaces.name.text);
+    if (enlaces && ts.isNamedImports(enlaces)) {
+      for (const e of enlaces.elements) if (!e.isTypeOnly) deDatos.add(e.name.text);
+    }
+  }
+
+  return fuente.statements.flatMap((s) => {
+    if (ts.isImportDeclaration(s)) return [];
+    let sesion = Infinity;
+    let lectura = Infinity;
+    const visitar = (nodo: ts.Node, interna: boolean): void => {
+      if (esRequireUser(nodo) && !interna) sesion = Math.min(sesion, nodo.getStart(fuente));
+      if (ts.isIdentifier(nodo) && deDatos.has(nodo.text)) lectura = Math.min(lectura, nodo.getStart(fuente));
+      ts.forEachChild(nodo, (hijo) => visitar(hijo, interna || (ts.isFunctionLike(nodo) && nodo !== s)));
+    };
+    visitar(s, false);
+    if (lectura === Infinity || sesion < lectura) return [];
+    return [ts.isFunctionDeclaration(s) ? (s.name?.text ?? "default") : s.getText(fuente).slice(0, 40)];
+  });
+}
 
 /** True si el archivo tiene la directiva "use server", al inicio o dentro de una función. */
 function usaDirectivaServidor(fuente: ts.SourceFile): boolean {
@@ -547,6 +591,19 @@ describe("arquitectura", { timeout: 20_000 }, () => {
     expect(violaciones).toEqual([]);
   });
 
+  it("toda dependencia declarada se usa", () => {
+    // Un permiso que nadie usa deja entrar un acoplamiento sin que nadie lo decida.
+    const usadas = new Set(
+      DE_FEATURES.flatMap((archivo) =>
+        imports(archivo).map((i) => `${featureDe(rel(archivo))} → ${featureDe(`${i.destino ?? ""}/`)}`),
+      ),
+    );
+    const sobrantes = Object.entries(DEPENDENCIAS)
+      .flatMap(([feature, otras]) => otras.map((otra) => `${feature} → ${otra}`))
+      .filter((arista) => !usadas.has(arista));
+    expect(sobrantes).toEqual([]);
+  });
+
   it("las features solo dependen de las declaradas", () => {
     const violaciones = DE_FEATURES.flatMap((archivo) => {
       const propia = featureDe(rel(archivo))!;
@@ -676,6 +733,17 @@ describe("arquitectura", { timeout: 20_000 }, () => {
     expect(sinSesion).toEqual([]);
   });
 
+  it("cada página y layout valida la sesión antes de leer datos", () => {
+    const paginas = TODOS.filter((a) => /^src\/app\/(.+\/)?(page|layout)\.tsx$/.test(rel(a)));
+    const privadas = paginas.filter((a) => !PAGINAS_SIN_SESION.has(rel(a)));
+    const contieneSesion = (nodo: ts.Node): boolean => esRequireUser(nodo) || (ts.forEachChild(nodo, contieneSesion) ?? false);
+    expect(privadas.filter((a) => !contieneSesion(fuenteDe(a))).map(rel)).toEqual([]);
+    // En todas, también en las públicas: si una de esas lee datos, deja de serlo.
+    const sinSesion = paginas.flatMap((a) => lecturasSinSesion(a, fuenteDe(a)).map((f) => `${rel(a)}: ${f}`));
+    expect(sinSesion).toEqual([]);
+    expect([...PAGINAS_SIN_SESION].filter((r) => !paginas.map(rel).includes(r))).toEqual([]);
+  });
+
   it("cada Server Action exportada llama a requireUser()", () => {
     const acciones = DE_FEATURES.filter((a) => a.endsWith("/actions.ts"));
     const sinSesion = acciones.flatMap((archivo) =>
@@ -738,6 +806,33 @@ describe("detección de exportaciones sin sesión", () => {
     ["reexportada", 'export { a } from "./otro";\nexport * from "./mas";', ["a", "*"]],
     ["envuelta", "export const a = envolver(async () => { await requireUser(); });", ["a"]],
     ["desestructurada", "export const { GET, POST } = servir();", ["GET", "POST"]],
+  ])("rechaza: %s", (_caso, codigo, esperado) => {
+    expect(revisar(codigo)).toEqual(esperado);
+  });
+});
+
+describe("detección de páginas que leen sin sesión", () => {
+  const pagina = path.join(SRC, "app", "prueba", "page.tsx");
+  const revisar = (cuerpo: string) =>
+    lecturasSinSesion(
+      pagina,
+      ts.createSourceFile(pagina, `import { leer } from "@/features/x/server/leer";\n${cuerpo}`, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX),
+    );
+
+  it.each([
+    ["sesión y luego lectura", "async function C() { await requireUser(); return leer(); }"],
+    ["sin lecturas", "export default function P() { return <C />; }"],
+  ])("acepta: %s", (_caso, codigo) => {
+    expect(revisar(codigo)).toEqual([]);
+  });
+
+  it.each([
+    ["sin sesión", "async function C() { return leer(); }", ["C"]],
+    ["sesión después de leer", "async function C() { const d = await leer(); await requireUser(); return d; }", ["C"]],
+    ["solo en un comentario", "async function C() { /* await requireUser() */ return leer(); }", ["C"]],
+    ["sin await", "async function C() { requireUser(); return leer(); }", ["C"]],
+    ["en una función interna", "async function C() { const f = async () => { await requireUser(); }; return leer(); }", ["C"]],
+    ["la valida otro componente", "async function A() { await requireUser(); }\nasync function B() { return leer(); }", ["B"]],
   ])("rechaza: %s", (_caso, codigo, esperado) => {
     expect(revisar(codigo)).toEqual(esperado);
   });
