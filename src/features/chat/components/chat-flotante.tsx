@@ -48,12 +48,13 @@ export function ChatFlotante({ modelos }: { modelos: OpcionModelo[] }) {
         // Oculto mientras el panel está abierto: fuera del orden de tabulación.
         inert={abierto}
         className={cn(
-          "flex h-9 items-center gap-x-2 rounded-full border border-slate-200 bg-white px-1.5 text-sm font-medium text-slate-900 transition-[opacity,background-color] duration-200 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-ring sm:pr-4 dark:border-white/15 dark:bg-[#151923] dark:text-slate-100 dark:hover:bg-[#1e2432]",
+          "flex h-9 items-center gap-x-2 rounded-full border border-slate-200 bg-white pr-4 pl-1.5 text-sm font-medium whitespace-nowrap text-slate-900 transition-[opacity,background-color] duration-200 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-ring max-sm:pr-1.5 md:max-[52rem]:pr-1.5 dark:border-white/15 dark:bg-[#151923] dark:text-slate-100 dark:hover:bg-[#1e2432]",
           abierto && "pointer-events-none opacity-0",
         )}
       >
         <OrbeHugo className="size-6" />
-        <span className="sr-only sm:not-sr-only">Pregúntale a Hugo</span>
+        {/* Con la barra lateral abierta, una tableta tiene menos sitio que un celular acostado. */}
+        <span className="max-sm:sr-only md:max-[52rem]:sr-only">Pregúntale a Hugo</span>
       </button>
 
       {/*

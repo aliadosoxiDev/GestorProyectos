@@ -1,6 +1,5 @@
 /* Carpeta con pastillas flotantes. Ver carpeta-flotante.tsx. */
 .carpeta-flotante {
-  --cf-ancho: 200px;
   --cf-alto: 140px;
   --cf-radio: 14px;
   --cf-pestana: 14px;
@@ -8,8 +7,6 @@
   --cf-frente: #cbd5e1;
   --cf-tinta: #0f172a;
   --cf-papel: #ffffff;
-  --cf-dispersion: 130px;
-  --cf-zona: 80px;
   --cf-angulo: 30deg;
   --cf-reposo: 12deg;
   --cf-abrir: 520ms;
@@ -20,8 +17,6 @@
   --cf-salida: cubic-bezier(0.23, 1, 0.32, 1);
 
   position: relative;
-  display: inline-block;
-  width: var(--cf-ancho);
   padding-top: var(--cf-pestana);
   font-size: 13px;
   font-weight: 500;
@@ -39,7 +34,6 @@
 
 .carpeta-flotante__carpeta {
   position: relative;
-  width: var(--cf-ancho);
   height: var(--cf-alto);
 }
 
@@ -115,9 +109,9 @@
 .carpeta-flotante__sub {
   display: flex;
   flex-wrap: wrap;
-  column-gap: 8px;
-  font-size: 11px;
-  opacity: 0.75;
+  gap: 2px 8px;
+  font-size: 12px;
+  line-height: 1.2;
 }
 
 .carpeta-flotante__insignia {
@@ -127,6 +121,10 @@
   z-index: 4;
   max-width: calc(100% - 12px);
   pointer-events: none;
+}
+
+.carpeta-flotante__insignia a {
+  pointer-events: auto;
 }
 
 .carpeta-flotante__enlace {
@@ -165,45 +163,51 @@
     opacity 200ms ease;
 }
 
+/* Asoman por la boca de la carpeta. El relleno de abajo la toca: el puntero pasa a las pastillas sin cerrarla. */
 .carpeta-flotante__items {
   position: absolute;
-  top: var(--cf-pestana);
-  left: 50%;
-  z-index: 1;
-  width: 0;
-  height: 0;
+  bottom: calc(var(--cf-alto) - 4px);
+  left: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  /* Cerrada no ocupa más que su carpeta: si no, ensancharía la página. Vuelve a ese ancho cuando las pastillas ya no se ven. */
+  width: 100%;
+  padding-bottom: 6px;
+  pointer-events: none;
+  transition:
+    left 0s 600ms,
+    width 0s 600ms;
 }
 
-/* Zona invisible sobre la carpeta: el puntero puede ir hacia las pastillas sin cerrarla. */
-.carpeta-flotante[data-abierta] .carpeta-flotante__items::before {
-  content: "";
-  position: absolute;
-  top: calc(-1 * var(--cf-zona));
-  left: calc(-1 * (var(--cf-dispersion) + 16px));
-  width: calc(2 * var(--cf-dispersion) + 32px);
-  height: var(--cf-zona);
+/* El ancho y el lugar los calcula el componente al abrirla. */
+.carpeta-flotante[data-abierta] .carpeta-flotante__items {
+  left: var(--cf-izquierda, 0);
+  width: var(--cf-ancho, 100%);
+  pointer-events: auto;
+  transition: none;
 }
 
 .carpeta-flotante__item {
-  position: absolute;
-  top: 0;
-  left: 0;
   display: flex;
   align-items: center;
   max-width: 180px;
-  height: 32px;
-  padding: 0 14px;
+  height: 28px;
+  padding: 0 10px;
   box-sizing: border-box;
-  border-radius: 16px;
+  border-radius: 14px;
   background: #fff;
   color: #0f172a;
+  font-size: 12px;
   white-space: nowrap;
   box-shadow:
     0 4px 12px rgb(0 0 0 / 0.12),
     inset 0 0 0 1px color-mix(in srgb, var(--cf-fondo) 45%, transparent);
   outline: none;
   opacity: 0;
-  transform: translate(-50%, 44px) scale(0.6);
+  transform: translateY(44px) scale(0.6);
   pointer-events: none;
   -webkit-tap-highlight-color: transparent;
   transition:
@@ -228,7 +232,7 @@
 
 .carpeta-flotante[data-abierta] .carpeta-flotante__item {
   opacity: 1;
-  transform: translate(calc(-50% + var(--x)), var(--y)) rotate(var(--r)) scale(1);
+  transform: rotate(var(--r)) scale(1);
   pointer-events: auto;
   transition:
     transform var(--cf-abrir) var(--cf-resorte) calc(var(--i) * var(--cf-escalon)),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COLUMNAS, destinoEnColumna, ESTADOS, estadoConEtapa, pasaPorAsistente, puedeMover, radicacionAlMover } from "./estados";
+import { COLUMNAS, destinoEnColumna, destinosManuales, ESTADOS, estadoConEtapa, motivoNoMover, pasaPorAsistente, puedeMover, radicacionAlMover } from "./estados";
 
 const columna = (id: string) => COLUMNAS.find((c) => c.id === id)!;
 
@@ -39,6 +39,15 @@ describe("transiciones manuales del tablero", () => {
     expect(destinoEnColumna("expediente", columna("ideacion"))).toBe("ideacion");
     expect(destinoEnColumna("en_revision", columna("ideacion"))).toBeUndefined();
     expect(destinoEnColumna("expediente", columna("estructuracion"))).toBeUndefined();
+  });
+});
+
+describe("motivoNoMover", () => {
+  it("todo estado que no se arrastra dice qué lo hace avanzar", () => {
+    for (const estado of ESTADOS.filter((e) => destinosManuales(e).length === 0)) {
+      expect(motivoNoMover(estado, columna("listo"))).not.toContain("no se pasa directo");
+    }
+    expect(motivoNoMover("listo", columna("aprobado"))).toBe("De Listo para radicar no se pasa directo a Aprobado.");
   });
 });
 

@@ -24,8 +24,12 @@ export type ColumnaTablero = {
   titulo: string;
   /** Estados que caben en la columna, en el orden en que avanza la etapa. */
   estados: readonly EstadoProyecto[];
-  /** Columna final que arranca plegada para no quitar ancho. */
-  plegable?: boolean;
+  /**
+   * Etapas en que el proyecto ya salió de las manos de Hugo. Comparten la última
+   * columna del tablero y cada una muestra de entrada solo unas pocas tarjetas,
+   * para que las siete cuentas quepan a la vista.
+   */
+  cierre?: { deEntrada: number };
 };
 
 /**
@@ -38,10 +42,10 @@ export const COLUMNAS: readonly ColumnaTablero[] = [
   { id: "ideacion", titulo: "Ideación", estados: ["ideacion"] },
   { id: "estructuracion", titulo: "Estructuración", estados: ["expediente", "en_evaluacion", "en_revision"] },
   { id: "formulacion", titulo: "Formulación", estados: ["en_formulacion"] },
-  { id: "listo", titulo: "Listo para radicar", estados: ["listo"] },
-  { id: "radicado", titulo: "Radicado", estados: ["radicado"] },
-  { id: "aprobado", titulo: "Aprobado", estados: ["aprobado"] },
-  { id: "rechazado", titulo: "Rechazado", estados: ["rechazado"], plegable: true },
+  { id: "listo", titulo: "Listo para radicar", estados: ["listo"], cierre: { deEntrada: 2 } },
+  { id: "radicado", titulo: "Radicado", estados: ["radicado"], cierre: { deEntrada: 2 } },
+  { id: "aprobado", titulo: "Aprobado", estados: ["aprobado"], cierre: { deEntrada: 0 } },
+  { id: "rechazado", titulo: "Rechazado", estados: ["rechazado"], cierre: { deEntrada: 0 } },
 ];
 
 export const tituloDe = (estado: EstadoProyecto) => TITULOS[estado];
@@ -87,6 +91,19 @@ export const puedeMover = (origen: EstadoProyecto, destino: EstadoProyecto) =>
 /** Estado en que queda un proyecto que se suelta en la columna, o undefined si no se puede soltar ahí. */
 export const destinoEnColumna = (origen: EstadoProyecto, columna: ColumnaTablero) =>
   columna.estados.includes(origen) ? undefined : columna.estados.find((e) => puedeMover(origen, e));
+
+/** Quién mueve lo que no se arrastra. Se dice cuando alguien lo intenta, no antes. */
+const COMO_AVANZA: Partial<Record<EstadoProyecto, string>> = {
+  ideacion: "De Ideación solo pasa a Estructuración.",
+  expediente: "Pasa a Formulación cuando Hugo evalúa el expediente y el equipo aprueba la evaluación.",
+  en_evaluacion: "Hugo está evaluando el expediente. Al terminar, el proyecto espera la revisión del equipo.",
+  en_revision: "Pasa a Formulación cuando el equipo aprueba la evaluación.",
+  en_formulacion: "Pasa a Listo para radicar desde la carpeta Radicación del proyecto, con los controles en orden.",
+};
+
+/** Por qué un proyecto no se puede soltar en una columna, con lo que sí lo hace avanzar. */
+export const motivoNoMover = (origen: EstadoProyecto, columna: ColumnaTablero) =>
+  COMO_AVANZA[origen] ?? `De ${TITULOS[origen]} no se pasa directo a ${columna.titulo}.`;
 
 /**
  * Estados que guarda el asistente del proyecto. Todo proyecto se crea en

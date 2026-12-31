@@ -31,22 +31,15 @@ type Props = {
   href: string;
   items: ItemCarpeta[];
   colores: ColoresCarpeta;
-  ancho?: number;
   alto?: number;
-  /** Mitad del ancho que pueden ocupar las pastillas al abrirse. */
-  dispersion?: number;
   className?: string;
 };
 
-const RELLENO = 28;
-const CARACTER = 6.6;
-const ANCHO_MAX_PASTILLA = 180;
-const SEPARACION = 10;
-const FILA = 42;
-const ELEVACION = 22;
-const INCLINACION = 6;
-/** Más filas taparían lo que haya encima de la carpeta. Lo que no cabe no se muestra. */
-const MAX_FILAS = 2;
+const INCLINACION = 4;
+/** Lo que se deja libre hasta el borde de la página. */
+const MARGEN = 8;
+/** Igual al `gap` de las pastillas en el CSS. */
+const SEPARACION = 6;
 
 /** Pseudoaleatorio fijo por índice: la misma carpeta se abre siempre igual. */
 const azar = (i: number) => {
@@ -54,114 +47,62 @@ const azar = (i: number) => {
   return x - Math.floor(x);
 };
 
-/** Reparte las pastillas en filas que crecen hacia arriba desde la boca de la carpeta. */
-function acomodar(items: ItemCarpeta[], dispersion: number) {
-  const filas: { indices: { i: number; ancho: number }[]; ancho: number }[] = [];
-  let fila: { i: number; ancho: number }[] = [];
-  let ancho = 0;
-  items.forEach((item, i) => {
-    const a = Math.min(ANCHO_MAX_PASTILLA, RELLENO + item.etiqueta.length * CARACTER);
-    if (fila.length && ancho + SEPARACION + a > dispersion * 2) {
-      filas.push({ indices: fila, ancho });
-      fila = [];
-      ancho = 0;
-    }
-    fila.push({ i, ancho: a });
-    ancho += (fila.length > 1 ? SEPARACION : 0) + a;
-  });
-  if (fila.length) filas.push({ indices: fila, ancho });
-
-  const posiciones: { x: number; y: number; r: number }[] = [];
-  filas.slice(0, MAX_FILAS).forEach((f, nf) => {
-    let x = -f.ancho / 2;
-    const corrimiento = (nf % 2 ? 1 : -1) * Math.min(12, dispersion * 0.08);
-    f.indices.forEach(({ i, ancho: a }) => {
-      const j = azar(i);
-      posiciones[i] = {
-        x: x + a / 2 + corrimiento + (j - 0.5) * 6,
-        y: -ELEVACION - nf * FILA - j * 5,
-        r: INCLINACION * (j * 2 - 1),
-      };
-      x += a + SEPARACION;
-    });
-  });
-  return { posiciones, filas: Math.min(filas.length, MAX_FILAS) };
+/** Centra las pastillas sobre la carpeta sin que se salgan del área que las recorta. */
+function acomodar(raiz: HTMLElement, panel: HTMLElement) {
+  let marco = raiz.parentElement;
+  while (marco?.parentElement && getComputedStyle(marco).overflowX === "visible") marco = marco.parentElement;
+  if (!marco) return;
+  const limite = marco.getBoundingClientRect();
+  const carpeta = raiz.getBoundingClientRect();
+  // offsetWidth redondea: el píxel de más evita que la última pastilla baje de fila.
+  const enFila = [...panel.children].reduce((ancho, pastilla) => ancho + (pastilla as HTMLElement).offsetWidth + 1 + SEPARACION, -SEPARACION);
+  const ancho = Math.min(enFila, marco.clientWidth - 2 * MARGEN);
+  const maximo = limite.left + marco.clientWidth - MARGEN - ancho;
+  const izquierda = Math.max(limite.left + MARGEN, Math.min(maximo, carpeta.left + (carpeta.width - ancho) / 2));
+  panel.style.setProperty("--cf-ancho", `${ancho}px`);
+  panel.style.setProperty("--cf-izquierda", `${izquierda - carpeta.left}px`);
 }
 
-export function CarpetaFlotante({
-  etiqueta,
-  subetiqueta,
-  insignia,
-  href,
-  items,
-  colores,
-  ancho = 200,
-  alto = 140,
-  dispersion = 130,
-  className = "",
-}: Props) {
+export function CarpetaFlotante({ etiqueta, subetiqueta, insignia, href, items, colores, alto = 140, className = "" }: Props) {
   const [abierta, setAbierta] = useState(false);
   const raiz = useRef<HTMLDivElement>(null);
-  const { posiciones, filas } = acomodar(items, dispersion);
-  // Las posiciones van en orden, así que lo que no cupo es siempre lo último.
-  const visibles = items.slice(0, posiciones.length);
+  const panel = useRef<HTMLDivElement>(null);
+  const enlace = useRef<HTMLAnchorElement>(null);
+
+  const abrir = () => {
+    if (raiz.current && panel.current) acomodar(raiz.current, panel.current);
+    setAbierta(true);
+  };
 
   return (
     <div
       ref={raiz}
       className={`carpeta-flotante ${className}`}
       data-abierta={abierta ? "" : undefined}
-      onPointerEnter={(e) => e.pointerType === "mouse" && setAbierta(true)}
+      onPointerEnter={(e) => e.pointerType === "mouse" && abrir()}
       onPointerLeave={(e) => e.pointerType === "mouse" && setAbierta(false)}
-      onFocus={() => setAbierta(true)}
+      onFocus={abrir}
       onBlur={(e) => {
         if (!raiz.current?.contains(e.relatedTarget)) setAbierta(false);
       }}
       onKeyDown={(e) => {
         if (e.key === "Escape" && abierta) {
           e.stopPropagation();
+          // Primero el foco y después cerrar: recibirlo vuelve a abrir la carpeta.
+          if (panel.current?.contains(document.activeElement)) enlace.current?.focus();
           setAbierta(false);
         }
       }}
       style={
         {
-          "--cf-ancho": `${ancho}px`,
           "--cf-alto": `${alto}px`,
           "--cf-fondo": colores.fondo,
           "--cf-frente": colores.frente,
           "--cf-tinta": colores.tinta,
-          "--cf-dispersion": `${dispersion}px`,
-          // Hasta el borde de la última fila y no más: la zona captura el puntero aunque no se vea.
-          "--cf-zona": `${ELEVACION + Math.max(0, filas - 1) * FILA + 12}px`,
-          "--cf-n": visibles.length,
+          "--cf-n": items.length,
         } as CSSProperties
       }
     >
-      <div className="carpeta-flotante__items">
-        {visibles.map((item, i) => {
-          const p = posiciones[i];
-          return (
-            <Link
-              key={item.id}
-              href={item.href}
-              className="carpeta-flotante__item"
-              tabIndex={abierta ? 0 : -1}
-              aria-hidden={!abierta}
-              title={item.etiqueta}
-              style={
-                {
-                  "--i": i,
-                  "--x": `${p.x.toFixed(1)}px`,
-                  "--y": `${p.y.toFixed(1)}px`,
-                  "--r": `${p.r.toFixed(2)}deg`,
-                } as CSSProperties
-              }
-            >
-              <span className="carpeta-flotante__deriva">{item.etiqueta}</span>
-            </Link>
-          );
-        })}
-      </div>
       <div className="carpeta-flotante__carpeta">
         <span className="carpeta-flotante__fondo" aria-hidden />
         <span className="carpeta-flotante__papel" aria-hidden />
@@ -169,13 +110,29 @@ export function CarpetaFlotante({
           <span className="carpeta-flotante__etiqueta">{etiqueta}</span>
           {subetiqueta && <span className="carpeta-flotante__sub">{subetiqueta}</span>}
         </span>
-        {insignia && <span className="carpeta-flotante__insignia">{insignia}</span>}
-        <Link href={href} className="carpeta-flotante__enlace">
+        <Link ref={enlace} href={href} className="carpeta-flotante__enlace">
           <span className="sr-only">
             {etiqueta}
             {subetiqueta && <>, {subetiqueta}</>}
           </span>
         </Link>
+        {insignia && <span className="carpeta-flotante__insignia">{insignia}</span>}
+      </div>
+      {/* Después del enlace: con Tab se llega a la carpeta y luego a lo que asoma. */}
+      <div ref={panel} className="carpeta-flotante__items">
+        {items.map((item, i) => (
+          <Link
+            key={item.id}
+            href={item.href}
+            className="carpeta-flotante__item"
+            tabIndex={abierta ? 0 : -1}
+            aria-hidden={!abierta}
+            title={item.etiqueta}
+            style={{ "--i": i, "--r": `${(INCLINACION * (azar(i) * 2 - 1)).toFixed(2)}deg` } as CSSProperties}
+          >
+            <span className="carpeta-flotante__deriva">{item.etiqueta}</span>
+          </Link>
+        ))}
       </div>
     </div>
   );

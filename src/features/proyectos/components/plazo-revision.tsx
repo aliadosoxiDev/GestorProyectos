@@ -2,6 +2,7 @@ import { CalendarClock } from "lucide-react";
 import type { FaseProyecto, Modalidad, OpcionVinculacion } from "@/db/schema";
 import { formatoDiaCorto, formatoFechaCorta } from "@/lib/formato";
 import { diaEnColombia } from "@/lib/dias-habiles";
+import { cn } from "@/lib/utils";
 import { seguimientoRevision, type SeguimientoRevision } from "../domain/plazos";
 
 type Datos = { modalidad: Modalidad; fase: FaseProyecto; opcion: OpcionVinculacion; radicadoEn: Date };
@@ -14,7 +15,7 @@ type Tono = "normal" | "pronto" | "vencido";
 const tonoDe = (s: SeguimientoRevision): Tono => (s.diasRestantes < 0 ? "vencido" : s.diasRestantes <= DIAS_AVISO ? "pronto" : "normal");
 
 const ESTILOS: Record<Tono, string> = {
-  normal: "text-slate-500 dark:text-slate-400",
+  normal: "text-slate-600 dark:text-slate-400",
   pronto: "text-amber-700 dark:text-amber-300",
   vencido: "text-red-700 dark:text-red-300",
 };
@@ -25,18 +26,22 @@ function textoRestante(s: SeguimientoRevision) {
   return `${s.diasRestantes} ${s.diasRestantes === 1 ? "día hábil" : "días hábiles"} restantes`;
 }
 
-/** Línea corta para la tarjeta del tablero. */
+/** Versión corta para la tarjeta del tablero y la carpeta. Vencido se ve como pastilla: es lo que hay que notar al entrar. */
 export function PlazoRevisionCorto(props: Datos) {
   const s = seguimientoRevision(props);
   const tono = tonoDe(s);
   return (
-    <p
-      className={`mt-2 flex items-center gap-1 text-xs tabular-nums ${ESTILOS[tono]}`}
+    <span
+      className={cn(
+        "flex w-fit items-center gap-1.5 text-xs whitespace-nowrap tabular-nums",
+        ESTILOS[tono],
+        tono === "vencido" && "rounded-md bg-red-100 px-1.5 py-0.5 font-semibold text-red-800 dark:bg-red-400/15 dark:text-red-200",
+      )}
       title={`Plazo máximo de revisión según el manual: ${s.diasTotales} días hábiles desde la radicación`}
     >
-      <CalendarClock className="size-3.5 shrink-0" aria-hidden />
-      {tono === "vencido" ? `Plazo vencido el ${formatoDiaCorto(s.vence)}` : `Revisión hasta el ${formatoDiaCorto(s.vence)}`}
-    </p>
+      {tono !== "normal" && <CalendarClock className="size-3.5 shrink-0" aria-hidden />}
+      {tono === "vencido" ? `Venció el ${formatoDiaCorto(s.vence)}` : `Plazo hasta el ${formatoDiaCorto(s.vence)}`}
+    </span>
   );
 }
 

@@ -10,9 +10,9 @@ export type VistaProyectos = "tablero" | "carpetas";
 const HREF: Record<VistaProyectos, string> = { tablero: "/", carpetas: "/?vista=carpetas" };
 
 const VISTAS = [
-  { value: "tablero", label: "Tablero", icon: <SquareKanban aria-hidden /> },
-  { value: "carpetas", label: "Carpetas", icon: <Folder aria-hidden /> },
-] satisfies { value: VistaProyectos; label: string; icon: React.ReactNode }[];
+  { value: "tablero", label: <span className="sr-only @5xl:not-sr-only">Tablero</span>, icon: <SquareKanban aria-hidden /> },
+  { value: "carpetas", label: <span className="sr-only @5xl:not-sr-only">Carpetas</span>, icon: <Folder aria-hidden /> },
+] satisfies { value: VistaProyectos; label: React.ReactNode; icon: React.ReactNode }[];
 
 /** Alterna entre el tablero por etapas y la vista de carpetas. La elección queda en la URL. */
 export function SelectorVista({ actual }: { actual: VistaProyectos }) {

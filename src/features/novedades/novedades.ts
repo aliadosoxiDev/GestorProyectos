@@ -17,6 +17,50 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 51,
+    fecha: "2026-12-31",
+    cambios: [
+      {
+        tipo: "mejora",
+        titulo: "La página de proyectos te dice qué te espera",
+        texto: "Cada proyecto que necesita algo de ti trae un botón, como Revisar idea o Responder a Hugo, que te lleva directo a donde se resuelve. Arriba, Te esperan los reúne todos.",
+        destacado: true,
+      },
+      {
+        tipo: "mejora",
+        titulo: "Las siete etapas del tablero se ven a la vez",
+        texto: "Ya no hay que mover el tablero hacia los lados. Las cuatro etapas finales comparten la última columna, y Aprobado y Rechazado se abren con Ver.",
+        destacado: true,
+      },
+      {
+        tipo: "nuevo",
+        titulo: "Un filtro para los plazos de revisión vencidos",
+        texto: "Si a un proyecto radicado se le pasó la fecha de respuesta, sale en rojo y arriba aparece Vencido con la cuenta.",
+        destacado: true,
+      },
+      {
+        tipo: "mejora",
+        titulo: "La búsqueda encuentra más",
+        texto: "Puedes escribir las palabras en cualquier orden y sin tildes, y buscar por nombre, código, entidad, departamento o municipio.",
+      },
+      {
+        tipo: "mejora",
+        titulo: "Los radicados y la tasa de aprobación están en Cifras",
+        texto: "Se abren con el botón Cifras, junto a la búsqueda. Aparece cuando ya hay proyectos radicados.",
+      },
+      {
+        tipo: "mejora",
+        titulo: "El tablero explica por qué no se puede mover un proyecto",
+        texto: "Si lo sueltas en una etapa que no va, te dice qué falta para que avance.",
+      },
+      {
+        tipo: "arreglo",
+        titulo: "Lo que espera tu revisión ya no se esconde",
+        texto: "Si Hugo trabajaba en otra cosa del mismo proyecto, el documento o la idea por revisar dejaba de aparecer. Ahora se ven las dos cosas.",
+      },
+    ],
+  },
+  {
     numero: 50,
     fecha: "2026-12-31",
     cambios: [

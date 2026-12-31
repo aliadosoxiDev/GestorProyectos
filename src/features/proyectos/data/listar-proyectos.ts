@@ -23,6 +23,8 @@ import {
 } from "@/db/schema";
 import {
   resolverActividadHugo,
+  resolverEsperaHugo,
+  type EstadosTrabajoHugo,
   VIGENCIA_CERTIFICADOS_MS,
   VIGENCIA_CORRIDA_MS,
   VIGENCIA_FORMATOS_MS,
@@ -190,9 +192,8 @@ export async function listarProyectos(ahora = new Date()) {
       evaluacionActiva: evaluacion,
       formulacionActiva: formulacion,
       ...proyecto
-    }) => ({
-      ...proyecto,
-      actividadHugo: resolverActividadHugo({
+    }) => {
+      const trabajo: EstadosTrabajoHugo = {
         estadoProyecto: proyecto.estado,
         ideacion,
         llenandoFormatos: formatos,
@@ -201,7 +202,8 @@ export async function listarProyectos(ahora = new Date()) {
         armandoPresupuesto: armando,
         evaluacion,
         formulacion,
-      }),
-    }),
+      };
+      return { ...proyecto, actividadHugo: resolverActividadHugo(trabajo), esperaHugo: resolverEsperaHugo(trabajo) };
+    },
   );
 }

@@ -133,10 +133,10 @@ describe("listarProyectos contra Postgres", () => {
     });
     expect(await tarjeta(ideacionVencida.id, ahora)).toMatchObject({ actividadHugo: null });
     expect(await tarjeta(conPreguntas.id, ahora)).toMatchObject({
-      actividadHugo: { etapa: "ideacion", estado: "esperando_respuesta", etiqueta: "Hugo tiene preguntas", accion: "Responder" },
+      actividadHugo: { etapa: "ideacion", estado: "esperando_respuesta", etiqueta: "Hugo tiene preguntas" },
     });
     expect(await tarjeta(ideaPorRevisar.id, ahora)).toMatchObject({
-      actividadHugo: { etapa: "ideacion", estado: "por_revisar", etiqueta: "Idea por revisar", accion: "Revisar" },
+      actividadHugo: { etapa: "ideacion", estado: "por_revisar", etiqueta: "Idea por revisar" },
     });
     expect(await tarjeta(enFormatos.id, ahora)).toMatchObject({
       actividadHugo: { etapa: "formatos", estado: "trabajando", etiqueta: "Hugo llena formatos…" },
@@ -149,7 +149,7 @@ describe("listarProyectos contra Postgres", () => {
       actividadHugo: { etapa: "formulacion", estado: "trabajando", etiqueta: "Hugo redacta…" },
     });
     expect(await tarjeta(docPorRevisar.id, ahora)).toMatchObject({
-      actividadHugo: { etapa: "formulacion", estado: "por_revisar", etiqueta: "Documento por revisar", accion: "Revisar" },
+      actividadHugo: { etapa: "formulacion", estado: "por_revisar", etiqueta: "Documento por revisar" },
     });
   });
 
@@ -158,6 +158,8 @@ describe("listarProyectos contra Postgres", () => {
     const haceDiezMin = new Date(ahora.getTime() - 10 * 60_000);
     const haceUnaHora = new Date(ahora.getTime() - 60 * 60_000);
     const [redactando, quitado, vencido, preparando, armando, armadoPerdido] = await Promise.all(Array.from({ length: 6 }, () => crearProyecto()));
+    const conDocumento = await crearProyecto({ estado: "en_formulacion" });
+    await db.insert(formulaciones).values({ proyectoId: conDocumento.id, estado: "esperando_revision", updatedAt: haceDiezMin });
 
     await db.insert(certificados).values([
       { proyectoId: redactando.id, tipo: "unico", estado: "listo", updatedAt: haceDiezMin },
@@ -169,6 +171,7 @@ describe("listarProyectos contra Postgres", () => {
     await db.insert(presupuestos).values([
       { proyectoId: armando.id, estado: "armando", armandoDesde: haceDiezMin, updatedAt: haceDiezMin },
       { proyectoId: armadoPerdido.id, estado: "armando", armandoDesde: haceUnaHora, updatedAt: haceDiezMin },
+      { proyectoId: conDocumento.id, estado: "armando", armandoDesde: haceDiezMin, updatedAt: haceDiezMin },
     ]);
 
     expect(await tarjeta(redactando.id, ahora)).toMatchObject({ actividadHugo: { etapa: "certificados", etiqueta: "Hugo redacta certificados…" } });
@@ -177,5 +180,10 @@ describe("listarProyectos contra Postgres", () => {
     expect(await tarjeta(preparando.id, ahora)).toMatchObject({ actividadHugo: { etapa: "certificados", etiqueta: "Hugo prepara certificados…" } });
     expect(await tarjeta(armando.id, ahora)).toMatchObject({ actividadHugo: { etapa: "presupuesto", estado: "trabajando" } });
     expect(await tarjeta(armadoPerdido.id, ahora)).toMatchObject({ actividadHugo: null });
+    // El documento sigue esperando al equipo aunque Hugo arme el presupuesto.
+    expect(await tarjeta(conDocumento.id, ahora)).toMatchObject({
+      actividadHugo: { etapa: "presupuesto", estado: "trabajando" },
+      esperaHugo: { etapa: "formulacion", estado: "por_revisar" },
+    });
   });
 });

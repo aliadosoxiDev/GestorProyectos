@@ -58,19 +58,16 @@ describe("resolverActividadHugo", () => {
       etapa: "ideacion",
       estado: "esperando_respuesta",
       etiqueta: "Hugo tiene preguntas",
-      accion: "Responder",
     });
     expect(resolverActividadHugo({ ...SIN_TRABAJO, estadoProyecto: "ideacion", ideacion: "esperando_revision" })).toMatchObject({
       etapa: "ideacion",
       estado: "por_revisar",
       etiqueta: "Idea por revisar",
-      accion: "Revisar",
     });
     expect(resolverActividadHugo({ ...SIN_TRABAJO, estadoProyecto: "en_formulacion", formulacion: "esperando_revision" })).toMatchObject({
       etapa: "formulacion",
       estado: "por_revisar",
       etiqueta: "Documento por revisar",
-      accion: "Revisar",
     });
   });
 

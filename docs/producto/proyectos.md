@@ -3,8 +3,8 @@
 ## Etapas del tablero
 
 El tablero sigue el ciclo de vida acordado con Aliados Oxi (reunión del 5 de diciembre de 2026).
-Cada columna es una etapa y puede agrupar varios estados. La tarjeta muestra en qué parte de la
-etapa va (`features/proyectos/domain/estados.ts`).
+Cada etapa puede agrupar varios estados (`features/proyectos/domain/estados.ts`). Cómo se muestran
+está en [La página principal](#la-página-principal).
 
 | Columna | Estados | Quién los mueve |
 |---|---|---|
@@ -39,6 +39,34 @@ presenta ante la entidad nacional. Por eso no se llama solo "fase" en la app.
 
 Pendiente, sin estado propio hasta que exista el agente validador: la validación final antes de
 radicar y la espera de soportes que se piden a la entidad beneficiaria.
+
+## La página principal
+
+Responde primero qué le toca al equipo y después dónde va cada proyecto. Se ve como tablero o como
+carpetas, con los mismos filtros y la misma búsqueda (`features/proyectos/components/vista-proyectos.tsx`).
+
+- **Te esperan** reúne lo que necesita a una persona: responder a Hugo, o revisar la idea, la
+  evaluación o el documento. Cada proyecto trae el botón que lleva a donde se resuelve
+  (`pendienteDelEquipo` en `domain/accesos-carpeta.ts`). El ámbar se reserva para eso y el rojo para
+  el plazo vencido.
+- Lo que espera al equipo y lo que Hugo hace son dos datos aparte (`esperaHugo` y `actividadHugo`): un
+  proyecto puede salir en los dos filtros, porque Hugo arma el presupuesto mientras el documento espera
+  revisión.
+- Un filtro sin proyectos no aparece. Las cuentas siguen a la búsqueda, y **Cifras** (radicados y
+  tasa de aprobación) siempre es de toda la cartera.
+- Dentro de cada etapa va primero lo que espera al equipo, luego lo vencido y luego lo que Hugo
+  trabaja (`domain/filtros.ts`).
+- Las siete etapas se ven a la vez. Las cuatro de cierre comparten la última columna: Listo para
+  radicar y Radicado muestran dos proyectos de entrada, Aprobado y Rechazado solo la cuenta. Con una
+  búsqueda o un filtro se muestra todo lo que coincide.
+- Las etapas vacías ceden su ancho a la que más proyectos tiene (`domain/reparto-tablero.ts`).
+- La tarjeta lleva el nombre y hasta tres datos, los que más pesan en su etapa
+  (`domain/datos-tarjeta.ts`). Lo demás se ve al abrir el proyecto.
+- Soltar un proyecto donde no va explica qué lo hace avanzar (`motivoNoMover`).
+
+La columna de cierre no puede ser pegajosa: dnd-kit mide las etapas al empezar a arrastrar, y con la
+página desplazada un proyecto soltado en su propia etapa podía caer en otra. Las pruebas no lo
+detectan, hace falta un navegador.
 
 ## Detalle: Hugo y el escritorio
 

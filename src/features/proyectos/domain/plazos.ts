@@ -1,4 +1,5 @@
-import type { FaseProyecto, Modalidad, OpcionVinculacion } from "@/db/schema";
+import type { EstadoProyecto, FaseProyecto, Modalidad, OpcionVinculacion } from "@/db/schema";
+import { catalogoDe } from "@/features/catalogos/clasificacion";
 import { diaEnColombia, diasHabilesEntre, sumarDiasHabiles } from "@/lib/dias-habiles";
 
 /**
@@ -118,4 +119,18 @@ export function seguimientoRevision(p: Ubicacion & { radicadoEn: Date }, ahora =
     diasRestantes: diasHabilesEntre(diaEnColombia(ahora), acumulado),
     diasTotales: diasRevision(p),
   };
+}
+
+type Radicable = { [K in keyof Ubicacion]: Ubicacion[K] | null } & { estado: EstadoProyecto; radicadoEn: Date | string | null };
+
+/** El plazo de revisión que corre para un proyecto. Null si no está radicado. */
+export function plazoEnCurso(p: Radicable): (Ubicacion & { radicadoEn: Date }) | null {
+  const ubicacion = catalogoDe(p);
+  return p.estado === "radicado" && p.radicadoEn && ubicacion ? { ...ubicacion, radicadoEn: new Date(p.radicadoEn) } : null;
+}
+
+/** Si ya pasó la fecha máxima de respuesta de un proyecto radicado. */
+export function plazoVencido(p: Radicable, ahora = new Date()): boolean {
+  const plazo = plazoEnCurso(p);
+  return plazo !== null && seguimientoRevision(plazo, ahora).diasRestantes < 0;
 }

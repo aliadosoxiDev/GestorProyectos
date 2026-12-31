@@ -21,8 +21,6 @@ export type ActividadHugo = {
   estado: EstadoActividadHugo;
   /** Etiqueta corta para tarjetas, carpetas y barra de filtros. */
   etiqueta: string;
-  /** Verbo corto para invitar a actuar en la tarjeta (p. ej. "Responder", "Revisar"). */
-  accion?: string;
   /** Descripción completa para tooltip o lector de pantalla. */
   detalle: string;
 };
@@ -51,7 +49,6 @@ const ACTIVIDAD_FORMULACION: Partial<Record<EstadoFormulacion, Omit<ActividadHug
   esperando_revision: {
     estado: "por_revisar",
     etiqueta: "Documento por revisar",
-    accion: "Revisar",
     detalle: "Hugo redactó el documento técnico y espera tu revisión",
   },
 };
@@ -93,13 +90,11 @@ const ACTIVIDAD_IDEACION: Partial<Record<EstadoIdeacion, Omit<ActividadHugo, "et
   esperando_respuestas: {
     estado: "esperando_respuesta",
     etiqueta: "Hugo tiene preguntas",
-    accion: "Responder",
     detalle: "Hugo espera tus respuestas para seguir con la idea",
   },
   esperando_revision: {
     estado: "por_revisar",
     etiqueta: "Idea por revisar",
-    accion: "Revisar",
     detalle: "Hugo propuso la idea y espera tu revisión",
   },
 };
@@ -117,12 +112,11 @@ export type EstadosTrabajoHugo = {
 };
 
 /**
- * Resume la actividad o espera pendiente de Hugo en un proyecto. Lo que está en
- * marcha va antes que lo que espera al equipo y, entre iguales, gana la etapa
- * más avanzada. Ideación y formulación solo cuentan en los proyectos que siguen
- * en esa etapa. Certificados y presupuesto, en cualquiera.
+ * Todo lo que Hugo hace o espera en un proyecto, de la etapa más avanzada a la
+ * primera. Ideación y formulación solo cuentan en los proyectos que siguen en
+ * esa etapa. Certificados y presupuesto, en cualquiera.
  */
-export function resolverActividadHugo({
+function actividadesDeHugo({
   estadoProyecto,
   ideacion,
   llenandoFormatos,
@@ -131,7 +125,7 @@ export function resolverActividadHugo({
   armandoPresupuesto,
   evaluacion,
   formulacion,
-}: EstadosTrabajoHugo): ActividadHugo | null {
+}: EstadosTrabajoHugo): ActividadHugo[] {
   const actividades: ActividadHugo[] = [];
   if (estadoProyecto === "en_formulacion" && formulacion && ACTIVIDAD_FORMULACION[formulacion]) {
     actividades.push({ etapa: "formulacion", ...ACTIVIDAD_FORMULACION[formulacion] });
@@ -167,5 +161,15 @@ export function resolverActividadHugo({
   if (estadoProyecto === "ideacion" && ideacion && ACTIVIDAD_IDEACION[ideacion]) {
     actividades.push({ etapa: "ideacion", ...ACTIVIDAD_IDEACION[ideacion] });
   }
+  return actividades;
+}
+
+/** Resume la actividad en una sola: lo que está en marcha va antes que lo que espera al equipo. */
+export function resolverActividadHugo(estados: EstadosTrabajoHugo): ActividadHugo | null {
+  const actividades = actividadesDeHugo(estados);
   return actividades.find((a) => a.estado === "trabajando") ?? actividades[0] ?? null;
 }
+
+/** Lo que Hugo espera del equipo, aunque al mismo tiempo trabaje en otra cosa. */
+export const resolverEsperaHugo = (estados: EstadosTrabajoHugo): ActividadHugo | null =>
+  actividadesDeHugo(estados).find((a) => a.estado !== "trabajando") ?? null;

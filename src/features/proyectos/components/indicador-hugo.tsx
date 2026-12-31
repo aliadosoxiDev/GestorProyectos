@@ -2,49 +2,27 @@
 
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { ThoughtLine } from "@/components/ui/thought-line";
+import { cn } from "@/lib/utils";
 import type { ActividadHugo } from "../domain/actividad-hugo";
 
-/**
- * Pastilla que señala que Hugo está trabajando en un proyecto o esperando
- * respuesta o revisión del equipo.
- */
-export function IndicadorHugo({
-  actividad,
-  tamano = "sm",
-}: {
-  actividad: ActividadHugo;
-  tamano?: "xs" | "sm";
-}) {
-  const compacto = tamano === "xs";
-  const trabajando = actividad.estado === "trabajando";
-
+/** Qué está haciendo Hugo ahora mismo en un proyecto. Lo que espera al equipo lo dice `AccionPendiente`. */
+export function IndicadorHugo({ actividad, unaLinea, className }: { actividad: ActividadHugo; unaLinea?: boolean; className?: string }) {
   return (
-    <span
-      title={actividad.detalle}
-      className={`inline-flex max-w-full items-center rounded-full border shadow-2xs ${
-        compacto ? "gap-1 px-1.5 py-0.5" : "gap-1.5 px-2 py-0.5"
-      } ${
-        trabajando
-          ? "border-blue-200/90 bg-white/95 dark:border-blue-400/30 dark:bg-[#1a2234]/95"
-          : "border-amber-300/90 bg-amber-50/95 text-amber-900 dark:border-amber-500/35 dark:bg-amber-950/80 dark:text-amber-200"
-      }`}
-    >
-      <OrbeHugo className={compacto ? "size-3" : "size-3.5"} />
-      {trabajando ? (
-        <ThoughtLine
-          label={actividad.etiqueta}
-          working
-          glyph="none"
-          showTimer={false}
-          collapsible={false}
-          fontSize={compacto ? 10.5 : 11}
-          className="text-slate-700 dark:text-slate-200"
-        />
-      ) : (
-        <span className={`truncate font-medium leading-tight ${compacto ? "text-[10.5px]" : "text-[11px]"}`}>
-          {actividad.etiqueta}
-        </span>
-      )}
+    <span title={actividad.detalle} className={cn("flex min-w-0 items-center gap-1.5", className)}>
+      <OrbeHugo className="size-3.5 shrink-0" />
+      <ThoughtLine
+        label={actividad.etiqueta}
+        working
+        glyph="none"
+        // Quieto: el brillo bajaba el contraste del texto, y el logo ya se mueve.
+        shimmer={false}
+        breathDepth={0}
+        showTimer={false}
+        collapsible={false}
+        fontSize={12}
+        unaLinea={unaLinea}
+        className="min-w-0 text-slate-700 dark:text-slate-200"
+      />
     </span>
   );
 }
