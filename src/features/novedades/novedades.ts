@@ -17,6 +17,19 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 46,
+    fecha: "2026-12-31",
+    cambios: [
+      {
+        tipo: "mejora",
+        titulo: "Los cronogramas en Excel se revisan antes de entregarse",
+        texto: "La aplicación compara el archivo con tu original y con las fechas que diste: que estén todas las hojas y que cada barra empiece y termine donde debe. Si algo no cuadra, Hugo lo corrige antes de dártelo. Lo que quede por mirar, como una actividad que cambió de duración, sale en una lista bajo la respuesta.",
+        destacado: true,
+        lugar: "proyecto",
+      },
+    ],
+  },
+  {
     numero: 45,
     fecha: "2026-12-31",
     cambios: [

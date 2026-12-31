@@ -151,9 +151,24 @@ nuevo lleva también las dos fechas en columnas. Antes ubicaba las casillas razo
 salida ([los números](../operaciones/eval-chat.md#pedidos-que-se-cortan)).
 
 Si el Excel ya existe, Hugo cambia el original y conserva sus hojas, columnas y colores. Si una fecha pedida choca con un
-plazo, lo dice en la respuesta: qué choca, qué puso y qué debe confirmar el equipo. También son instrucciones, y la barra de
-un contrato todavía puede quedar corta
-([los números](../operaciones/eval-chat.md#cronogramas-que-ya-existen)).
+plazo, lo dice en la respuesta: qué choca, qué puso y qué debe confirmar el equipo. Eso son instrucciones.
+
+**Antes de entregar un Excel hecho con `ejecutarCodigo`, el código lo revisa** (`domain/revision-de-libro.ts`):
+
+| Qué compara | Con qué |
+|---|---|
+| Las hojas | Las del libro del que salió |
+| Dónde empieza y termina cada barra | Las `fechas` que Hugo declara del pedido y las que el archivo trae en columnas |
+| El largo de la barra | Los meses que dice la actividad, como «plazo: 14 meses» |
+| Los meses del encabezado | Que el año corresponda |
+| Las casillas de cada actividad | Las del original |
+
+- **Si no cuadra, no se entrega.** Hugo recibe la lista y corrige, hasta dos veces por turno. A la tercera se entrega y la
+  lista sale bajo la respuesta, en «Revisa esto en el Excel antes de usarlo».
+- **Si una actividad cambió de largo o se quedó sin barra**, el archivo se entrega y ese aviso también sale: puede ser lo
+  que pidieron.
+- **Si movió barras y no declaró fechas**, se le piden. Si no declara todas, las que falten no se comparan.
+- **Si no puede leer las semanas**, lo dice. Lo que ya venía mal en el original no se le atribuye a Hugo.
 
 ## Repaso después de un cambio
 

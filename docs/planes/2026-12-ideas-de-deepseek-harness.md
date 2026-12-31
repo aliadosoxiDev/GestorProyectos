@@ -118,8 +118,8 @@ Nada de esto está aprobado todavía.
    En el chat de inicio sigue el aviso, sin retomar.
 6. **Comprobar las barras de un cronograma en el código.** Al correr el cronograma del 30 de diciembre, la barra de la
    gerencia quedó corta en 4 de 9, y en una de ellas la respuesta decía la fecha correcta. Se probaron tres redacciones de
-   la regla y ninguna lo resolvió. Lo siguiente es que el código compare las barras con las fechas antes de entregar el
-   Excel, no otra instrucción. Los números están en
+   la regla y ninguna lo resolvió. Hecho el 31 de diciembre de 2026: el código compara el Excel con su original y con las
+   fechas, y no lo entrega si no cuadra. En 10 de 10 la barra llegó a su fecha. Los números están en
    [Cronogramas que ya existen](../operaciones/eval-chat.md#cronogramas-que-ya-existen).
 7. **Respuestas que salen solo con el enlace del archivo.** Pasó una vez al medir, con una redacción que no quedó, cuando
    Hugo gastó sus 16 pasos. Si termina sin texto se le pide la respuesta, pero si esa también llega vacía nadie lo nota:

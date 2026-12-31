@@ -269,6 +269,16 @@ cronograma, reconstruido, y con el de una obra inventada:
 - **Lo que se probó y se descartó.** Se probaron tres redacciones y quedó la segunda. La tercera obligaba a comprobar la
   primera y la última casilla de cada barra: 4 de 10 cortes y solo 2 de 6 barras bien. Como la redacción se escogió mirando
   estos mismos casos, los números pueden salir algo más bajos en otros.
+- **Lo que atrapa el control del código.** El mismo 31 de diciembre se agregó una revisión antes de entregar
+  ([qué compara](../producto/documentos-de-hugo.md#plazos-y-cronogramas)). Se repitieron, sin llamar al modelo, los scripts
+  de 122 cronogramas ya medidos, con reglas viejas y nuevas: habría devuelto 51. En 37 la barra de la gerencia no iba del
+  14 de diciembre al 13 de octubre, tres tenían un año mal en los meses y uno no tenía barras. En uno no pudo leer las
+  semanas y lo dice.
+- **Con el modelo, Hugo corrige al primer aviso.** Diez corridas del cronograma de la obra inventada, en Medio y con el
+  control: 10 de 10 entregaron el archivo con la gerencia del 14 de diciembre de 2026 al 13 de octubre de 2027. El control
+  devolvió 6, 2 por barras mal y 4 porque Hugo no declaró las fechas, y ninguna necesitó un segundo aviso. Gastaron entre
+  5 y 8 pasos y entre 88 y 158 segundos. En 3, el calendario empezó en noviembre y las actividades anteriores quedaron sin
+  barra: Hugo lo dijo, y desde entonces también sale en la lista. No se midió el libro de cuatro hojas.
 - **Son pocas corridas.** Los cortes variaron entre 0 y 4 de 10 de una tanda a otra: con esto no se sabe si las reglas los
   cambian.
 

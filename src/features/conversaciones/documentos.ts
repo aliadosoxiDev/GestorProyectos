@@ -68,6 +68,11 @@ export function notaPropuesto(propuestas: readonly string[]): string {
   return `**Esto lo propuse yo, no sale del expediente ni me lo pidieron:**\n${propuestas.map((p) => `- ${p}`).join("\n")}\n\nSi algo no va, dime y lo quito.`;
 }
 
+/** Lo que el código encontró al comparar un Excel con su original. También se muestra siempre, aunque Hugo diga que todo quedó igual. */
+export function notaRevision(lineas: readonly string[]): string {
+  return `**Revisa esto en el Excel antes de usarlo:**\n${lineas.map((l) => `- ${l}`).join("\n")}`;
+}
+
 /** La dirección de una descarga de Hugo: la de la app o, como a veces la escribe, solo el nombre del archivo. */
 const DESTINO_HUGO = /(?:[^)\s]*\/api\/documentos-hugo\/[^)\s]+|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}-[a-z0-9-]+\.(?:pdf|docx|xlsx|png))/;
 const ENLACE_HUGO = new RegExp(`\\[([^\\]]*)\\]\\(${DESTINO_HUGO.source}\\)`);

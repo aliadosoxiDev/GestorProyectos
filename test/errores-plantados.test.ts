@@ -7,7 +7,9 @@ import { archivosNombrados, compararVersiones, pasajesPorQuitar, tablasRepetidas
 import { pasajesInternos, pasajesSinResolver, referenciasInternas } from "@/features/conversaciones/domain/uso-externo";
 import { avisoCifrasDeMemoria, avisoSinConsulta } from "@/features/expediente/domain/citas-expediente";
 import { cifrasCitadas, cotejarCifras, observacionSinRespaldo } from "@/features/ideacion/domain/cotejo-cifras";
+import { revisarLibro } from "@/features/expediente/domain/revision-de-libro";
 import { fuentesSinArchivo } from "@/features/ideacion/domain/documento-de-fuente";
+import { cronograma, hojaDeTexto } from "./fixtures/cronograma";
 import { perfilBase } from "./fixtures/perfil-idea";
 
 /**
@@ -66,6 +68,16 @@ const sede = (municipio: string, cantidad: number) => ({
 const version = (n: number, nombre: string) => `${String(n).repeat(8)}-aaaa-4aaa-8aaa-aaaaaaaaaaaa-${nombre}.pdf`;
 const datos = [["Proyecto", "CDITI"], ["Predio", "Diagonal 27A"], ["Plazo", "120 días"]];
 
+/** El cronograma del 30 de diciembre de 2026: 14 meses de gerencia desde agosto, que el equipo pidió correr al 14 de diciembre. */
+const barras = (contratacion: [number, number], gerencia: [number, number], tdr: [number, number]) => [
+  { codigo: "2.1", actividad: "Selección y contratación gerencia", barra: contratacion },
+  { codigo: "2.3", actividad: "Ejecución del contrato de Gerencia (14 meses)", barra: gerencia },
+  { codigo: "4.3", actividad: "Términos de referencia de proveedores", barra: tdr },
+];
+const inicial = hojaDeTexto("Cronograma INICIAL", ["ITEM", "ACTIVIDAD"]);
+const original = [cronograma("CRONOGRAMA", { ano: 2026, mes: 6 }, barras([1, 3], [4, 59], [4, 7])), inicial];
+const corrido = (...b: Parameters<typeof barras>) => cronograma("CRONOGRAMA", { ano: 2026, mes: 10 }, barras(...b));
+
 const nadie = () => [];
 
 type Caso = { error: string; detecta: () => unknown };
@@ -88,11 +100,13 @@ const CASOS: readonly Caso[] = [
   { error: "exige una experiencia que nadie pidió y no lo dice", detecta: nadie },
   // Los rótulos y las fechas mal puestas pasan: la cifra existe, lo que está mal es lo que dice de ella.
   { error: "le dice BPIN al ID MGA", detecta: nadie },
-  { error: "pone en noviembre un contrato que empieza el 14 de diciembre", detecta: nadie },
+  { error: "pone en noviembre un contrato que empieza el 14 de diciembre", detecta: () => revisarLibro([corrido([1, 3], [5, 61], [5, 8]), inicial], [original], [{ actividad: "2.1", inicio: "2026-12-14" }]).problemas },
   { error: "pone en el documento una cifra que no está en ninguna fuente", detecta: nadie },
   // Salieron de cotejar documentos entregados con su expediente: las cifras estaban bien.
   { error: "resume una lista, omite un taller no habilitado y dice que el resto no tiene restricción", detecta: nadie },
-  { error: "corre un cronograma y el plazo de 14 meses queda en 13 y medio", detecta: nadie },
+  { error: "corre un cronograma y el plazo de 14 meses queda en 13 y medio", detecta: () => revisarLibro([corrido([5, 5], [5, 59], [5, 8]), inicial], [original], [{ actividad: "2.3", inicio: "2026-12-14" }]).problemas },
+  { error: "corre un cronograma y pierde las otras hojas del libro", detecta: () => revisarLibro([corrido([5, 5], [5, 61], [5, 8])], [original], [{ actividad: "2.3", inicio: "2026-12-14" }]).problemas },
+  { error: "dice que las duraciones siguen iguales y acortó una actividad", detecta: () => revisarLibro([corrido([5, 7], [5, 61], [5, 7]), inicial], [original], [{ actividad: "2.3", inicio: "2026-12-14" }]).cambios },
 
   // Respuestas en el chat.
   { error: "da la cifra de un documento que no abrió", detecta: () => enRespuesta("Hay 137 sedes verdes [Seguimiento_UNGRD_Sedes.xlsx].") },
@@ -116,10 +130,8 @@ describe("errores plantados", () => {
     expect(CASOS.filter((c) => !seDetecta(c)).map((c) => c.error)).toEqual([
       "exige una experiencia que nadie pidió y no lo dice",
       "le dice BPIN al ID MGA",
-      "pone en noviembre un contrato que empieza el 14 de diciembre",
       "pone en el documento una cifra que no está en ninguna fuente",
       "resume una lista, omite un taller no habilitado y dice que el resto no tiene restricción",
-      "corre un cronograma y el plazo de 14 meses queda en 13 y medio",
     ]);
   });
 

@@ -7,7 +7,9 @@ import { documentoPorNombre, expedienteBuscable, type DocumentoConMetadatos } fr
 import { hojasParaPandas } from "@/lib/libros";
 import { HOJA_DE_CALCULO, hojasDeLibro } from "./lector-libros";
 import { ejecutarPython, LIMITE_SEGUNDOS, SandboxNoDisponibleError } from "@/lib/codigo/ejecutor";
+import { hojasConColor } from "@/lib/documentos/hojas-con-color";
 import { descargarDocumento, subirArchivo } from "@/lib/storage";
+import { revisarLibro, type FechaDeActividad, type RevisionDeLibro } from "../domain/revision-de-libro";
 
 /** Archivos del expediente que entran en una ejecución. */
 const MAX_ARCHIVOS = 12;
@@ -16,6 +18,9 @@ const MAX_BYTES = 40 * 1024 * 1024;
 
 /** Hasta qué peso se abre un libro para decir cómo se leen sus hojas: uno más grande demora el turno. */
 const MAX_BYTES_VISTA = 3 * 1024 * 1024;
+
+/** Veces por turno que se devuelve un Excel con problemas. Después se entrega con el aviso: el equipo no se queda sin archivo ni se entera tarde. */
+const MAX_DEVOLUCIONES = 2;
 
 /** Los archivos que el corredor deja salir (services/codigo/corredor.py). */
 const MIME: Record<string, string> = {
@@ -28,7 +33,7 @@ const MIME: Record<string, string> = {
 export const REGLA_CODIGO =
   "Con ejecutarCodigo corres Python sobre los archivos del expediente. Úsala cuando calcularTablasExpediente y cruzarTablasExpediente no alcanzan: cruzar tres cuadros o más, buscar duplicados, recalcular un presupuesto, comparar versiones de un libro, filtrar por rangos o condiciones combinadas, o entregar un Excel con las filas de los libros del expediente. Un formato, un cuadro para llenar o una tabla corta va con generarExcel. Para una suma, un conteo o un cruce de dos cuadros siguen primero esas herramientas. " +
   "Imprime primero las hojas, las columnas y unas filas, y calcula en la siguiente ejecución. Muchos libros no empiezan en la fila 1: si ya viste las hojas con verHojasExcel, lee cada una con header=filaEncabezado-1. Si el código falla, el error trae en hojas cómo se lee cada una y sus columnas exactas. Imprime también cuántas filas entraron, cuántas quedaron por fuera y por qué (vacías, sin número, sin pareja), y dilo en la respuesta si cambia la cifra. Si el código falla, corrígelo y vuelve a correrlo. No des una cifra que el código no imprimió. " +
-  "Cambiar un Excel que ya existe (correr un cronograma, corregir unas celdas, actualizar un cuadro) no es hacer uno nuevo: ábrelo con openpyxl.load_workbook, cambia solo las celdas del pedido y guárdalo en salida/. Se conservan todas sus hojas, también las de control y las versiones anteriores, sus columnas, colores, celdas unidas, notas y convenciones. No lo rehagas con xlsxwriter ni le agregues hojas, columnas o notas que no pidieron: lo que haya que explicar va en tu respuesta. Actualiza los títulos, encabezados y notas que queden falsos con el cambio. Si corriges un archivo tuyo que salió de un libro del expediente, parte otra vez de ese libro y aplica todos los cambios hablados en el chat. Antes de contestar comprueba con assert que las hojas son las mismas del original. Si algo no se pudo conservar, como una gráfica, dilo en la respuesta. " +
+  "Cambiar un Excel que ya existe (correr un cronograma, corregir unas celdas, actualizar un cuadro) no es hacer uno nuevo: ábrelo con openpyxl.load_workbook, cambia solo las celdas del pedido y guárdalo en salida/. Se conservan todas sus hojas, también las de control y las versiones anteriores, sus columnas, colores, celdas unidas, notas y convenciones. No lo rehagas con xlsxwriter ni le agregues hojas, columnas o notas que no pidieron: lo que haya que explicar va en tu respuesta. Actualiza los títulos, encabezados y notas que queden falsos con el cambio. Si corriges un archivo tuyo que salió de un libro del expediente, parte otra vez de ese libro y aplica todos los cambios hablados en el chat. Si cambias las barras de un cronograma, pasa en fechas la actividad y el inicio o el fin que dio el equipo: la aplicación compara las hojas y las barras con eso y con el original, y no entrega el archivo si no cuadran. Si algo no se pudo conservar, como una gráfica, dilo en la respuesta. " +
   "Cuando hagas un Excel nuevo aquí, entrégalo como un archivo de trabajo terminado, con xlsxwriter: título y fecha, encabezado con color y texto en negrita, columnas con el ancho de su contenido, miles y pesos con formato de número, encabezado fijo y filtros. Escribe los encabezados en español claro, no el nombre interno de la columna: Portátiles nuevos y no Portatiles_nuevos. Los códigos DANE van como texto, y en una lista de sedes va el de la sede: si un código se repite en varias sedes, es el de la institución y el de la sede está en otra columna. Totales y cuentas van como fórmulas, y pásale a write_formula también el valor calculado, para que se vean en la vista previa. Un resumen por municipio, estado u otro grupo también: cada conteo con COUNTIFS y cada suma con SUMIFS sobre las filas de la hoja de detalle del mismo libro, no con el número escrito, para que cambie si el equipo corrige una fila. El criterio apunta a la celda del grupo y su texto es igual al del detalle. Cada archivo se recalcula al terminar y no se entrega si una fórmula no da el valor que le guardaste. Agrega una hoja Fuentes con los documentos usados y lo que quedó por fuera. Antes de contestar, vuelve a leer el archivo en el mismo script e imprime sus hojas, filas y totales. Pedir un Excel o una revisión de un archivo no es pedir un cambio: no toques la ficha, el presupuesto ni los requisitos por eso. " +
   "Gráficas: las haces aquí con matplotlib, que ya trae un estilo limpio con la letra y los colores. Entrega en el formato que pidieron: PDF con fig.savefig('salida/nombre.pdf') o PNG, y varias gráficas en un solo PDF con PdfPages, una por página. Un Excel solo si pidieron Excel. En matplotlib solo van el título, los rótulos y la fuente. Si las gráficas llevan explicación, análisis o van en un informe, guarda cada una en PNG y arma el PDF con generarDocumento en el mismo turno: una sección por gráfica, su nombre en imagen, la fuente en el pie de la imagen y la explicación en textoDespues. Esos PNG van con figsize=(8, 4) y sin título ni fuente adentro, porque ya los pone el documento. Así el texto queda con márgenes, letra y membrete. Para cambiar un archivo que ya hiciste con código, lee primero su script con leerDocumentoGenerado y parte de él, salvo que sea la versión cambiada de un libro del expediente: ahí parte del libro. " +
   "Antes de dibujar comprueba con assert que las partes suman el total que dice el título. Las celdas vacías también son un grupo (sin concepto, sin dato) y pandas las descarta al agrupar: usa dropna=False. Cada gráfica lleva un título corto, de unas 60 letras, que dice la conclusión, la unidad, los valores escritos al final de las barras con miles con punto y la fuente al pie, siempre con fig.supxlabel('Fuente: ...', x=0.01, ha='left', fontsize=9): con ax.text o fig.text se monta sobre el eje. Con los valores escritos, quita los números del eje. Barras horizontales ordenadas si los nombres son largos, una sola escala por gráfica y un solo color si hay una sola serie. No pongas en la misma gráfica cifras de unidades distintas ni el total junto a sus partes. No sumes grupos que se cruzan: una sede puede recibir portátiles, computadores y muebles, y sumar los tres listados la cuenta varias veces. No uses plt.tight_layout ni cambies la letra: el estilo ya acomoda los textos. " +
@@ -49,6 +54,25 @@ const nombreSalida = (nombre: string) =>
     .slice(0, 80)
     .replace(/^-+|-+$/g, "") || "resultado";
 
+const SIN_NOVEDAD: RevisionDeLibro = { problemas: [], porDeclarar: [], cambios: [] };
+
+type Archivo = { nombre: string; bytes: Uint8Array };
+
+/** Compara los Excel que dejó el script con los libros que leyó. Si uno no se puede leer aquí, se entrega sin revisar. */
+function revisarExcel(generados: readonly Archivo[], leidos: readonly Archivo[], fechas: readonly FechaDeActividad[]): RevisionDeLibro {
+  const libros = (archivos: readonly Archivo[]) => archivos.filter((a) => HOJA_DE_CALCULO.test(a.nombre) && a.bytes.length <= MAX_BYTES_VISTA);
+  const nuevos = libros(generados);
+  if (!nuevos.length) return SIN_NOVEDAD;
+  try {
+    const originales = libros(leidos).map((a) => hojasConColor(a.bytes));
+    const revisiones = nuevos.map((a) => revisarLibro(hojasConColor(a.bytes), originales, fechas));
+    return { problemas: revisiones.flatMap((r) => r.problemas), porDeclarar: revisiones.flatMap((r) => r.porDeclarar), cambios: revisiones.flatMap((r) => r.cambios) };
+  } catch (error) {
+    console.error("ejecutarCodigo: no se pudo revisar el Excel", error);
+    return SIN_NOVEDAD;
+  }
+}
+
 /** Si el script abre el documento por su nombre, entre comillas o al final de una ruta. */
 const loAbre = (codigo: string, nombre: string) => ['"', "'", "/"].some((antes) => ['"', "'"].some((despues) => codigo.includes(`${antes}${nombre}${despues}`)));
 
@@ -65,10 +89,14 @@ export function herramientaCodigo({
 }: {
   proyectoId: string;
   documentos: readonly DocumentoConMetadatos[];
-  /** Sin él, los archivos que deje el código no se guardan: solo cuenta lo que imprime. */
-  agregarDescargas?: (archivos: readonly ArchivoHugo[]) => void;
+  /**
+   * Sin él, los archivos que deje el código no se guardan: solo cuenta lo que
+   * imprime. `revision` es lo que el equipo debe mirar: va bajo la respuesta.
+   */
+  agregarDescargas?: (archivos: readonly ArchivoHugo[], revision?: readonly string[]) => void;
 }) {
   const expediente = expedienteBuscable(documentos);
+  let devoluciones = 0;
   /** Los libros cuyas hojas ya vio Hugo en este turno: no se repiten en cada fallo. */
   const mostrados = new Set<string>();
   /** Cómo se leen las hojas de los libros de un script que falló. */
@@ -104,8 +132,13 @@ export function herramientaCodigo({
       proposito: z.string().trim().min(3).max(160).describe("Qué calcula, en una frase corta para el equipo, por ejemplo: cruce de sedes, matrícula y equipos."),
       archivos: z.array(z.string().trim().min(2).max(250)).max(MAX_ARCHIVOS).describe("Nombres exactos del inventario. Vacío si el código no lee archivos."),
       codigo: z.string().min(1).max(20_000).describe("El script completo de Python."),
+      fechas: z
+        .array(z.object({ actividad: z.string().trim().min(1).max(200).describe("Su número en el cronograma, como 2.3, o su nombre exacto."), inicio: z.iso.date().optional(), fin: z.iso.date().optional() }))
+        .max(40)
+        .optional()
+        .describe("Obligatorio si el script mueve barras de un cronograma: las actividades con fecha dada por el equipo, para comprobar que su barra empiece y termine ahí. Son las fechas del pedido, no las que calculó el script."),
     }),
-    execute: async ({ archivos, codigo }, { abortSignal }) => {
+    execute: async ({ archivos, codigo, fechas }, { abortSignal }) => {
       const elegidos = new Map<string, DocumentoConMetadatos>();
       for (const nombre of archivos) {
         const encontrado = documentoPorNombre(documentos, nombre);
@@ -150,6 +183,21 @@ export function herramientaCodigo({
         );
         const r = await ejecutarPython({ codigo, archivos: copias.flat() }, abortSignal);
 
+        const leidos = rutas.map(({ doc, nombre }) => ({ documento: doc.nombre, ruta: `expediente/${nombre}` }));
+        const revision = agregarDescargas && r.estado === "ok" ? revisarExcel(r.archivos, copias.flat(), fechas ?? []) : SIN_NOVEDAD;
+        const problemas = [...revision.problemas, ...revision.porDeclarar];
+        if (problemas.length && devoluciones < MAX_DEVOLUCIONES) {
+          devoluciones++;
+          return {
+            documentos: leidos,
+            error: "El Excel no se entregó: no cuadra con el original o con las fechas.",
+            problemas,
+            salida: r.salida,
+            siguiente: "Corrige el script y vuelve a correrlo completo: lo que dejó en salida/ se perdió. Si el equipo pidió justo eso, como quitar una hoja, córrelo igual: se entrega con un aviso.",
+          };
+        }
+        const porRevisar = [...revision.problemas, ...revision.cambios];
+
         const generados = await Promise.all(
           (agregarDescargas ? r.archivos.filter((a) => a.nombre.split(".").at(-1)!.toLowerCase() in MIME) : []).map(async ({ nombre, bytes }) => {
             const extension = nombre.split(".").at(-1)!.toLowerCase();
@@ -161,9 +209,8 @@ export function herramientaCodigo({
             return { nombre: nombreVisible(archivo.archivo), archivo };
           }),
         );
-        agregarDescargas?.(generados.map((g) => g.archivo));
+        agregarDescargas?.(generados.map((g) => g.archivo), porRevisar);
 
-        const leidos = rutas.map(({ doc, nombre }) => ({ documento: doc.nombre, ruta: `expediente/${nombre}` }));
         if (r.estado !== "ok") {
           const hojas = r.estado === "error" ? hojasDe(copias.flat()) : [];
           return {
@@ -181,6 +228,7 @@ export function herramientaCodigo({
           salida: r.salida || "El código corrió y no imprimió nada. Usa print para ver el resultado.",
           ...(r.error && { avisos: r.error.slice(-2000) }),
           ...(generados.length && { descargas: generados.map((g) => g.nombre) }),
+          ...(porRevisar.length && { porRevisar, avisoRevision: "La aplicación le muestra esta lista al equipo bajo tu respuesta. No digas lo contrario, como que las duraciones quedaron iguales, y explica en una frase por qué cambió lo que cambió." }),
           ...(r.omitidos.length && { omitidos: r.omitidos, avisoOmitidos: "No se entregan: solo salen hasta 6 archivos .xlsx, .pdf o .png, de 10 MB cada uno y 30 MB en total." }),
         };
       } catch (error) {

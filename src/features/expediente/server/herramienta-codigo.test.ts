@@ -1,8 +1,9 @@
 import * as XLSX from "xlsx";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { ejecutarPython, descargarDocumento, subirArchivo } = vi.hoisted(() => ({ ejecutarPython: vi.fn(), descargarDocumento: vi.fn(), subirArchivo: vi.fn() }));
+const { ejecutarPython, descargarDocumento, subirArchivo, hojasConColor } = vi.hoisted(() => ({ hojasConColor: vi.fn(), ejecutarPython: vi.fn(), descargarDocumento: vi.fn(), subirArchivo: vi.fn() }));
 vi.mock("@/lib/codigo/ejecutor", () => ({ ejecutarPython, LIMITE_SEGUNDOS: 60, SandboxNoDisponibleError: class extends Error {} }));
+vi.mock("@/lib/documentos/hojas-con-color", () => ({ hojasConColor }));
 vi.mock("@/lib/storage", () => ({ descargarDocumento, subirArchivo }));
 vi.mock("../data/textos-de-versiones", () => ({ textosDeVersiones: vi.fn() }));
 vi.mock("../data/tramo-de-texto", () => ({ tramoDeTexto: vi.fn() }));
@@ -12,20 +13,22 @@ vi.mock("./textos-expediente", () => ({ entradasExpediente: vi.fn() }));
 import { SandboxNoDisponibleError } from "@/lib/codigo/ejecutor";
 import type { DocumentoConMetadatos } from "./leer-documento-expediente";
 import { herramientaCodigo } from "./herramienta-codigo";
+import { cronograma, hojaDeTexto } from "../../../../test/fixtures/cronograma";
 
 const PROYECTO = "11111111-1111-4111-8111-111111111111";
 const doc = (id: string, nombre: string, tamanoBytes = 10) =>
   ({ id, nombre, versionId: `v-${id}`, storagePath: `ruta/${id}`, tamanoBytes, texto: null, referencia: null }) as unknown as DocumentoConMetadatos;
 
 const agregarDescargas = vi.fn();
-const correr = (documentos: DocumentoConMetadatos[], archivos: string[], codigo = "print(1)") => {
+const correr = (documentos: DocumentoConMetadatos[], archivos: string[], codigo = "print(1)", fechas?: { actividad: string; inicio?: string; fin?: string }[]) => {
   const h = herramientaCodigo({ proyectoId: PROYECTO, documentos, agregarDescargas });
-  const una = () => h.execute!({ proposito: "prueba", archivos, codigo }, { toolCallId: "1", messages: [] } as never);
+  const una = () => h.execute!({ proposito: "prueba", archivos, codigo, fechas }, { toolCallId: "1", messages: [] } as never);
   return { una };
 };
 
 beforeEach(() => {
   vi.resetAllMocks();
+  hojasConColor.mockReturnValue([]);
   descargarDocumento.mockResolvedValue(new Uint8Array([1]));
   subirArchivo.mockResolvedValue(undefined);
   ejecutarPython.mockResolvedValue({ estado: "ok", salida: "1\n", error: "", archivos: [], omitidos: [] });
@@ -73,7 +76,45 @@ describe("ejecutarCodigo", () => {
   it("entrega el Excel generado como descarga", async () => {
     ejecutarPython.mockResolvedValue({ estado: "ok", salida: "listo", error: "", archivos: [{ nombre: "Cruce de Sedes.xlsx", bytes: new Uint8Array([1]) }], omitidos: [] });
     await correr([], []).una();
-    expect(agregarDescargas).toHaveBeenCalledWith([{ carpeta: PROYECTO, archivo: expect.stringMatching(/^[0-9a-f-]{36}-cruce-de-sedes\.xlsx$/) }]);
+    expect(agregarDescargas).toHaveBeenCalledWith([{ carpeta: PROYECTO, archivo: expect.stringMatching(/^[0-9a-f-]{36}-cruce-de-sedes\.xlsx$/) }], []);
+  });
+
+  describe("cuando el Excel sale de un cronograma del expediente", () => {
+    const [ORIGINAL, NUEVO] = [new Uint8Array([1]), new Uint8Array([2])];
+    const actividades = (fin: number, tdr = 7) => [
+      { codigo: "2.3", actividad: "Ejecución de la gerencia (14 meses)", barra: [fin === 59 ? 4 : 5, fin] as [number, number] },
+      { codigo: "4.2", actividad: "Selección", barra: [8, 12] as [number, number] },
+      { codigo: "4.3", actividad: "Términos de referencia", barra: [4, tdr] as [number, number] },
+    ];
+    const entrega = (hojas: unknown[]) => {
+      ejecutarPython.mockResolvedValue({ estado: "ok", salida: "ok", error: "", archivos: [{ nombre: "Cronograma.xlsx", bytes: NUEVO }], omitidos: [] });
+      hojasConColor.mockImplementation((bytes: Uint8Array) => (bytes === NUEVO ? hojas : [cronograma("CRONOGRAMA", { ano: 2026, mes: 6 }, actividades(59)), hojaDeTexto("INICIAL", ["ITEM", "ACTIVIDAD"])]));
+      descargarDocumento.mockResolvedValue(ORIGINAL);
+      return correr([doc("a", "Cronograma.xlsx")], ["Cronograma.xlsx"], "print(1)", [{ actividad: "2.3", inicio: "2026-12-14" }]);
+    };
+    const corrido = (fin: number, tdr?: number) => cronograma("CRONOGRAMA", { ano: 2026, mes: 10 }, actividades(fin, tdr));
+
+    it("no lo entrega con la barra corta o sin una hoja, y a la tercera lo entrega con el aviso", async () => {
+      const { una } = entrega([corrido(60)]);
+      for (let i = 0; i < 2; i++) {
+        expect(await una()).toMatchObject({ error: expect.stringContaining("no se entregó"), problemas: [expect.stringContaining("«INICIAL»"), expect.stringContaining("13 de febrero de 2028")] });
+      }
+      expect(agregarDescargas).not.toHaveBeenCalled();
+      expect(subirArchivo).not.toHaveBeenCalled();
+      expect(await una()).toMatchObject({ descargas: ["cronograma.xlsx"], porRevisar: [expect.any(String), expect.any(String)] });
+      expect(agregarDescargas).toHaveBeenCalledWith([expect.anything()], [expect.stringContaining("«INICIAL»"), expect.stringContaining("13 de febrero de 2028")]);
+    });
+
+    it("lo entrega de una si cuadra, y cuenta lo que quedó más corto", async () => {
+      expect(await entrega([corrido(61, 6), hojaDeTexto("INICIAL", ["ITEM", "ACTIVIDAD"])]).una()).toMatchObject({ descargas: ["cronograma.xlsx"], porRevisar: ["«4.3 Términos de referencia» pasó de 4 a 3 casillas."] });
+    });
+
+    it("lo entrega sin revisar si no se puede leer", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const { una } = entrega([]);
+      hojasConColor.mockImplementation(() => { throw new Error("libro dañado"); });
+      expect(await una()).toMatchObject({ descargas: ["cronograma.xlsx"] });
+    });
   });
 
   it("entrega las gráficas en el formato en que salieron", async () => {

@@ -11,7 +11,7 @@ import { sinRayas } from "@/lib/texto";
 import { crearUrlDeDescarga, descargarDocumento, subirArchivo } from "@/lib/storage";
 import type { Esfuerzo } from "@/lib/esfuerzos";
 import { listarImagenesExpediente } from "../data/listar-imagenes-expediente";
-import { archivoHugo, archivoMencionado, BORRADOR, descargasDelTurno, graficaMencionada, nombreVisible, notaPropuesto, rutaArchivo, rutaFuente, type ArchivoHugo } from "../documentos";
+import { archivoHugo, archivoMencionado, BORRADOR, descargasDelTurno, graficaMencionada, nombreVisible, notaPropuesto, notaRevision, rutaArchivo, rutaFuente, type ArchivoHugo } from "../documentos";
 import { compararVersiones, pasajesPorQuitar, siguenEscritas, tablasRepetidas, versionMasReciente } from "../domain/repaso-documento";
 import { pasajesInternos } from "../domain/uso-externo";
 import { COLOR } from "./figuras-latex";
@@ -542,6 +542,8 @@ export function documentosDelTurno(destino: Destino, { pedido, originales = [], 
   const graficas: string[] = [];
   /** Lo que Hugo puso por su criterio en cada documento del turno, por su nombre: rehacerlo reemplaza lo anterior. */
   const propuestas = new Map<string, string[]>();
+  /** Lo que hay que mirar en los Excel de ejecutarCodigo, por su nombre: volver a hacer uno reemplaza lo anterior. */
+  const revisiones = new Map<string, readonly string[]>();
   const carpeta = "proyectoId" in destino ? destino.proyectoId : ("personal" as const);
   const usuarioId = "usuarioId" in destino ? destino.usuarioId : undefined;
 
@@ -869,13 +871,15 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
     /** Si en el turno se está armando un diseño en LaTeX, que toma más pasos que una respuesta. */
     disenando,
     /** Para otra herramienta del turno que entrega archivos (ejecutarCodigo). */
-    agregarDescargas: (archivos: readonly ArchivoHugo[]) => {
+    agregarDescargas: (archivos: readonly ArchivoHugo[], revision: readonly string[] = []) => {
       descargas.agregar(archivos);
+      for (const { archivo } of archivos) if (archivo.endsWith(".xlsx")) revisiones.set(nombreVisible(archivo), revision);
       graficas.push(...archivos.map((a) => a.archivo).filter((a) => a.endsWith(".png")));
     },
     conDescargas: (texto: string) => {
       const todas = [...new Set([...propuestas.values()].flat())];
-      return descargas.junto([texto, ...(todas.length ? [notaPropuesto(todas)] : [])]);
+      const porRevisar = [...new Set([...revisiones.values()].flat())];
+      return descargas.junto([texto, ...(todas.length ? [notaPropuesto(todas)] : []), ...(porRevisar.length ? [notaRevision(porRevisar)] : [])]);
     },
   };
 }

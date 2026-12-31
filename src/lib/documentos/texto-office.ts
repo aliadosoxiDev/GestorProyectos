@@ -65,7 +65,7 @@ export const MARCA_RELLENO = "■";
 const MAX_COLUMNAS_HOJA = 200;
 
 /** True si la celda tiene un relleno sólido que no es blanco. */
-function tieneRelleno(celda: XLSX.CellObject | undefined): boolean {
+export function tieneRelleno(celda: XLSX.CellObject | undefined): boolean {
   const estilo = celda?.s as { patternType?: string; fgColor?: { rgb?: string } } | undefined;
   return estilo?.patternType === "solid" && estilo.fgColor?.rgb?.toUpperCase() !== "FFFFFF";
 }
