@@ -31,6 +31,8 @@ export type RevisionDeLibro = {
   problemas: string[];
   /** También lo impide, pero solo le sirve a Hugo: le falta declarar una fecha o la puso en una actividad que no existe. */
   porDeclarar: string[];
+  /** Eso mismo, dicho para el equipo: las fechas que nadie comprobó. */
+  sinComprobar: string[];
   /** Lo que cambió y puede ser lo pedido: se entrega y el equipo lo lee bajo la respuesta. */
   cambios: string[];
 };
@@ -149,6 +151,7 @@ export function revisarLibro(nuevo: readonly Hoja[], originales: readonly (reado
   const original = originalDe(nuevo, originales);
   const problemas: string[] = [];
   const porDeclarar: string[] = [];
+  const sinComprobar: string[] = [];
   const cambios: string[] = [];
 
   const perdidas = (original ?? []).filter((a) => a.filas.some((f) => f.some((c) => c.texto)) && !nuevo.some((b) => mismoNombre(a, b) || mismaTabla(a, b)));
@@ -220,13 +223,17 @@ export function revisarLibro(nuevo: readonly Hoja[], originales: readonly (reado
 
   if (fechas.length && cronogramas.length) {
     const faltan = fechas.filter((f) => !cronogramas.some((c) => barraDe(f.actividad, c.barras)));
-    if (faltan.length) porDeclarar.push(`En el cronograma no están estas actividades de fechas: ${lista(faltan.map((f) => f.actividad))}. Usa su número o su nombre exacto.`);
+    if (faltan.length) {
+      porDeclarar.push(`En el cronograma no están estas actividades de fechas: ${lista(faltan.map((f) => f.actividad))}. Usa su número o su nombre exacto.`);
+      sinComprobar.push(`No comprobé las fechas de ${lista(faltan.map((f) => f.actividad))}: con ese nombre no están en el cronograma.`);
+    }
     // En un libro con varias versiones, las fechas son de la que cambió: basta con que cuadren en una.
     const porHoja = cronogramas.map((c) => barrasFueraDeFecha(fechas, c.barras, c.casillas));
     problemas.push(...porHoja.reduce((mejor, p) => (p.length < mejor.length ? p : mejor)));
   } else if (seMovio) {
     porDeclarar.push("Cambiaste las barras de un cronograma sin declarar fechas. Pon en fechas la actividad y el inicio o el fin que dio el equipo, para comprobar que las barras lleguen ahí.");
+    sinComprobar.push("Las barras del cronograma cambiaron y no comprobé que lleguen a las fechas que dio el equipo.");
   }
 
-  return { problemas: recortar([...new Set(problemas)]), porDeclarar, cambios: recortar(cambios) };
+  return { problemas: recortar([...new Set(problemas)]), porDeclarar, sinComprobar, cambios: recortar(cambios) };
 }

@@ -7,12 +7,14 @@ import { buscarImagen, claveNombre, dimensionesImagen, logosDelExpediente, type 
 import { leerLogosInstitucionales } from "@/lib/documentos/logo-aliados";
 import { restituirTildes } from "@/lib/ai/restituir-tildes";
 import { escaparLatex } from "@/lib/latex";
+import { nombreDescargable } from "@/lib/nombre-archivo-hugo";
 import { sinRayas } from "@/lib/texto";
 import { crearUrlDeDescarga, descargarDocumento, subirArchivo } from "@/lib/storage";
 import type { Esfuerzo } from "@/lib/esfuerzos";
 import { listarImagenesExpediente } from "../data/listar-imagenes-expediente";
 import { archivoHugo, archivoMencionado, BORRADOR, descargasDelTurno, graficaMencionada, nombreVisible, notaPropuesto, notaRevision, rutaArchivo, rutaFuente, type ArchivoHugo } from "../documentos";
 import { compararVersiones, pasajesPorQuitar, siguenEscritas, tablasRepetidas, versionMasReciente } from "../domain/repaso-documento";
+import type { LibroAbierto } from "../domain/cotejar-filas";
 import { pasajesInternos } from "../domain/uso-externo";
 import { COLOR } from "./figuras-latex";
 import { avisosExternos, herramientaExcel, libroEntrada, MIME_XLSX, type LibroGuardado } from "./generar-excel";
@@ -528,15 +530,23 @@ async function prepararRecursos(doc: Pick<FuenteGuardada, "membrete" | "seccione
   return { logos, imagenes };
 }
 
-const nombreArchivo = (titulo: string) =>
-  titulo.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 80).replace(/^-|-$/g, "") || "documento";
+const nombreArchivo = (titulo: string) => nombreDescargable(titulo) || "documento";
 
 /**
  * Los archivos del chat son de quien pregunta. Los de los hilos van con el
  * proyecto. `conversado` son los mensajes del chat, del más viejo al más nuevo:
  * de sus enlaces sale si hay una versión más reciente de lo que se va a cambiar.
  */
-export function documentosDelTurno(destino: Destino, { pedido, originales = [], conversado = [] }: { pedido?: string; originales?: readonly OriginalVisible[]; conversado?: readonly string[] } = {}) {
+export function documentosDelTurno(
+  destino: Destino,
+  {
+    pedido,
+    originales = [],
+    conversado = [],
+    librosAbiertos,
+    alGenerarExcel,
+  }: { pedido?: string; originales?: readonly OriginalVisible[]; conversado?: readonly string[]; librosAbiertos?: () => readonly LibroAbierto[]; alGenerarExcel?: (archivo: string, bytes: Uint8Array) => void } = {},
+) {
   const descargas = descargasDelTurno();
   /** Las gráficas que hizo ejecutarCodigo en este turno, para ponerlas en un documento por su nombre corto. */
   const graficas: string[] = [];
@@ -699,11 +709,14 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
     return archivo;
   }
 
-  async function entregarExcel(libro: LibroGuardado, bytes: Uint8Array): Promise<ArchivoHugo> {
+  async function entregarExcel(libro: LibroGuardado, bytes: Uint8Array, revision: readonly string[] = []): Promise<ArchivoHugo> {
     const archivo: ArchivoHugo = { carpeta, archivo: `${crypto.randomUUID()}-${nombreArchivo(libro.titulo)}.xlsx` };
     await subirArchivo(rutaArchivo(archivo, usuarioId), bytes, MIME_XLSX);
     await guardarFuente(archivo, { libro });
     descargas.agregar([archivo]);
+    alGenerarExcel?.(archivo.archivo, bytes);
+    if (revision.length) revisiones.set(nombreVisible(archivo.archivo), revision);
+    else revisiones.delete(nombreVisible(archivo.archivo));
     return archivo;
   }
 
@@ -787,7 +800,7 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
     },
   });
 
-  const generarExcel = herramientaExcel(entregarExcel, originales.map((o) => o.nombre));
+  const generarExcel = herramientaExcel(entregarExcel, originales.map((o) => o.nombre), librosAbiertos);
 
   /** Un PDF o una imagen que se pueda mirar: primero los que hizo Hugo y después los del expediente, por su nombre. */
   async function abrirVisible(nombre: string): Promise<ArchivoVisible | { error: string }> {

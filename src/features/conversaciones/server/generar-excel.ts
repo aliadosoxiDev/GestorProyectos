@@ -4,7 +4,9 @@ import { z } from "zod";
 import { restituirTildes } from "@/lib/ai/restituir-tildes";
 import { archivosNombrados } from "../domain/repaso-documento";
 import { pasajesInternos, pasajesSinResolver, referenciasInternas } from "../domain/uso-externo";
-import { FormulaInvalidaError, numeroDe, plano } from "../domain/hoja-calculo";
+import { cuentasDe, FormulaInvalidaError, formulasDe, formulasVaciasEnHoja, numeroDe, plano, soloDanElIva } from "../domain/hoja-calculo";
+import { celdaExcel, datoExcel, problemaDeDatos } from "../domain/datos-excel";
+import { cotejarFilasConFuentes, lineasDeCotejo, type LibroAbierto } from "../domain/cotejar-filas";
 import type { ArchivoHugo } from "../documentos";
 import { xlsxHugo } from "./xlsx-hugo";
 
@@ -15,19 +17,19 @@ const MAX_FILAS = 200;
 
 const columnaEntrada = z.object({
   titulo: z.string().trim().min(1).max(120).describe("Encabezado en español claro, sin repetir en la hoja."),
-  tipo: z.enum(["texto", "numero", "pesos", "porcentaje"]).describe("Los códigos (DANE, BPIN, UNSPSC) son texto."),
+  tipo: z.enum(["texto", "numero", "pesos", "porcentaje", "fecha"]).describe("Los códigos (DANE, BPIN, UNSPSC) son texto."),
   formula: z
     .string()
     .max(500)
     .optional()
     .describe(
-      "Fórmula de la columna con los títulos de otras columnas de la hoja entre llaves: {Cantidad} * {Valor unitario}, {Subtotal} * 19%, PROMEDIO({Proveedor 1}, {Proveedor 2}, {Proveedor 3}). También SUMA, MIN y MAX. En esa columna deja las celdas vacías: el código las calcula.",
+      "Fórmula de la columna con los títulos de otras columnas de la hoja entre llaves: {Cantidad} * {Valor unitario}, {Subtotal} * 19%, PROMEDIO({Proveedor 1}, {Proveedor 2}, {Proveedor 3}). También MIN, MAX, REDONDEAR(cuenta, decimales) y REDONDEAR.MAS. En + y - exige el primer término que sea columna y permite omitir casillas directas para llenar después. En SUMA, PROMEDIO, MIN y MAX basta un dato numérico. En esa columna deja las celdas vacías: el código las calcula.",
     ),
   llenar: z.boolean().optional().describe("true si la llena quien recibe el archivo: sale en amarillo."),
   sumar: z.boolean().optional().describe("true para sumarla en la fila de total. No escribas tú la fila de total."),
 });
 
-export const libroEntrada = z.object({
+const entradaNueva = z.object({
   para: z.enum(["externo", "interno"]).describe("externo si lo recibe alguien fuera del equipo (proveedor, entidad, ministerio). interno si es trabajo del equipo, como el estudio de mercado."),
   titulo: z.string().trim().min(1).max(200).describe("Título del libro, con el nombre del proyecto si cabe. También nombra el archivo."),
   subtitulo: z.string().trim().max(300).optional().describe("Línea bajo el título: proyecto, BPIN o ID, entidad y fecha."),
@@ -41,7 +43,7 @@ export const libroEntrada = z.object({
         filas: z
           .array(z.array(z.string()))
           .max(MAX_FILAS)
-          .describe("Una lista por fila, con una celda por columna en el mismo orden. Sin filas de promedio, mínimo ni total. Vacía (\"\") la que se llena o se calcula. Números sin separador de miles y con punto decimal."),
+          .describe("Una lista por fila, con una celda por columna en el mismo orden. Sin filas de promedio, mínimo ni total. Vacía (\"\") la que se llena o se calcula. Números sin separador de miles y con punto decimal y un cero adicional si hay exactamente tres decimales. Porcentajes siempre con %, fechas en AAAA-MM-DD."),
       }),
     )
     .min(1)
@@ -49,9 +51,32 @@ export const libroEntrada = z.object({
   fuentes: z.array(z.string().trim().min(1)).max(40).optional().describe("De dónde sale cada dato y qué quedó por fuera. Va en una hoja aparte, solo en uno interno."),
 });
 
-export type LibroGuardado = z.infer<typeof libroEntrada>;
+export type LibroGuardado = z.infer<typeof entradaNueva> & { versionNumeros?: 2 };
 
-const textosDelLibro = (libro: LibroGuardado) => [libro.titulo, libro.subtitulo ?? "", ...libro.hojas.flatMap((h) => [h.titulo ?? "", ...(h.instrucciones ?? []), ...h.columnas.map((c) => c.titulo), ...h.filas.flat()])];
+/** leerDocumentoGenerado devuelve las cifras que se veían en el archivo anterior.
+ * La versión se guarda con la fuente y nunca se le pide al modelo. */
+export const libroEntrada = entradaNueva.extend({ versionNumeros: z.literal(2).optional() }).transform(({ versionNumeros, ...libro }) => {
+  for (const h of libro.hojas) {
+    for (const [i, { tipo, formula }] of h.columnas.entries()) {
+      if (formula || tipo === "texto" || tipo === "fecha") continue;
+      for (const fila of h.filas) {
+        // En la versión 2 el punto ya era decimal. Desambiguar sin cambiar su valor.
+        if (versionNumeros) {
+          if (tipo !== "porcentaje" && /^-?[1-9]\d{0,2}\.\d{3}$/.test(fila[i]?.trim())) fila[i] = fila[i].trim() + "0";
+          continue;
+        }
+        const n = numeroDe(fila[i] ?? "", tipo);
+        if (n !== null) {
+          const cifra = n.toLocaleString("en-US", { style: tipo === "porcentaje" ? "percent" : "decimal", useGrouping: false, maximumSignificantDigits: tipo === "porcentaje" ? 15 : 17 });
+          fila[i] = cifra.replace(/^(-?[1-9]\d{0,2}\.\d{3})$/, "$10");
+        }
+      }
+    }
+  }
+  return libro;
+});
+
+const textosDelLibro = (libro: LibroGuardado) => [libro.titulo, libro.subtitulo ?? "", ...libro.hojas.flatMap((h) => [h.nombre, h.titulo ?? "", ...(h.instrucciones ?? []), ...h.columnas.map((c) => c.titulo), ...h.filas.flat()])];
 
 /** El aviso de los archivos que nombra algo que se envía afuera. No lo frena: puede ser un anexo que va con él. */
 export function avisoArchivos(textos: readonly string[], como: string): string | null {
@@ -93,13 +118,11 @@ export function problemaDelLibro(libro: LibroGuardado): string | null {
     const mala = h.filas.findIndex((f) => f.length !== h.columnas.length);
     if (mala >= 0) return `En la hoja "${h.nombre}" la fila ${mala + 1} tiene ${h.filas[mala].length} celdas y hay ${h.columnas.length} columnas.`;
 
-    // Un promedio escrito a mano no cambia cuando llega otra cotización, y se ve igual que uno calculado.
-    const resumen = h.filas.find((f) => /^(promedio|(sub)?total)\b/.test(plano(f[h.columnas.findIndex((c) => c.tipo === "texto")] ?? "")) && f.some((v, i) => h.columnas[i].tipo !== "texto" && !h.columnas[i].formula && numeroDe(v, h.columnas[i].tipo) !== null));
-    if (resumen) {
-      return (
-        `En la hoja "${h.nombre}" hay una fila de promedio o de total con cifras escritas a mano, que no cambian si cambia un dato. Un total va con "sumar" en la columna. ` +
-        "Para promediar cotizaciones pon una fila por ítem y una columna por proveedor, con otra columna PROMEDIO({Proveedor 1}, {Proveedor 2}). Un resumen de cifras va en tu respuesta."
-      );
+    try {
+      formulasDe(h.columnas);
+    } catch (error) {
+      if (error instanceof FormulaInvalidaError) return error.message;
+      throw error;
     }
 
     // Un DANE repetido en sedes distintas es el de la institución.
@@ -117,7 +140,7 @@ export function problemaDelLibro(libro: LibroGuardado): string | null {
       sedes.set(codigo, nombre);
     }
   }
-  return null;
+  return problemaDeDatos(libro.hojas);
 }
 
 /** Repone las tildes del libro. Las fórmulas nombran los títulos de las columnas, así que cambian con ellos. */
@@ -130,30 +153,106 @@ async function conTildes(libro: LibroGuardado, abortSignal?: AbortSignal) {
   return { libro: { ...valor, hojas }, sinCorregir };
 }
 
+/** La columna dice «con IVA» y solo trae el impuesto: el total sale en la sexta parte. */
+const avisosConIva = (libro: LibroGuardado) =>
+  libro.hojas.flatMap((h) => soloDanElIva(h.columnas).map((t) => `En la hoja "${h.nombre}", "${t}" solo da el IVA y no le suma el valor. Multiplica por 1 más la tarifa, como 1.19, o suma el valor y su IVA.`));
+
+const TARIFAS_IVA = [0.05, 0.08, 0.16, 0.19];
+
+/** El libro trae la tarifa como 0,19 y Hugo escribe 0.19%. En la hoja se ve «0 %» y el proveedor cotiza sin IVA. */
+const avisosDeTarifa = (libro: LibroGuardado) =>
+  libro.hojas.flatMap((h) =>
+    h.columnas.flatMap((c, i) => {
+      if (c.formula || c.tipo !== "porcentaje" || !/\biva\b/.test(plano(c.titulo))) return [];
+      const k = h.filas.findIndex((f) => TARIFAS_IVA.some((t) => Math.abs((datoExcel(f[i] ?? "", "porcentaje") ?? 0) * 100 - t) < 1e-9));
+      return k < 0 ? [] : [`En la hoja "${h.nombre}", fila ${k + 1}, "${c.titulo}" dice ${h.filas[k][i].trim()}, que es menos del 1 %. Un 0.19 del libro es 19%.`];
+    }),
+  );
+
+export const avisosDeIva = (libro: LibroGuardado) => [...avisosConIva(libro), ...avisosDeTarifa(libro)];
+
+/** Avisos por fórmulas que quedan vacías en filas donde Hugo ya dio datos, mientras otras filas sí dan valor. */
+export function avisosFormulasVacias(libro: LibroGuardado): string[] {
+  const lineas: string[] = [];
+  for (const h of libro.hojas) {
+    const datos = h.filas.map((f) => f.map((v, i) => celdaExcel(v, h.columnas[i])));
+    for (const v of formulasVaciasEnHoja(h.columnas, datos)) {
+      const cascada = v.afectaSumadas.length ? ` (y deja fuera del total a ${v.afectaSumadas.map((t) => `"${t}"`).join(", ")})` : "";
+      const faltan = v.faltan.map((t) => `"${t}"`).join(", ");
+      const causa =
+        v.motivo === "vacia"
+          ? v.operacion === "resta"
+            ? `porque falta ${faltan}.`
+            : v.operacion === "suma"
+              ? `porque falta ${faltan}. Usa PROMEDIO o SUMA para pasar por alto las casillas vacías, o completa el dato si lo tienes.`
+              : `porque falta ${faltan}. Completa el dato si lo tienes.`
+          : v.motivo === "texto"
+            ? v.operacion === "resta"
+              ? `porque ${faltan} tiene texto.`
+              : v.operacion === "suma"
+                ? `porque ${faltan} tiene texto. Usa PROMEDIO o SUMA para pasar por alto ese texto, o escribe un número.`
+                : `porque ${faltan} tiene texto. Escribe un número.`
+            : "por división por cero. Revisa el divisor en esa fila.";
+      lineas.push(`En la hoja "${h.nombre}", fila ${v.fila}, la fórmula de "${v.columna}" queda vacía${cascada} ${causa}`);
+      if (lineas.length === 6) return lineas;
+    }
+  }
+  return lineas;
+}
+
 /** `entregar` guarda el archivo con su contenido y lo deja como descarga del turno. `archivos` son los nombres del expediente. */
-export function herramientaExcel(entregar: (libro: LibroGuardado, bytes: Uint8Array) => Promise<ArchivoHugo>, archivos: readonly string[] = []) {
+export function herramientaExcel(
+  entregar: (libro: LibroGuardado, bytes: Uint8Array, revision?: readonly string[]) => Promise<ArchivoHugo>,
+  archivos: readonly string[] = [],
+  librosAbiertos: () => readonly LibroAbierto[] = () => [],
+) {
+  /** Huellas ya devueltas por filas faltantes, cifras distintas o fórmulas vacías: si Hugo repite igual, se entrega con ese aviso. */
+  const devueltosRevisables = new Set<string>();
   return tool({
     description:
       "Crea un Excel (.xlsx) terminado: título, instrucciones, encabezado fijo, formato de pesos, fórmulas, celdas amarillas para llenar, total y varias hojas. " +
       `Sirve para el cuadro que llena un proveedor, el estudio de mercado con el promedio de las cotizaciones, un presupuesto, un cronograma, una lista de chequeo o un plan de trabajo. Hasta ${MAX_FILAS} filas por hoja.`,
-    inputSchema: libroEntrada,
-    execute: async (entrada, { abortSignal }): Promise<{ archivos: ArchivoHugo[]; aviso?: string; error?: string }> => {
+    inputSchema: entradaNueva,
+    execute: async (entrada, { abortSignal }): Promise<{ archivos: ArchivoHugo[]; cuentas?: ReturnType<typeof cuentasDe>; notaCuentas?: string; aviso?: string; error?: string }> => {
       // Las fuentes nombran archivos del expediente: no le llegan a un proveedor aunque Hugo las escriba.
       const escrito = entrada.para === "externo" ? { ...entrada, fuentes: undefined } : entrada;
       const problema = problemaDelLibro(escrito);
       if (problema) return { archivos: [], error: `${problema} Corrígelo y vuelve a llamar la herramienta.` };
+
+      const cotejo = cotejarFilasConFuentes(escrito.hojas, librosAbiertos());
+      const lineasRevision = [...avisosDeIva(escrito), ...avisosFormulasVacias(escrito), ...lineasDeCotejo(cotejo.hallazgos)];
+      if (lineasRevision.length) {
+        const huella = JSON.stringify([escrito.titulo, lineasRevision]);
+        if (!devueltosRevisables.has(huella)) {
+          devueltosRevisables.add(huella);
+          return {
+            archivos: [],
+            error: `${lineasRevision.join(" ")} Corrígelo y vuelve a llamar la herramienta. Si lo dejaste así a propósito, vuelve a llamar igual y se entrega con ese aviso para el equipo.`,
+          };
+        }
+      }
+
       const { libro, sinCorregir } = await conTildes(escrito, abortSignal);
       let bytes: Uint8Array;
+      let cuentas: ReturnType<typeof cuentasDe>;
       try {
-        bytes = await xlsxHugo(libro);
+        const hojas = libro.hojas.map((h) => ({ ...h, filas: h.filas.map((f) => f.map((v, i) => celdaExcel(v, h.columnas[i]))) }));
+        bytes = await xlsxHugo({ ...libro, hojas });
+        cuentas = cuentasDe(hojas);
       } catch (error) {
         if (error instanceof FormulaInvalidaError) return { archivos: [], error: `${error.message} Corrígelo y vuelve a llamar la herramienta.` };
         throw error;
       }
       try {
         const nombrados = libro.para === "externo" ? avisosExternos(textosDelLibro(libro), "Corrígelo con generarExcel", archivos) : null;
-        const aviso = [nombrados, sinCorregir && "No se pudieron revisar todas las tildes. Dile al equipo que revise la ortografía antes de enviarlo."].filter(Boolean).join(" ");
-        return { archivos: [await entregar(libro, bytes)], ...(aviso && { aviso }) };
+        const avisoRevision = lineasRevision.length
+          ? `Se entregó con este aviso visible para el equipo bajo tu respuesta: ${lineasRevision.join(" ")} No digas que el total incluye esa fila ni que no falta nada.`
+          : null;
+        const avisoSinRevisar = cotejo.sinRevisar.length
+          ? `No se alcanzó a cotejar las filas con ${cotejo.sinRevisar.join(", ")} por límite de tamaño o tiempo.`
+          : null;
+        const aviso = [nombrados, avisoRevision, avisoSinRevisar, sinCorregir && "No se pudieron revisar todas las tildes. Dile al equipo que revise la ortografía antes de enviarlo."].filter(Boolean).join(" ");
+        return { archivos: [await entregar({ ...libro, versionNumeros: 2 }, bytes, lineasRevision)], ...(cuentas.length && { cuentas, notaCuentas: "Es lo que dan las fórmulas del archivo. Usa estas cifras en la respuesta, no hace falta abrirlo para comprobarlas." }), ...(aviso && { aviso }) };
       } catch (error) {
         console.error("No se pudo guardar el Excel", error);
         return { archivos: [], error: "El Excel se armó pero no se pudo guardar. Intenta de nuevo." };

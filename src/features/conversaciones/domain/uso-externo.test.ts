@@ -8,6 +8,8 @@ describe("pasajesInternos", () => {
       "Hugo, en Estructuración",
       "Botón Aprobar en el chat de Estructuración",
       "Documentos del proyecto vial cargados por error",
+      "Estudio de mercado interno. 1 de enero de 2027.",
+      "Documento interno del equipo para revisión.",
     ];
     for (const t of textos) expect(pasajesInternos([t]), t).not.toHaveLength(0);
   });
@@ -20,6 +22,10 @@ describe("pasajesInternos", () => {
         "Control interno de la entidad",
         "Fortalecimiento del entorno institucional",
         "La gerencia del proyecto coordina la ejecución.",
+        "Incluye revisión del documento interno de calidad del proveedor.",
+        "Plan de manejo interno de residuos sólidos de obra.",
+        "Demora en el estudio interno de suelos y geotecnia.",
+        "Falla en el archivo interno de la entidad territorial.",
       ]),
     ).toEqual([]);
   });

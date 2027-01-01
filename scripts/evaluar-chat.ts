@@ -1,7 +1,7 @@
 /**
  * Mide a Hugo en los hilos del proyecto con preguntas de respuesta conocida:
  *
- *   pnpm eval:chat <casos.json> [--n 1] [--fase estructuracion|formulacion|ideacion] [--modelo id] [--esfuerzo medium] [--solo id] [--salida reporte.json]
+ *   pnpm eval:chat <casos.json> [--n 1] [--fase estructuracion|formulacion|ideacion] [--modelo id] [--esfuerzo medium] [--solo id] [--salida reporte.json] [--archivos carpeta]
  *
  * `casos.json` trae el proyecto y las preguntas (formato en
  * `scripts/calificar-respuesta.ts` y ejemplo en `docs/operaciones/eval-chat.md`).
@@ -19,11 +19,12 @@
  * respuesta en la app, y aquí no se guarda. Gasta dinero: cada corrida es un
  * turno completo. Abrir un documento sin texto lo extrae y lo guarda, como en
  * la app. `--salida` guarda las respuestas y las llamadas para revisarlas a
- * mano.
+ * mano, y `--archivos`, los Excel, PDF y Word que entregó.
  *
  * Corre con `--conditions=react-server` porque el agente importa `server-only`.
  */
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { parseArgs } from "node:util";
 import { obtenerContextoFase } from "../src/features/agentes/data/obtener-contexto-fase";
 import { registroEdiciones } from "../src/features/agentes/domain/edicion";
@@ -38,6 +39,8 @@ import { listarIdeaciones } from "../src/features/ideacion/data/listar-ideacione
 import { obtenerContextoConversacionIdea } from "../src/features/ideacion/data/obtener-contexto-conversacion-idea";
 import { responderSobreIdea } from "../src/features/agentes/server/conversar-idea";
 import { documentosCitados, separarAvisoSinConsulta } from "../src/features/expediente/domain/citas-expediente";
+import { carpetaGenerados } from "../src/features/conversaciones/documentos";
+import { descargarDocumento } from "../src/lib/storage";
 import { ESFUERZOS, type Esfuerzo } from "../src/lib/esfuerzos";
 import { separarAvisoWeb } from "../src/features/agentes/domain/paginas-citadas";
 import { calificar, casosChat, type Calificacion, type PreguntaChat } from "./calificar-respuesta";
@@ -51,6 +54,7 @@ const { values, positionals } = parseArgs({
     esfuerzo: { type: "string" },
     solo: { type: "string", multiple: true, default: [] },
     salida: { type: "string" },
+    archivos: { type: "string" },
   },
 });
 
@@ -65,20 +69,20 @@ if (
   !(fase === "ideacion" || FASES_AGENTE.includes(fase)) ||
   (esfuerzo && !Object.values(ESFUERZOS).includes(esfuerzo))
 ) {
-  console.error("Uso: pnpm eval:chat <casos.json> [--n 1] [--fase estructuracion|formulacion|ideacion] [--modelo id] [--esfuerzo medium] [--solo id] [--salida reporte.json]");
+  console.error("Uso: pnpm eval:chat <casos.json> [--n 1] [--fase estructuracion|formulacion|ideacion] [--modelo id] [--esfuerzo medium] [--solo id] [--salida reporte.json] [--archivos carpeta]");
   process.exit(2);
 }
 
 type MensajePrevio = PreguntaChat["previos"][number];
 
-type Llamada = { herramienta: string; entrada: unknown; caracteresResultado: number; error?: string };
+type Llamada = { herramienta: string; entrada: unknown; caracteresResultado: number; error?: string; detalle?: string };
 
 /** Quien escribe las preguntas. Sin autor, `corregirCifras` no acepta una cifra que dijo el equipo. */
 const AUTOR = "Equipo del eval";
 
-/** El motivo con que se rechazó la llamada, si se rechazó. Sin salida, la entrada no pasó el esquema y la herramienta no corrió. */
+/** El motivo con que se rechazó la llamada, si se rechazó, y el final de lo que leyó Hugo. Sin salida, la entrada no pasó el esquema y la herramienta no corrió. */
 const errorDe = (salida: unknown) =>
-  salida === undefined ? { error: "La entrada no pasó el esquema" } : salida && typeof salida === "object" && "error" in salida ? { error: String(salida.error) } : {};
+  salida === undefined ? { error: "La entrada no pasó el esquema" } : salida && typeof salida === "object" && "error" in salida ? { error: String(salida.error), detalle: JSON.stringify(salida).slice(-4000) } : {};
 
 type Corrida = Calificacion & {
   pregunta: string;
@@ -90,6 +94,8 @@ type Corrida = Calificacion & {
   llamadas: Llamada[];
   tokens: { entrada: number; cacheLectura: number; salida: number };
   respuesta: string;
+  /** Los archivos que el equipo puede descargar de esta respuesta. */
+  archivos?: string[];
   /** Documentos del expediente que la respuesta cita sin haber consultado el expediente: la respuesta lleva el aviso. */
   citasSinConsulta?: string[];
   /** Da cifras que solo recuerda de la memoria del proyecto: la respuesta lleva el aviso. */
@@ -141,6 +147,7 @@ async function main() {
           })),
           tokens: medicion.tokens,
           respuesta,
+          archivos: await guardarArchivos(casos.proyectoId, `${p.id}-${i}`, salida.texto),
           citasSinConsulta: conAviso ? documentosCitados(salida.texto.slice(respuesta.length), documentos) : [],
           cifrasDeMemoria: conAvisoMemoria,
           paginasSinAbrir: separarAvisoWeb(salida.texto).conAvisoWeb,
@@ -162,6 +169,16 @@ async function main() {
     await writeFile(values.salida, JSON.stringify({ proyectoId: casos.proyectoId, fase, corridas }, null, 2));
     console.log(`\nRespuestas y llamadas en ${values.salida}`);
   }
+}
+
+/** Los archivos que enlaza la respuesta. Con `--archivos` los baja a una carpeta por corrida. */
+async function guardarArchivos(proyectoId: string, corrida: string, texto: string) {
+  const nombres = [...new Set([...texto.matchAll(/\/api\/documentos-hugo\/[^/)\s]+\/([^)\s]+)/g)].map((m) => m[1]))];
+  if (!values.archivos || !nombres.length) return nombres;
+  const carpeta = path.join(values.archivos, corrida);
+  await mkdir(carpeta, { recursive: true });
+  for (const n of nombres) await writeFile(path.join(carpeta, n.slice(37)), await descargarDocumento(`${carpetaGenerados(proyectoId)}/${n}`));
+  return nombres;
 }
 
 /** Un turno en un hilo de Estructuración o Formulación, como en la app. */

@@ -1,5 +1,5 @@
 import type { CertificadoRedactado, NumeralCertificado, TablaCertificado } from "@/db/schema";
-import { numeroDe, plano, type TipoColumna } from "@/features/conversaciones/domain/hoja-calculo";
+import { numeroDe, plano, type Dato, type TipoColumna } from "@/features/conversaciones/domain/hoja-calculo";
 
 /**
  * El Excel que llena el proveedor, armado con las tablas de una solicitud de
@@ -9,7 +9,7 @@ import { numeroDe, plano, type TipoColumna } from "@/features/conversaciones/dom
  */
 
 export type ColumnaLibro = { titulo: string; tipo: TipoColumna; formula?: string; llenar?: boolean; sumar?: boolean };
-export type HojaLibro = { nombre: string; titulo: string; instrucciones?: string[]; columnas: ColumnaLibro[]; filas: string[][] };
+export type HojaLibro = { nombre: string; titulo: string; instrucciones?: string[]; columnas: ColumnaLibro[]; filas: Dato[][] };
 export type LibroCotizacion = { titulo: string; subtitulo: string; hojas: HojaLibro[] };
 
 type ConTabla = NumeralCertificado & { tabla: TablaCertificado };
@@ -35,12 +35,13 @@ const NO_APLICA = /^(?:[\s.-]*|n\/?a|no aplica)$/i;
 const RESUMEN = /^(iva|(sub)?total|valor total|gran total)\b/;
 
 /** "1.600", "14 meses" o "308 puntos" como número. Null si es otra cosa, como "hasta 45 días". */
-function numero(texto: string, mes = false): string | null {
+function numero(texto: string, mes = false): number | null {
   const [, cifra, resto] = /^([\d.,]+)\s*(.*)$/.exec(texto) ?? [];
   if (!cifra || (mes ? resto && !/^mes(es)?$/i.test(resto) : /\d|%/.test(resto))) return null;
-  const n = numeroDe(cifra, "numero");
-  return n === null ? null : String(n);
+  return numeroDe(cifra, "numero");
 }
+
+const texto = (t: string): Dato => t ? { texto: t } : null;
 
 const sinRepetir = <T extends { titulo: string }>(columnas: T[]) => columnas.filter((c, i) => columnas.findIndex((o) => plano(o.titulo) === plano(c.titulo)) === i);
 
@@ -107,17 +108,18 @@ function hojaDeCotizacion({ tabla }: ConTabla, { bienes, flete }: { bienes: bool
     columnas,
     filas: filas.map((f) => {
       const global = GLOBAL.test(primerTexto(f));
-      const cuanto = (i: number, esMes: boolean) => {
-        if (i < 0) return esMes ? "" : "1";
-        const texto = limpio(f[i]);
-        return numero(texto, esMes) ?? (global || (esMes && NO_APLICA.test(texto)) ? "1" : texto);
+      const cuanto = (i: number, esMes: boolean): Dato => {
+        if (i < 0) return esMes ? null : { numero: 1 };
+        const t = limpio(f[i]);
+        const n = numero(t, esMes) ?? (global || (esMes && NO_APLICA.test(t)) ? 1 : null);
+        return n === null ? texto(t) : { numero: n };
       };
       return [
-        ...textos.map(({ i, llenar }) => (llenar || (global && porLlenar(f[i])) ? "" : limpio(f[i]).replace(CON_IVA, ""))),
-        ...(pideMarca ? [""] : []),
+        ...textos.map(({ i, llenar }) => texto(llenar || (global && porLlenar(f[i])) ? "" : limpio(f[i]).replace(CON_IVA, ""))),
+        ...(pideMarca ? [null] : []),
         cuanto(cantidad, false),
         ...(mensual ? [cuanto(mes, true)] : []),
-        "", "", "", "", "",
+        null, null, null, null, null,
       ];
     }),
   };
@@ -146,7 +148,7 @@ function hojaDeFichas(numerales: readonly ConTabla[]): HojaLibro | null {
       { titulo: "Especificación ofrecida", tipo: "texto", llenar: true },
       { titulo: "Cumple (Sí o No)", tipo: "texto", llenar: true },
     ],
-    filas,
+    filas: filas.map((f) => f.map(texto)),
   };
 }
 
@@ -210,7 +212,10 @@ const hojaDeDistribucion = (nombre: string, d: Distribucion): HojaLibro => ({
   nombre,
   titulo: d.titulo || "Lugares de entrega",
   columnas: d.columnas.map((titulo, i): ColumnaLibro => ({ titulo, tipo: d.numericas[i] ? "numero" : "texto", sumar: d.numericas[i] })),
-  filas: d.filas,
+  filas: d.filas.map((f) => f.map((v, i) => {
+    const n = d.numericas[i] ? numero(v) : null;
+    return n === null ? texto(v) : { numero: n };
+  })),
 });
 
 function hojaDeFlete(lugares: readonly Distribucion[], porSede: boolean): HojaLibro {
@@ -233,7 +238,7 @@ function hojaDeFlete(lugares: readonly Distribucion[], porSede: boolean): HojaLi
       ...(porSede ? [{ titulo: "Sedes", tipo: "numero" as const, sumar: true }] : []),
       { titulo: "Transporte e instalación antes de IVA", tipo: "pesos", llenar: true, sumar: true },
     ],
-    filas: filas.map((m) => [m.nombre, ...(porSede ? [String(m.claves.size)] : []), ""]),
+    filas: filas.map((m) => [texto(m.nombre), ...(porSede ? [{ numero: m.claves.size }] : []), null]),
   };
 }
 
@@ -269,7 +274,7 @@ export function libroCotizacion({ contenido, ambito, proyecto }: { contenido: Pi
         nombre: "Datos de la oferta",
         titulo: "Datos de la oferta",
         columnas: [{ titulo: "Dato", tipo: "texto" }, { titulo: "Respuesta del proveedor", tipo: "texto", llenar: true }],
-        filas: DATOS_OFERTA.map((d) => [d, ""]),
+        filas: DATOS_OFERTA.map((d) => [texto(d), null]),
       },
     ],
   };

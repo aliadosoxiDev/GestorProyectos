@@ -9,8 +9,9 @@ import { escaparHtml } from "./vista-docx";
  * (dispersión, radar) sale un recuadro que lo dice, en vez de un hueco.
  */
 
-/** Los valores de un rango como `Datos!$A$2:$A$9`, para las gráficas que no guardan copia de sus datos. */
-export type LeerRango = (referencia: string) => (string | number | null)[];
+export type OpcionesRango = { comoTexto?: boolean; soloVisibles?: boolean; parcial?: boolean };
+/** Los valores de un rango como `Datos!$A$2:$A$9`, o `null` si no se pudo leer completo (salvo con `parcial: true`). */
+export type LeerRango = (referencia: string, opciones?: OpcionesRango) => (string | number | null)[] | null;
 
 type Serie = { nombre: string; categorias: string[]; valores: (number | null)[]; porcentaje: boolean; color: string; puntos: Map<number, string>; etiquetas: Etiquetas };
 type Etiquetas = { valor: boolean; porcentaje: boolean };
@@ -24,7 +25,8 @@ const ACENTOS = ["accent1", "accent2", "accent3", "accent4", "accent5", "accent6
 const TINTA = "#404040";
 const SUAVE = "#595959";
 /** Más puntos no se distinguen en el visor y harían un SVG muy pesado. */
-const MAX_PUNTOS = 400;
+export const MAX_PUNTOS_GRAFICO = 400;
+const MAX_PUNTOS = MAX_PUNTOS_GRAFICO;
 const MAX_SERIES = 30;
 
 const LETRA = 12;
@@ -57,13 +59,20 @@ function colorDe(spPr: ElementoXml | undefined, tema: TemaDocx, deLinea: boolean
   return hex ? `#${hex}` : undefined;
 }
 
-/** Los valores de `cat`, `val` o `tx`: la copia guardada en la gráfica o, si no la hay, las celdas. */
-function datosDe(el: ElementoXml | undefined, leerRango: LeerRango): { valores: (string | null)[]; formato: string } {
+/** Los valores de `cat`, `val` o `tx`: primero las celdas actuales si el rango interno se leyó completo, si no la copia guardada. */
+function datosDe(el: ElementoXml | undefined, leerRango: LeerRango, opciones: OpcionesRango): { valores: (string | null)[]; formato: string } {
   const copia = buscarPrimero(el, "numCache") ?? buscarPrimero(el, "strCache") ?? buscarPrimero(el, "numLit") ?? buscarPrimero(el, "strLit");
   // Con categorías de varios niveles se usa el primero, que es el más detallado.
   const niveles = buscarPrimero(el, "multiLvlStrCache");
   const puntos = hijos(copia ?? hijo(niveles, "lvl"), "pt");
   const formato = textoPlano(hijo(copia, "formatCode"));
+  const referencia = textoPlano(buscarPrimero(el, "f"));
+  if (referencia && !buscarPrimero(el, "multiLvlStrRef")) {
+    const celdas = leerRango(referencia, { ...opciones, parcial: false });
+    if (celdas !== null && celdas.length <= MAX_PUNTOS) {
+      return { valores: celdas.map((c) => (c === null ? null : String(c))), formato };
+    }
+  }
   if (puntos.length) {
     const total = Math.min(Number(attr(hijo(copia ?? niveles, "ptCount"), "val")) || puntos.length, MAX_PUNTOS);
     const valores = Array<string | null>(total).fill(null);
@@ -73,23 +82,24 @@ function datosDe(el: ElementoXml | undefined, leerRango: LeerRango): { valores: 
     }
     return { valores, formato };
   }
-  const referencia = textoPlano(buscarPrimero(el, "f"));
-  const celdas = referencia ? leerRango(referencia).slice(0, MAX_PUNTOS) : [];
+  // Sin copia guardada (p. ej. openpyxl): lee lo que alcance del rango (hasta MAX_PUNTOS y omitiendo fórmulas sin valor).
+  const celdas = referencia ? (leerRango(referencia, { ...opciones, parcial: true }) ?? []).slice(0, MAX_PUNTOS) : [];
   return { valores: celdas.map((c) => (c === null ? null : String(c))), formato };
 }
 
 const encendido = (el: ElementoXml | undefined, nombre: string) => Boolean(booleanoXml(hijo(el, nombre)));
 
-function leerGrupo(el: ElementoXml, tema: TemaDocx, leerRango: LeerRango, desde: number, ejesSecundarios: ReadonlySet<string>): Grupo {
+function leerGrupo(el: ElementoXml, tema: TemaDocx, leerRango: LeerRango, desde: number, ejesSecundarios: ReadonlySet<string>, soloVisibles: boolean): Grupo {
   const tipo = TIPOS[el.local];
   const agrupacion = attr(hijo(el, "grouping"), "val") ?? "";
   const delGrupo = hijo(el, "dLbls");
   const series = hijos(el, "ser").slice(0, MAX_SERIES).map((ser, i): Serie => {
-    const valores = datosDe(hijo(ser, "val"), leerRango);
+    const valores = datosDe(hijo(ser, "val"), leerRango, { comoTexto: false, soloVisibles });
     const numeros = valores.valores.map((v) => (v === null || v.trim() === "" || !Number.isFinite(Number(v)) ? null : Number(v)));
-    const categorias = datosDe(hijo(ser, "cat"), leerRango).valores.map((c) => c ?? "");
+    const categorias = datosDe(hijo(ser, "cat"), leerRango, { comoTexto: true, soloVisibles }).valores.map((c) => c ?? "");
     const tx = hijo(ser, "tx");
-    const nombre = datosDe(tx, leerRango).valores[0] ?? (textoPlano(hijo(tx, "v")) || `Serie ${desde + i + 1}`);
+    // El nombre de la serie (una celda de encabezado) no depende de plotVisOnly: si ocultan la fila 1, conserva el título.
+    const nombre = datosDe(tx, leerRango, { comoTexto: true, soloVisibles: false }).valores[0] ?? (textoPlano(hijo(tx, "v")) || `Serie ${desde + i + 1}`);
     const puntos = new Map<number, string>();
     for (const p of hijos(ser, "dPt")) {
       const color = colorDe(hijo(p, "spPr"), tema, false);
@@ -125,7 +135,7 @@ function tituloDe(el: ElementoXml | undefined, leerRango: LeerRango): string {
   const titulo = hijo(el, "title");
   if (!titulo) return "";
   const escrito = buscarTodos(titulo, "t").map(textoPlano).join("").trim();
-  return escrito || (datosDe(hijo(titulo, "tx"), leerRango).valores[0] ?? "");
+  return escrito || (datosDe(hijo(titulo, "tx"), leerRango, { comoTexto: true, soloVisibles: false }).valores[0] ?? "");
 }
 
 /* -------------------------------------------------------------------------- */
@@ -381,13 +391,15 @@ function renglones<E extends { nombre: string }>(entradas: E[], ancho: number): 
 export function svgDeGrafico(raiz: ElementoXml, { ancho, alto, tema, leerRango }: { ancho: number; alto: number; tema: TemaDocx; leerRango: LeerRango }): string {
   const grafica = hijo(raiz, "chart");
   const area = hijo(grafica, "plotArea");
+  // xlsxwriter omite plotVisOnly al llamar show_hidden_data(); solo filtra ocultas si la etiqueta está activa.
+  const soloVisibles = booleanoXml(hijo(grafica, "plotVisOnly")) === true;
   const dibujos = (area?.hijos ?? []).filter(esElemento).filter((e) => e.local.endsWith("Chart"));
   const secundarios = new Set(hijos(area, "valAx").filter((e) => attr(hijo(e, "crosses"), "val") === "max").map((e) => attr(hijo(e, "axId"), "val") ?? ""));
   const grupos: Grupo[] = [];
   for (const d of dibujos) {
     if (!(d.local in TIPOS)) continue;
-    const grupo = leerGrupo(d, tema, leerRango, grupos.reduce((t, g) => t + g.series.length, 0), secundarios);
-    if (grupo.series.some((s) => s.valores.length)) grupos.push(grupo);
+    const grupo = leerGrupo(d, tema, leerRango, grupos.reduce((t, g) => t + g.series.length, 0), secundarios, soloVisibles);
+    if (grupo.series.some((s) => s.valores.some((v) => v !== null))) grupos.push(grupo);
   }
 
   const unaSerie = grupos.length === 1 && grupos[0].series.length === 1;
@@ -400,8 +412,9 @@ export function svgDeGrafico(raiz: ElementoXml, { ancho, alto, tema, leerRango }
     arriba = 36;
   }
 
-  if (!grupos.length || grupos.length < dibujos.length) {
-    partes.push(texto(ancho / 2, alto / 2, recortar(dibujos.length ? "Esta gráfica se ve al abrir el archivo en Excel" : "Gráfica sin datos", ancho - 20)));
+  const sinSoporte = dibujos.some((d) => !(d.local in TIPOS));
+  if (!grupos.length || sinSoporte) {
+    partes.push(texto(ancho / 2, alto / 2, recortar(sinSoporte ? "Esta gráfica se ve al abrir el archivo en Excel" : "Gráfica sin datos", ancho - 20)));
   } else {
     const marco: Marco = { x: 10, y: arriba, ancho: ancho - 20, alto: alto - arriba - 10 };
     const torta = grupos.find((g) => g.tipo === "torta");

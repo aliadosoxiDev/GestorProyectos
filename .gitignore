@@ -43,3 +43,6 @@ next-env.d.ts
 
 # PDF del piloto de LaTeX
 /services/latex/ejemplo/documento.pdf
+
+# Python
+__pycache__/

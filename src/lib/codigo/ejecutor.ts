@@ -9,8 +9,23 @@ export { SandboxNoDisponibleError };
 /** Segundos que puede correr un script. */
 export const LIMITE_SEGUNDOS = 60;
 
-/** Margen para abrir el sandbox, copiar los archivos y recalcular los Excel (hasta 25 s), además de lo que corre el script. */
+/** Margen para abrir el sandbox, copiar los archivos y revisar los Excel (hasta 40 s, LIMITE_REVISION en revision_excel.py), además de lo que corre el script. */
 const MARGEN_MS = 55_000;
+
+/** Lo que el corredor encontró en un Excel de un script que sí corrió (services/codigo/revision_excel.py). */
+const revisionSchema = z.object({
+  archivo: z.string(),
+  /** El libro de entrada del que salió, si cambió uno que ya existía. */
+  original: z.string().nullable(),
+  /** Fórmulas que dan error y en el original no: el archivo no se entrega. */
+  graves: z.array(z.string()),
+  /** Lo que Hugo debe corregir. Si insiste, sale como aviso. */
+  problemas: z.array(z.string()),
+  /** Lo que el equipo debe saber: lo que ya venía mal, lo que se perdió y lo que no se pudo comprobar. */
+  avisos: z.array(z.string()),
+});
+
+export type RevisionDelCorredor = z.infer<typeof revisionSchema>;
 
 const resultadoSchema = z.object({
   estado: z.enum(["ok", "error", "tiempo"]),
@@ -18,9 +33,13 @@ const resultadoSchema = z.object({
   error: z.string(),
   archivos: z.record(z.string(), z.string()),
   omitidos: z.array(z.string()),
+  // Una imagen anterior a la revisión por archivo no la trae: sus controles llegan como error del script.
+  revision: z.array(revisionSchema).default([]),
 });
 
-export type ResultadoCodigo = Omit<z.infer<typeof resultadoSchema>, "archivos"> & { archivos: { nombre: string; bytes: Uint8Array }[] };
+export type ArchivoDelSandbox = { nombre: string; bytes: Uint8Array };
+
+export type ResultadoCodigo = Omit<z.infer<typeof resultadoSchema>, "archivos"> & { archivos: ArchivoDelSandbox[] };
 
 /** Si hay dónde ejecutar código: Docker en local o Vercel Sandbox en producción. */
 export const hayEjecutorCodigo = () => Boolean(env.CODIGO_VERCEL_IMAGEN ?? env.CODIGO_IMAGEN);
@@ -99,18 +118,16 @@ function correrEnDocker(
 /**
  * Corre un script de Python en un sandbox nuevo que se borra al terminar.
  * Un script que falla o se pasa de tiempo es un resultado, no una excepción:
- * Hugo lee el error y lo corrige.
+ * Hugo lee el error y lo corrige. `previos` son archivos de una ejecución
+ * anterior del turno: quedan en salida/ y solo vuelven si el script los escribe.
  */
 export async function ejecutarPython(
-  { codigo, archivos, limiteSegundos = LIMITE_SEGUNDOS }: { codigo: string; archivos: { nombre: string; bytes: Uint8Array }[]; limiteSegundos?: number },
+  { codigo, archivos, previos = [], limiteSegundos = LIMITE_SEGUNDOS }: { codigo: string; archivos: ArchivoDelSandbox[]; previos?: ArchivoDelSandbox[]; limiteSegundos?: number },
   cancelar?: AbortSignal,
 ): Promise<ResultadoCodigo> {
   cancelar?.throwIfAborted();
-  const solicitud = JSON.stringify({
-    codigo,
-    limiteSegundos,
-    archivos: Object.fromEntries(archivos.map((a) => [a.nombre, Buffer.from(a.bytes).toString("base64")])),
-  });
+  const enBase64 = (lista: readonly ArchivoDelSandbox[]) => Object.fromEntries(lista.map((a) => [a.nombre, Buffer.from(a.bytes).toString("base64")]));
+  const solicitud = JSON.stringify({ codigo, limiteSegundos, archivos: enBase64(archivos), ...(previos.length && { previos: enBase64(previos) }) });
 
   const limiteMs = limiteSegundos * 1000 + MARGEN_MS;
 

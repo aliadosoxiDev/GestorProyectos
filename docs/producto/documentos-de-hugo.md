@@ -258,6 +258,51 @@ mismo. Una celda queda en blanco, y no en cero, mientras le falte un dato. No ne
 Python. Para copiar o cruzar cientos de filas de los libros del expediente sigue haciendo falta
 [`ejecutarCodigo`](../planes/2026-12-hugo-ejecuta-codigo.md). En un Excel externo no va la hoja de fuentes.
 
+**Lo que el código revisa en un Excel de `generarExcel`** antes de entregarlo:
+
+- **Un ítem que se queda sin cuenta.** Si un proveedor no cotizó, `({A} + {B} + {C}) / {Cotizan}` deja la fila vacía y el total baja. Se
+  devuelve una vez con la fila y la casilla que falta. Si Hugo insiste, sale con el aviso. Lo que llena otra persona no cuenta.
+- **Filas y cifras copiadas de un libro.** Las compara con los libros que Hugo abrió en el turno (`domain/cotejar-filas.ts`). Si falta
+  una sede de un municipio o una cantidad cambió, se devuelve una vez con los nombres. No falta la fila que está en otra hoja aparte
+  («Solo en Secretaría») ni la que queda fuera de un tope que dice el título («más de 50 estudiantes»). Lo que no alcanzó a comparar lo dice.
+- **Una cifra sin fuente.** Reconoce por sus datos de qué hoja salió cada columna, aunque se llame distinto. Si esa hoja no trae la fila y
+  hay una cifra, se devuelve: con una hoja por año, repetir en 2026 la matrícula de 2025 de una sede que ya no está.
+- **Cómo lee las cifras** (`domain/datos-excel.ts`): «1.204» en una columna de estudiantes son mil doscientos cuatro, y un porcentaje
+  sin su signo se devuelve. `PROMEDIO`, `MIN`, `MAX` y `SUMA` pasan por alto «NO COTIZADO», como Excel.
+- **Un total que suma valores por unidad**, sin multiplicarlos por la cantidad.
+- **Una columna «con IVA» que solo da el impuesto.** La calcula con $1 en cada casilla, porque en un cuadro para cotizar van vacías y
+  el error solo se vería cuando el proveedor lo llene. También una tarifa dividida dos veces entre 100, que se ve como «0 %».
+
+La respuesta de la herramienta trae en `cuentas` lo que dio cada fórmula. Antes Hugo no lo veía: contestó 2.346 millones y el
+Excel sumaba 2.169.
+
+**Lo que revisa en un Excel hecho con código**, el corredor lo mira dentro del sandbox (`services/codigo/revision_excel.py`):
+
+| Qué encuentra | Qué pasa |
+|---|---|
+| Una fórmula que da error y en el original no | Ese archivo no sale. Los demás de la misma ejecución, sí |
+| Un valor guardado distinto del que da la fórmula, un total que suma también los subtotales, una fórmula que apunta a otra fila, una que dejó de serlo, cifras en texto dentro de una suma o de una cuenta («1.027» entre docentes da 0 o 27 según el idioma del computador), un total sin nombre, una tarifa de IVA dividida dos veces entre 100, una columna nueva escrita a mano que es una cuenta de otras dos, un rótulo con el porcentaje de antes | Se devuelve hasta dos veces, y luego sale con el aviso |
+| Lo que ya venía mal, las filas y columnas del original que no están, un libro hecho de nuevo que no trae las hojas o las fórmulas del original, lo que se perdió al guardar, lo que no se pudo comparar | Sale de una, con el aviso bajo la respuesta |
+
+- **Escribe lo que openpyxl no sabe escribir** (`escribir_excel.py`): el valor de cada fórmula, para que la vista previa no salga
+  vacía, y en los libros nuevos el ajuste a una página de ancho. Al agregar filas, las listas, los filtros, los colores y las tablas las cubren.
+- **Arregla solo lo que tiene una única respuesta**, sin devolvérselo a Hugo: un código que quedó como «215000592694.0», un factor de
+  1,63 que se ve 2 por su formato, una fecha con el formato en español (`dd/mm/aaaa`, que Excel muestra como día de la semana) y una
+  nota larga en una columna angosta. Si un código perdió el cero del comienzo y el original lo tiene, se devuelve con el correcto.
+- **Distingue un libro nuevo de uno editado** por su fecha de creación. Con uno nuevo no habla de filas perdidas, salvo que traiga todos
+  los encabezados y casi todas las filas de una hoja del original y le falten fórmulas, en esa hoja o en otra que no está: ahí avisa qué
+  no trae. Que una hoja o el archivo se llamen igual no basta.
+- **Escribe el archivo en el orden que pide Excel.** Con otro orden, o con el filtro de una tabla sobre su fila de totales, Excel dice que
+  hay que repararlo. `services/codigo/pruebas/esquema.py` lo comprueba en cada libro de las pruebas.
+- **Un Excel para alguien de afuera** (`para: "externo"`) no sale con una hoja Fuentes ni con nombres de archivos del equipo. Si la
+  corrección no lo repite, se sigue revisando como externo.
+- **Lo que Hugo hizo en el turno sigue en `salida/`**, también lo de `generarExcel`. Puede abrirlo para comprobarlo o corregir unas celdas sin
+  repetir todo el script. Si de cuatro archivos uno se devuelve, los otros tres salen con la corrección.
+- **Lo que ningún control mira**: una cifra que Hugo escribe mal en la respuesta aunque el Excel esté bien, y el criterio con que armó el cuadro.
+
+Los errores que cada control atrapa, y los que nadie atrapa todavía, están en `test/errores-plantados.test.ts`. Cómo se mide está en
+[Medir a Hugo](../operaciones/eval-chat.md).
+
 ## Membrete, logos y diseño
 
 - El membrete lleva siempre los logos de Aliados Oxi y la Sociedad de Mejoras de Pereira

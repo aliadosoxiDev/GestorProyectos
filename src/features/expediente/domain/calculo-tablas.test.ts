@@ -83,4 +83,23 @@ describe("calcularTabla", () => {
   it("nombra las columnas cuando una no existe", () => {
     expect(calcularTabla(matriz, { sumar: ["perfiles"] })).toEqual({ error: expect.any(String), columnas: matriz.columnas });
   });
+
+  it("suma bien una columna que mezcla enteros con textos de miles colombianos como 1.187 y excluye subtotales", () => {
+    const [tabla] = tablasEnCeldas(
+      [
+        "MUNICIPIO | SEDE | MATRÍCULA",
+        "Chiquinquirá | San Isidro | 918",
+        "Chiquinquirá | El Triunfo | 1.027",
+        "Chiquinquirá | San José | 14",
+        "Chiquinquirá | La Laguna | 1.187",
+        " | Subtotal Chiquinquirá | 918",
+      ].join("\n"),
+      "MATRICULA",
+    );
+    expect(calcularTabla(tabla, { sumar: ["MATRÍCULA"] })).toMatchObject({
+      filas: 4,
+      sumas: { MATRÍCULA: { total: 3146, vacias: 0, noNumericas: [] } },
+      filasDeTotal: ["Subtotal Chiquinquirá"],
+    });
+  });
 });

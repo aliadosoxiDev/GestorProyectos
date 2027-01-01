@@ -165,8 +165,17 @@ export function herramientasCronograma({ original, buscar, cronogramas, entregar
           cronogramas.set(libro.doc.id, "con codigo");
           return { error: "No se pudo cambiar este libro. Hazlo con ejecutarCodigo.", detalle: r.error.slice(-800) };
         }
+        const graves = r.revision.flatMap((f) => f.graves);
+        if (graves.length) {
+          cronogramas.set(libro.doc.id, "con codigo");
+          return { error: "No se entregó: al mover el cronograma quedaron fórmulas que dan error. Hazlo con ejecutarCodigo.", problemas: graves };
+        }
         const script: CodigoGuardado = { codigo, archivosUsados: [libro.doc.nombre] };
-        const entrega = await entregarRevisado(r.archivos, script, [copia], [...(pedido.ajustes ?? []), ...pedido.actividades], { avisos });
+        const entrega = await entregarRevisado(r.archivos, script, [copia], [...(pedido.ajustes ?? []), ...pedido.actividades], {
+          // El script es de la aplicación: lo que falle en sus fórmulas no lo arregla Hugo con otras fechas, se avisa.
+          avisos,
+          formulas: r.revision.map((f) => ({ ...f, problemas: [], avisos: [...f.problemas, ...f.avisos] })),
+        });
         const quedo = {
           fechas: plan.fechas,
           ...(plan.plazos.length && { plazos: plan.plazos }),

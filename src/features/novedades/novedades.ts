@@ -17,6 +17,53 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 52,
+    fecha: "2027-01-01",
+    cambios: [
+      {
+        tipo: "mejora",
+        titulo: "Los Excel de Hugo llegan mejor revisados",
+        texto: "Antes de entregarte uno, la aplicación recalcula sus fórmulas, lo compara con el original y mira que no falten filas ni haya cifras sin fuente. Si algo no cuadra, Hugo lo corrige. Lo que debas mirar tú sale bajo su respuesta.",
+        destacado: true,
+        lugar: "proyecto",
+      },
+      {
+        tipo: "mejora",
+        titulo: "Un proveedor que no cotizó ya no te daña el total",
+        texto: "En un estudio de mercado, el ítem con una oferta de menos conserva su promedio y suma en el total. Puedes escribir NO COTIZADO en la casilla.",
+        destacado: true,
+        lugar: "proyecto",
+      },
+      {
+        tipo: "mejora",
+        titulo: "Los Excel para mandar afuera salen limpios",
+        texto: "Di para quién es, como la alcaldía o un proveedor, y el archivo sale sin la hoja de fuentes ni los nombres de archivos del equipo.",
+        destacado: true,
+        lugar: "proyecto",
+      },
+      {
+        tipo: "arreglo",
+        titulo: "Hugo lee bien los números escritos como texto",
+        texto: "Un 1.204 guardado como texto son mil doscientos cuatro estudiantes, no uno con dos décimas. Los códigos DANE salen completos, con el cero del comienzo y sin un «.0» al final.",
+      },
+      {
+        tipo: "mejora",
+        titulo: "Las filas que agregas quedan con su lista, su filtro y su color",
+        texto: "Cuando Hugo agrega filas a un Excel del proyecto, la lista para escoger, los colores y los filtros las cubren también.",
+      },
+      {
+        tipo: "mejora",
+        titulo: "Los Excel nuevos se imprimen completos",
+        texto: "Cada hoja cabe en una página de ancho, acostada si la tabla es ancha.",
+      },
+      {
+        tipo: "arreglo",
+        titulo: "Si pides varios archivos, llegan todos",
+        texto: "Dos archivos con nombres parecidos se tapaban y solo bajaba uno.",
+      },
+    ],
+  },
+  {
     numero: 51,
     fecha: "2026-12-31",
     cambios: [

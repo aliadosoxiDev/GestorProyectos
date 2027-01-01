@@ -2,7 +2,7 @@ import "server-only";
 import JSZip from "jszip";
 import { escaparXml } from "@/lib/documentos/xml";
 import { sinRayas } from "@/lib/texto";
-import { calcularHoja, letraColumna, type CeldaCalculo, type TipoColumna } from "../domain/hoja-calculo";
+import { calcularHoja, letraColumna, type CeldaCalculo, type Dato, type TipoColumna } from "../domain/hoja-calculo";
 
 /**
  * Arma un Excel (.xlsx) en OOXML directo: SheetJS Community no guarda estilos.
@@ -27,7 +27,7 @@ export type HojaExcel = {
   titulo?: string;
   instrucciones?: readonly string[];
   columnas: readonly ColumnaExcel[];
-  filas: readonly (readonly string[])[];
+  filas: readonly (readonly Dato[])[];
 };
 
 export type LibroHugo = { titulo: string; subtitulo?: string; hojas: readonly HojaExcel[]; fuentes?: readonly string[] };
@@ -37,8 +37,8 @@ const COLOR_LLENAR = "FFF2CC";
 const COLOR_TOTAL = "E5E7EB";
 /** Un número con decimales tiene su propio formato: uno solo para los dos dejaría la coma colgando en los enteros. */
 type Presentacion = TipoColumna | "decimal";
-const FORMATOS_NUMERO: Record<Presentacion, number> = { texto: 49, numero: 3, decimal: 4, pesos: 164, porcentaje: 165 };
-const TIPOS: readonly Presentacion[] = ["texto", "numero", "decimal", "pesos", "porcentaje"];
+const FORMATOS_NUMERO: Record<Presentacion, number> = { texto: 49, numero: 3, decimal: 167, pesos: 164, porcentaje: 165, fecha: 166 };
+const TIPOS: readonly Presentacion[] = ["texto", "numero", "decimal", "pesos", "porcentaje", "fecha"];
 const CLASES = ["dato", "llenar", "total"] as const;
 type Clase = (typeof CLASES)[number];
 
@@ -68,12 +68,12 @@ function estilosXml(): string {
   const xfs = [...fijos, ...datos];
   return (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-    '<numFmts count="2"><numFmt numFmtId="164" formatCode="&quot;$&quot;\\ #,##0"/><numFmt numFmtId="165" formatCode="0.0%"/></numFmts>' +
+    '<numFmts count="4"><numFmt numFmtId="164" formatCode="&quot;$&quot;\\ #,##0"/><numFmt numFmtId="165" formatCode="0.0%"/><numFmt numFmtId="166" formatCode="dd/mm/yyyy"/><numFmt numFmtId="167" formatCode="#,##0.00####"/></numFmts>' +
     `<fonts count="5">${fuente("", 10)}${fuente("<b/>", 14, `FF${COLOR_AZUL_NOCHE}`)}${fuente("", 10, "FF64748B")}${fuente("<b/>", 10, "FFFFFFFF")}${fuente("<b/>", 10)}</fonts>` +
     `<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${relleno(COLOR_AZUL_NOCHE)}${relleno(COLOR_LLENAR)}${relleno(COLOR_TOTAL)}</fills>` +
     `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>${["left", "right", "top", "bottom"].map(lado).join("")}<diagonal/></border></borders>` +
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-    `<cellXfs count="${xfs.length}">${xfs.join("")}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`
+    `<cellXfs count="${xfs.length}">${xfs.join("")}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles><dxfs count="1"><dxf><fill><patternFill><bgColor rgb="FFFFB3B3"/></patternFill></fill></dxf></dxfs></styleSheet>`
   );
 }
 
@@ -92,7 +92,7 @@ const lineas = (texto: string, ancho: number) => texto.split("\n").reduce((n, l)
 const ALTO_LINEA = 13.5;
 /** Lo más alta que Excel admite una fila. */
 const ALTO_MAXIMO = 409;
-const alto = (n: number, minimo = 15) => ` ht="${Math.min(Math.max(n * ALTO_LINEA + 3, minimo), ALTO_MAXIMO)}" customHeight="1"`;
+const alto = (n: number, minimo = 15, ajustable = false) => ` ht="${Math.min(Math.max(n * ALTO_LINEA + 3, minimo), ALTO_MAXIMO)}"${ajustable ? "" : ' customHeight="1"'}`;
 
 const valorDe = (celda: CeldaCalculo): number | null => (!celda || "texto" in celda ? null : "numero" in celda ? celda.numero : celda.valor);
 
@@ -103,7 +103,7 @@ const largoVisible = (celda: CeldaCalculo, tipo: TipoColumna) => {
   return tipo === "porcentaje" ? 7 : Math.round(Math.abs(n)).toLocaleString("es-CO").length + 4;
 };
 
-function hojaXml(hoja: HojaExcel, libro: LibroHugo, primera: boolean): string {
+function hojaXml(hoja: HojaExcel, libro: LibroHugo, primera: boolean) {
   const n = hoja.columnas.length;
   const ultima = letraColumna(n - 1);
   const preambulo: { texto: string; estilo: number; minimo?: number }[] = [
@@ -112,12 +112,12 @@ function hojaXml(hoja: HojaExcel, libro: LibroHugo, primera: boolean): string {
     ...(hoja.instrucciones ?? []).map((t, i) => ({ texto: `${i + 1}. ${t}`, estilo: ESTILO.nota })),
   ];
   const filaEncabezado = preambulo.length + 2;
-  const { celdas, total } = calcularHoja(hoja.columnas, hoja.filas, filaEncabezado + 1);
+  const { celdas, total, soloOpcionales } = calcularHoja(hoja.columnas, hoja.filas, filaEncabezado + 1);
 
   const anchos = hoja.columnas.map((c, i) => {
     const visibles = [...celdas, ...(total ? [total] : [])].map((f) => largoVisible(f[i], c.tipo));
     const palabra = Math.max(...c.titulo.split(/\s+/).map((p) => p.length));
-    const minimo = Math.max(palabra + 3, c.tipo === "pesos" ? 16 : 9, Math.ceil(c.titulo.length / 2) + 2);
+    const minimo = Math.max(palabra + 3, c.tipo === "pesos" ? 22 : c.tipo === "fecha" ? 14 : c.tipo === "texto" && c.llenar ? 28 : 9, Math.ceil(c.titulo.length / 2) + 2);
     return Math.min(Math.max(...visibles.map((v) => v + 2), minimo), c.tipo === "texto" ? 48 : 24);
   });
   const anchoTotal = anchos.reduce((a, b) => a + b, 0);
@@ -130,11 +130,12 @@ function hojaXml(hoja: HojaExcel, libro: LibroHugo, primera: boolean): string {
   filas.push(
     `<row r="${filaEncabezado}"${alto(altoTitulos, 24)}>${hoja.columnas.map((c, i) => celdaXml(`${letraColumna(i)}${filaEncabezado}`, ESTILO.encabezado, { texto: c.titulo })).join("")}</row>`,
   );
+  const ajustable = hoja.columnas.some((c) => c.llenar);
   celdas.forEach((fila, k) => {
     const r = filaEncabezado + 1 + k;
     const altura = Math.max(1, ...fila.map((c, i) => (c && "texto" in c ? lineas(c.texto, anchos[i]) : 1)));
     filas.push(
-      `<row r="${r}"${alto(altura)}>${fila.map((c, i) => celdaXml(`${letraColumna(i)}${r}`, estiloDato(presentacion[i], hoja.columnas[i].llenar ? "llenar" : "dato"), c)).join("")}</row>`,
+      `<row r="${r}"${alto(altura, 15, ajustable)}>${fila.map((c, i) => celdaXml(`${letraColumna(i)}${r}`, estiloDato(presentacion[i], hoja.columnas[i].llenar ? "llenar" : "dato"), c)).join("")}</row>`,
     );
   });
   const ultimaDeDatos = filaEncabezado + celdas.length;
@@ -144,17 +145,26 @@ function hojaXml(hoja: HojaExcel, libro: LibroHugo, primera: boolean): string {
     filas.push(`<row r="${r}"${alto(1, 18)}>${conRotulo.map((c, i) => celdaXml(`${letraColumna(i)}${r}`, estiloDato(i === 0 && c && "texto" in c ? "texto" : presentacion[i], "total"), c)).join("")}</row>`);
   }
 
+  const alertas = hoja.columnas.map((c, i) => {
+    if (!c.llenar || c.tipo === "texto" || c.formula || !celdas.length) return "";
+    const letra = letraColumna(i);
+    const ref = letra + (filaEncabezado + 1);
+    // NO COTIZADO, NO APLICA y N/A solo se eximen en una casilla obligatoria, donde la fila vacía es lo esperado.
+    const regla = soloOpcionales.has(i) ? `ISTEXT(${ref})` : `AND(ISTEXT(${ref}),${ref}<>"NO COTIZADO",${ref}<>"NO APLICA",${ref}<>"N/A")`;
+    return `<conditionalFormatting sqref="${ref}:${letra}${ultimaDeDatos}"><cfRule type="expression" dxfId="0" priority="${i + 1}"><formula>${escaparXml(regla)}</formula></cfRule></conditionalFormatting>`;
+  }).join("");
   const combinadas = n > 1 ? `<mergeCells count="${preambulo.length}">${preambulo.map((_, i) => `<mergeCell ref="A${i + 1}:${ultima}${i + 1}"/>`).join("")}</mergeCells>` : "";
   const filtro = celdas.length > 5 ? `<autoFilter ref="A${filaEncabezado}:${ultima}${ultimaDeDatos}"/>` : "";
-  return (
+  const xml = (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
     `<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0"${primera ? ' tabSelected="1"' : ""} workbookViewId="0">` +
     `<pane ySplit="${filaEncabezado}" topLeftCell="A${filaEncabezado + 1}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A${filaEncabezado + 1}" sqref="A${filaEncabezado + 1}"/></sheetView></sheetViews>` +
     `<sheetFormatPr defaultRowHeight="15"/><cols>${anchos.map((a, i) => `<col min="${i + 1}" max="${i + 1}" width="${a}" customWidth="1"/>`).join("")}</cols>` +
-    `<sheetData>${filas.join("")}</sheetData>${filtro}${combinadas}` +
+    `<sheetData>${filas.join("")}</sheetData>${filtro}${combinadas}${alertas}` +
     '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>' +
-    `<pageSetup paperSize="1" orientation="${anchoTotal > 95 ? "landscape" : "portrait"}" fitToWidth="1" fitToHeight="0"/></worksheet>`
+    `<pageSetup paperSize="1" orientation="${anchoTotal > 95 ? "landscape" : "portrait"}" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;CPágina &amp;P de &amp;N</oddFooter></headerFooter></worksheet>`
   );
+  return { xml, filaEncabezado };
 }
 
 /** Nombres de hoja que Excel acepta: sin signos reservados, hasta 31 caracteres y sin repetir. */
@@ -173,7 +183,7 @@ function nombresDeHojas(hojas: readonly HojaExcel[]): string[] {
 export async function xlsxHugo(libro: LibroHugo): Promise<Uint8Array> {
   const hojas: HojaExcel[] = [...libro.hojas];
   if (libro.fuentes?.length) {
-    hojas.push({ nombre: "Fuentes", titulo: "Fuentes y supuestos", columnas: [{ titulo: "N.º", tipo: "numero" }, { titulo: "Fuente o supuesto", tipo: "texto" }], filas: libro.fuentes.map((f, i) => [String(i + 1), f]) });
+    hojas.push({ nombre: "Fuentes", titulo: "Fuentes y supuestos", columnas: [{ titulo: "N.º", tipo: "numero" }, { titulo: "Fuente o supuesto", tipo: "texto" }], filas: libro.fuentes.map((f, i) => [{ numero: i + 1 }, { texto: f }]) });
   }
   const nombres = nombresDeHojas(hojas);
   const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -182,6 +192,12 @@ export async function xlsxHugo(libro: LibroHugo): Promise<Uint8Array> {
   const xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 
   const zip = new JSZip();
+  const encabezados = hojas.map((h, i) => {
+    const hoja = hojaXml(h, libro, i === 0);
+    zip.file(`xl/worksheets/sheet${i + 1}.xml`, hoja.xml);
+    const nombre = escaparXml(nombres[i].replaceAll("'", "''"));
+    return `<definedName name="_xlnm.Print_Titles" localSheetId="${i}">'${nombre}'!$${hoja.filaEncabezado}:$${hoja.filaEncabezado}</definedName>`;
+  });
   zip.file(
     "[Content_Types].xml",
     `${xml}<Types xmlns="${PAQUETE}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>` +
@@ -192,7 +208,7 @@ export async function xlsxHugo(libro: LibroHugo): Promise<Uint8Array> {
   zip.file(
     "xl/workbook.xml",
     `${xml}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${REL}"><bookViews><workbookView activeTab="0"/></bookViews>` +
-      `<sheets>${nombres.map((n, i) => `<sheet name="${escaparXml(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`,
+      `<sheets>${nombres.map((n, i) => `<sheet name="${escaparXml(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets><definedNames>${encabezados.join("")}</definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`,
   );
   zip.file(
     "xl/_rels/workbook.xml.rels",
@@ -200,6 +216,5 @@ export async function xlsxHugo(libro: LibroHugo): Promise<Uint8Array> {
       `<Relationship Id="rId${hojas.length + 1}" Type="${REL}/styles" Target="styles.xml"/></Relationships>`,
   );
   zip.file("xl/styles.xml", estilosXml());
-  hojas.forEach((h, i) => zip.file(`xl/worksheets/sheet${i + 1}.xml`, hojaXml(h, libro, i === 0)));
   return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
 }

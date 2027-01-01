@@ -7,7 +7,9 @@
 const INTERNO: readonly { patron: RegExp; que: string }[] = [
   // Hugo como nombre de una persona o un colegio (Hugo Pérez, Víctor Hugo) sí puede ir.
   { patron: /(?<!\p{Lu}\p{L}+\s)\bHugo\b(?!\s+\p{Lu}\p{L}+)/u, que: "nombra a Hugo" },
-  { patron: /\b(?:comentario|uso|nota|manejo|observaci[oó]n)\s+(?:es\s+)?intern[oa]s?\b/iu, que: "trae un comentario interno" },
+  // Notas o marcas de trabajo propio sin frenar frases legítimas («documento interno de calidad del proveedor», «manejo interno de residuos»).
+  { patron: /\b(?:comentario|uso|nota|observaci[oó]n|estudio\s+de\s+mercado|excel)\s+(?:es\s+)?intern[oa]s?\b/iu, que: "trae un comentario interno" },
+  { patron: /\b(?:manejo|documento|archivo|cuadro)\s+(?:es\s+)?intern[oa]s?(?=\s*(?:[.,;:!?)]|$|\b(?:del?\s+equipo|de\s+gerencia|para\s+(?:el\s+equipo|control|gerencia|uso)|y\s+no\b)))/iu, que: "trae un comentario interno" },
   { patron: /\bbot[oó]n(?:es)?\s+(?:de\s+)?(?:aprobar|aprobaci[oó]n|idear|confirmar|declarar|declaraci[oó]n)/iu, que: "nombra botones de la aplicación" },
   { patron: /\b(?:chat|hilo)\s+(?:de\s+)?(?:estructuraci[oó]n|formulaci[oó]n|ideaci[oó]n|del\s+proyecto)/iu, que: "nombra el chat de la aplicación" },
   { patron: /\bgerencia\b[^.\n]{0,60}\bfortalec\p{L}*|\bfortalec\p{L}*[^.\n]{0,40}\bgerencia\b/iu, que: "habla de fortalecer la gerencia" },

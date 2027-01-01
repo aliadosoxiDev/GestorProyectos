@@ -47,7 +47,7 @@ function municipiosNuevos(alcance: AlcanceProyecto, pedidos: string[] | null, sa
  * calcula la diferencia y una persona la confirma en la carpeta Alcance. Las
  * usan Hugo en los chats del proyecto y Claude por el conector.
  */
-export function herramientasAlcance(proyectoId: string, autor: Autor) {
+export function herramientasAlcance(proyectoId: string, autor: Autor, { leerLibro: lectorExterno }: { leerLibro?: ReturnType<typeof lectorDeLibros> } = {}) {
   async function proponer(alcance: AlcanceProyecto, nuevo: ActivoAlcance[], comunes: Comunes, avisos: string[], salen?: string[]) {
     const ficha = municipiosNuevos(alcance, comunes.municipiosDeLaFicha, salen);
     if ("error" in ficha) return ficha;
@@ -87,7 +87,7 @@ export function herramientasAlcance(proyectoId: string, autor: Autor) {
     return alcanceCerrado(alcance.proyecto.estado) ? { error: MOTIVO_CERRADO } : alcance;
   }
 
-  const leerLibro = async (documento: string) => lectorDeLibros(await expedienteConMetadatos(proyectoId))(documento);
+  const leerLibro = lectorExterno ?? (async (documento: string) => lectorDeLibros(await expedienteConMetadatos(proyectoId))(documento));
 
   return {
     verHojasExcel: verHojasExcel(leerLibro),

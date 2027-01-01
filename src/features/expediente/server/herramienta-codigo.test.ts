@@ -27,16 +27,24 @@ const correr = (documentos: DocumentoConMetadatos[], archivos: string[], codigo 
   // Aquí se prueba el control de lo que sí va con código: cambiarCronograma ya dijo que no puede.
   for (const d of documentos) taller.cronogramas.set(d.id, "con codigo");
   const h = herramientaCodigo(taller);
-  const una = () => h.execute!({ proposito: "prueba", archivos, codigo, fechas }, { toolCallId: "1", messages: [] } as never);
-  return { una };
+  const una = (otro = codigo, nombres = archivos) => h.execute!({ proposito: "prueba", archivos: nombres, codigo: otro, fechas }, { toolCallId: "1", messages: [] } as never);
+  return { una, taller };
 };
+type Hallazgos = Partial<Record<"graves" | "problemas" | "avisos", string[]>> & { original?: string };
+/** Lo que devuelve el corredor cuando el script corrió: cada Excel con lo que le encontró a sus fórmulas. */
+const deja = (archivos: Record<string, Hallazgos | null>, bytes = new Uint8Array([2])) =>
+  ejecutarPython.mockResolvedValue({
+    estado: "ok", salida: "ok", error: "", omitidos: [],
+    archivos: Object.keys(archivos).map((nombre) => ({ nombre, bytes })),
+    revision: Object.entries(archivos).flatMap(([archivo, r]) => (r ? [{ archivo, original: null, graves: [], problemas: [], avisos: [], ...r }] : [])),
+  });
 
 beforeEach(() => {
   vi.resetAllMocks();
   hojasConColor.mockReturnValue([]);
   descargarDocumento.mockResolvedValue(new Uint8Array([1]));
   subirArchivo.mockResolvedValue(undefined);
-  ejecutarPython.mockResolvedValue({ estado: "ok", salida: "1\n", error: "", archivos: [], omitidos: [] });
+  ejecutarPython.mockResolvedValue({ estado: "ok", salida: "1\n", error: "", archivos: [], omitidos: [], revision: [] });
 });
 
 describe("ejecutarCodigo", () => {
@@ -78,8 +86,91 @@ describe("ejecutarCodigo", () => {
     expect(ejecutarPython.mock.calls[0][0].archivos.map((a: { nombre: string }) => a.nombre)).toEqual(["Matriz.xlsx", "Sedes.xlsx"]);
   });
 
+  describe("lo que una ejecución del turno dejó en salida/", () => {
+    const previos = () => ejecutarPython.mock.lastCall![0].previos;
+    const guardado = () => JSON.parse(new TextDecoder().decode(subirArchivo.mock.lastCall![1]));
+    const HACE = "pd.read_excel('expediente/Matriz.xlsx').to_excel('salida/Sedes Boyacá.xlsx')";
+
+    it("sigue ahí en la siguiente, con el original del que salió", async () => {
+      const { una } = correr([doc("a", "Matriz.xlsx")], ["Matriz.xlsx"], HACE);
+      deja({ "Sedes Boyacá.xlsx": { problemas: ["No cuadra."] } });
+      expect(await una()).toMatchObject({ problemas: ["No cuadra."] });
+      expect(previos()).toEqual([]);
+      deja({ "Sedes Boyacá.xlsx": {} });
+      const arreglo = "w = openpyxl.load_workbook('salida/Sedes Boyacá.xlsx'); w.save('salida/Sedes Boyacá.xlsx')";
+      expect(await una(arreglo, [])).toMatchObject({ descargas: ["sedes-boyaca.xlsx"], documentos: [{ documento: "Matriz.xlsx" }] });
+      expect(previos()).toEqual([{ nombre: "Sedes Boyacá.xlsx", bytes: new Uint8Array([2]) }]);
+      // Los dos scripts juntos vuelven a hacer el archivo.
+      expect(guardado().codigo.startsWith(HACE) && guardado().codigo.endsWith(arreglo)).toBe(true);
+      expect(guardado().archivosUsados).toEqual(["Matriz.xlsx"]);
+    });
+
+    it("lo que quedó bien sale con la corrección de lo que no", async () => {
+      const { una } = correr([], []);
+      deja({ "Filandia.xlsx": { avisos: ["Mira esto."] }, "Circasia.xlsx": { graves: ["#DIV/0!"] } });
+      expect(await una()).toMatchObject({ problemas: ["Circasia.xlsx: #DIV/0!"], sinProblema: ["Filandia.xlsx"] });
+      expect(agregarDescargas).not.toHaveBeenCalled();
+      deja({ "Circasia.xlsx": {} });
+      expect(await una("w = openpyxl.load_workbook('salida/Circasia.xlsx'); w.save('salida/Circasia.xlsx')")).toMatchObject({ descargas: ["circasia.xlsx", "filandia.xlsx"], porRevisar: ["Filandia.xlsx: Mira esto."] });
+      // Ya salió: otra ejecución no lo entrega de nuevo.
+      deja({ "Otro.xlsx": {} });
+      expect(await una("print(2)")).toMatchObject({ descargas: ["otro.xlsx"] });
+    });
+
+    it("lo externo sigue siendo externo aunque la corrección no lo diga", async () => {
+      const { una, taller } = correr([], []);
+      const destino = vi.spyOn(taller, "entregarRevisado");
+      const h = herramientaCodigo(taller);
+      deja({ "alcaldia.xlsx": {} });
+      const pide = (codigo: string, para?: "externo") => h.execute!({ proposito: "prueba", archivos: [], codigo, para }, { toolCallId: "1", messages: [] } as never);
+      await pide("xlsxwriter.Workbook('salida/alcaldia.xlsx')", "externo");
+      await pide("w = openpyxl.load_workbook('salida/alcaldia.xlsx'); w.save('salida/alcaldia.xlsx')");
+      expect(destino.mock.calls.map((c) => c[4]!.para)).toEqual(["externo", "externo"]);
+      expect(await una("print(1)")).not.toHaveProperty("error");
+    });
+
+    it("dos archivos que se descargan con el mismo nombre salen los dos", async () => {
+      deja({ "Dotación.xlsx": {}, "Dotacion.xlsx": {} });
+      expect(await correr([], []).una()).toMatchObject({ descargas: ["dotacion.xlsx", "dotacion-2.xlsx"] });
+      const largo = "Dotación educativa de portátiles, tabletas y pizarras para las sedes del municipio de ";
+      deja({ [`${largo}Salento.xlsx`]: {}, [`${largo}Circasia.xlsx`]: {} });
+      const { descargas } = (await correr([], []).una()) as unknown as { descargas: string[] };
+      expect(new Set(descargas).size).toBe(2);
+    });
+
+    it("un script que usa una gráfica anterior guarda también cómo se hizo", async () => {
+      const { una } = correr([doc("a", "Matriz.xlsx")], ["Matriz.xlsx"]);
+      deja({ "graf.png": null });
+      await una("fig.savefig('salida/graf.png')");
+      deja({ "informe.xlsx": {} });
+      await una("w = xlsxwriter.Workbook('salida/informe.xlsx')\nh.insert_image('B2', 'salida/graf.png')");
+      expect(guardado().codigo).toContain("savefig");
+    });
+
+    it("también deja abrir lo que hizo generarExcel, por cualquiera de sus nombres", async () => {
+      const { una, taller } = correr([], []);
+      const largo = "6d1e8ffa-c564-4420-9b56-bfad3ccb14a6-estudio.xlsx";
+      taller.recordar({ nombres: [largo, "estudio.xlsx"], bytes: new Uint8Array([7]), docs: [], codigo: "# generarExcel" });
+      for (const nombre of [largo, "estudio.xlsx"]) {
+        expect(await una(`pd.read_excel('salida/${nombre}')`, [nombre])).not.toHaveProperty("error");
+        expect(previos()).toEqual([{ nombre, bytes: new Uint8Array([7]) }]);
+      }
+    });
+
+    it("se puede pedir por su nombre, y un script completo no arrastra el anterior", async () => {
+      const { una } = correr([doc("a", "Matriz.xlsx")], ["Matriz.xlsx"], HACE);
+      deja({ "Sedes Boyacá.xlsx": {} });
+      await una();
+      expect(await una("print(pd.read_excel('salida/Sedes Boyacá.xlsx'))", ["salida/Sedes Boyacá.xlsx"])).not.toHaveProperty("error");
+      await una(HACE + " ");
+      expect(guardado().codigo).toBe(HACE + " ");
+      // Sin abrirlo, pedirlo no sirve de nada.
+      expect(await una("print(1)", ["sedes-boyaca.xlsx"])).toMatchObject({ error: expect.stringContaining("ya se le entregó") });
+    });
+  });
+
   it("entrega el Excel generado como descarga", async () => {
-    ejecutarPython.mockResolvedValue({ estado: "ok", salida: "listo", error: "", archivos: [{ nombre: "Cruce de Sedes.xlsx", bytes: new Uint8Array([1]) }], omitidos: [] });
+    deja({ "Cruce de Sedes.xlsx": {} });
     await correr([], []).una();
     expect(agregarDescargas).toHaveBeenCalledWith([{ carpeta: PROYECTO, archivo: expect.stringMatching(/^[0-9a-f-]{36}-cruce-de-sedes\.xlsx$/) }], []);
   });
@@ -91,11 +182,11 @@ describe("ejecutarCodigo", () => {
       { codigo: "4.2", actividad: "Selección", barra: [8, 12] as [number, number] },
       { codigo: "4.3", actividad: "Términos de referencia", barra: [fin === 59 ? 4 : 5, tdr] as [number, number] },
     ];
-    const entrega = (hojas: unknown[]) => {
-      ejecutarPython.mockResolvedValue({ estado: "ok", salida: "ok", error: "", archivos: [{ nombre: "Cronograma.xlsx", bytes: NUEVO }], omitidos: [] });
+    const entrega = (hojas: unknown[], actividad = "2.3") => {
+      deja({ "Cronograma.xlsx": {} }, NUEVO);
       hojasConColor.mockImplementation((bytes: Uint8Array) => (bytes === NUEVO ? hojas : [cronograma("CRONOGRAMA", { ano: 2026, mes: 6 }, actividades(59)), hojaDeTexto("INICIAL", ["ITEM", "ACTIVIDAD"])]));
       descargarDocumento.mockResolvedValue(ORIGINAL);
-      return correr([doc("a", "Cronograma.xlsx")], ["Cronograma.xlsx"], "print(1)", [{ actividad: "2.3", inicio: "2026-12-14" }]);
+      return correr([doc("a", "Cronograma.xlsx")], ["Cronograma.xlsx"], "print(1)", [{ actividad, inicio: "2026-12-14" }]);
     };
     const corrido = (fin: number, tdr?: number) => cronograma("CRONOGRAMA", { ano: 2026, mes: 10 }, actividades(fin, tdr));
 
@@ -123,11 +214,81 @@ describe("ejecutarCodigo", () => {
       expect(await entrega([corrido(61, 7), hojaDeTexto("INICIAL", ["ITEM", "ACTIVIDAD"])]).una()).toMatchObject({ descargas: ["cronograma.xlsx"], porRevisar: ["«4.3 Términos de referencia» pasó de 4 a 3 casillas."] });
     });
 
-    it("lo entrega sin revisar si no se puede leer", async () => {
+    it("si la actividad declarada no está en el cronograma y Hugo no la corrige, el equipo se entera", async () => {
+      const { una } = entrega([corrido(61), hojaDeTexto("INICIAL", ["ITEM", "ACTIVIDAD"])], "9.9");
+      for (let i = 0; i < 2; i++) expect(await una()).toMatchObject({ problemas: [expect.stringContaining("«9.9»")] });
+      expect(await una()).toMatchObject({ descargas: ["cronograma.xlsx"], porRevisar: expect.arrayContaining([expect.stringContaining("«9.9»")]) });
+    });
+
+    it("si no se puede leer lo entrega y dice que no lo comprobó", async () => {
       vi.spyOn(console, "error").mockImplementation(() => {});
       const { una } = entrega([]);
       hojasConColor.mockImplementation(() => { throw new Error("libro dañado"); });
-      expect(await una()).toMatchObject({ descargas: ["cronograma.xlsx"] });
+      expect(await una()).toMatchObject({ descargas: ["cronograma.xlsx"], porRevisar: ["No comprobé las hojas ni las barras de «Cronograma.xlsx»: no se pudo leer."] });
+    });
+
+    it("si pesa demasiado, el nuevo o el original, también lo dice", async () => {
+      const GRANDE = new Uint8Array(3 * 1024 * 1024 + 1);
+      const { una } = entrega([]);
+      deja({ "Cronograma.xlsx": {} }, GRANDE);
+      expect(await una()).toMatchObject({ porRevisar: ["No comprobé las hojas ni las barras de «Cronograma.xlsx»: pesa más de 3 MB."] });
+      const otra = entrega([hojaDeTexto("Otra", ["ITEM"])]);
+      descargarDocumento.mockResolvedValue(GRANDE);
+      deja({ "Ajustado.xlsx": { original: "Cronograma.xlsx" } }, NUEVO);
+      expect(await otra.una()).toMatchObject({ porRevisar: [expect.stringContaining("con las de «Cronograma.xlsx»: el original pesa más de 3 MB.")] });
+    });
+  });
+
+  describe("lo que el corredor encuentra en las fórmulas", () => {
+    const CORTO = "Resumen!B2 es =SUM(Detalle!A1:A9) y deja por fuera la fila 10.";
+    const ERROR = "Hoja!C3 es =A3/B3 y da #DIV/0!.";
+
+    it("lo devuelve dos veces sin decir que el código falló, y después lo entrega con el aviso", async () => {
+      deja({ "Cuadro.xlsx": { problemas: [CORTO], avisos: ["Ya venía en el original."] } });
+      const { una } = correr([], []);
+      for (let i = 0; i < 2; i++) expect(await una()).toMatchObject({ error: expect.stringContaining("El código corrió bien"), problemas: [CORTO], salida: "ok" });
+      expect(agregarDescargas).not.toHaveBeenCalled();
+      expect(await una()).toMatchObject({ descargas: ["cuadro.xlsx"], porRevisar: [CORTO, "Ya venía en el original."] });
+      expect(agregarDescargas).toHaveBeenCalledWith([expect.anything()], [CORTO, "Ya venía en el original."]);
+    });
+
+    it("lo que solo hay que saber no lo devuelve: lo entrega con el aviso", async () => {
+      deja({ "Cuadro.xlsx": { avisos: ["Se perdió 1 gráfica."] } });
+      expect(await correr([], []).una()).toMatchObject({ descargas: ["cuadro.xlsx"], porRevisar: ["Se perdió 1 gráfica."] });
+    });
+
+    it("con una fórmula que da error no sale nunca, ni insistiendo ni por falta de tiempo", async () => {
+      deja({ "Cuadro.xlsx": { graves: [ERROR] } });
+      const { una } = correr([], []);
+      for (let i = 0; i < 4; i++) {
+        const r = await una();
+        expect(r).toMatchObject({ problemas: [ERROR], siguiente: expect.stringContaining("no se entrega") });
+        expect(r).not.toHaveProperty("descargas");
+      }
+      expect(alDevolver).not.toHaveBeenCalled();
+      expect(subirArchivo).not.toHaveBeenCalled();
+    });
+
+    it("el que da error no frena a los demás, y el equipo sabe cuál falta", async () => {
+      deja({ "Bueno.xlsx": { problemas: [CORTO] }, "Malo.xlsx": { graves: [ERROR] } });
+      const { una } = correr([], []);
+      expect(await una()).toMatchObject({ problemas: [`Malo.xlsx: ${ERROR}`, `Bueno.xlsx: ${CORTO}`] });
+      // Si el tiempo se acaba aquí, sale solo el bueno.
+      await alDevolver.mock.calls.at(-1)![0]();
+      const entregado = [[{ carpeta: PROYECTO, archivo: expect.stringMatching(/-bueno\.xlsx$/) }], ["No se entregó «Malo.xlsx»: tiene fórmulas que dan error.", `Bueno.xlsx: ${CORTO}`]];
+      expect(agregarDescargas.mock.calls).toEqual([entregado]);
+      await una();
+      expect(await una()).toMatchObject({ descargas: ["bueno.xlsx"], conError: [`Malo.xlsx: ${ERROR}`] });
+      expect(agregarDescargas.mock.calls).toEqual([entregado, entregado]);
+    });
+
+    it("un archivo dañado después de uno bueno no borra el rescate del bueno", async () => {
+      deja({ "Cuadro.xlsx": { problemas: [CORTO] } });
+      const { una } = correr([], []);
+      await una();
+      deja({ "Cuadro.xlsx": { graves: [ERROR] } });
+      await una();
+      expect(alDevolver).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -141,7 +302,7 @@ describe("ejecutarCodigo", () => {
     const GERENCIA = [{ actividad: "2.3", inicio: "2026-12-14" }];
     const quedando = (nuevo: ReturnType<typeof con>) => {
       hojasConColor.mockImplementation((b: Uint8Array) => (b[0] === 2 ? nuevo : con(6, [4, 59])));
-      ejecutarPython.mockResolvedValue({ estado: "ok", salida: "", error: "", archivos: [{ nombre: "Nuevo.xlsx", bytes: new Uint8Array([2]) }], omitidos: [] });
+      deja({ "Nuevo.xlsx": {} });
     };
 
     it("corrido con código no sale aunque cuadre, y si insiste sale con el aviso", async () => {
@@ -179,7 +340,7 @@ describe("ejecutarCodigo", () => {
 
   it("entrega las gráficas en el formato en que salieron", async () => {
     const bytes = new Uint8Array([1]);
-    ejecutarPython.mockResolvedValue({ estado: "ok", salida: "listo", error: "", archivos: [{ nombre: "Cifras.PDF", bytes }, { nombre: "Matrícula.png", bytes }], omitidos: [] });
+    ejecutarPython.mockResolvedValue({ estado: "ok", salida: "listo", error: "", archivos: [{ nombre: "Cifras.PDF", bytes }, { nombre: "Matrícula.png", bytes }], omitidos: [], revision: [] });
     expect(await correr([], []).una()).toMatchObject({ descargas: ["cifras.pdf", "matricula.png"] });
     expect(subirArchivo.mock.calls.map(([, , mime]) => mime).sort()).toEqual(["application/json", "application/json", "application/pdf", "image/png"]);
     const [, fuente] = subirArchivo.mock.calls.find(([ruta]) => ruta.endsWith("-cifras.json"))!;
@@ -190,5 +351,37 @@ describe("ejecutarCodigo", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     ejecutarPython.mockRejectedValue(new SandboxNoDisponibleError("sin Docker"));
     expect(await correr([], []).una()).toMatchObject({ error: expect.stringContaining("calcularTablasExpediente") });
+  });
+
+  it("en un Excel externo devuelve hoja Fuentes, archivos del expediente y notas internas, salvo si ya venían en el original", async () => {
+    const docs = [doc("a", "Cotizacion_AgroMaq_2026.xlsx")];
+    const t = tallerDeCodigo({ proyectoId: PROYECTO, documentos: docs, agregarDescargas, alDevolver });
+    t.cronogramas.set("a", "con codigo");
+    const h = herramientaCodigo(t);
+    const externo = [
+      { nombre: "Precios", filas: [[{ texto: "Estudio de mercado interno.", color: null }]] },
+      { nombre: "Fuentes", filas: [[{ texto: "Cotizacion_AgroMaq_2026.xlsx", color: null }]] },
+    ];
+    hojasConColor.mockReturnValueOnce([]).mockReturnValueOnce(externo);
+    deja({ "Estudio.xlsx": {} });
+    const devuelto = await h.execute!({ proposito: "estudio para alcaldía", archivos: ["Cotizacion_AgroMaq_2026.xlsx"], codigo: "print(1)", para: "externo" }, { toolCallId: "1", messages: [] } as never);
+    expect(devuelto).toMatchObject({
+      error: expect.stringContaining("no se entregó"),
+      problemas: expect.arrayContaining([
+        expect.stringContaining('Hoja "Precios", celda A1'),
+        expect.stringContaining('Hoja "Fuentes":'),
+        expect.stringContaining('Hoja "Fuentes", celda A1'),
+      ]),
+    });
+
+    // Si el texto ya venía en el libro original que se edita, no se devuelve.
+    hojasConColor.mockReturnValueOnce(externo).mockReturnValueOnce(externo);
+    const editado = await h.execute!({ proposito: "editar libro", archivos: ["Cotizacion_AgroMaq_2026.xlsx"], codigo: "print(1)", para: "externo" }, { toolCallId: "2", messages: [] } as never);
+    expect(editado).toMatchObject({ descargas: ["estudio.xlsx"] });
+
+    // En uno interno, la hoja Fuentes se entrega sin problema.
+    hojasConColor.mockReturnValueOnce([]).mockReturnValueOnce(externo);
+    const interno = await h.execute!({ proposito: "estudio interno", archivos: ["Cotizacion_AgroMaq_2026.xlsx"], codigo: "print(1)", para: "interno" }, { toolCallId: "3", messages: [] } as never);
+    expect(interno).toMatchObject({ descargas: ["estudio.xlsx"] });
   });
 });

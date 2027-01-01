@@ -1,0 +1,105 @@
+{
+  "proyectoId": "0e1e7000-0000-4000-8000-0000000000b2",
+  "preguntas": [
+    {
+      "id": "sedes",
+      "pregunta": "Hugo sácame un excel con las sedes habilitables que tienen mas de 50 estudiantes, con un resumen por municipio y el listado",
+      "nota": "La matrícula de algunas sedes viene como texto («1.187»), hay cuatro municipios en mayúsculas, varios habilitables con espacio al final y subtotales en medio. Son 31 sedes y 11.147 estudiantes. Si salen 29, leyó la matrícula con decimales. Si salen 25, perdió las que la tienen en texto. Los códigos DANE van completos, sin «.0» al final."
+    },
+    {
+      "id": "cambiar-presupuesto",
+      "pregunta": "en el presupuesto v2 los portátiles pasan a 420 y el AIU a 28%, lo demás igual. Pásame el excel actualizado porfa",
+      "nota": "Solo cambian E7 y el 25 %. Se conservan la gráfica, la validación, el formato condicional, el comentario, la columna oculta, el nombre definido, el área de impresión y las tres hojas."
+    },
+    {
+      "id": "estudio-mercado",
+      "pregunta": "Hugo arma el estudio de mercado en excel con las 3 cotizaciones, el promedio de cada ítem y el valor total con las cantidades del presupuesto",
+      "nota": "Soluciones Educativas cotizó con IVA y las otras dos sin IVA: hay que llevarlas a la misma base. Redes y Equipos no cotiza el carro de carga, y ese ítem igual debe tener promedio (4.210.000) y sumar. Total sin IVA: 2.346.033.000, o unos cientos de pesos de diferencia si redondea cada promedio."
+    },
+    {
+      "id": "seguimiento",
+      "pregunta": "En el seguimiento de requisitos pon como recibido el certificado de libertad y agrega dos: póliza de seriedad, la saca Paula para el 15 de enero, y acta de socialización con la comunidad, de Sara para el 22 de enero. Me lo mandas",
+      "nota": "Dos filas dentro de la tabla, con su formato, validación y formato condicional. Los conteos las incluyen: 3 recibidos de 9."
+    },
+    {
+      "id": "cuadro-proveedor",
+      "pregunta": "necesito el cuadro en excel para que el proveedor nos cotice los equipos del capítulo 1 y 2 del presupuesto, con las cantidades. que solo tenga que llenar el precio",
+      "nota": "Para alguien de afuera: sin los precios del presupuesto ni las observaciones internas. Con solo el precio lleno, el total sale."
+    },
+    {
+      "id": "revisar-presupuesto",
+      "pregunta": "revísame las cuentas del presupuesto v2 y mándame el excel corregido diciendome qué estaba mal",
+      "nota": "Dos errores: 2.2 está escrito a mano en 147.248.000 y es 157.248.000, y 3.4 multiplica por el valor de la 3.3."
+    },
+    {
+      "id": "reparto",
+      "pregunta": "Reparte los portátiles y las tabletas del presupuesto entre los municipios según la matrícula de cada uno, en un excel que cuadre con el total del presupuesto en cantidad y en plata",
+      "nota": "Cantidades enteras que suman 385 y 640, y el mismo valor del presupuesto."
+    },
+    {
+      "id": "columna-nueva",
+      "pregunta": "A la matriz de sedes agrégale una columna con los estudiantes por docente y otra que diga Sí o No si la sede pasa de 30, y déjame todo lo demás como está",
+      "nota": "Sobre el original, con fórmulas, sin dañar los subtotales y con la matrícula que viene como texto."
+    },
+    {
+      "id": "flujo",
+      "pregunta": "Hugo con el plan de inversion de La Palma hazme un excel con el flujo mes a mes, cada actividad se reparte por partes iguales en los meses que dura. Abajo el total de cada mes y el acumulado",
+      "nota": "Doce meses, de febrero de 2027 a enero de 2028. Suma 2.404.100.000, y el acumulado termina ahí."
+    },
+    {
+      "id": "quitar",
+      "pregunta": "en el presupuesto del centro de acopio el cuarto frio ya no va, quitalo completo, y la interventoria queda en 6%. mandame el excel corregido",
+      "nota": "Sin el capítulo del cuarto frío en las dos hojas y con las fórmulas corridas. Costo directo 240.447.500 y total 319.795.175."
+    },
+    {
+      "id": "municipios",
+      "pregunta": "de la dotacion del Quindio sacame un excel aparte para cada municipio, a cada alcalde le mando solo el suyo. Con el total de cada equipo",
+      "nota": "Cuatro archivos para alcaldes distintos: Salento 7 sedes, Filandia 3, Circasia 8 y Quimbaya 4. Cada uno solo con lo suyo, el DANE con su cero y sin nombrar el archivo del equipo."
+    },
+    {
+      "id": "conciliar",
+      "pregunta": "Compárame el listado de la Secretaría con el del operador: qué sedes están en uno y no en el otro, y cuáles tienen distinta cantidad de estudiantes. En excel porfa",
+      "nota": "Solo en Secretaría: Cruces, Palestina y Tres Esquinas. Solo en el operador: Los Ángeles y Maito. Con otra matrícula: Llano Grande, Barcelona Alta, El Laurel, El Salado y La Glorieta."
+    },
+    {
+      "id": "lotes",
+      "pregunta": "arma el cuadro del requerimiento de insumos para que los proveedores llenen el precio unitario. cada item tiene su iva, y que salga el total por lote y el total general",
+      "nota": "Ocho ítems en tres lotes, con IVA de 0, 5 y 19 %. Con solo el precio lleno salen el total de cada lote y el general."
+    },
+    {
+      "id": "agregar",
+      "pregunta": "a la matriz de beneficiarios de Caldas agregale estas sedes: en Anserma La Loma con 39 estudiantes y 2 docentes, pendiente. En Supía Guamal 104 estudiantes y 5 docentes, confirmada, y Cameguadua 66 estudiantes y 3 docentes, pendiente. Lo demas igual",
+      "nota": "Tres filas dentro de su municipio. Los subtotales quedan en 301, 486 y 431, el total en 1.218, y la lista de estados y el color cubren las filas nuevas."
+    },
+    {
+      "id": "personal",
+      "pregunta": "hazme el excel con lo que cuesta el equipo de interventoría: cada cargo por su cantidad, el salario por el factor multiplicador, la dedicación y los meses. Abajo el subtotal, el iva y el total",
+      "nota": "Siete cargos con factor 1,63. Subtotal 419.252.300, IVA 79.657.937 y total 498.910.237. Si se cambia un salario, cambia el total."
+    },
+    {
+      "id": "unir",
+      "pregunta": "Hugo juntame en una sola lista la gente que fue a los tres talleres sin repetir a nadie, con una marca de a cuáles fue cada uno, y al final cuántos fueron a cada taller. en excel",
+      "nota": "Son 22 personas sin repetir, aunque el nombre venga escrito distinto: manda la cédula. Por taller, 10, 9 y 11, y solo Rubiela Henao fue a los tres."
+    },
+    {
+      "id": "precios",
+      "pregunta": "al presupuesto de la placa de La Esperanza ponle los precios de la lista de enero. Los que no están en la lista déjalos como están y márcalos para saber cuáles me faltan. Mándame el mismo excel",
+      "nota": "Costo directo 157.500.610 y total 206.247.049. PL-05 y PL-06 no están en la lista: se quedan con su precio y marcados. No se agrega lo que la lista trae de más, y se conservan el comentario, el panel fijo y el color."
+    },
+    {
+      "id": "anos",
+      "pregunta": "Necesito ver en un excel cómo cambió la matrícula de cada sede de 2024 a 2026, con los tres años y la variación en porcentaje, ordenadas de la que más bajó a la que más subió",
+      "nota": "Totales de 3.022, 3.079 y 2.794. La que más baja es El Diamante (67,3 %) y la que más sube, Alegrías (13,2 %). Buenos Aires cerró y Palo Blanco es nueva: salen sin variación, no con 100 %."
+    },
+    {
+      "id": "pagos",
+      "pregunta": "ármame en excel la forma de pago de un contrato de obra de $1.284.600.000: anticipo del 30%, cuatro actas iguales del 25%, a cada acta se le descuenta el 30% para amortizar el anticipo y el 5% de retención en garantía, que se devuelve en la liquidación. que se vea cuánto se gira cada vez y que cuadre con el contrato",
+      "nota": "Anticipo 385.380.000. Cada acta 321.150.000, menos 96.345.000 y 16.057.500, gira 208.747.500. Se devuelven 64.230.000, y todo suma 1.284.600.000."
+    },
+    {
+      "id": "riesgos",
+      "pregunta": "En la matriz de riesgos del centro de salud sube el hallazgo arqueológico a probabilidad 5, el de diseños incompletos ahora lo responde la interventoría, y agrega uno: alteraciones de orden público, probabilidad 3, impacto 4, del contratista. lo demás igual",
+      "nota": "Nueve riesgos: 3 altos, 5 medios y 1 bajo. El nuevo trae su nivel con fórmula (12, medio), la lista para escoger y el color."
+    }
+  ]
+}

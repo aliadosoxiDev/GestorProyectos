@@ -17,7 +17,7 @@ import {
   type PresupuestoImagenes,
   type TemaDocx,
 } from "./ooxml";
-import { svgDeGrafico, type LeerRango } from "./grafico-xlsx";
+import { MAX_PUNTOS_GRAFICO, svgDeGrafico, type LeerRango, type OpcionesRango } from "./grafico-xlsx";
 import { escaparHtml } from "./vista-docx";
 
 /**
@@ -218,17 +218,47 @@ async function leerImagenes(
 const textoPlanoDe = (el: ElementoXml | undefined) =>
   (el?.hijos ?? []).map((n) => (n.tipo === "texto" ? n.valor : "")).join("");
 
-/** Los valores de `Datos!$A$2:$A$9`, también de una hoja oculta: ahí suelen ir los datos de las gráficas. */
-function valoresDeRango(hojas: Record<string, XLSX.WorkSheet>, referencia: string): (string | number | null)[] {
-  const partes = /^(?:'((?:[^']|'')+)'|([^!]+))!(\$?[A-Z]+\$?\d+(?::\$?[A-Z]+\$?\d+)?)$/.exec(referencia.trim());
-  const hoja = partes && hojas[partes[1]?.replaceAll("''", "'") ?? partes[2]];
-  if (!hoja) return [];
+/**
+ * Los valores actuales de `Datos!$A$2:$A$9`, también de una hoja oculta.
+ * Devuelve `null` si la referencia es externa, de dos dimensiones, supera lo leído
+ * o contiene una fórmula sin valor guardado, para que la gráfica conserve su copia.
+ */
+function valoresDeRango(
+  hojas: Record<string, XLSX.WorkSheet>,
+  referencia: string,
+  maxFilas: number,
+  { comoTexto = false, soloVisibles = true, parcial = false }: OpcionesRango = {},
+): (string | number | null)[] | null {
+  const partes = /^(?:'((?:[^']|'')+)'|([^!'\[]+))!(\$?[A-Z]+\$?\d+(?::\$?[A-Z]+\$?\d+)?)$/.exec(referencia.trim());
+  if (!partes) return null;
+  const nombreHoja = partes[1]?.replaceAll("''", "'") ?? partes[2];
+  if (nombreHoja.includes("[") || nombreHoja.includes("]")) return null;
+  const hoja = hojas[nombreHoja] ?? Object.entries(hojas).find(([k]) => k.toLowerCase() === nombreHoja.toLowerCase())?.[1];
+  if (!hoja) return null;
   const { s, e } = XLSX.utils.decode_range(partes[3].replaceAll("$", ""));
+  if (s.r !== e.r && s.c !== e.c) return null;
+  const usado = hoja["!ref"] ? XLSX.utils.decode_range(hoja["!ref"]) : null;
+  const finFila = parcial ? Math.min(e.r, maxFilas - 1, usado ? Math.max(s.r, usado.e.r) : e.r) : e.r;
+  const finCol = parcial ? Math.min(e.c, MAX_COLUMNAS - 1, usado ? Math.max(s.c, usado.e.c) : e.c) : e.c;
+  if (!parcial && (finFila >= maxFilas || finCol >= MAX_COLUMNAS || (finFila - s.r + 1) * (finCol - s.c + 1) > MAX_PUNTOS_GRAFICO)) return null;
+  const filasOcultas = hoja["!rows"];
+  const colsOcultas = hoja["!cols"];
   const valores: (string | number | null)[] = [];
-  for (let r = s.r; r <= Math.min(e.r, s.r + MAX_FILAS); r++) {
-    for (let c = s.c; c <= Math.min(e.c, s.c + MAX_COLUMNAS); c++) {
+  for (let r = s.r; r <= finFila && valores.length < MAX_PUNTOS_GRAFICO; r++) {
+    if (soloVisibles && filasOcultas?.[r]?.hidden) continue;
+    for (let c = s.c; c <= finCol && valores.length < MAX_PUNTOS_GRAFICO; c++) {
+      if (soloVisibles && colsOcultas?.[c]?.hidden) continue;
       const celda = hoja[XLSX.utils.encode_cell({ r, c })] as XLSX.CellObject | undefined;
-      valores.push(celda?.t === "n" ? Number(celda.v) : celda?.v === undefined ? null : (celda.w ?? String(celda.v)));
+      if (esFormulaSinValor(celda)) {
+        if (!parcial) return null;
+        valores.push(null);
+        continue;
+      }
+      if (!celda || celda.t === "z" || celda.v === undefined) valores.push(null);
+      else if (celda.t === "n") valores.push(comoTexto ? textoDeCelda(celda) : Number(celda.v));
+      else if (celda.t === "b") valores.push(celda.v ? "VERDADERO" : "FALSO");
+      else if (celda.t === "e") valores.push(null);
+      else valores.push(celda.w ?? String(celda.v));
     }
   }
   return valores;
@@ -250,7 +280,7 @@ function hojaVacia(nombre: string, celdas: XLSX.WorkSheet): Hoja {
 }
 
 /** Completa las hojas con el formato del paquete. Devuelve la tabla de formatos del libro. */
-async function leerFormatoDelLibro(bytes: Uint8Array, hojas: Hoja[], todas: Record<string, XLSX.WorkSheet>): Promise<FormatoCelda[]> {
+async function leerFormatoDelLibro(bytes: Uint8Array, hojas: Hoja[], todas: Record<string, XLSX.WorkSheet>, maxFilas: number): Promise<FormatoCelda[]> {
   const zip = await JSZip.loadAsync(bytes);
   const texto = async (ruta: string) => (await zip.file(ruta)?.async("string")) ?? null;
   const libro = await texto("xl/workbook.xml");
@@ -304,7 +334,7 @@ async function leerFormatoDelLibro(bytes: Uint8Array, hojas: Hoja[], todas: Reco
     const dibujo = attr(hijo(raiz, "drawing"), "r:id");
     if (dibujo) {
       const destino = (await leerRelaciones(zip, ruta)).get(dibujo)?.destino;
-      if (destino) hoja.imagenes = await leerImagenes(zip, destino, presupuesto, hoja, tema, (referencia) => valoresDeRango(todas, referencia));
+      if (destino) hoja.imagenes = await leerImagenes(zip, destino, presupuesto, hoja, tema, (referencia, opciones) => valoresDeRango(todas, referencia, maxFilas, opciones));
     }
   }
   return leerFormatos(estilos, tema);
@@ -344,7 +374,7 @@ function limites(hoja: Hoja, formatos: FormatoCelda[]) {
     if (!soloRelleno) columnaContenido = Math.max(columnaContenido, c);
   };
   for (const ref of Object.keys(hoja.celdas)) {
-    if (ref.startsWith("!") || hoja.celdas[ref].v === undefined) continue;
+    if (ref.startsWith("!") || (hoja.celdas[ref].v === undefined && !hoja.celdas[ref].f)) continue;
     const { r, c } = XLSX.utils.decode_cell(ref);
     incluir(r, c);
   }
@@ -379,12 +409,47 @@ class HojaDeEstilos {
   }
 }
 
-/** SheetJS escribe los números a la inglesa. En Colombia el Excel muestra 1.234.567,89. */
+const MESES_LARGOS: Record<string, string> = {
+  january: "enero", february: "febrero", march: "marzo", april: "abril",
+  may: "mayo", june: "junio", july: "julio", august: "agosto",
+  september: "septiembre", october: "octubre", november: "noviembre", december: "diciembre",
+};
+const MESES_CORTOS: Record<string, string> = {
+  jan: "ene", feb: "feb", mar: "mar", apr: "abr",
+  may: "may", jun: "jun", jul: "jul", aug: "ago",
+  sep: "sep", oct: "oct", nov: "nov", dec: "dic",
+};
+const DIAS_LARGOS: Record<string, string> = {
+  monday: "lunes", tuesday: "martes", wednesday: "miércoles", thursday: "jueves",
+  friday: "viernes", saturday: "sábado", sunday: "domingo",
+};
+const DIAS_CORTOS: Record<string, string> = {
+  mon: "lun", tue: "mar", wed: "mié", thu: "jue", fri: "vie", sat: "sáb", sun: "dom",
+};
+const PALABRA_FECHA = /\b(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/gi;
+
+const esFecha = (celda: XLSX.CellObject | undefined) =>
+  Boolean(celda && celda.t === "n" && celda.z !== undefined && XLSX.SSF.is_date(String(celda.z)));
+
+const esFormulaSinValor = (celda: XLSX.CellObject | undefined) =>
+  Boolean(celda?.f) && (celda?.t === "z" || celda?.v === undefined);
+
+function fechaEnEspanol(texto: string, formato: string): string {
+  const mesLargo = /m{4}/i.test(formato.replace(/"[^"]*"/g, ""));
+  return texto.replace(PALABRA_FECHA, (palabra) => {
+    const k = palabra.toLowerCase();
+    if (k === "may") return mesLargo ? "mayo" : "may";
+    return MESES_LARGOS[k] ?? MESES_CORTOS[k] ?? DIAS_LARGOS[k] ?? DIAS_CORTOS[k] ?? palabra;
+  });
+}
+
+/** SheetJS escribe los números y los meses a la inglesa. En Colombia van 1.234.567,89 y meses en español. */
 function textoDeCelda(celda: XLSX.CellObject | undefined): string {
   if (!celda || celda.t === "z") return "";
   const texto = celda.w ?? String(celda.v ?? "");
   if (celda.t === "b") return celda.v ? "VERDADERO" : "FALSO";
-  if (celda.t !== "n" || (celda.z !== undefined && XLSX.SSF.is_date(String(celda.z)))) return texto;
+  if (esFecha(celda)) return fechaEnEspanol(texto, String(celda.z));
+  if (celda.t !== "n") return texto;
   return texto
     .trim()
     .replace(/\d[\d,]*(?:\.\d+)?/g, (n) => n.replace(/[.,]/g, (signo) => (signo === "," ? "." : ",")));
@@ -450,7 +515,7 @@ function tablaDeHoja(hoja: Hoja, formatos: FormatoCelda[], estilos: HojaDeEstilo
     for (const f of fs) for (const c of cs) if (clave(f, c) !== inicio) tapadas.set(clave(f, c), inicio);
   }
   const ocupada = (f: number, c: number) =>
-    tapadas.has(clave(f, c)) || combinadas.has(clave(f, c)) || textoDeCelda(celdaDe(f, c)) !== "";
+    tapadas.has(clave(f, c)) || combinadas.has(clave(f, c)) || textoDeCelda(celdaDe(f, c)) !== "" || esFormulaSinValor(celdaDe(f, c));
 
   // Paneles inmovilizados: las filas van en el encabezado de la tabla y las columnas se fijan por su posición.
   let filasFijas = filas.filter((f) => f < hoja.inmovil.filas);
@@ -488,15 +553,18 @@ function tablaDeHoja(hoja: Hoja, formatos: FormatoCelda[], estilos: HojaDeEstilo
   };
   const sumar = (cs: number[]) => cs.reduce((s, c) => s + anchos.get(c)!, 0);
 
+  let hayFormulaSinValor = false;
+
   function celdaHtml(f: number, c: number, sinLinea: Set<number>): string {
     const combinada = combinadas.get(clave(f, c));
     const origen = combinada?.desde ?? { r: f, c };
     const celda = celdaDe(origen.r, origen.c);
     const formato = formatoDe(origen.r, origen.c);
-    const texto = textoDeCelda(celda);
+    const sinValor = esFormulaSinValor(celda);
+    const texto = sinValor ? "" : textoDeCelda(celda);
     const imagen = imagenes.get(clave(f, c)) ?? "";
     const css: string[] = [];
-    if (formato.fuente && formato.fuente !== base.fuente && texto) css.push(formato.fuente);
+    if (formato.fuente && formato.fuente !== base.fuente && (texto || sinValor)) css.push(formato.fuente);
     if (formato.fondo) css.push(`background:${formato.fondo}`);
 
     // Cada línea entre dos celdas la dibuja la de la izquierda o la de arriba. El relleno tapa la cuadrícula.
@@ -526,7 +594,15 @@ function tablaDeHoja(hoja: Hoja, formatos: FormatoCelda[], estilos: HojaDeEstilo
 
     let contenido = "";
     let atributos = "";
-    if (texto) {
+    if (sinValor) {
+      hayFormulaSinValor = true;
+      const formula = `=${celda!.f}`;
+      const vertical = { top: "top", center: "middle", justify: "top", distributed: "middle" }[formato.vertical ?? ""];
+      if (vertical) css.push(`vertical-align:${vertical}`);
+      css.push("text-overflow:ellipsis");
+      contenido = `<span class="f">${escaparHtml(formula)}</span>`;
+      atributos += ` title="${escaparHtml(`Fórmula sin valor guardado: ${formula}. Se calcula al abrir el archivo en Excel.`)}"`;
+    } else if (texto) {
       const porDefecto = celda?.t === "n" ? "right" : celda?.t === "b" || celda?.t === "e" ? "center" : "left";
       const pedida = formato.horizontal === "general" ? undefined : formato.horizontal;
       const alinear = { center: "center", centerContinuous: "center", distributed: "center", right: "right", justify: "justify", left: "left", fill: "left" }[pedida ?? ""] ?? porDefecto;
@@ -619,13 +695,21 @@ function tablaDeHoja(hoja: Hoja, formatos: FormatoCelda[], estilos: HojaDeEstilo
 
   const completa = XLSX.utils.decode_range(hoja.celdas["!fullref"] ?? hoja.celdas["!ref"] ?? "A1");
   const avisos: string[] = [];
-  if (recortada || hoja.masFilas) {
+  const hayRecorteFilas = recortada || hoja.masFilas;
+  const hayRecorteCols = usado.columna >= MAX_COLUMNAS - 1 && completa.e.c >= MAX_COLUMNAS;
+  if (hayRecorteFilas) {
     avisos.push(`Se muestran las primeras ${(ultima + 1).toLocaleString("es-CO")} filas de esta hoja.`);
   }
-  if (usado.columna >= MAX_COLUMNAS - 1 && completa.e.c >= MAX_COLUMNAS) {
+  if (hayRecorteCols) {
     avisos.push(`Se muestran las primeras ${MAX_COLUMNAS} columnas.`);
   }
-  const aviso = avisos.length && !marco ? `<p class="aviso">${avisos.join(" ")} Descarga el archivo para verla completa.</p>` : "";
+  if (hayRecorteFilas || hayRecorteCols) {
+    avisos.push("Descarga el archivo para verla completa.");
+  }
+  if (hayFormulaSinValor) {
+    avisos.push("Algunas fórmulas no traen valor guardado y se calculan al abrir el archivo en Excel.");
+  }
+  const aviso = avisos.length && !marco ? `<p class="aviso">${avisos.join(" ")}</p>` : "";
   const ancho = ANCHO_NUMEROS + sumar(columnas);
   const grupo = `<colgroup><col style="width:${ANCHO_NUMEROS}px">${columnas.map((c) => `<col style="width:${anchos.get(c)}px">`).join("")}</colgroup>`;
   const clases = hoja.cuadricula ? "" : ' class="lisa"';
@@ -649,6 +733,7 @@ tbody tr:hover > th, thead tr:not(.letras):hover > th { background: #dfe4ea; col
 td a { color: inherit; }
 td img { position: absolute; max-width: none; }
 .d { overflow: hidden; }
+.f { color: #64748b; font-style: italic; }
 .g { display: inline-block; writing-mode: vertical-rl; }
 .nota { position: absolute; top: 0; right: 0; border: 3px solid; border-color: #dc2626 #dc2626 transparent transparent; }`;
 
@@ -739,8 +824,9 @@ ${estilos.css()}
 
 /** Lee las hojas visibles, o solo la primera, con su formato si el archivo lo trae. */
 async function leerLibro(bytes: Uint8Array, { soloPrimera = false } = {}) {
+  const maxFilas = soloPrimera ? MAX_FILAS_MINIATURA : MAX_FILAS;
   const libro = XLSX.read(bytes, {
-    type: "array", sheetRows: soloPrimera ? MAX_FILAS_MINIATURA : MAX_FILAS, cellStyles: true, cellNF: true, cellHTML: false,
+    type: "array", sheetRows: maxFilas, cellStyles: true, cellNF: true, cellHTML: false,
     dateNF: "dd/mm/yyyy",
   });
   const visibles = libro.SheetNames
@@ -753,7 +839,7 @@ async function leerLibro(bytes: Uint8Array, { soloPrimera = false } = {}) {
   // Los .xlsx y .ods son ZIP ("PK"). Los .xls no, y ya vienen con lo que SheetJS sabe leer.
   if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
     try {
-      formatos = await leerFormatoDelLibro(bytes, hojas, libro.Sheets);
+      formatos = await leerFormatoDelLibro(bytes, hojas, libro.Sheets, maxFilas);
     } catch (err) {
       console.warn("vista-xlsx: se muestra la hoja sin su formato:", err);
     }

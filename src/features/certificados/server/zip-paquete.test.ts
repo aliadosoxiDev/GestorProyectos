@@ -10,7 +10,7 @@ vi.mock("@/lib/storage", () => ({
 }));
 
 it("empaqueta aunque el control tenga avisos, pero no si falta un archivo", async () => {
-  const libro = { titulo: "Cotización", subtitulo: "", hojas: [{ nombre: "Cotización", titulo: "", columnas: [{ titulo: "Ítem", tipo: "texto" as const }], filas: [["Portátil"]] }] };
+  const libro = { titulo: "Cotización", subtitulo: "", hojas: [{ nombre: "Cotización", titulo: "", columnas: [{ titulo: "Ítem", tipo: "texto" as const }], filas: [[{ texto: "Portátil" }]] }] };
   const paquete = {
     proyecto: { nombre: "Dotación", entidad: "Gobernación", municipios: ["Apía"] },
     departamental: true,

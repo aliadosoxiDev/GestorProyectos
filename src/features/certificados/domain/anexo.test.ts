@@ -93,8 +93,8 @@ describe("encabezadosDelLibro", () => {
     const listado = { nombre: "Plantas", filas: [["Obras priorizadas", null], ["Código", "Cantidad"], ["ACV-001", 2], ["ACV-005", null]] };
     const ancha = { nombre: "Sedes", filas: [["Corte", "octubre"], ["Municipio", "Sede", "Equipos"], ["Apía", "La Nubia", 2]] };
     expect(encabezadosDelLibro([listado, ancha])).toEqual([
-      { hoja: "Plantas", filaEncabezado: 2, encabezados: ["Código", "Cantidad"], filas: 2 },
-      { hoja: "Sedes", filaEncabezado: 2, encabezados: ["Municipio", "Sede", "Equipos"], filas: 1 },
+      { hoja: "Plantas", encimaDeLaTabla: "Obras priorizadas", filaEncabezado: 2, encabezados: ["Código", "Cantidad"], filas: 2 },
+      { hoja: "Sedes", encimaDeLaTabla: "Corte | octubre", filaEncabezado: 2, encabezados: ["Municipio", "Sede", "Equipos"], filas: 1 },
     ]);
   });
 });

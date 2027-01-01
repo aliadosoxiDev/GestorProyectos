@@ -1,9 +1,9 @@
 /**
- * Pone en una COPIA de la base local un proyecto inventado con los cronogramas
- * de `test/archivos/cronogramas`, para medir a Hugo con `pnpm eval:chat` y
- * `test/fixtures/chat-cronogramas.json`:
+ * Pone en una COPIA de la base local un proyecto inventado con los libros de
+ * una carpeta, para medir a Hugo con `pnpm eval:chat`. Sin opciones, los
+ * cronogramas de `test/archivos/cronogramas` y `test/fixtures/chat-cronogramas.json`:
  *
- *   DATABASE_URL=postgresql://.../eval_cronogramas tsx scripts/preparar-eval-cronogramas.ts [--limpiar]
+ *   DATABASE_URL=postgresql://.../eval_cronogramas tsx scripts/preparar-eval-cronogramas.ts [--casos casos.json --carpeta libros/] [--limpiar]
  *
  * El almacén de archivos sí es el local de siempre. `--limpiar` borra de ahí la
  * carpeta de este proyecto, con lo que generó Hugo. Solo corre sobre una base
@@ -11,11 +11,19 @@
  */
 import { createHash, randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
+import { parseArgs } from "node:util";
 import { createClient } from "@supabase/supabase-js";
 import postgres from "postgres";
-import casos from "../test/fixtures/chat-cronogramas.json";
 
-const CARPETA = "test/archivos/cronogramas";
+const { values } = parseArgs({
+  options: {
+    casos: { type: "string", default: "test/fixtures/chat-cronogramas.json" },
+    carpeta: { type: "string", default: "test/archivos/cronogramas" },
+    limpiar: { type: "boolean", default: false },
+  },
+});
+const casos = JSON.parse(readFileSync(values.casos, "utf8")) as { proyectoId: string };
+const CARPETA = values.carpeta;
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const id = casos.proyectoId;
 const local = (url: string | undefined) => ["127.0.0.1", "localhost"].includes(new URL(url ?? "http://falta").hostname);
@@ -66,7 +74,7 @@ async function preparar() {
   }
 }
 
-(process.argv.includes("--limpiar") ? limpiar() : preparar()).catch((e) => {
+(values.limpiar ? limpiar() : preparar()).catch((e) => {
   console.error(e);
   process.exit(1);
 });

@@ -23,7 +23,7 @@ describe("revisarLibro", () => {
   });
 
   it("acepta el plazo que llega hasta su día: del 14 de diciembre al 13 de febrero", () => {
-    expect(revisarLibro(corrido([5, 61]), [original], FECHAS)).toEqual({ problemas: [], porDeclarar: [], cambios: [] });
+    expect(revisarLibro(corrido([5, 61]), [original], FECHAS)).toEqual({ problemas: [], porDeclarar: [], sinComprobar: [], cambios: [] });
   });
 
   it("nota la barra que se quedó en enero, con o sin fecha declarada", () => {
@@ -39,7 +39,7 @@ describe("revisarLibro", () => {
   });
 
   it("dice qué actividades quedaron más cortas, sin impedir la entrega", () => {
-    expect(revisarLibro(corrido([5, 61], [5, 7]), [original], FECHAS)).toEqual({ problemas: [], porDeclarar: [], cambios: ["«4.3 Términos de referencia de proveedores» pasó de 4 a 3 casillas."] });
+    expect(revisarLibro(corrido([5, 61], [5, 7]), [original], FECHAS)).toEqual({ problemas: [], porDeclarar: [], sinComprobar: [], cambios: ["«4.3 Términos de referencia de proveedores» pasó de 4 a 3 casillas."] });
   });
 
   it("avisa qué quedó antes de contratar a su responsable, si en el original no era así", () => {
@@ -56,12 +56,12 @@ describe("revisarLibro", () => {
 
   it("no avisa que cambió de largo una barra con el inicio y el fin declarados", () => {
     const tdr = { actividad: "4.3", inicio: "2026-12-14", fin: "2026-12-28" };
-    expect(revisarLibro(corrido([5, 61], [5, 7]), [original], [...FECHAS, tdr])).toEqual({ problemas: [], porDeclarar: [], cambios: [] });
+    expect(revisarLibro(corrido([5, 61], [5, 7]), [original], [...FECHAS, tdr])).toEqual({ problemas: [], porDeclarar: [], sinComprobar: [], cambios: [] });
   });
 
   it("dice qué actividades perdieron la barra al empezar el calendario más tarde", () => {
     const sin = corrido([5, 61]).map((h, i) => (i ? h : cronograma("CRONOGRAMA", NOVIEMBRE, filas([5, 61], [5, 8]).map((f) => (f.codigo === "2.1" ? { ...f, barra: null } : f)))));
-    expect(revisarLibro(sin, [original], FECHAS)).toEqual({ problemas: [], porDeclarar: [], cambios: ["Estas actividades tenían barra en el original y ya no: «2.1 Selección y contratación gerencia de proyecto»."] });
+    expect(revisarLibro(sin, [original], FECHAS)).toEqual({ problemas: [], porDeclarar: [], sinComprobar: [], cambios: ["Estas actividades tenían barra en el original y ya no: «2.1 Selección y contratación gerencia de proyecto»."] });
   });
 
   it("no avisa que perdió la barra un hecho que se declaró antes del primer mes", () => {
@@ -71,7 +71,7 @@ describe("revisarLibro", () => {
 
   it("no pide fechas si las barras no se movieron", () => {
     const conOtroResponsable = original.map((h, i) => (i ? h : { ...h, filas: h.filas.map((f) => f.map((c) => (c.texto === "Gerencia" ? { ...c, texto: "Fiducia" } : c))) }));
-    expect(revisarLibro(conOtroResponsable, [original])).toEqual({ problemas: [], porDeclarar: [], cambios: [] });
+    expect(revisarLibro(conOtroResponsable, [original])).toEqual({ problemas: [], porDeclarar: [], sinComprobar: [], cambios: [] });
   });
 
   it("no le achaca a Hugo una barra que ya venía corta", () => {
@@ -81,7 +81,8 @@ describe("revisarLibro", () => {
 
   it("avisa si la actividad declarada no existe", () => {
     const r = revisarLibro(corrido([5, 61]), [original], [{ actividad: "9.9", inicio: "2026-12-14" }]);
-    expect(r).toMatchObject({ problemas: [], porDeclarar: [expect.stringContaining("«9.9»")] });
+    // A Hugo se le pide declararla bien. Si no lo hace, el equipo se entera de que esa fecha no se comprobó.
+    expect(r).toMatchObject({ problemas: [], porDeclarar: [expect.stringContaining("«9.9»")], sinComprobar: [expect.stringContaining("«9.9»")] });
   });
 
   it("distingue la barra del fondo cuando la cuadrícula va pintada", () => {
@@ -115,13 +116,13 @@ describe("revisarLibro", () => {
       ["el número interno de Excel", (d: Date) => String(d.getTime() / 86_400_000 + 25_569)],
     ])("lee %s", (_, rotulo) => {
       // El 13 de febrero de 2028 cae en la semana del 7, la casilla 62.
-      expect(revisarLibro(con(rotulo, 62), [], FECHAS)).toEqual({ problemas: [], porDeclarar: [], cambios: [] });
+      expect(revisarLibro(con(rotulo, 62), [], FECHAS)).toEqual({ problemas: [], porDeclarar: [], sinComprobar: [], cambios: [] });
       expect(revisarLibro(con(rotulo, 58), [], FECHAS).problemas.join()).toContain("que es la semana del 7 de febrero de 2028, y su barra termina en la semana del 10 de enero de 2028");
     });
 
     it("dice que no pudo comprobar si las semanas no son las del mes", () => {
       const r = revisarLibro(con((d) => `${dos(d.getUTCDate())}/${dos(((d.getUTCMonth() + 6) % 12) + 1)}`, 62), [], FECHAS);
-      expect(r).toEqual({ problemas: [], porDeclarar: [], cambios: [expect.stringContaining("No pude comprobar las barras")] });
+      expect(r).toEqual({ problemas: [], porDeclarar: [], sinComprobar: [], cambios: [expect.stringContaining("No pude comprobar las barras")] });
     });
   });
 
@@ -135,6 +136,6 @@ describe("revisarLibro", () => {
 
   it("no compara un cuadro nuevo con el libro de donde salieron sus datos", () => {
     const listado = (nombre: string) => ({ nombre, filas: Array.from({ length: 9 }, (_, i) => [`${i}`, `Sede ${i}`].map((texto) => ({ texto, color: null }))) });
-    expect(revisarLibro([listado("Cruce")], [[listado("Sedes"), ...otras]])).toEqual({ problemas: [], porDeclarar: [], cambios: [] });
+    expect(revisarLibro([listado("Cruce")], [[listado("Sedes"), ...otras]])).toEqual({ problemas: [], porDeclarar: [], sinComprobar: [], cambios: [] });
   });
 });

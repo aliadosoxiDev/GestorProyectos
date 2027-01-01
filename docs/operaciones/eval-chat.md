@@ -391,6 +391,29 @@ La calificación mira la herramienta y no las barras: cada `nota` dice cómo deb
 diciembre llamó directo al turno de Ideación (`contestarEnIdeacion`). Al arreglar algo, agrega un cronograma de otra forma en vez
 de ajustar con estos: ya se usaron.
 
+### Medir los Excel
+
+`test/fixtures/chat-excel.json` tiene veinte pedidos escritos como los haría el equipo, y `test/archivos/excel`, los 17
+libros inventados que usan. Los seis últimos no se miraron al programar: son los que dicen si Hugo sabe o si se aprendió los otros. Traen a propósito lo que falla en los de verdad: números como texto, subtotales en medio, IVA en una
+sola cotización, notas internas y códigos DANE que empiezan en cero. Se preparan y se limpian como los cronogramas, con sus dos
+opciones, y `--archivos` guarda lo que Hugo entregó:
+
+```bash
+npx tsx scripts/con-entorno.ts .env.local no-produccion env DATABASE_URL=$BASE \
+  npx tsx scripts/preparar-eval-cronogramas.ts --casos test/fixtures/chat-excel.json --carpeta test/archivos/excel
+
+npx tsx scripts/con-entorno.ts .env.local no-produccion env IA_PROVEEDOR=deepinfra DATABASE_URL=$BASE \
+  npx tsx --conditions=react-server scripts/evaluar-chat.ts test/fixtures/chat-excel.json \
+  --esfuerzo medium --n 2 --salida reporte.json --archivos entregados/
+```
+
+- **La calificación automática no abre los archivos.** Cada `nota` dice qué cifras deben salir. Hay que abrir el Excel, cambiar un
+  dato y ver si los totales cambian. En los cuadros para cotizar, llenar solo el precio.
+- **Lee también la respuesta.** En diciembre un Excel sumaba 2.169 millones y Hugo contestó 2.346.
+- **Lo que se le devolvió a Hugo queda en `detalle`**, con el final de lo que leyó. Una devolución sin razón cuesta medio minuto.
+- **Para probar otra imagen del sandbox**, agrega `CODIGO_IMAGEN=<imagen>` después de `env`.
+- Un proceso por pedido con `--solo <id>`, de a cuatro a la vez, termina en la cuarta parte del tiempo.
+
 ### Medir en Formulación
 
 Mientras no haya un proyecto local en esa etapa, se prepara en una copia de la base. El contenedor es

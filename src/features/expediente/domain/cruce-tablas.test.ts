@@ -84,4 +84,34 @@ describe("cruzarTablas", () => {
     expect(cruzarTablas([donacion], [seguimiento], { ...pedido, mostrarDeB: ["Color"] })).toMatchObject({ cuadro: "b", columnas: seguimiento.columnas });
     expect(cruzarTablas([donacion], [seguimiento], { ...pedido, columnasB: ["SEDE"] })).toHaveProperty("error");
   });
+
+  it("suma bien columnas con miles colombianos como texto al cruzar dos cuadros", () => {
+    const sedes = tabla(
+      ["Código DANE", "Sede", "Matrícula"],
+      ["215000119438", "San Isidro", "918"],
+      ["215000592694", "La Laguna", "1.187"],
+      ["215000654658", "El Triunfo", "1.027"],
+    );
+    const concepto = tabla(
+      ["Código DANE", "Concepto"],
+      ["215000119438", "Habilitable"],
+      ["215000592694", "Habilitable"],
+      ["215000654658", "No habilitable"],
+    );
+    expect(cruzarTablas([sedes], [concepto], {
+      columnasA: ["Código DANE"],
+      columnasB: ["Código DANE"],
+      mostrarDeB: ["Concepto"],
+      sumarDeA: ["Matrícula"],
+    })).toMatchObject({
+      cruzan: {
+        filas: 3,
+        sumas: { Matrícula: 3132 },
+        porValor: [
+          { valor: "Habilitable", filas: 2, sumas: { Matrícula: 2105 } },
+          { valor: "No habilitable", filas: 1, sumas: { Matrícula: 1027 } },
+        ],
+      },
+    });
+  });
 });

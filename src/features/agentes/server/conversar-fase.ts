@@ -1,4 +1,5 @@
 import "server-only";
+import { nombreVisible } from "@/features/conversaciones/documentos";
 import { REGLA_LATEX } from "@/features/conversaciones/server/generar-latex";
 import { documentosDelTurno, MAX_SALIDA_CON_DOCUMENTOS, REGLAS_DOCUMENTOS } from "@/features/conversaciones/server/generar-documento";
 import { despertarCompilador } from "@/lib/documentos/compilador-latex";
@@ -32,7 +33,10 @@ import { hayEjecutorCodigo } from "@/lib/codigo/ejecutor";
 import type { DocumentoConMetadatos } from "@/features/expediente/server/leer-documento-expediente";
 import { herramientaCodigo, RECORDATORIO_CODIGO, REGLA_CODIGO } from "@/features/expediente/server/herramienta-codigo";
 import { herramientasCronograma, REGLA_CRONOGRAMA } from "@/features/expediente/server/herramienta-cronograma";
-import { tallerDeCodigo } from "@/features/expediente/server/taller-codigo";
+import { tallerDeCodigo, MAX_BYTES_VISTA } from "@/features/expediente/server/taller-codigo";
+import { hojasDeLibro, lectorDeLibros } from "@/features/expediente/server/lector-libros";
+import type { LibroAbierto } from "@/features/conversaciones/domain/cotejar-filas";
+import type { Hoja } from "@/lib/libros";
 import { herramientaSimulador, REGLA_SIMULADOR } from "@/features/expediente/server/herramienta-simulador";
 import { anunciaCambios, NOTA_SIN_CAMBIOS, PEDIDO_CAMBIOS_PENDIENTES } from "../domain/cambios-anunciados";
 import { esNotaExterna } from "../domain/nota-externa";
@@ -261,7 +265,21 @@ export async function responderEnFase({
   });
 
   const pedido = historial.filter((m) => m.de === "equipo").slice(-MENSAJES_DEL_PEDIDO).map((m) => m.texto.slice(0, 2_000)).join("\n\n");
-  const descargas = documentosDelTurno({ proyectoId: proyecto.id }, { pedido, originales: expediente, conversado: historial.map((m) => m.texto) });
+  // Libros que Hugo abre en el turno (por verHojasExcel o ejecutarCodigo), reutilizados sin releer al cotejar generarExcel.
+  const librosAbiertos = new Map<string, LibroAbierto>();
+  const anotarHojas = (documento: string, hojas: readonly Hoja[]) => {
+    librosAbiertos.set(documento, { documento, hojas: () => hojas });
+  };
+  const anotarBytes = (documento: string, bytes: Uint8Array) => {
+    if (librosAbiertos.has(documento)) return;
+    if (bytes.length > MAX_BYTES_VISTA) {
+      librosAbiertos.set(documento, { documento, hojas: () => [], omitidoPorTamano: true });
+      return;
+    }
+    let cache: Hoja[] | null = null;
+    librosAbiertos.set(documento, { documento, hojas: () => (cache ??= hojasDeLibro(bytes)) });
+  };
+  const descargas = documentosDelTurno({ proyectoId: proyecto.id }, { pedido, originales: expediente, conversado: historial.map((m) => m.texto), librosAbiertos: () => [...librosAbiertos.values()], alGenerarExcel: (archivo, bytes) => taller?.recordar({ nombres: [archivo, nombreVisible(archivo)], bytes, docs: [], codigo: `# Parte de ${archivo}, que hizo generarExcel. Su contenido se lee con leerDocumentoGenerado.` }) });
   const tope = () => MAX_PASOS + (descargas.disenando() ? PASOS_DE_DISENO : 0);
   // Piloto: en los hilos de Ideación y Estructuración, y solo donde haya Docker con la imagen.
   const conCodigo = fase !== "formulacion" && expediente && hayEjecutorCodigo();
@@ -274,7 +292,8 @@ export async function responderEnFase({
           },
         })
       : herramientas;
-  const taller = expediente && tallerDeCodigo({ proyectoId: proyecto.id, documentos: expediente, agregarDescargas: descargas.agregarDescargas, alDevolver: (entregar) => (rescate.entregar = entregar) });
+  const taller = expediente && tallerDeCodigo({ proyectoId: proyecto.id, documentos: expediente, agregarDescargas: descargas.agregarDescargas, alDevolver: (entregar) => (rescate.entregar = entregar), alAbrirLibro: anotarBytes });
+  const leerLibro = expediente && lectorDeLibros(expediente, { descargar: taller?.original, alAbrir: anotarHojas });
   const todas: ToolSet = {
     ...descargas.herramientas,
     buscarHilos: memoria.buscarHilos,
@@ -285,7 +304,7 @@ export async function responderEnFase({
     sugerirRespuestas: puedeIdear ? sugerirConIdear : sugerirRespuestas,
     ...herramientaQueFalta(proyecto.id),
     ...herramientaDrive(proyecto.id),
-    ...herramientasAlcance(proyecto.id, { origen: "hugo", usuarioId: null }),
+    ...herramientasAlcance(proyecto.id, { origen: "hugo", usuarioId: null }, { leerLibro }),
     ...herramientaSimulador({ proyectoId: proyecto.id, agregarDescargas: descargas.agregarDescargas, cotejarAlcance: cotejarConAlcance(proyecto.id) }),
     ...propias,
     ...(conCodigo && taller && {

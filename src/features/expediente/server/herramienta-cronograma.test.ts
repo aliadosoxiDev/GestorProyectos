@@ -32,8 +32,15 @@ beforeEach(() => {
   hojasConColor.mockReturnValue(ORIGINAL);
   descargarDocumento.mockResolvedValue(new Uint8Array([1]));
   subirArchivo.mockResolvedValue(undefined);
-  ejecutarPython.mockResolvedValue({ estado: "ok", salida: "", error: "", archivos: [{ nombre: "Cronograma ajustado.xlsx", bytes: new Uint8Array([2]) }], omitidos: [] });
+  ejecutarPython.mockResolvedValue({ estado: "ok", salida: "", error: "", archivos: [{ nombre: "Cronograma ajustado.xlsx", bytes: new Uint8Array([2]) }], omitidos: [], revision: [] });
 });
+
+/** Lo que el corredor le encontró a las fórmulas del archivo que salió. */
+const conFormulas = (r: { graves?: string[]; problemas?: string[] }) =>
+  ejecutarPython.mockResolvedValue({
+    estado: "ok", salida: "", error: "", archivos: [{ nombre: "Cronograma ajustado.xlsx", bytes: new Uint8Array([2]) }], omitidos: [],
+    revision: [{ archivo: "Cronograma ajustado.xlsx", original: "Cronograma.xlsx", graves: [], problemas: [], avisos: [], ...r }],
+  });
 
 /** Lo primero que se lee es el original y, al revisar, el archivo nuevo. */
 const quedando = (nuevo: typeof ORIGINAL) => hojasConColor.mockImplementation((bytes: Uint8Array) => (bytes[0] === 2 ? nuevo : ORIGINAL));
@@ -86,6 +93,19 @@ describe("cambiarCronograma", () => {
     expect(await herramientas().cambiarCronograma.execute!(PEDIDO, opciones)).toMatchObject({ error: expect.stringContaining("ejecutarCodigo") });
     expect(await herramientas().cambiarCronograma.execute!({ ...PEDIDO, documento: "Acta.pdf" }, opciones)).toMatchObject({ error: expect.stringContaining("no es un libro") });
     expect(ejecutarPython).not.toHaveBeenCalled();
+  });
+
+  it("un problema de fórmulas se avisa y no se devuelve: el script es de la aplicación", async () => {
+    quedando(libro({ ano: 2026, mes: 10 }, [5, 61]));
+    conFormulas({ problemas: ["H2 deja por fuera la fila 9."] });
+    expect(await herramientas().cambiarCronograma.execute!(PEDIDO, opciones)).toMatchObject({ descargas: ["cronograma-ajustado.xlsx"], porRevisar: ["H2 deja por fuera la fila 9."] });
+  });
+
+  it("si al mover queda una fórmula que da error no lo entrega y pasa a ejecutarCodigo", async () => {
+    quedando(libro({ ano: 2026, mes: 10 }, [5, 61]));
+    conFormulas({ graves: ["H2 es =BL4 y da #REF!."] });
+    expect(await herramientas().cambiarCronograma.execute!(PEDIDO, opciones)).toMatchObject({ error: expect.stringContaining("ejecutarCodigo"), problemas: ["H2 es =BL4 y da #REF!."] });
+    expect(agregarDescargas).not.toHaveBeenCalled();
   });
 
   it("si el script falla lo dice y no entrega", async () => {

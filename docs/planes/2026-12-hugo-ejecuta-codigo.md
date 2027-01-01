@@ -157,7 +157,7 @@ sobre el eje y «Sin concepto: 0» donde eran 67, porque pandas descarta las cel
 reglas nuevas de `REGLA_CODIGO`, 3 de 3 dieron 159, 54, 26 y 67. Son reglas, no controles: en una prueba Hugo
 mezcló sedes y docentes en una gráfica aunque se le pide no hacerlo.
 
-En producción desde el 2026-12-27 con `gestor-codigo:v3`, que pasó los 19 casos contra Vercel:
+En producción del 2026-12-27 al 2027-01-01 con `gestor-codigo:v3`, que pasó los 19 casos contra Vercel:
 `gestor-codigo@sha256:b9d2b00aec66417f433e64ecc65f18f77ab61750a9b82b93e6e10d38dd5d25da`. Una imagen nueva va antes
 o junto con la app, porque las instrucciones de Hugo cuentan con lo que trae. La `v2`, sin la revisión de las
 gráficas, es `gestor-codigo@sha256:19c0004a7b9b4978279e26e55f568dbbd925c04c973709f3d0011ead969ece52`.
@@ -172,6 +172,63 @@ anterior: rehízo todo y 4 de sus 8 ejecuciones fallaron.
   o tapa una barra, el script falla y dice cuál. No revisa tortas, líneas ni textos inclinados.
 - El texto que explica una gráfica va por `generarDocumento`, debajo de la imagen (`textoDespues`).
 - Junto a cada archivo hecho con código queda su script. `leerDocumentoGenerado` lo devuelve para partir de él.
+
+## Excel revisados por tres agentes, 2027-01-01
+
+Paula y Sara necesitan que los Excel de Hugo salgan bien a la primera. Tres agentes (Claude, Codex y Antigravity) diagnosticaron,
+construyeron y atacaron lo de los otros. Se midió con 29 pedidos sobre libros inventados, DeepSeek y esfuerzo Medio.
+
+| | Antes | Ahora |
+|---|---|---|
+| Examen 1: seis pedidos, tres veces | 14 de 18 | 18 de 18 |
+| Examen 2: seis pedidos que nadie vio al programar, tres veces | 16 de 18 | 17 de 18 |
+| Fallos en otros 17 pedidos, dos veces | 50 | 24 |
+| Tiempo medio en esos 17 | 49 s | 37 s |
+
+El que falló en el examen 2 lo había aprobado el calificador. Hugo repitió en 2026 la matrícula de 2025 de una sede que ya no estaba, y
+dijo que once sedes tenían los tres años. `generarExcel` ya lo devuelve: en 208 llamadas guardadas señala solo esa. El pedido se repitió
+12 veces y salió bien.
+
+**Lo que trae la imagen nueva**, además de lo de [Documentos de Hugo](../producto/documentos-de-hugo.md):
+
+| Archivo | Qué hace |
+|---|---|
+| `libro_excel.py` | Lee el libro por dentro y encuentra de qué original salió |
+| `revision_excel.py` | Compara con el original, recalcula las fórmulas y dice qué está mal |
+| `escribir_excel.py` | Escribe lo que openpyxl no sabe: el valor de cada fórmula, los rangos que crecen y el ajuste de página |
+| `hugo_pandas.py` | Detiene una suma o un cruce que se saltaría cifras escritas como texto, y dice cómo convertirlas |
+| `hugo_celdas.py` | Acepta en xlsxwriter los nombres de formato de CSS y de openpyxl |
+
+**Una imagen nueva y la app van en el mismo despliegue.** Las instrucciones de Hugo cuentan con lo que trae, y el corredor cambió lo que
+devuelve. Antes de subirla: `pnpm codigo:construir`, `pnpm codigo:pruebas` y `pnpm codigo:seguridad`.
+
+Es `gestor-codigo:v4`, `gestor-codigo@sha256:a8ae34cee81eb5cdd8313253fa2ab47d2151ad25e48079f82aaed45132c90730`. Pasó los 26 casos contra
+Vercel. Tres se repitieron aparte, porque los 26 juntos pasan el cupo por minuto de Hobby. Desde local, Hugo hizo con ella tres Excel
+en 30, 53 y 103 segundos, y los tres quedaron bien al abrirlos. Para devolverse: el commit anterior de la app y la `v3` a la vez.
+
+Lo que se probó y se quitó: una librería propia para hacer Excel, redondear los pesos y proteger las hojas. Los controles que daban
+avisos falsos se corrigieron o se quitaron.
+
+**Aprobar el examen no bastó.** El calificador daba por buenos casi todos estos errores, que salieron al abrir los Excel y mirar sus
+páginas. Casi todos pasaron una sola vez, y todos tienen control:
+
+- Cifras: una columna «con IVA» que solo traía el 19 %, estudiantes por docente en 0, un IVA de 0,19 % y una matrícula sin fuente.
+- Lo que se lee: «Administración (22%)» junto a una cuenta con 18 %, el rótulo «Total» una fila arriba, un factor de 1,63 que se veía 2,
+  códigos DANE con «.0» y fechas como 04/07/Sunday.
+
+La nota de un caso también estaba mal: decía 48 sedes y eran 31. Hay que abrir los Excel, y recalcular las notas desde los originales.
+
+Lo que ningún control ve:
+
+- Una cifra mal escrita en la respuesta aunque el Excel esté bien.
+- `float("1.187")`, que puede ser mil ciento ochenta y siete o uno con decimales.
+- Una columna escrita a mano que sale de una condición o de tres columnas o más.
+- En un Excel hecho con código, una columna «con IVA» que solo trae el impuesto. En `generarExcel` sí se ve.
+- Un libro rehecho que cambia de nombre, de hoja y de filas.
+- Una cifra que se ve «###» porque la columna es angosta. Pasó en 3 libros nuevos de las últimas tres mediciones.
+- Un conteo con formato de pesos, como «$8» ítems.
+
+No se ha abierto ninguno en Microsoft Excel: las fórmulas se recalculan con LibreOffice y el orden del archivo se comprueba contra el esquema.
 
 ## Pendiente
 
