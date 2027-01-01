@@ -1,4 +1,6 @@
 import "server-only";
+import { guiaModelo } from "./editar-modelo-mga";
+import type { RequestStateCodec } from "@modelcontextprotocol/server";
 import type { ToolSet } from "ai";
 import { z } from "zod";
 import { expedienteConMetadatos } from "@/db/expediente";
@@ -8,18 +10,24 @@ import { textoPresupuestoFase } from "@/features/agentes/server/agente-estructur
 import { seccionModelo } from "@/features/agentes/server/agente-modelo";
 import { obtenerCartera } from "@/features/chat/data/obtener-cartera";
 import { herramientasCartera, textoCartera } from "@/features/chat/server/cartera";
+import { cifrasDe } from "@/features/presupuesto/domain/vacios";
+import { datosDelModelo } from "@/features/mga/domain/operaciones";
 import { textoInventario } from "@/features/expediente/domain/inventario";
 import { herramientasExpediente } from "@/features/expediente/server/herramientas-expediente";
 import { expedienteBuscable, type DocumentoConMetadatos } from "@/features/expediente/server/leer-documento-expediente";
-import { herramientaQueFalta } from "@/features/radicacion/server/herramienta-que-falta";
 import { indiceParaPrompt } from "@/features/referencia/server/consulta-referencia";
 import { obtenerIndice } from "@/features/referencia/server/indice";
 import { herramientaCalcular } from "@/lib/ai/herramientas/calculadora";
 import { MAX_CONTENIDO_NOTA } from "../nota";
 import { herramientasArchivosHugo } from "./archivos-hugo";
+import { herramientasArchivosMcp } from "./herramientas-archivos";
 import { guardarNotaDeClaude } from "./guardar-nota-claude";
 import { herramientasCertificadosMcp } from "./herramientas-certificados";
+import { herramientasPresupuestoMga } from "./herramientas-presupuesto-mga";
 import { herramientasIdeacionMcp } from "./herramientas-ideacion";
+import { herramientasRevisionMcp } from "./herramientas-revision";
+import { herramientasConfirmacionMcp, type EstadoConfirmacion } from "./confirmacion-elicitation";
+import { herramientasFlujosMcp, herramientaQueFaltaMcp } from "./herramientas-flujos";
 import { correr, DESAPARECIO, deProyecto, esquemaDe, porTramos, type HerramientaMcp } from "./herramienta-mcp";
 import { lecturasDelProyecto, lecturasGenerales } from "./herramientas-lectura";
 
@@ -78,12 +86,11 @@ function delAlcance(): HerramientaMcp[] {
 /**
  * Lo que Claude puede usar: las herramientas de lectura de Hugo, con el
  * proyecto como parámetro, lo que se ve en cada carpeta del escritorio, las
- * notas, la ideación, los certificados y el alcance. Solo escriben guardarNota,
- * idear, responderPreguntasIdea, entregarIdea, prepararCertificados, entregarCertificado y
- * las dos que proponen cambios de alcance. Ninguna cambia el presupuesto o el
- * modelo, ni aprueba algo que le toca a una persona.
+ * notas, la ideación, los certificados, las revisiones y el alcance. Las que
+ * escriben llevan `escribe` y están contadas en `herramientas.test.ts`. Ninguna
+ * aprueba algo que le toca a una persona.
  */
-export function herramientasMcp(): HerramientaMcp[] {
+export function herramientasMcp(origen = "", codec?: RequestStateCodec<EstadoConfirmacion>): HerramientaMcp[] {
   const cartera: ToolSet = herramientasCartera();
   return [
     {
@@ -96,13 +103,11 @@ export function herramientasMcp(): HerramientaMcp[] {
       ejecutar: async () => textoCartera(await obtenerCartera()),
     },
     ...directas(cartera, { consultarProyecto: "Ver un proyecto y sus requisitos" }),
-    deProyecto(
-      { nombre: "queFalta", titulo: "Ver qué le falta a un proyecto", descripcion: herramientaQueFalta("").queFalta.description as string },
-      (proyectoId) => correr(herramientaQueFalta(proyectoId).queFalta, {}),
-    ),
+    herramientaQueFaltaMcp(origen),
     ...delAlcance(),
     ...lecturasDelProyecto(),
     ...herramientasArchivosHugo(),
+    ...herramientasArchivosMcp(origen),
     porTramos(deProyecto(
       {
         nombre: "leerPresupuesto",
@@ -111,7 +116,9 @@ export function herramientasMcp(): HerramientaMcp[] {
       },
       async (proyectoId) => {
         const contexto = await obtenerContextoFase(proyectoId);
-        return contexto ? textoPresupuestoFase(contexto) : DESAPARECIO;
+        if (!contexto) return DESAPARECIO;
+        const fila = contexto.presupuesto;
+        return JSON.stringify({ version: fila?.version ?? 0, resumen: textoPresupuestoFase(contexto), cifras: fila?.presupuesto ? cifrasDe(fila.presupuesto) : [], presupuesto: fila?.presupuesto, cronograma: fila?.cronograma });
       },
     )),
     porTramos(deProyecto(
@@ -126,8 +133,7 @@ export function herramientasMcp(): HerramientaMcp[] {
         const contexto = await obtenerContextoFase(proyectoId);
         if (!contexto) return DESAPARECIO;
         const modelo = contexto.modelo?.modelo;
-        const sismo = modelo && { soporteTerritorio: modelo.soporteTerritorio ?? null, sitios: modelo.sitios };
-        return `${await seccionModelo(contexto)}${sismo ? `\n\n=== SITIOS Y AFECTACIONES, COMPLETOS ===\n${JSON.stringify(sismo)}` : ""}`;
+        return JSON.stringify({ version: contexto.modelo?.version ?? 0, resumen: await seccionModelo(contexto), edicion: guiaModelo(), modelo, cifras: modelo ? datosDelModelo(modelo) : [] });
       },
     )),
     porTramos(deProyecto(
@@ -148,6 +154,7 @@ export function herramientasMcp(): HerramientaMcp[] {
           "Úsala solo cuando la persona pida guardarlo. No cambia la ficha, el presupuesto, el modelo MGA ni los documentos, y no se puede borrar desde aquí. " +
           "Escribe la nota completa y entendible sin haber visto esta conversación, con el documento y la página de cada dato y lo que quedó por confirmar.",
         escribe: true,
+        idempotente: true,
         esquema: z.object({
           titulo: z.string().trim().min(3).max(120).describe("De qué trata, en pocas palabras."),
           contenido: z.string().trim().min(1).max(MAX_CONTENIDO_NOTA).describe("La nota en Markdown, sin imágenes."),
@@ -155,8 +162,12 @@ export function herramientasMcp(): HerramientaMcp[] {
       },
       (proyectoId, entrada, usuarioId) => guardarNotaDeClaude({ proyectoId, usuarioId, titulo: entrada.titulo as string, contenido: entrada.contenido as string }),
     ),
+    ...herramientasPresupuestoMga(),
     ...herramientasIdeacionMcp(),
     ...herramientasCertificadosMcp(),
+    ...herramientasRevisionMcp(),
+    ...herramientasFlujosMcp(origen),
+    ...herramientasConfirmacionMcp(origen, codec),
     ...directas({ calcular: herramientaCalcular }, { calcular: "Calculadora" }),
     ...lecturasGenerales(),
     {

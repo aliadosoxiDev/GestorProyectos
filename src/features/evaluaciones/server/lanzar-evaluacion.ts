@@ -75,6 +75,7 @@ export async function lanzarEvaluacion({ proyectoId, iniciadaPor }: { proyectoId
     await avisarCancelada(ultima.id);
   }
   const evaluacion = await crearEvaluacion({ proyectoId, iniciadaPor });
+  if (!evaluacion) throw new Error("Hugo ya está evaluando el expediente de este proyecto.");
   try {
     await inngest.send(evaluacionSolicitada.create({ evaluacionId: evaluacion.id, proyectoId }));
   } catch (err) {

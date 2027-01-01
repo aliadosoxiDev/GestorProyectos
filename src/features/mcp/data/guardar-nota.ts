@@ -1,7 +1,9 @@
 import "server-only";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { hilos, mensajesFase, type FaseHilo } from "@/db/schema";
+import { idDeContenido } from "./id-de-contenido";
 
 export type NotaNueva = {
   proyectoId: string;
@@ -12,28 +14,31 @@ export type NotaNueva = {
   chat: string;
   equipo: string;
   hugo: string;
+  /** Clave estable opcional para derivar el UUID del hilo (p. ej. el UUID de un archivo generado). */
+  claveId?: string;
+  /** Si el hilo ya existe, actualiza el mensaje de Hugo con el nuevo contenido (p. ej. al completar un formato que faltaba). */
+  actualizarSiExiste?: boolean;
 };
-
-/** Un UUID que sale del contenido: la misma nota siempre abre el mismo chat. */
-function idDeNota({ proyectoId, usuarioId, equipo, hugo }: NotaNueva): string {
-  const h = createHash("sha256").update(JSON.stringify([proyectoId, usuarioId, equipo, hugo])).digest("hex");
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
-}
 
 /**
  * Abre un chat del proyecto con la nota ya contestada, así nadie queda
  * esperando a Hugo. Si Claude repite la llamada, no la guarda dos veces.
  */
-export async function guardarNota(nota: NotaNueva): Promise<"guardada" | "ya_estaba"> {
-  const { proyectoId, usuarioId, fase, ideacionId, chat } = nota;
-  const hiloId = idDeNota(nota);
+export async function guardarNota(nota: NotaNueva): Promise<"guardada" | "ya_estaba" | "actualizada"> {
+  const { proyectoId, usuarioId, fase, ideacionId, chat, actualizarSiExiste = false } = nota;
+  const hiloId = idDeContenido(nota.claveId ? ["clave", proyectoId, nota.claveId] : [proyectoId, usuarioId, nota.equipo, nota.hugo]);
   return db.transaction(async (tx) => {
     const nuevos = await tx
       .insert(hilos)
       .values({ id: hiloId, proyectoId, fase, titulo: chat, creadoPor: usuarioId })
       .onConflictDoNothing({ target: hilos.id })
       .returning({ id: hilos.id });
-    if (nuevos.length === 0) return "ya_estaba";
+    if (nuevos.length === 0) {
+      if (!actualizarSiExiste) return "ya_estaba";
+      await tx.update(mensajesFase).set({ texto: nota.hugo }).where(and(eq(mensajesFase.hiloId, hiloId), eq(mensajesFase.de, "hugo")));
+      await tx.update(hilos).set({ updatedAt: new Date() }).where(eq(hilos.id, hiloId));
+      return "actualizada";
+    }
 
     const pregunta = randomUUID();
     const ahora = Date.now();

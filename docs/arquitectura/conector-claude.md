@@ -1,10 +1,14 @@
-# Conector de Claude: leer el Gestor desde Claude por MCP
+# Conector de Claude: leer y escribir en el Gestor desde Claude por MCP
 
 El equipo puede consultar los proyectos desde Claude (web, escritorio, celular o Claude Code). Claude
 conversa y razona, y el Gestor le da los datos. El modelo de Hugo no interviene, así que una consulta
 no gasta en DeepInfra ni en Anthropic, salvo el OCR de un documento que todavía no tenga texto.
 
-Solo lee, salvo por las notas, la ideación, los certificados y las propuestas de alcance. Lo demás que cambia un proyecto o lanza un flujo se hace en la app. Para
+**Hugo es la vía principal y Claude es un extra.** Ningún flujo de la app espera a Claude ni lo necesita. Lo que
+Claude escribe lo lee, corrige, rehace y deshace Hugo o el equipo como cualquier otra cosa.
+
+Escribe notas, ideas, certificados, presupuesto, modelo MGA, archivos, propuestas de alcance, y corrige la evaluación y el
+documento técnico. Nunca aprueba ni deja una cifra confirmada: eso lo hace una persona en la app. Para
 activarlo, ver [la guía](../operaciones/conector-claude.md). El porqué está en
 [la decisión](../decisiones/2026-12-claude-por-mcp.md).
 
@@ -13,7 +17,8 @@ activarlo, ver [la guía](../operaciones/conector-claude.md). El porqué está e
 | Pieza | Dónde |
 |---|---|
 | Servidor MCP (Streamable HTTP, sin estado) | `src/app/api/mcp/route.ts` y `src/features/mcp/server/servidor.ts` |
-| Qué herramientas expone | `herramientas.ts`, `herramientas-lectura.ts`, `archivos-hugo.ts`, `herramientas-ideacion.ts` y `herramientas-certificados.ts`, en `src/features/mcp/server/` |
+| Qué herramientas expone | `herramientas.ts`, `herramientas-lectura.ts`, `archivos-hugo.ts`, `herramientas-ideacion.ts`, `herramientas-certificados.ts`, `herramientas-archivos.ts`, `herramientas-revision.ts` y las de presupuesto y MGA, en `src/features/mcp/server/` |
+| Guardar un cambio con su Deshacer | `src/features/mcp/data/guardar-cambio.ts` |
 | Validación del token | `src/features/mcp/server/autenticar.ts` |
 | Descubrimiento de OAuth | `src/app/api/mcp/recurso/route.ts`, publicado en `/.well-known/` por `next.config.ts` |
 | Guía para conectarse, con los datos para copiar | `src/app/(app)/conectar-claude/page.tsx` |
@@ -40,7 +45,9 @@ Casi todas son las de Hugo, con su misma descripción y su mismo código. Las qu
 reciben además `proyecto`: el BPIN, el ID MGA o el nombre. Si coincide con varios, Claude recibe los
 candidatos para preguntar.
 
-- **Proyectos:** `verCartera`, `consultarProyecto`, `queFalta`.
+- **Proyectos:** `verCartera`, `consultarProyecto`, `queFalta` (con el siguiente paso, a quién le toca y el enlace), `crearProyecto`.
+- **Pedirle trabajo a Hugo:** `pedirAHugo` lanza la evaluación, el presupuesto, el documento técnico o los formatos, con las
+  mismas condiciones que los botones. Si ya hay algo hecho, exige `rehacer`.
 - **Cada carpeta del escritorio:** `leerIdea` (la última versión propuesta, aprobada o no, y la
   elegibilidad), `leerEvaluacion`, `leerPresupuesto`, `leerModeloMga`, `leerDocumentoTecnico`,
   `leerCertificados`, `leerFormatos`, `leerRadicacion`.
@@ -50,7 +57,8 @@ candidatos para preguntar.
   `leerArchivoDeHugo` abre uno con su enlace de descarga. No están en el expediente. Los del chat de inicio solo los
   abre su dueño. De un Excel llegan también las fórmulas. Están en `archivos-hugo.ts`.
 - **Lo de antes:** `verHistorial` y `leerVersion`, con los archivos reemplazados o quitados del expediente.
-- **Drive:** `verDrive`. Muestra la última copia y, a diferencia de `revisarDrive`, no lanza otra.
+- **Drive:** `revisarDrive`. Compara la carpeta en vivo y pide la copia de lo que falta. El pedido lleva un
+  identificador estable por cinco minutos, para que dos llamadas seguidas no pidan dos copias.
 - **Expediente:** `verExpediente`, `buscarEnExpediente`, `leerDocumentoExpediente`,
   `leerTablasExpediente`, `calcularTablasExpediente`, `cruzarTablasExpediente`.
 - **Biblioteca y catálogos:** `verIndiceBiblioteca`, `buscarEnReferencia`, `leerReferencia`,
@@ -60,6 +68,9 @@ candidatos para preguntar.
 - **Ideación:** `idear`, `responderPreguntasIdea`, `leerGuiaIdea`, `buscarCatalogoDnp`, `entregarIdea`.
 - **Cuentas:** `calcular`, la calculadora de Hugo.
 - **Certificados:** `prepararCertificados`, `leerGuiaCertificado`, `verHojasExcel`, `armarTabla`, `entregarCertificado`.
+- **Presupuesto y MGA:** `leerGuiaPresupuesto`, `entregarPresupuesto`, `corregirPresupuesto`, `editarModeloMga`.
+- **Corregir y revisar a Hugo:** `leerGuiaRevision`, `corregirRequisito`, `editarCapitulo`, `entregarRevision`.
+- **Archivos:** `generarDocumento`, `editarDocumento`, `generarExcel`.
 - **Precios:** `consultar_precios_unitarios`, `consultar_acuerdo_marco`, `consultar_honorarios`.
 
 Claude puede leer todo lo que guarda un proyecto. **Al agregar una carpeta o un dato nuevo a la app**,
@@ -73,6 +84,64 @@ exacta está fija en `src/features/mcp/server/herramientas.test.ts`: agregar otr
 decisión. La marca `destructiveHint` de MCP solo informa. No garantiza que Claude pida confirmación,
 así que una acción que comprometa al equipo debe confirmarse en la app. `idear` y `prepararCertificados` sí
 se lanzan desde Claude: cuestan una corrida de Hugo, pero su resultado lo aprueba una persona en la app.
+
+## Reglas de lo que escribe
+
+Valen para toda herramienta nueva que cambie algo:
+
+- **Versión leída.** Cada entrega trae la versión que Claude leyó y se rechaza si cambió. Nunca se reintenta sobre lo
+  nuevo. La comprobación va en la misma transacción que el guardado.
+- **Un cambio y su mensaje, juntos.** `guardarCambio` guarda el antes y el después en un chat del proyecto, y se deshace
+  con el mismo botón que lo de Hugo. Mientras Hugo contesta en un chat del proyecto, Claude no cambia nada.
+- **Repetir no duplica.** El id sale del contenido de la entrega. Una que el equipo deshizo no vuelve a entrar sola.
+- **Cada cifra con su cita.** `lecturas-de-citas.ts` relee el documento vigente y busca ahí la frase y el número. «Lo dijo el
+  equipo» no se acepta: nadie comprueba que alguien lo dijo. Lo confirmado en el alcance ya está respaldado.
+- **El criterio se marca.** Plazos sin cronograma, calificación de riesgos y años del horizonte se aceptan sin cita, como
+  criterio de Claude, a la vista del equipo.
+- **Lo no comprobado se dice**, en la respuesta y en el chat.
+- **Esquemas cortos.** La meta es 6.000 caracteres. El detalle va en la guía de cada pieza.
+
+## El presupuesto y el modelo MGA
+
+- `entregarPresupuesto` recibe insumos y cronograma sin totales. El código descuenta el IVA declarado, suma, aplica el
+  alcance y conserva lo que corrigió el equipo. La transformación es la misma de Hugo
+  (`src/features/presupuesto/server/armado.ts`).
+- Reemplazar un presupuesto existe solo por pedido explícito, y se deshace si nadie lo cambió después.
+- No hace la búsqueda en internet, la segunda revisión de ítems repetidos ni una matriz de riesgos nueva: eso lo tiene
+  solo el armado de Hugo.
+- `editarModeloMga` va por bloques, con productos e indicadores que existan en el catálogo del DNP.
+
+## Corregir y revisar lo de Hugo
+
+- `leerGuiaRevision` trae lo dudoso de la evaluación sin el veredicto de Hugo, para que Claude no se ancle.
+- `corregirRequisito` compara en la primera llamada y guarda en la segunda, con el comprobante de la primera. El
+  veredicto lo calcula el código desde las respuestas. Para decir que algo no está, el servidor hace su propia búsqueda.
+- `editarCapitulo` no deja perder los datos que vienen del presupuesto o del modelo.
+- `entregarRevision` exige responder seis puntos y citar un fragmento que exista. Claude no revisa lo que escribió.
+
+## Los archivos
+
+- Salen con el membrete y los controles de Hugo, y Hugo los puede editar. No hay LaTeX libre ni ejecución de código.
+- Un Excel dice «cotejo completo» solo si comparó cada columna numérica escrita a mano y usó cada libro citado. Si no,
+  nombra lo que falta.
+- Sin la fuente editable guardada no se entrega.
+
+## Confirmar en el chat, todavía apagado
+
+Claude puede mostrar un formulario en medio de una llamada, y lo llena la persona, no el modelo. Con `MCP_FORMULARIOS`
+encendida aparecen `confirmarCambioAlcance` y `confirmarPaqueteCertificados`. Sin ella no existen, y se confirma en la app.
+
+- Si la llamada no dice que admite formularios, o lo que se confirma no cabe completo, responde con el enlace a la app.
+- Solo confirma la casilla marcada. Cancelar, rechazar o no contestar no cambia nada.
+- El estado va firmado y atado a la persona, el proyecto, la propuesta y su versión, y vence a los cinco minutos.
+- Nadie lo ha visto en una cuenta Pro. Hay que probarlo antes de encenderla y de pensar en mover otras aprobaciones.
+
+## Lo que el código no atrapa
+
+- Una cifra que sí está en el documento pero significa otra cosa: «15 veredas» para decir «15 meses».
+- Una frase verdadera que no prueba lo que se pregunta.
+
+Están en `test/errores-plantados.test.ts`. Por eso aprobar sigue siendo de una persona.
 
 ## Las notas
 
@@ -173,8 +242,8 @@ al volver a la pestaña y cada 10 segundos mientras está a la vista. Solo si ca
 
 - Claude espera 240 segundos y recibe unos 150.000 caracteres por llamada. El conector corta en
   140.000 y lo avisa. Claude Code corta por su cuenta en 25.000 tokens.
-- De un archivo que generó Hugo, Claude lee el texto. No ve el diseño ni puede cambiarlo.
+- De un archivo que generó Hugo, Claude lee el texto y no ve el diseño. Puede corregir un documento, pero no uno en LaTeX libre.
 - De un plano, una foto o un escaneo Claude lee el texto extraído, no la imagen.
 - Los archivos adjuntos en Claude no llegan al conector. Los documentos entran por Drive o por la app.
-- Lo que se redacta en Claude no queda en el proyecto hasta guardarlo como nota o entregarlo como certificado.
+- Lo que se redacta en Claude no queda en el proyecto hasta guardarlo con su herramienta.
 - Una nota no es un soporte: no entra al expediente ni a la evaluación.

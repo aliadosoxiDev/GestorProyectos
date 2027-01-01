@@ -5,6 +5,10 @@ import { alcanceParaPresupuesto, type AlcancePresupuesto } from "../domain/alcan
 
 /** Las cantidades del alcance que confirmó el equipo. Null si no hay. */
 export async function obtenerAlcancePresupuesto(proyectoId: string): Promise<AlcancePresupuesto | null> {
+  return (await alcanceConRevision(proyectoId)).alcance;
+}
+
+export async function alcanceConRevision(proyectoId: string) {
   const [alcance, cambios] = await Promise.all([obtenerAlcance(proyectoId), listarCambiosAlcance(proyectoId)]);
-  return alcance && alcanceParaPresupuesto(alcance.activos, cambios);
+  return { revision: alcance?.revision ?? 0, alcance: alcance && alcanceParaPresupuesto(alcance.activos, cambios) };
 }

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
 import {
-  certificados, conversaciones, documentos, evaluaciones, formulaciones, hilos, ideaciones, memoriaProyecto, mensajesChat, mensajesFase, observacionesRadicacion,
+  certificados, conversaciones, documentos, evaluaciones, evaluacionVersiones, formulaciones, hilos, ideaciones, memoriaProyecto, mensajesChat, mensajesFase, observacionesRadicacion,
   resultadosRequisito, textosDocumento, versionesDocumento,
 } from "@/db/schema";
-import { crearProyecto, crearRequisitos, crearUsuario } from "@test/db/fixtures";
+import { crearDocumentoConVersion, crearProyecto, crearRequisitos, crearUsuario } from "@test/db/fixtures";
 import { perfilBase } from "@test/fixtures/perfil-idea";
 import { herramientasMcp } from "./herramientas";
 import { comoTexto } from "./servidor";
@@ -13,7 +13,7 @@ const leer = async (nombre: string, entrada: Record<string, unknown>, usuarioId 
   comoTexto(await herramientasMcp().find((h) => h.nombre === nombre)!.ejecutar(entrada, usuarioId));
 
 const LECTURAS_DE_PROYECTO = [
-  "leerIdea", "leerEvaluacion", "leerDocumentoTecnico", "leerCertificados", "leerFormatos", "leerRadicacion", "leerChats", "leerMemoria", "verDrive",
+  "leerIdea", "leerEvaluacion", "leerDocumentoTecnico", "leerCertificados", "leerFormatos", "leerRadicacion", "leerChats", "leerMemoria", "revisarDrive",
   "verHistorial", "leerPresupuesto", "leerModeloMga", "verExpediente", "queFalta",
 ];
 
@@ -93,5 +93,24 @@ describe("lecturas del conector contra Postgres", () => {
     await crearRequisitos([{ codigo: "R-77" }]);
     expect(await leer("verRequisitos", { modalidad: "oxi_reconstruccion", opcion: "fiducia", fase: "factibilidad" })).toContain("R-77");
     expect(await leer("leerCriterios", { linea: "educacion" })).toContain("todavía no tiene criterios");
+  });
+
+  it("leerEvaluacion avisa si el expediente cambió después de la evaluación y qué cambió", async () => {
+    const { id: proyectoId, nombre: proyecto } = await crearProyecto({ nombre: "Proyecto con cambios", estado: "expediente" });
+    const [requisito] = await crearRequisitos([{ codigo: "R-01" }]);
+    const { versionId } = await crearDocumentoConVersion(proyectoId, "Original.pdf");
+    const [evaluacion] = await db.insert(evaluaciones).values({ proyectoId, estado: "esperando_revision" }).returning();
+    await db.insert(evaluacionVersiones).values({ evaluacionId: evaluacion.id, versionId, nombre: "Original.pdf", cobertura: "texto", leida: true });
+    await db.insert(resultadosRequisito).values({
+      evaluacionId: evaluacion.id, requisitoId: requisito.id, codigo: "R-01", nombre: "Predio", obligatorio: true,
+      veredicto: "cumple", justificacion: "Listo", documentosSoporte: ["Original.pdf"],
+    });
+
+    expect(await leer("leerEvaluacion", { proyecto })).toContain('"desactualizada": false');
+
+    await crearDocumentoConVersion(proyectoId, "Nuevo soporte.pdf");
+    const texto = await leer("leerEvaluacion", { proyecto });
+    expect(texto).toContain('"desactualizada": true');
+    expect(texto).toContain("Nuevo soporte.pdf");
   });
 });

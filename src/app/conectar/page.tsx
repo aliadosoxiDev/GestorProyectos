@@ -28,7 +28,7 @@ async function Autorizacion({ searchParams }: { searchParams: PageProps<"/conect
       <div className="space-y-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
         <p>
           <strong className="font-semibold text-slate-900 dark:text-slate-100">{solicitud.cliente}</strong> podrá leer todo lo de los proyectos, incluidos
-          los chats del equipo, tus propios chats con Hugo y la biblioteca. También podrá guardar notas en los chats de un proyecto, a tu nombre, pedirle a Hugo que prepare el paquete de certificados y dejar certificados redactados en su carpeta. No podrá cambiar nada más.
+          los chats del equipo, tus propios chats con Hugo y la biblioteca. Cuando se lo pidas, también podrá escribir a tu nombre: ideas, presupuesto, modelo MGA, certificados, archivos, notas, propuestas de alcance, y correcciones a la evaluación y al documento técnico. No podrá aprobar nada: eso lo hace una persona en la app.
         </p>
         <p>Lo que consultes pasará a tu cuenta de Claude. Conéctalo solo con la cuenta que usas para el trabajo.</p>
         <p className="text-xs text-slate-500 dark:text-slate-400">Entraste como {usuario.email}.</p>

@@ -189,7 +189,8 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
 2. *Evaluar completitud* → evento `evaluacion/solicitada` → función Inngest `evaluar-completitud`:
    - descarga los documentos y llama al agente evaluador (salida estructurada con Zod),
    - guarda un veredicto por requisito, riesgos y borrador de carta a la entidad,
-   - **se pausa** hasta que alguien apruebe o rechace (`evaluacion/revisada`),
+   - queda esperando revisión, sin límite de tiempo. Lo que decida una persona lo registra otra función,
+     `registrar-decision` (`evaluacion/decision`),
   - mientras corre se puede **detener** desde su panel (`evaluacion/cancelada`).
 
 3. *Hugo*: un panel a la izquierda del detalle, junto al escritorio con las carpetas del proyecto, con los hilos del proyecto. Todo el equipo los ve,

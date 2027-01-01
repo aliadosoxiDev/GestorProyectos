@@ -45,7 +45,7 @@ se crea con su primer documento.
 
 - [Los agentes: Hugo conversa y los flujos trabajan](arquitectura/agentes.md)
 - [El expediente en el contexto del modelo](arquitectura/expediente-en-el-contexto.md)
-- [Conector de Claude: leer el Gestor desde Claude por MCP](arquitectura/conector-claude.md)
+- [Conector de Claude: leer y escribir en el Gestor desde Claude por MCP](arquitectura/conector-claude.md)
 - [Biblioteca de referencia: anexos de la ART y modelos de la firma en la base](arquitectura/biblioteca-de-referencia.md)
 
 ### Producto
@@ -80,6 +80,7 @@ se crea con su primer documento.
 - [Google Drive: cuenta de servicio para leer las carpetas del expediente](operaciones/google-drive.md)
 - [Medir a Hugo en los hilos del proyecto con preguntas de respuesta conocida](operaciones/eval-chat.md)
 - [Conector de Claude: activarlo y conectar a una persona](operaciones/conector-claude.md)
+- [Probar el conector de Claude con un modelo](operaciones/probar-conector-con-un-modelo.md)
 - [Cuando Hugo no responde: saldo de DeepInfra y worker local](operaciones/hugo-no-responde.md)
 - [Leer las trazas de producción en Langfuse](operaciones/trazas-langfuse.md)
 
@@ -92,7 +93,7 @@ se crea con su primer documento.
 - [2026-12 Comprobaciones por requisito y tipología del proyecto](decisiones/2026-12-comprobaciones-por-requisito.md)
 - [2026-12 Los documentos de formulación se escriben en LaTeX y se compilan en un servicio aparte](decisiones/2026-12-documentos-en-latex.md)
 - [2026-12 Un solo agente que conversa y flujos fijos, sin orquestador de subagentes](decisiones/2026-12-un-agente-con-flujos-durables.md)
-- [2026-12 Hugo se usa desde Claude por MCP, y desde ahí se escriben notas y certificados](decisiones/2026-12-claude-por-mcp.md)
+- [2026-12 Hugo se usa desde Claude por MCP, y desde ahí se escribe casi todo menos aprobar](decisiones/2026-12-claude-por-mcp.md)
 
 ### Planes
 

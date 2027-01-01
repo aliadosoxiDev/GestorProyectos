@@ -20,7 +20,7 @@ export const evaluacionCancelada = eventType("evaluacion/cancelada", {
 });
 
 /** Un humano aprobó o rechazó el resultado de una evaluación. */
-export const evaluacionRevisada = eventType("evaluacion/revisada", {
+export const evaluacionRevisada = eventType("evaluacion/decision", {
   schema: z.object({
     evaluacionId: z.uuid(),
     aprobada: z.boolean(),

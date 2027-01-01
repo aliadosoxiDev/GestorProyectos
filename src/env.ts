@@ -35,6 +35,9 @@ const schema = z.object({
   // Conector de Claude: ids de los clientes OAuth de Supabase que pueden usar /api/mcp, separados por
   // coma (ver docs/operaciones/conector-claude.md). Sin ninguno, el conector está apagado.
   MCP_CLIENTES: z.string().default(""),
+  // Formularios de confirmación en el chat de Claude (elicitation, MCP 2026-07-28).
+  // Apagado si no está o si es distinto de `true`.
+  MCP_FORMULARIOS: z.preprocess((v) => (v === "" ? undefined : v), z.enum(["true", "false"]).optional()),
 
   // Quiénes editan los datos de referencia (catálogo de requisitos y biblioteca). Sin lista, fuera de producción todos.
   ADMIN_EMAILS: z.string().default(""),
@@ -148,5 +151,6 @@ export const env = {
       ? { endpoint: S3_ENDPOINT, region: S3_REGION, bucket: S3_BUCKET, accessKeyId: S3_ACCESS_KEY_ID, secretAccessKey: S3_SECRET_ACCESS_KEY }
       : null,
   mcpClientes: lista(parsed.data.MCP_CLIENTES),
+  mcpFormularios: parsed.data.MCP_FORMULARIOS === "true",
   adminEmails: lista(parsed.data.ADMIN_EMAILS),
 };

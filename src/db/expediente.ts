@@ -41,10 +41,12 @@ export type DocumentoExpediente = {
 /**
  * Si la versión la escribió Hugo: está en un documento de Certificados o de
  * Formatos y no la subió nadie. Cuando alguien la reemplaza por la firmada,
- * la versión nueva tiene autor y pasa a ser un soporte más.
+ * la versión nueva tiene autor y pasa a ser un soporte más. La que entrega
+ * Claude también tiene autor, quien lo conectó, y tampoco respalda nada: se
+ * reconoce porque es la que el certificado tiene como generada.
  */
-export function escritaPorHugo(documentoId: AnyColumn, creadaPor: AnyColumn) {
-  return sql<boolean>`(${creadaPor} is null and (
+export function escritaPorHugo(documentoId: AnyColumn, creadaPor: AnyColumn, versionId: AnyColumn) {
+  return sql<boolean>`(exists (select 1 from ${certificados} c where c.documento_id = ${documentoId} and c.version_generada_id = ${versionId}) or ${creadaPor} is null and (
     exists (select 1 from ${certificados} c where c.documento_id = ${documentoId})
     or exists (select 1 from ${formatosLlenados} f where f.documento_id = ${documentoId})
     or exists (select 1 from ${planesCertificados} p where p.anexo_documento_id = ${documentoId})
@@ -120,9 +122,9 @@ type VersionLeida = {
 };
 
 const EXTRAS_VERSION = {
-  extras: (t: { sha256: AnyColumn; documentoId: AnyColumn; creadaPor: AnyColumn }) => ({
+  extras: (t: { id: AnyColumn; sha256: AnyColumn; documentoId: AnyColumn; creadaPor: AnyColumn }) => ({
     referencia: referenciaDeHuella(t.sha256).as("referencia"),
-    deHugo: escritaPorHugo(t.documentoId, t.creadaPor).as("de_hugo"),
+    deHugo: escritaPorHugo(t.documentoId, t.creadaPor, t.id).as("de_hugo"),
   }),
 } as const;
 

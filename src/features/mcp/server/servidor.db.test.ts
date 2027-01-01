@@ -27,8 +27,25 @@ it("guarda por MCP una nota a nombre de quien conectó Claude", async () => {
   const { id: proyectoId, nombre } = await crearProyecto({ nombre: "Mobiliario escolar", estado: "en_formulacion" });
 
   const { result: lista } = await llamar("tools/list", {});
+  for (const nombre of ["leerGuiaPresupuesto", "entregarPresupuesto", "corregirPresupuesto", "editarModeloMga"]) {
+    const herramienta = lista.tools.find((t: { name: string }) => t.name === nombre);
+    const longitud = JSON.stringify(herramienta.inputSchema).length;
+    expect(longitud, nombre).toBeLessThan(6000);
+  }
   const escriben = lista.tools.filter((t: { annotations: { readOnlyHint: boolean } }) => !t.annotations.readOnlyHint);
-  expect(escriben.map((t: { name: string }) => t.name)).toEqual(["proponerAlcanceDesdeLibro", "proponerCambioAlcance", "guardarNota", "idear", "responderPreguntasIdea", "entregarIdea", "prepararCertificados", "entregarCertificado"]);
+  expect(escriben.map((t: { name: string }) => t.name)).toEqual([
+    "proponerAlcanceDesdeLibro", "proponerCambioAlcance", "revisarDrive",
+    "generarDocumento", "editarDocumento", "generarExcel",
+    "guardarNota", "entregarPresupuesto", "corregirPresupuesto", "editarModeloMga",
+      "idear", "responderPreguntasIdea", "entregarIdea", "prepararCertificados", "entregarCertificado",
+      "corregirRequisito", "editarCapitulo", "entregarRevision", "crearProyecto", "pedirAHugo",
+  ]);
+  const idempotentesQueEscriben = escriben.filter((t: { annotations: { idempotentHint: boolean } }) => t.annotations.idempotentHint);
+  expect(idempotentesQueEscriben.map((t: { name: string }) => t.name)).toEqual([
+    "revisarDrive", "generarDocumento", "editarDocumento", "generarExcel", "guardarNota",
+      "entregarPresupuesto", "corregirPresupuesto", "editarModeloMga", "corregirRequisito", "editarCapitulo", "entregarRevision",
+      "crearProyecto", "pedirAHugo",
+  ]);
 
   const nota = { proyecto: nombre, titulo: "Sedes focalizadas", contenido: "Son **306 sedes**." };
   const { result } = await llamar("tools/call", { name: "guardarNota", arguments: nota });

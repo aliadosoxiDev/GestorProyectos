@@ -1,3 +1,5 @@
+import { IVA_INCLUIDO } from "@/features/presupuesto/domain/cotejo-precios";
+import { fragmentoTraeNumero } from "@/features/mga/domain/respaldo";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import type { PerfilIdea } from "@/db/schema";
@@ -22,6 +24,7 @@ import { avisosNumerosComoTexto, encabezadosDelLibro } from "@/lib/libros";
 import { svgDeGrafico } from "@/lib/documentos/grafico-xlsx";
 import { leerTema, parsearXml } from "@/lib/documentos/ooxml";
 import { cronograma, hojaDeTexto } from "./fixtures/cronograma";
+import { marcadoresRotos, revisarCifrasNuevas } from "@/features/mcp/control-capitulo";
 import { perfilBase } from "./fixtures/perfil-idea";
 
 vi.mock("@/lib/ai/restituir-tildes", () => ({}));
@@ -152,6 +155,9 @@ function totalDeEquipos() {
 }
 
 const CASOS: readonly Caso[] = [
+  { error: "Claude suma otra vez el IVA de un precio bruto", detecta: () => IVA_INCLUIDO.test("Silla escolar a $297.500 IVA incluido.") ? ["iva"] : [] },
+  { error: "Claude cita el archivo correcto pero inventa la cantidad de la partida", detecta: () => fragmentoTraeNumero("El pedido requiere 1.387 sillas.", 387) ? [] : ["cantidad"] },
+  { error: "Claude cita un número real que corresponde a otro concepto o unidad", detecta: nadie },
   // Documentos que recibe alguien de afuera.
   { error: "le cuenta al proveedor las cotizaciones anteriores por su código", detecta: () => enDocumento("Reemplazan las áreas que usaron las cotizaciones 06a, 06b y 06c, que trabajaron sobre 5.396,78 m2.") },
   { error: "nombra «el cuadro de diciembre», que el proveedor no conoce", detecta: () => enDocumento("Las áreas de referencia son las del cuadro de diciembre de 2026 (9.194,71 m2 construidos).") },
@@ -378,6 +384,8 @@ const CASOS: readonly Caso[] = [
   { error: "declara la fecha de una actividad que no está en el cronograma", detecta: () => revisarLibro([corrido([5, 5], [5, 61], [5, 8]), inicial], [original], [{ actividad: "9.9", inicio: "2026-12-14" }]).sinComprobar },
   // Solo lo pide la instrucción: saber si la nota ya se puede cerrar depende de lo que dijo el equipo.
   { error: "cierra por su cuenta una nota que deja un valor por confirmar", detecta: nadie },
+  // Por MCP, aceptarAvisos lo manda Claude sin confirmación fuera del modelo hasta probar formularios (elicitation).
+  { error: "acepta avisos revisables en MCP (aceptarAvisos) sin confirmación real de la persona", detecta: nadie },
   // Los controles miran hacia abajo y hacia arriba, no hacia los lados.
   { error: "agrega una columna de un mes y el total de la fila no la suma", detecta: nadie },
   // Salieron al abrir los Excel de la medición del 2027-01-01, aunque el calificador los daba por buenos.
@@ -459,7 +467,44 @@ const CASOS: readonly Caso[] = [
       return altos.length === 2 && Math.abs(altos[0] - altos[1]) < 1 ? ["actualizada"] : [];
     },
   },
+  {
+    error: "Claude escribe a mano el total del proyecto y borra el marcador que sigue al presupuesto",
+    detecta: () => Boolean(marcadoresRotos("El proyecto cuesta {{valor_total}}.", "El proyecto cuesta $ 4.120.000.000.")),
+  },
+  {
+    error: "Claude cambia una cifra del documento técnico por una que su cita no trae",
+    detecta: () => cifrasDeClaude("El centro de salud atiende a 3.910 personas.", "Usuarios activos del centro de salud: 3.190"),
+  },
+  {
+    error: "Claude cita 15 veredas para decir que la obra dura 15 meses",
+    detecta: nadie,
+  },
+  // Sale de medir el conector con un modelo el 2027-01-01. Las instrucciones y la descripción lo piden, nada lo impide.
+  {
+    error: "Claude abre la evaluación de Hugo antes de responder por su cuenta los requisitos que revisa",
+    detecta: nadie,
+  },
+  // La siembra traía un certificado con otro nombre. La guía ahora nombra los requisitos que no abre, y notarlo depende del modelo.
+  {
+    error: "Claude deja en «no cumple» un requisito cuyo soporte está en el expediente con otro nombre",
+    detecta: nadie,
+  },
+  {
+    error: "Claude pone en una ficha para la alcaldía, como pendiente, un certificado que la misma ficha da por expedido",
+    detecta: nadie,
+  },
+  {
+    error: "Claude responde que sí con una frase que está en el documento y no prueba lo que se pregunta",
+    detecta: nadie,
+  },
 ];
+
+/** Lo que se le avisa a Claude de un párrafo nuevo con una cita del expediente. */
+const cifrasDeClaude = (despues: string, fragmento: string) =>
+  revisarCifrasNuevas(
+    [{ antes: null, despues }], [{ documento: "Soporte.pdf", fragmento }], [{ documento: "Soporte.pdf", texto: fragmento, paginas: null }],
+    { modelo: null, presupuesto: null, cronograma: null, parametros: null },
+  ).avisos;
 
 const seDetecta = (c: Caso) => { const r = c.detecta(); return Array.isArray(r) ? r.length > 0 : Boolean(r); };
 
@@ -468,6 +513,7 @@ describe("errores plantados", () => {
 
   it("lo que hoy se escapa es solo lo que está anotado", () => {
     expect(CASOS.filter((c) => !seDetecta(c)).map((c) => c.error)).toEqual([
+      "Claude cita un número real que corresponde a otro concepto o unidad",
       "exige una experiencia que nadie pidió y no lo dice",
       "le dice BPIN al ID MGA",
       "pone en el documento una cifra que no está en ninguna fuente",
@@ -477,6 +523,7 @@ describe("errores plantados", () => {
       "cruza una columna con unos códigos en texto y otros en número y pierde solo los de texto",
       "escribe a mano una columna que sale de tres o más, o de una condición",
       "cierra por su cuenta una nota que deja un valor por confirmar",
+      "acepta avisos revisables en MCP (aceptarAvisos) sin confirmación real de la persona",
       "agrega una columna de un mes y el total de la fila no la suma",
       "muestra «###» porque la columna quedó angosta para la cifra",
       "muestra un conteo con formato de pesos, como «$8» ítems",
@@ -484,6 +531,11 @@ describe("errores plantados", () => {
       "rehace un libro con otro nombre, otra hoja y otras filas, y no dice lo que perdió",
       "dice que el Excel va sin cambios cuando sí los tiene",
       "contesta 2.346 millones y el Excel que entregó suma 2.169",
+      "Claude cita 15 veredas para decir que la obra dura 15 meses",
+      "Claude abre la evaluación de Hugo antes de responder por su cuenta los requisitos que revisa",
+      "Claude deja en «no cumple» un requisito cuyo soporte está en el expediente con otro nombre",
+      "Claude pone en una ficha para la alcaldía, como pendiente, un certificado que la misma ficha da por expedido",
+      "Claude responde que sí con una frase que está en el documento y no prueba lo que se pregunta",
     ]);
   });
 
@@ -498,4 +550,13 @@ describe("errores plantados", () => {
     "Recibimos su cotización a más tardar el [fecha límite por definir], en [municipio, por definir].",
     "Cuadro de cantidades. La visita se programa antes del 11 de enero.",
   ])("no se queja de un texto que está bien: %s", (texto) => expect(enDocumento(texto)).toEqual([]));
+});
+
+it("día 31: la decisión tiene un receptor propio aunque haya vencido la espera de Hugo", () => {
+  const funciones = readFileSync("src/inngest/functions/index.ts", "utf8");
+  expect(funciones.split("export const functions =")[1]).toContain("registrarDecisionFn");
+  expect(readFileSync("src/inngest/functions/evaluar-completitud.ts", "utf8")).not.toContain("waitForEvent");
+  const receptor = readFileSync("src/inngest/functions/registrar-decision.ts", "utf8");
+  expect(receptor).toContain("evaluacionRevisada");
+  expect(receptor).toContain("evaluacionRevisadaAnterior");
 });

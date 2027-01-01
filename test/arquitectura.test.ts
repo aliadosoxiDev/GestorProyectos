@@ -129,7 +129,7 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // tienen estas features y lo que se ve en cada carpeta del escritorio. Escribe notas (un chat del
   // proyecto), propone cambios de alcance, entrega certificados y lanza la ideación
   // con el código de cada feature. Ninguna depende de esta.
-  mcp: ["agentes", "alcance", "catalogos", "certificados", "chat", "conversaciones", "criterios", "elegibilidad", "expediente", "formatos", "formulacion", "ideacion", "mga", "proyectos", "radicacion", "referencia", "requisitos"],
+  mcp: ["agentes", "alcance", "catalogos", "certificados", "chat", "conversaciones", "criterios", "elegibilidad", "evaluaciones", "expediente", "formatos", "formulacion", "ideacion", "mga", "presupuesto", "proyectos", "radicacion", "referencia", "requisitos"],
   // Lo nuevo de la app, contado al equipo al entrar: los textos van en el código y la
   // base guarda hasta dónde vio cada persona. El enlace de cada cambio usa las
   // carpetas del escritorio y los proyectos recientes.
@@ -186,6 +186,8 @@ const ESCRITURAS_AJENAS: Record<string, readonly string[]> = {
   "src/features/ideacion/data/agregar-mensaje-hilo.ts": ["hilos"],
   // La nota de Claude es un hilo del proyecto con sus dos mensajes.
   "src/features/mcp/data/guardar-nota.ts": ["hilos", "mensajesFase"],
+  // Un cambio que se hizo en Claude entra como el de Hugo: con su mensaje, que es lo que se deshace.
+  "src/features/mcp/data/guardar-cambio.ts": ["hilos", "mensajesFase"],
   // Confirmar el alcance cambia los municipios de la ficha en la misma transacción.
   "src/features/alcance/data/confirmar-cambio-alcance.ts": ["proyectos"],
   // Datos de la ficha que el equipo completa desde Certificados.

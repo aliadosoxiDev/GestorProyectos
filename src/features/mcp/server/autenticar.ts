@@ -49,7 +49,10 @@ export async function verificarToken(token: string): Promise<AuthInfo> {
   if (sinSesion || sesion.user.id !== claims.sub) throw invalido("La conexión se revocó.");
   if (!(await accesoDeCorreo(sesion.user.email)).autorizado) throw invalido("La cuenta no está autorizada.");
 
-  return { token, clientId, scopes: [], expiresAt: claims.exp, extra: { usuarioId: claims.sub } };
+  const metadata = (sesion.user.user_metadata ?? {}) as Record<string, unknown>;
+  const usuarioNombre = (metadata.full_name as string | undefined) || sesion.user.email || "Usuario";
+
+  return { token, clientId, scopes: [], expiresAt: claims.exp, extra: { usuarioId: claims.sub, usuarioNombre } };
 }
 
 /** Quién llama, o la respuesta 401 que le dice a Claude dónde autorizarse. */

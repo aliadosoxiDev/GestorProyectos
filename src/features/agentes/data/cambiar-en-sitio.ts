@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { evaluaciones, formulaciones, ideaciones, modelosMga, presupuestos, resultadosRequisito, type CifraEstimadaFase, type EdicionFase, type Presupuesto } from "@/db/schema";
+import { fotoArmado } from "@/features/presupuesto/domain/foto-armado";
 import { aplicarEdicion, CAMPOS_ESTIMABLES, cifraDe, edicionCifraSchema, type EdicionEstimable } from "@/features/presupuesto/domain/edicion";
 import { ideaEditable } from "@/features/ideacion/data/idea-editable";
 import { revertirEdicion, soloCambiaNombre } from "@/features/ideacion/domain/edicion";
@@ -33,6 +34,7 @@ type Transaccion = Parameters<Parameters<Db["transaction"]>[0]>[0];
  * va con el dictamen y las cuentas del turno, en `guardarIdeaDelTurno`.
  */
 export async function cambiarEnSitio(tx: Transaccion, edicion: EdicionFase, hacia: "despues" | "antes"): Promise<EdicionFase | null> {
+  if (edicion.tipo === "armado") return cambiarArmado(tx, edicion, hacia);
   if (edicion.tipo === "presupuesto") return cambiarPresupuesto(tx, edicion, hacia);
   if (edicion.tipo === "modelo") return cambiarModelo(tx, edicion, hacia);
   if (edicion.tipo === "idea") return hacia === "antes" ? revertirIdea(tx, edicion) : null;
@@ -65,11 +67,15 @@ export async function cambiarEnSitio(tx: Transaccion, edicion: EdicionFase, haci
       justificacion: resultadosRequisito.justificacion,
       accionRequerida: resultadosRequisito.accionRequerida,
       documentosSoporte: resultadosRequisito.documentosSoporte,
+      comprobaciones: resultadosRequisito.comprobaciones,
     })
     .from(resultadosRequisito)
     .where(donde)
     .for("update");
-  if (!resultado || !mismoValor(resultado, esperado)) return null;
+  if (!resultado) return null;
+  const { comprobaciones, ...sinLista } = resultado;
+  const conLista = (esperado as typeof edicion.antes).comprobaciones !== undefined;
+  if (!mismoValor(conLista ? { ...sinLista, comprobaciones } : sinLista, esperado)) return null;
   await tx.update(resultadosRequisito).set(nuevo as typeof edicion.antes).where(donde);
   return edicion;
 }
@@ -97,7 +103,9 @@ async function cambiarPresupuesto(
   const aplicadas: CifraEstimadaFase[] = [];
   for (const cifra of edicion.cifras) {
     const donde = ubicacion(cifra);
-    const actual = donde && cifraDe(presupuesto, donde);
+    // Un lote de Claude se valida contra una sola versión. Dos cifras pueden
+    // compartir la fuente (meses y valor mensual), también al deshacerlas.
+    const actual = donde && cifraDe(cifra.fuente.claudePor ? fila.presupuesto : presupuesto, donde);
     if (!donde || !actual) continue;
     // Al guardar, solo si la cifra sigue como Hugo la leyó: vacía para un estimado, o con su valor y su
     // fuente para una corrección. Al deshacer, solo lo que sigue como lo dejó Hugo.
@@ -153,4 +161,33 @@ async function revertirIdea(tx: Transaccion, edicion: Extract<EdicionFase, { tip
     .returning({ id: ideaciones.id });
   if (guardada.length === 0) return null;
   return { ...edicion, cambios: revertidos };
+}
+
+/** Al deshacer el primer armado queda la fila vacía para no reutilizar una versión antigua. */
+async function cambiarArmado(tx: Transaccion, edicion: Extract<EdicionFase, { tipo: "armado" }>, hacia: "antes" | "despues"): Promise<EdicionFase | null> {
+  const { proyectoId, versionAntes, copias } = edicion;
+  if (!copias) return null;
+  const [fila] = await tx.select().from(presupuestos).where(eq(presupuestos.proyectoId, proyectoId)).for("update");
+  const version = hacia === "despues" ? versionAntes : versionAntes + 1;
+  const esperado = hacia === "despues" ? copias.antes : copias.despues;
+  if (fila?.estado === "armando" || (fila?.version ?? 0) !== version || !mismoValor(fotoArmado(fila), esperado)) return null;
+  const nueva = copias[hacia];
+  const cambios = {
+    ...nueva,
+    version: version + 1,
+    armandoDesde: nueva.armandoDesde ? new Date(nueva.armandoDesde) : null,
+    finalizadoEn: nueva.finalizadoEn ? new Date(nueva.finalizadoEn) : null,
+  };
+  if (fila) {
+    await tx.update(presupuestos).set(cambios).where(eq(presupuestos.id, fila.id));
+  } else {
+    // Puede haberse solicitado el primer armado de Hugo desde la lectura.
+    const [creada] = await tx
+      .insert(presupuestos)
+      .values({ proyectoId, ...cambios })
+      .onConflictDoNothing({ target: presupuestos.proyectoId })
+      .returning({ id: presupuestos.id });
+    if (!creada) return null;
+  }
+  return edicion;
 }

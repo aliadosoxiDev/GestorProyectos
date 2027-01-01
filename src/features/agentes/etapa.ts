@@ -72,7 +72,7 @@ export function resumenEstructuracion({
   tieneDocumentos: boolean;
   desactualizada: boolean;
   editable: boolean;
-  /** Requisitos de esta evaluación que Hugo corrigió desde el hilo y nadie deshizo. */
+  /** Requisitos de esta evaluación que se corrigieron desde un chat, con Hugo o con Claude, y nadie deshizo. */
   corregidos?: number;
   /** Cifras del presupuesto que Hugo estimó y el equipo no ha confirmado. */
   estimadas?: number;
@@ -89,7 +89,7 @@ export function resumenEstructuracion({
     const { cumplen, evaluables } = cumplimientoDe(evaluacion.resultados);
     const riesgos = evaluacion.riesgos.length;
     const resumen = `${cumplen} de ${evaluables} requisitos cumplen${riesgos > 0 ? `, con ${riesgos} ${riesgos === 1 ? "riesgo" : "riesgos"}` : ""}.${
-      corregidos > 0 ? ` Hugo corrigió ${corregidos} ${corregidos === 1 ? "requisito" : "requisitos"} desde el chat.` : ""
+      corregidos > 0 ? ` ${corregidos === 1 ? "Un requisito se corrigió" : `${corregidos} requisitos se corrigieron`} desde el chat.` : ""
     }`;
     const bloqueo =
       estimadas > 0

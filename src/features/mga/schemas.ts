@@ -5,6 +5,7 @@ import { CLAVES_PAPEL } from "./domain/participantes";
 import { NOMBRE_TIPO_RIESGO } from "./domain/riesgos";
 
 const citaSchema = z.object({
+  claudePor: z.string().optional(),
   documentoId: z.string(),
   versionId: z.string(),
   documento: z.string(),

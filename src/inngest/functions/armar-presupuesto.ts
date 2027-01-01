@@ -1,55 +1,27 @@
-import { randomUUID } from "node:crypto";
+import { prepararPropuesta, prepararCronograma, integrarEquipo, finalizarArmado } from "@/features/presupuesto/server/armado";
+
 import { citaDelExpediente } from "@/features/presupuesto/domain/cita-expediente";
-import { cotejarPrecios, observacionesDobleConteo, observacionPaquetesConSusPartes, observacionPreciosSinComprobar, paquetesConSusPartes, partesDelDesglose, preciosSinComprobar } from "@/features/presupuesto/domain/cotejo-precios";
-import { corregirIvaDeCotizaciones, elegirCotizaciones } from "@/features/presupuesto/domain/cotizaciones";
 import { NonRetriableError } from "inngest";
 import { claveUrl } from "@/lib/url";
 import { preferenciasProyecto } from "@/features/conversaciones/server/preferencias";
 import { criteriosParaProyecto } from "@/features/criterios/server/contexto";
-import { conservarCronogramaDelEquipo, conservarEdicionesDelEquipo } from "@/features/presupuesto/domain/conservar-ediciones";
-import { conservarEstimados } from "@/features/presupuesto/domain/conservar-estimados";
-import { guardarPresupuesto } from "@/features/presupuesto/data/guardar-presupuesto";
 import { MINUTOS_PARA_ARMAR } from "@/features/presupuesto/domain/estado";
-import { hoyEnColombia } from "@/features/presupuesto/domain/fecha";
 import { armadoSigue } from "@/features/presupuesto/data/armado-sigue";
 import { marcarFallido } from "@/features/presupuesto/data/marcar-fallido";
 import { obtenerAlcancePresupuesto } from "@/features/presupuesto/data/obtener-alcance-presupuesto";
-import { observacionesDelAlcance, textoAlcancePresupuestador } from "@/features/presupuesto/domain/alcance-presupuesto";
+import { textoAlcancePresupuestador } from "@/features/presupuesto/domain/alcance-presupuesto";
 import { obtenerInsumosPresupuesto } from "@/features/presupuesto/data/obtener-insumos-presupuesto";
 import { obtenerProyectoDelPresupuesto } from "@/features/presupuesto/data/obtener-proyecto-del-presupuesto";
-import { obtenerPresupuesto } from "@/features/presupuesto/data/obtener-presupuesto";
-import {
-  aplicarPrecios,
-  observacionAiu,
-  observacionCargosPorCotizar,
-  observacionPreciosSinDocumento,
-  preciosPendientes,
-  presupuestoDePropuesta,
-  reutilizarPreciosCalculados,
-  esCapituloDeObra,
-  itemsSinDocumento,
-  observacionSinPresupuestar,
-  obraSinPrecio,
-  sinPresupuestar,
-} from "@/features/presupuesto/domain/propuesta";
-import { observacionPosiblesRepetidos, observacionRepetidos, quitarRepetidos } from "@/features/presupuesto/domain/repetidos";
-import { completarMeses, cronogramaDePropuesta } from "@/features/presupuesto/domain/propuesta-cronograma";
-import { cronogramaSchema, presupuestoSchema } from "@/features/presupuesto/schemas";
+import { aplicarPrecios, observacionCargosPorCotizar, preciosPendientes } from "@/features/presupuesto/domain/propuesta";
 import { matrizDePropuesta, observacionesDeRiesgos } from "@/features/presupuesto/domain/propuesta-riesgos";
-import { sustentarContingente } from "@/features/presupuesto/domain/riesgos";
 import { proponerCronograma, proponerPresupuesto, proponerRiesgos } from "@/features/presupuesto/server/agente-presupuestador";
 import { buscarPrecios, PRECIOS_POR_LOTE } from "@/features/presupuesto/server/buscar-precios";
 import { revisarRepetidos } from "@/features/presupuesto/server/revisar-repetidos";
-import { cotizarAcuerdoMarco } from "@/features/presupuesto/server/cotizar-acuerdo-marco";
-import { obtenerModeloMga } from "@/features/mga/data/obtener-modelo-mga";
-import { admiteHonorariosDeReferencia } from "@/features/catalogos/tipologias";
-import { ACUERDO_MARCO } from "@/lib/ai/herramientas/acuerdos-marco";
 import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
 import { conDetencion } from "../con-detencion";
 import { datosProyectoCambiados, presupuestoCancelado, presupuestoSolicitado } from "../events";
-
 /** Veces que se vuelve a leer y a guardar si el equipo guardó mientras Hugo trabajaba. */
 const INTENTOS_GUARDADO = 3;
 
@@ -98,68 +70,14 @@ export const armarPresupuestoFn = inngest.createFunction(
       if (!insumos) throw new NonRetriableError(`Proyecto ${proyectoId} no existe`);
       try {
         const resultado = await vigilada((abortSignal) => proponerPresupuesto(insumos, indicaciones, abortSignal, faltantes));
-        const fecha = hoyEnColombia();
-        const conHonorarios = admiteHonorariosDeReferencia(insumos.proyecto.tipologia);
-        const textos = insumos.documentos.map((d) => ({ nombre: d.nombre, texto: d.texto?.texto ?? null }));
-        const documentos = insumos.documentos.map((d) => d.nombre);
-        const cotejada = cotejarPrecios(resultado.propuesta, textos);
-        const conIva = corregirIvaDeCotizaciones(
-          presupuestoDePropuesta(cotejada, {
-            anterior: insumos.anterior,
-            documentos,
-            textos,
-            alcance,
-            fecha,
-            nuevoId: randomUUID,
-          }),
-          textos,
-        );
-        // Si la revisión falla, el presupuesto sigue: quedan los avisos de doble conteo.
-        const revision = await vigilada((abortSignal) => revisarRepetidos(proyectoId, conIva.presupuesto, resultado.propuesta.observaciones, abortSignal)).catch((err: unknown) => {
-          if (err instanceof NonRetriableError) throw err;
-          console.warn("armar-presupuesto: no se pudo revisar si hay ítems repetidos:", err);
-          return { pares: [], usage: { entrada: 0, salida: 0 } };
+        return await prepararPropuesta(insumos, alcance, resultado, async (presupuesto) => {
+          // Si la revisión falla, el presupuesto sigue: quedan los avisos de doble conteo.
+          return vigilada((abortSignal) => revisarRepetidos(proyectoId, presupuesto, resultado.propuesta.observaciones, abortSignal)).catch((err: unknown) => {
+            if (err instanceof NonRetriableError) throw err;
+            console.warn("armar-presupuesto: no se pudo revisar si hay ítems repetidos:", err);
+            return { pares: [], usage: { entrada: 0, salida: 0 } };
+          });
         });
-        const { presupuesto: sinRepetidos, repetidos } = quitarRepetidos(
-          conIva.presupuesto,
-          // Lo que prueba el desglose de la oferta va primero: no depende del modelo.
-          [...partesDelDesglose(conIva.presupuesto, textos), ...revision.pares],
-          resultado.propuesta.observaciones,
-        );
-        const fuera = new Set(repetidos.map((r) => r.concepto));
-        const propuesta = { ...cotejada, componentes: cotejada.componentes.map((c) => ({ ...c, partidas: c.partidas.filter((p) => !fuera.has(p.concepto)) })) };
-        const elegido = elegirCotizaciones(sinRepetidos, insumos.proyecto.lineaInversion);
-        const presupuesto = reutilizarPreciosCalculados(
-          insumos.anterior,
-          elegido.presupuesto,
-          // Los del acuerdo marco de antes de cotizar con el simulador no guardaron su ítem: se buscan otra vez.
-          (p) => esCapituloDeObra(p) || (!p.codigoAcuerdo && !!p.fuentePrecio?.referencia?.startsWith(ACUERDO_MARCO.catalogo)),
-          conHonorarios,
-        );
-        return {
-          presupuesto,
-          faltan: [
-            // Con los repetidos: están en su paquete y no hay que pedirlos otra vez.
-            ...sinPresupuestar(cotejada),
-            ...itemsSinDocumento(propuesta, documentos),
-            ...preciosSinComprobar(propuesta, textos).map((i) => `${i} (el precio no aparece en el documento citado)`),
-            // Si el AIU no cuadra con el del documento, a la obra le falta o le sobra algo.
-            ...observacionAiu(propuesta, elegido.presupuesto, documentos).map(
-              () => "La obra y su AIU: pasa los porcentajes y valores del documento, marca llevaAiu en cada ítem de obra y pon cada sede o tramo una sola vez, con el valor propio de cada capítulo",
-            ),
-            ...paquetesConSusPartes(presupuesto, textos).map(
-              ({ paquete, partes }) => `"${paquete}" es una oferta completa y también pusiste aparte ${partes.join(", ")}: si el paquete ya los trae, déjalos solo en él y pon a los proveedores que cotizan una parte en sus cotizaciones, con alcance parcial`,
-            ),
-            ...obraSinPrecio(elegido.presupuesto).map((i) => `${i} (el valor del capítulo está en el presupuesto del ingeniero)`),
-          ],
-          conHonorarios,
-          lugar: { departamento: insumos.proyecto.departamento, municipios: insumos.proyecto.municipios },
-          fecha,
-          observaciones: [...observacionesDelAlcance(presupuesto, alcance), ...observacionSinPresupuestar(resultado.propuesta), ...observacionRepetidos(repetidos), ...observacionPosiblesRepetidos(presupuesto, resultado.propuesta.observaciones), ...observacionPreciosSinDocumento(propuesta, documentos), ...conIva.observaciones, ...elegido.observaciones, ...observacionesDobleConteo(presupuesto, textos), ...observacionPaquetesConSusPartes(presupuesto, textos), ...observacionPreciosSinComprobar(propuesta, textos), ...observacionAiu(propuesta, elegido.presupuesto, documentos), ...resultado.propuesta.observaciones],
-          modelo: resultado.modelo,
-          omitidos: resultado.omitidos,
-          usage: { entrada: resultado.usage.entrada + revision.usage.entrada, salida: resultado.usage.salida + revision.usage.salida },
-        };
       } catch (err) {
         if (err instanceof ExpedienteDemasiadoGrandeError) throw new NonRetriableError(err.message);
         throw err;
@@ -196,13 +114,7 @@ export const armarPresupuestoFn = inngest.createFunction(
       if (!insumos) throw new NonRetriableError(`Proyecto ${proyectoId} no existe`);
       try {
         const resultado = await vigilada((abortSignal) => proponerCronograma(insumos, propuesto.presupuesto, indicaciones, abortSignal));
-        const cronograma = cronogramaDePropuesta(resultado.propuesta, {
-          anterior: insumos.cronogramaAnterior,
-          presupuesto: propuesto.presupuesto,
-          documentos: insumos.documentos.map((d) => d.nombre),
-          fecha: propuesto.fecha,
-          nuevoId: randomUUID,
-        });
+        const cronograma = prepararCronograma(insumos, propuesto, resultado.propuesta);
         return { cronograma, observaciones: resultado.propuesta.observaciones, usage: resultado.usage };
       } catch (err) {
         if (err instanceof ExpedienteDemasiadoGrandeError) throw new NonRetriableError(err.message);
@@ -247,18 +159,7 @@ export const armarPresupuestoFn = inngest.createFunction(
 
     /** Lo de Hugo con lo que dejó el equipo, cotizado con el simulador. */
     const conLoDelEquipo = async () => {
-      const valido = presupuestoSchema.parse(presupuesto);
-      const cronogramaValido = cronogramaSchema.parse(propuestaCronograma.cronograma);
-      const sitios = (await obtenerModeloMga(proyectoId))?.modelo?.sitios ?? [];
-      const lugar = { ...propuesto.lugar, municipioDeSitio: new Map(sitios.map((s) => [s.id, s.municipio])) };
-      const actual = await obtenerPresupuesto(proyectoId);
-      // Los meses vacíos se llenan con el cronograma que queda, con lo que el equipo haya cambiado.
-      const cronograma = conservarCronogramaDelEquipo(actual?.cronograma ?? null, cronogramaValido);
-      const nuevo = completarMeses(valido, cronograma);
-      // Lo del equipo se queda, y los estimados que pidió, solo donde la corrida dejó el vacío.
-      const conservado = actual?.presupuesto ? conservarEstimados(actual.presupuesto, conservarEdicionesDelEquipo(actual.presupuesto, nuevo, alcance)) : nuevo;
-      // El simulador va al final: el proveedor depende de todo el pedido, con las cantidades que dejó el equipo.
-      return { actual, cronograma, cotizado: cotizarAcuerdoMarco(conservado, lugar) };
+      return integrarEquipo(proyectoId, presupuesto, propuestaCronograma.cronograma, propuesto.lugar, alcance);
     };
 
     // La matriz sustenta el contingente, pero no vale perder el presupuesto por ella: si falla, se dice y se sigue.
@@ -302,18 +203,7 @@ export const armarPresupuestoFn = inngest.createFunction(
       for (let intento = 0; intento < INTENTOS_GUARDADO; intento++) {
         if (!(await armadoSigue({ proyectoId, corrida: corridaActual }))) throw new NonRetriableError("El armado del presupuesto se detuvo");
         const { actual, cronograma, cotizado } = await conLoDelEquipo();
-        // Si la matriz falló, sigue la anterior con las cifras nuevas.
-        const riesgos = valoracion ? (valoracion.matriz ?? actual?.presupuesto?.riesgos) : undefined;
-        const final = sustentarContingente({ ...cotizado.presupuesto, ...(riesgos && { riesgos }) });
-        const guardado = await guardarPresupuesto({
-          proyectoId,
-          presupuesto: final,
-          cronograma,
-          version: actual?.version ?? 0,
-          editadoPor: null,
-          soloSiArma: { corrida: corridaActual },
-          corrida: { ...corrida, observaciones: [...observaciones, ...cotizado.observaciones, ...(valoracion?.observaciones ?? [])] },
-        });
+        const guardado = await finalizarArmado(proyectoId, {actual, cronograma, cotizado}, valoracion, observaciones, corrida, {soloSiArma: {corrida: corridaActual}});
         if (guardado.guardado) {
           return { version: guardado.version, pendientes: pendientes.length, buscados: buscados.reduce((t, b) => t + (b?.busquedas ?? 0), 0) };
         }

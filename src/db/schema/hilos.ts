@@ -6,7 +6,7 @@ import type { ResultadoRequisito } from "./evaluaciones";
 import type { CapituloDocumento } from "./formulaciones";
 import type { CambioPerfil, HallazgoHilo, MensajeIdea, OpcionHilo, PasoHugo } from "./ideaciones";
 import type { ModeloMga } from "./modelos-mga";
-import type { FuenteCifra } from "./presupuestos";
+import type { FilaPresupuesto, FuenteCifra } from "./presupuestos";
 import { proyectos } from "./proyectos";
 
 /**
@@ -94,8 +94,19 @@ export type PasoAgente =
   /** Cambió un capítulo del documento o corrigió un requisito de la evaluación. */
   | { tipo: "cambio"; que: string };
 
-/** Lo que Hugo puede corregir del resultado de un requisito. */
-export type ResultadoCorregible = Pick<ResultadoRequisito, "veredicto" | "justificacion" | "accionRequerida" | "documentosSoporte">;
+/**
+ * Lo que se puede corregir del resultado de un requisito. Hugo cambia el
+ * veredicto y su explicación. Las comprobaciones solo van si se volvieron a
+ * responder, como hace Claude: sin ellas, no se miran ni se tocan.
+ */
+export type ResultadoCorregible = Pick<ResultadoRequisito, "veredicto" | "justificacion" | "accionRequerida" | "documentosSoporte"> &
+  Partial<Pick<ResultadoRequisito, "comprobaciones">>;
+
+/** Estado del armado serializable en el mensaje. La versión de la fila siempre avanza, incluso al deshacer. */
+export type FotoArmado = Pick<FilaPresupuesto, "presupuesto" | "cronograma" | "estado" | "error" | "modelo" | "tokensEntrada" | "tokensSalida" | "observaciones" | "documentosOmitidos"> & {
+  armandoDesde: string | null;
+  finalizadoEn: string | null;
+};
 
 /**
  * Un cambio de Hugo en su sitio, con el antes para deshacerlo: un capítulo
@@ -115,6 +126,15 @@ export type EdicionFase =
       fragmentos: { antes: string | null; despues: string | null }[];
     }
   | { tipo: "requisito"; evaluacionId: string; codigo: string; nombre: string; antes: ResultadoCorregible; despues: ResultadoCorregible }
+  | {
+      tipo: "armado";
+      proyectoId: string;
+      versionAntes: number;
+      totalAntes: number | null;
+      totalDespues: number;
+      /** Solo en la fila de Postgres. El chat recibe el resumen. */
+      copias?: { antes: FotoArmado; despues: FotoArmado };
+    }
   | { tipo: "presupuesto"; proyectoId: string; cifras: CifraEstimadaFase[] }
   | { tipo: "modelo"; proyectoId: string; antes: ModeloMga; despues: ModeloMga; cambios: string[] }
   | { tipo: "idea"; ideacionId: string; cambios: CambioPerfil[] };

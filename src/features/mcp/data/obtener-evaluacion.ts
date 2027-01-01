@@ -10,8 +10,8 @@ export async function obtenerEvaluacion(proyectoId: string, evaluacionId?: strin
     where: and(eq(evaluaciones.proyectoId, proyectoId), evaluacionId ? eq(evaluaciones.id, evaluacionId) : undefined),
     orderBy: [detenidasAlFinal(evaluaciones), desc(evaluaciones.createdAt)],
     with: {
-      resultados: { with: { requisito: { columns: { orden: true, exigibleDesde: true, verificaCon: true, responsable: true } } } },
-      versiones: { columns: { nombre: true, cobertura: true, leida: true } },
+      resultados: { with: { requisito: { columns: { orden: true, descripcion: true, exigibleDesde: true, verificaCon: true, responsable: true } } } },
+      versiones: { columns: { versionId: true, nombre: true, cobertura: true, leida: true }, with: { version: { columns: { documentoId: true } } } },
     },
   });
   return fila ?? null;

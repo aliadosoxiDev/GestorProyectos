@@ -1,4 +1,5 @@
 import "server-only";
+import { z } from "zod";
 import type { CertificadoRedactado, TablaDeDatos } from "@/db/schema";
 import { leerMemoria } from "@/features/conversaciones/data/leer-memoria";
 import { documentoRegistrado, revisionCertificadosSolicitada } from "@/inngest/events";
@@ -25,12 +26,30 @@ async function documentoPedido({ proyectoId, id, tablas = {} }: { proyectoId: st
   return { insumos, pedido, tipo, control };
 }
 
+const SIN_WORD = "sin-word";
+
+/** Combina la fecha de la fila del certificado y la versión vigente de su Word en el expediente. */
+export function versionCertificado(updatedAt: Date, versionDocumentoId: string | null): string {
+  return `${updatedAt.toISOString()}|${versionDocumentoId ?? SIN_WORD}`;
+}
+
+/** Valida y separa una versión devuelta por `leerGuiaCertificado`. Null si no tiene el formato esperado. */
+export function parsearVersionCertificado(version: string): { visto: Date; versionDocumentoId: string | null } | null {
+  const [fecha, doc] = version.split("|");
+  if (!fecha || !doc || version.split("|").length !== 2) return null;
+  if (!z.iso.datetime().safeParse(fecha).success) return null;
+  if (doc === SIN_WORD) return { visto: new Date(fecha), versionDocumentoId: null };
+  if (!z.uuid().safeParse(doc).success) return null;
+  return { visto: new Date(fecha), versionDocumentoId: doc };
+}
+
 /** Lo mismo que recibe Hugo para redactar un documento, sin lo que Claude lee con sus otras herramientas. */
 export async function guiaParaClaude({ proyectoId, id }: { proyectoId: string; id: string }): Promise<string> {
   const [{ insumos, pedido, tipo, control }, memoria] = await Promise.all([documentoPedido({ proyectoId, id }), leerMemoria(proyectoId)]);
   const otros = certificadosDelProyecto(insumos.proyecto).tipos.filter((t) => t.id !== tipo.id && !t.propuesto);
   const datos = control.datos();
   return [
+    `=== VERSIÓN DEL DOCUMENTO ===\nversion: ${versionCertificado(pedido.updatedAt, pedido.versionDocumentoId)}\nPasa este valor exacto en el campo \`version\` de entregarCertificado. Si el documento o su Word en el expediente cambian mientras lo redactas, la entrega se rechaza y debes releer esta guía.`,
     `=== CÓMO SE REDACTA ===\n${REGLAS_REDACCION}`,
     `=== CÓMO SE ENTREGA ===
 - Lee primero el expediente (buscarEnExpediente, leerDocumentoExpediente, leerTablasExpediente) y, si la necesitas, la idea (leerIdea), el presupuesto (leerPresupuesto) y la biblioteca (buscarEnReferencia).
@@ -47,8 +66,12 @@ export async function guiaParaClaude({ proyectoId, id }: { proyectoId: string; i
 export type EntregaDeClaude = {
   proyectoId: string;
   id: string;
-  /** `updatedAt` de la fila al decidir recibirlo: si alguien la tocó mientras tanto, no se guarda. */
+  /** `updatedAt` de la fila al leer la guía: si alguien la tocó mientras tanto, no se guarda. */
   visto: Date;
+  /** Versión vigente del Word en el expediente al leer la guía (`null` si no había). */
+  versionDocumentoEsperada: string | null;
+  /** Quien conectó Claude: queda como autor del documento y de la versión en el expediente. */
+  autor: string;
   entrega: SalidaCertificado;
   tablas: Record<string, TablaDeDatos>;
   /** Guardar aunque queden avisos: pasan a los pendientes del equipo. Un documento incompleto no se guarda nunca. */
@@ -60,7 +83,7 @@ export type ResultadoEntrega =
   | { guardado: true; archivo: string; pendientes: string[]; fuentesSinIdentificar: string[]; sinAviso: boolean };
 
 /** Recibe un documento escrito en Claude: los mismos controles que a Hugo y, si pasa, el Word en el expediente. */
-export async function recibirDeClaude({ proyectoId, id, visto, entrega, tablas, aceptarAvisos }: EntregaDeClaude): Promise<ResultadoEntrega> {
+export async function recibirDeClaude({ proyectoId, id, visto, versionDocumentoEsperada, autor, entrega, tablas, aceptarAvisos }: EntregaDeClaude): Promise<ResultadoEntrega> {
   const { insumos, control } = await documentoPedido({ proyectoId, id, tablas });
   const contenido: CertificadoRedactado = await control.armar(entrega.certificado);
   const incompleto = [...(certificadoSinCuerpo(entrega.certificado) ? ["El documento llegó sin cuerpo."] : []), ...control.deEstructura(contenido)];
@@ -79,6 +102,8 @@ export async function recibirDeClaude({ proyectoId, id, visto, entrega, tablas, 
     proyectoId,
     id,
     visto,
+    versionDocumentoEsperada,
+    autor,
     documento: { nombre, storagePath, mimeType: DOCX_MIME, tamanoBytes: bytes.byteLength },
     contenido: final,
     pendientes,

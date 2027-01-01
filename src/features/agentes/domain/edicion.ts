@@ -3,6 +3,7 @@ import type { ModeloMga } from "@/db/schema/modelos-mga";
 import { capituloPorId } from "@/features/formulacion/domain/capitulos";
 import { etiquetaCambio } from "@/features/ideacion/domain/edicion";
 import { enumerar } from "@/lib/formato";
+import { esNotaExterna } from "./nota-externa";
 
 /**
  * Lo que Hugo cambia en su sitio desde un hilo: fragmentos de un capítulo del
@@ -167,7 +168,7 @@ export function mismoValor(a: unknown, b: unknown): boolean {
 }
 
 /** Los cambios de la ficha de la idea no pasan por el registro del turno: los lleva su propia sesión (`herramientasFicha`). */
-type EdicionRegistrada = Exclude<EdicionFase, { tipo: "idea" }>;
+type EdicionRegistrada = Exclude<EdicionFase, { tipo: "idea" | "armado" }>;
 
 const clave = (e: EdicionRegistrada) =>
   e.tipo === "capitulo"
@@ -274,6 +275,7 @@ export const NOMBRE_VEREDICTO: Record<ResultadoCorregible["veredicto"], string> 
 export function etiquetaEdicion(e: EdicionFase): string {
   if (e.tipo === "capitulo") return `el capítulo ${capituloPorId(e.capitulo)?.titulo ?? e.capitulo}`;
   if (e.tipo === "requisito") return `el requisito ${e.codigo}`;
+  if (e.tipo === "armado") return "el presupuesto y el cronograma";
   if (e.tipo === "modelo") return "el modelo MGA";
   if (e.tipo === "idea") return "la ficha de la idea";
   const corregidas = e.cifras.filter((c) => c.valorAntes !== undefined).length;
@@ -281,9 +283,10 @@ export function etiquetaEdicion(e: EdicionFase): string {
   return e.cifras.length === 1 ? `una cifra ${que} del presupuesto` : `${e.cifras.length} cifras ${que}s del presupuesto`;
 }
 
-/** Lo que Hugo cambió con un mensaje, dicho para que lo relea en el historial. */
-export function notaDeEdicion(m: { edicion?: EdicionFase[]; deshecha?: unknown }): string | null {
+/** Lo que cambió un mensaje, dicho para que Hugo lo relea en el historial. Lo que llegó de Claude no se lo atribuye a él. */
+export function notaDeEdicion(m: { edicion?: EdicionFase[]; deshecha?: unknown; texto?: string }): string | null {
   if (!m.edicion?.length) return null;
+  const quien = esNotaExterna({ de: "hugo", texto: m.texto ?? "" }) ? "Claude" : "Hugo";
   const partes = m.edicion.map((e) =>
     e.tipo === "requisito"
       ? `${etiquetaEdicion(e)} (de ${NOMBRE_VEREDICTO[e.antes.veredicto]} a ${NOMBRE_VEREDICTO[e.despues.veredicto]})`
@@ -296,7 +299,7 @@ export function notaDeEdicion(m: { edicion?: EdicionFase[]; deshecha?: unknown }
           : etiquetaEdicion(e),
   );
   const lista = partes.length === 1 ? partes[0] : `${partes.slice(0, -1).join(", ")} y ${partes.at(-1)}`;
-  return m.deshecha ? `(Hugo cambió ${lista}, pero el equipo lo deshizo.)` : `(Hugo cambió ${lista}.)`;
+  return m.deshecha ? `(${quien} cambió ${lista}, pero el equipo lo deshizo.)` : `(${quien} cambió ${lista}.)`;
 }
 
 /**

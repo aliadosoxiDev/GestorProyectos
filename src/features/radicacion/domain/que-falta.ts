@@ -1,6 +1,6 @@
 import type { EstadoIdeacion, EstadoProyecto, PiezaDelAlcance } from "@/db/schema";
 import { PIEZAS_DEL_ALCANCE } from "@/features/alcance/domain/atrasados";
-import { revisarRadicacion, type ControlRadicacion, type InsumosRadicacion } from "./controles";
+import { revisarRadicacion, type ControlRadicacion, type InsumosRadicacion, type QuienResuelve } from "./controles";
 
 /**
  * Lo que le falta al proyecto entero para llegar a radicar, en el orden de las
@@ -30,6 +30,8 @@ export type Pendiente = {
   detalle: string;
   /** Quién lo resuelve y con qué: la herramienta de Hugo y su etapa, o el botón de una persona. */
   resuelve: string;
+  /** Quién puede resolver este pendiente (declarado por el control, sin inferirlo del texto). */
+  quien: QuienResuelve;
   /** Lo que se le pide a Hugo para resolverlo, o null si no está en sus manos. */
   pedido: string | null;
 };
@@ -98,6 +100,7 @@ export function queFalta(insumos: InsumosQueFalta): QueFalta {
             titulo: observaciones.titulo,
             detalle: observaciones.detalle,
             resuelve: observaciones.resuelve ?? "",
+            quien: observaciones.quien ?? "persona",
             pedido: observaciones.pedido ?? null,
           },
         ],
@@ -120,6 +123,7 @@ export function queFalta(insumos: InsumosQueFalta): QueFalta {
             titulo: "Expediente con soportes",
             detalle: "El expediente no tiene documentos.",
             resuelve: "El equipo sube los soportes al expediente.",
+            quien: "persona" as const,
             pedido: "¿Qué documentos debo subir al expediente para esta modalidad, opción y fase?",
           },
         ]
@@ -130,7 +134,7 @@ export function queFalta(insumos: InsumosQueFalta): QueFalta {
       if (!c || c.cumple || c.aviso) return [];
       // Un control que se resuelve más adelante (un certificado que se pide al final) va en esa etapa.
       const etapa = c.desde && ETAPAS.indexOf(c.desde) > ETAPAS.indexOf(ETAPA_CONTROL[codigo]) ? c.desde : ETAPA_CONTROL[codigo];
-      return [{ codigo, etapa, titulo: c.titulo, detalle: c.detalle, resuelve: c.resuelve ?? "", pedido: c.pedido ?? null }];
+      return [{ codigo, etapa, titulo: c.titulo, detalle: c.detalle, resuelve: c.resuelve ?? "", quien: c.quien ?? "persona", pedido: c.pedido ?? null }];
     }),
   ];
 
@@ -141,6 +145,7 @@ export function queFalta(insumos: InsumosQueFalta): QueFalta {
       titulo: "Declarar el proyecto listo para radicar",
       detalle: "Pasa todos los controles de radicación. Falta que una persona lo declare listo.",
       resuelve: "Una persona, con Declarar listo para radicar en los controles de radicación de Formulación.",
+      quien: "persona",
       pedido: null,
     });
   }
@@ -156,6 +161,7 @@ function alcancePorConfirmar(cuantos: number): Pendiente[] {
       titulo: "Alcance por confirmar",
       detalle: cuantos === 1 ? "Hay un cambio de alcance sin confirmar. Lo demás sale de él." : `Hay ${cuantos} cambios de alcance sin confirmar. Lo demás sale de ellos.`,
       resuelve: "Una persona, que lo confirma o lo descarta en la carpeta Alcance.",
+      quien: "persona",
       pedido: null,
     },
   ];
@@ -181,6 +187,7 @@ function alcanceAnterior(atrasadas: readonly PiezaDelAlcance[]): Pendiente[] {
       titulo: "Poner al día con el alcance vigente",
       detalle: `Se hizo antes del último cambio de alcance y puede traer sedes o cantidades viejas: ${nombres}.${atrasadas.includes("evaluacion") ? " Lo que la evaluación da por faltante puede ser de sedes que ya salieron." : ""}`,
       resuelve: `Una persona, con el botón del aviso de cada página${atrasadas.length > 1 ? " y en ese orden" : ""}, o con Ya lo revisé si sus cifras no cambian.`,
+      quien: "persona",
       pedido: null,
     },
   ];
@@ -194,6 +201,7 @@ function pendienteIdea(idea: InsumosQueFalta["idea"]): Pendiente[] {
         ...base,
         detalle: "Hugo no ha propuesto la idea del proyecto.",
         resuelve: "Hugo en Ideación, cuando el equipo le pide la idea en el chat.",
+        quien: "claude_o_hugo",
         pedido: "Arma la idea del proyecto con lo que hay en el expediente.",
       },
     ];
@@ -202,16 +210,16 @@ function pendienteIdea(idea: InsumosQueFalta["idea"]): Pendiente[] {
     case "aprobada":
       return [];
     case "esperando_respuestas":
-      return [{ ...base, detalle: "Hugo hizo preguntas sobre la idea y espera las respuestas.", resuelve: "El equipo contesta las preguntas en el chat de Ideación.", pedido: null }];
+      return [{ ...base, detalle: "Hugo hizo preguntas sobre la idea y espera las respuestas.", resuelve: "El equipo contesta las preguntas en el chat de Ideación.", quien: "persona", pedido: null }];
     case "pendiente":
     case "investigando":
     case "ideando":
     case "validando":
-      return [{ ...base, detalle: "Hugo está armando la idea.", resuelve: "Esperar a que termine.", pedido: null }];
+      return [{ ...base, detalle: "Hugo está armando la idea.", resuelve: "Esperar a que termine.", quien: "esperar", pedido: null }];
     case "fallida":
-      return [{ ...base, detalle: "La última ideación falló.", resuelve: "Hugo en Ideación, volviendo a lanzar la idea.", pedido: "Vuelve a armar la idea del proyecto." }];
+      return [{ ...base, detalle: "La última ideación falló.", resuelve: "Hugo en Ideación, volviendo a lanzar la idea.", quien: "claude_o_hugo", pedido: "Vuelve a armar la idea del proyecto." }];
     case "rechazada":
-      return [{ ...base, detalle: "Se pidieron ajustes a la idea.", resuelve: "Hugo en Ideación, rehaciendo la idea con los ajustes.", pedido: "Rehaz la idea con los ajustes que pedimos." }];
+      return [{ ...base, detalle: "Se pidieron ajustes a la idea.", resuelve: "Hugo en Ideación, rehaciendo la idea con los ajustes.", quien: "claude_o_hugo", pedido: "Rehaz la idea con los ajustes que pedimos." }];
     case "esperando_revision":
       return idea.validacion && !idea.validacion.pasa
         ? [
@@ -219,9 +227,10 @@ function pendienteIdea(idea: InsumosQueFalta["idea"]): Pendiente[] {
               ...base,
               detalle: "El validador dejó observaciones graves en la idea.",
               resuelve: "Hugo en Ideación, con editarFicha y luego validarFicha.",
+              quien: "claude_o_hugo",
               pedido: "Resuelve en la ficha las observaciones graves del validador y vuelve a validarla.",
             },
           ]
-        : [{ ...base, detalle: "Falta que una persona apruebe la idea.", resuelve: "Una persona, con Aprobar en el chat de Ideación.", pedido: null }];
+        : [{ ...base, detalle: "Falta que una persona apruebe la idea.", resuelve: "Una persona, con Aprobar en el chat de Ideación.", quien: "persona", pedido: null }];
   }
 }

@@ -1,7 +1,7 @@
 import "server-only";
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { cambiosAlcance, certificados, hilos, ideaciones, planesCertificados, proyectos } from "@/db/schema";
+import { modelosMga, presupuestos, cambiosAlcance, certificados, hilos, ideaciones, planesCertificados, proyectos } from "@/db/schema";
 
 /**
  * Una marca corta que cambia cuando entra al proyecto algo que se puede hacer
@@ -19,6 +19,8 @@ export async function obtenerMarcaCambios(proyectoId: string): Promise<string | 
         (select concat(count(*), '/', (array_agg(${ideaciones.estado} order by ${ideaciones.createdAt} desc))[1]) from ${ideaciones} where ${ideaciones.proyectoId} = ${proyectoId}),
         (select concat(count(*), '/', max(${planesCertificados.updatedAt})) from ${planesCertificados} where ${planesCertificados.proyectoId} = ${proyectoId}),
         (select concat(count(*), '/', max(${certificados.updatedAt})) from ${certificados} where ${certificados.proyectoId} = ${proyectoId}),
+        (select max(${presupuestos.version}) from ${presupuestos} where ${presupuestos.proyectoId} = ${proyectoId}),
+        (select max(${modelosMga.version}) from ${modelosMga} where ${modelosMga.proyectoId} = ${proyectoId}),
         (select concat(count(*), '/', max(${cambiosAlcance.updatedAt})) from ${cambiosAlcance} where ${cambiosAlcance.proyectoId} = ${proyectoId})
       )`,
     })

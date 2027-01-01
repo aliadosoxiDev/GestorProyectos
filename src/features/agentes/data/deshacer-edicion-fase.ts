@@ -1,6 +1,7 @@
 import "server-only";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
+import { mensajeParaChat } from "@/db/mensaje-para-chat";
 import { hilos, mensajesFase, type EdicionFase } from "@/db/schema";
 import { filaAMensajeFase, pendientesFase } from "../mensajes";
 import { cambiarEnSitio } from "./cambiar-en-sitio";
@@ -32,11 +33,11 @@ export async function deshacerEdicionFase({
       .where(eq(mensajesFase.id, mensajeId))
       .for("update", { of: mensajesFase });
     if (fila?.proyectoId !== proyectoId) return { resultado: "no-aplica" };
-    const mensaje = filaAMensajeFase(fila.mensaje);
-    if (mensaje.de !== "hugo" || !mensaje.edicion?.length || mensaje.deshecha) return { resultado: "no-aplica" };
+    const mensaje = fila.mensaje.datos;
+    if (fila.mensaje.de !== "hugo" || !mensaje.edicion?.length || mensaje.deshecha) return { resultado: "no-aplica" };
 
     const delProyecto = await tx
-      .select({ mensaje: mensajesFase })
+      .select({ mensaje: mensajeParaChat })
       .from(mensajesFase)
       .innerJoin(hilos, eq(hilos.id, mensajesFase.hiloId))
       .where(eq(hilos.proyectoId, fila.proyectoId))

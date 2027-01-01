@@ -1,6 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { expedienteConMetadatos } from "@/db/expediente";
 import { faseProyecto, lineaInversion, modalidad, opcionVinculacion, type Formulacion, type LineaInversion, type MensajeFase } from "@/db/schema";
 import { listarMensajesHiloFase } from "@/features/agentes/data/listar-mensajes-hilo-fase";
 import type { Catalogo } from "@/features/catalogos/catalogo";
@@ -19,8 +20,9 @@ import { textoPlano } from "@/features/conversaciones/domain/palabras-busqueda";
 import { tituloVisible } from "@/features/conversaciones/hilos";
 import { obtenerCriteriosLinea } from "@/features/criterios/data/obtener-criterios-linea";
 import { revisarElegibilidad } from "@/features/elegibilidad/domain/elegibilidad";
-import { listarArchivosDrive } from "@/features/expediente/data/listar-archivos-drive";
-import { obtenerCarpetaDrive } from "@/features/expediente/data/obtener-carpeta-drive";
+import { cambiosDeLaEvaluacion, evaluacionDesactualizada } from "@/features/evaluaciones/domain/pasos";
+import type { CambiosExpediente } from "@/features/evaluaciones/domain/cambios-expediente";
+import { revisarDriveMcp } from "./revisar-drive-mcp";
 import { nombreFormato } from "@/features/formatos/domain/vista";
 import { obtenerVistaFormatos } from "@/features/formatos/server/obtener-vista-formatos";
 import { obtenerDatosDocumento } from "@/features/formulacion/data/obtener-datos-documento";
@@ -39,16 +41,37 @@ import { listarHistorial } from "../data/listar-historial";
 import { listarPropuestasCriterios } from "../data/listar-propuestas-criterios";
 import { obtenerEvaluacion, type EvaluacionCompleta } from "../data/obtener-evaluacion";
 import { obtenerVersionArchivo, obtenerVersionFormulacion, obtenerVersionIdea, obtenerVersionModelo } from "../data/obtener-version";
+import { documentoParaEditar } from "./editar-capitulo";
+import { seContradice } from "../contradiccion";
 import { DESAPARECIO, deProyecto, porTramos, type HerramientaMcp } from "./herramienta-mcp";
 import { textoIdea } from "./texto-idea";
 
 const seccion = (titulo: string, valor: unknown) => `=== ${titulo} ===\n${typeof valor === "string" ? valor : JSON.stringify(valor, null, 1)}`;
 const junto = (...partes: (string | false | null | undefined)[]) => partes.filter(Boolean).join("\n\n");
 
-function textoEvaluacion(e: EvaluacionCompleta): string {
+type VigenciaEvaluacion = { desactualizada: boolean; cambios: CambiosExpediente | null };
+
+function textoEvaluacion(e: EvaluacionCompleta, vigencia?: VigenciaEvaluacion): string {
+  const avisoVigencia =
+    vigencia?.desactualizada
+      ? vigencia.cambios
+        ? {
+            aviso: "La evaluación quedó desactualizada porque el expediente cambió después de correrla. No la tomes como vigente para los documentos o requisitos afectados.",
+            nuevos: vigencia.cambios.nuevos,
+            actualizados: vigencia.cambios.actualizados,
+            eliminados: vigencia.cambios.eliminados,
+            requisitosAfectados: vigencia.cambios.requisitos,
+          }
+        : {
+            aviso: "Se subieron o actualizaron documentos después de esta evaluación: puede no reflejarlos.",
+          }
+      : undefined;
   return junto(
     seccion("EVALUACIÓN DEL EXPEDIENTE", {
-      fecha: e.createdAt, estado: e.estado, error: e.error, resumen: e.resumen, riesgos: e.riesgos, comentarioRevision: e.comentarioRevision,
+      fecha: e.createdAt, estado: e.estado, error: e.error,
+      ...(vigencia && { desactualizada: vigencia.desactualizada }),
+      ...(avisoVigencia && { cambiosDesdeEvaluacion: avisoVigencia }),
+      resumen: e.resumen, riesgos: e.riesgos, comentarioRevision: e.comentarioRevision,
       documentosQueNoLeyo: e.documentosOmitidos, referenciaQueNoLeyo: e.referenciaOmitida,
     }),
     seccion(
@@ -56,13 +79,13 @@ function textoEvaluacion(e: EvaluacionCompleta): string {
       e.resultados
         .toSorted((a, b) => a.requisito.orden - b.requisito.orden)
         .map((r) => ({
-          codigo: r.codigo, nombre: r.nombre, obligatorio: r.obligatorio, veredicto: r.veredicto, justificacion: r.justificacion,
+          codigo: r.codigo, nombre: r.nombre, obligatorio: r.obligatorio, veredicto: r.veredicto, ...(seContradice(r) && { aviso: "El veredicto no es el que sale de sus comprobaciones: se corrigió uno y no las otras. Díselo a la persona." }), justificacion: r.justificacion,
           documentosSoporte: r.documentosSoporte, accionRequerida: r.accionRequerida, seExigeDesde: r.requisito.exigibleDesde,
           verificaCon: r.requisito.verificaCon, responsable: r.requisito.responsable, comprobaciones: r.comprobaciones, discrepancias: r.discrepancias,
         })),
     ),
     e.cartaSolicitud && seccion("BORRADOR DE CARTA PARA PEDIR LOS SOPORTES", e.cartaSolicitud),
-    seccion("DOCUMENTOS QUE RECIBIÓ LA EVALUACIÓN", e.versiones),
+    seccion("DOCUMENTOS QUE RECIBIÓ LA EVALUACIÓN", e.versiones.map(({ nombre, cobertura, leida }) => ({ nombre, cobertura, leida }))),
   );
 }
 
@@ -123,20 +146,30 @@ export function lecturasDelProyecto(): HerramientaMcp[] {
       {
         nombre: "leerEvaluacion",
         titulo: "Leer la evaluación completa",
-        descripcion: "La última evaluación del expediente, entera: cada requisito con su veredicto, justificación, comprobaciones con evidencia, soportes y acción requerida, los riesgos, la carta para pedir soportes y qué documentos leyó.",
+        descripcion: "La última evaluación del expediente, entera: cada requisito con su veredicto, justificación, comprobaciones con evidencia, soportes y acción requerida, los riesgos, la carta para pedir soportes y qué documentos leyó. Para revisar si está bien no empieces aquí, porque el veredicto de Hugo te inclina: lee leerGuiaRevision y el expediente, y deja esta para después de responder.",
       },
       async (proyectoId) => {
-        const evaluacion = await obtenerEvaluacion(proyectoId);
-        return evaluacion ? textoEvaluacion(evaluacion) : "El expediente todavía no se ha evaluado.";
+        const [evaluacion, documentos] = await Promise.all([obtenerEvaluacion(proyectoId), expedienteConMetadatos(proyectoId)]);
+        if (!evaluacion) return "El expediente todavía no se ha evaluado.";
+        const entrada = { documentos, evaluacion };
+        const desactualizada = evaluacionDesactualizada(entrada);
+        return textoEvaluacion(evaluacion, { desactualizada, cambios: desactualizada ? cambiosDeLaEvaluacion(entrada) : null });
       },
     ),
     deProyecto(
       {
         nombre: "leerDocumentoTecnico",
         titulo: "Leer el documento técnico",
-        descripcion: "El documento técnico de la MGA que redactó Hugo, con todos sus capítulos, tablas, árboles y cifras, su estado y el dictamen del validador.",
+        descripcion:
+          "El documento técnico de la MGA que redactó Hugo, con todos sus capítulos, tablas, árboles y cifras, su estado y el dictamen del validador. " +
+          "Con `paraEditar`, el texto tal como está guardado, con sus marcadores sin resolver y la `version` que pide editarCapitulo.",
+        esquema: z.object({
+          paraEditar: z.boolean().optional(),
+          capitulo: z.string().trim().min(1).max(60).optional().describe("Con `paraEditar`: el id de un capítulo. Sin él, la lista."),
+        }),
       },
-      async (proyectoId) => {
+      async (proyectoId, { paraEditar, capitulo }) => {
+        if (paraEditar || capitulo) return documentoParaEditar(proyectoId, capitulo as string | undefined);
         const f = await obtenerUltimaFormulacion(proyectoId);
         return f ? textoDocumento(proyectoId, f) : "El documento técnico todavía no se ha redactado.";
       },
@@ -258,19 +291,19 @@ export function lecturasDelProyecto(): HerramientaMcp[] {
     ),
     deProyecto(
       {
-        nombre: "verDrive",
-        titulo: "Ver la carpeta de Drive",
-        descripcion: "La carpeta de Google Drive vinculada a un proyecto según la última copia: cuándo se copió, qué archivos trajo, cuáles no y por qué. No mira Drive en este momento: un archivo recién subido puede no salir.",
+        nombre: "revisarDrive",
+        titulo: "Revisar y sincronizar la carpeta de Drive",
+        descripcion:
+          "Revisa en este momento la carpeta de Google Drive vinculada al proyecto: muestra novedades frente al expediente, busca un archivo si lo indicas y pide la sincronización si falta algo por copiar. " +
+          "Solo agrega o versiona en el expediente, nunca borra de Drive ni repite la copia si se llama dos veces seguidas.",
+        escribe: true,
+        idempotente: true,
+        externa: true,
+        esquema: z.object({
+          archivo: z.string().trim().min(1).max(300).optional().describe("Nombre del archivo que se busca en la carpeta, si preguntas por uno en particular."),
+        }),
       },
-      async (proyectoId) => {
-        const [carpeta, archivos] = await Promise.all([obtenerCarpetaDrive(proyectoId), listarArchivosDrive(proyectoId)]);
-        if (!carpeta) return "El proyecto no tiene una carpeta de Drive vinculada.";
-        return {
-          carpeta: carpeta.nombre, estado: carpeta.estado, ultimaCopia: carpeta.ultimaSincronizacion, ultimoError: carpeta.ultimoError,
-          noCopiados: carpeta.omitidos.map(({ ruta, motivo }) => ({ ruta, motivo })),
-          archivos: archivos.map(({ ruta, estado, vigente }) => ({ ruta, estado, enElExpediente: vigente })),
-        };
-      },
+      (proyectoId, { archivo }) => revisarDriveMcp(proyectoId, (archivo as string | undefined) || null),
     ),
     deProyecto(
       {

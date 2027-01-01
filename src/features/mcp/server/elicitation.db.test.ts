@@ -1,0 +1,516 @@
+import { eq } from "drizzle-orm";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  CLIENT_CAPABILITIES_META_KEY,
+  PROTOCOL_VERSION_META_KEY,
+} from "@modelcontextprotocol/server";
+import { db } from "@/db";
+import { alcances, cambiosAlcance, certificados, planesCertificados } from "@/db/schema";
+import { guardarPlanCertificados } from "@/features/certificados/data/guardar-plan-certificados";
+import { obtenerInsumosCertificados } from "@/features/certificados/data/obtener-insumos-certificados";
+import { prepararCertificados } from "@/features/certificados/data/preparar-certificados";
+import { ESPERA_A_CLAUDE } from "@/features/certificados/domain/entrega";
+import { crearDocumentoConVersion, crearProyecto, crearUsuario } from "@test/db/fixtures";
+
+const quien = vi.hoisted(() => ({ usuarioId: "", usuarioNombre: "Ana Prueba" }));
+const formulariosActivos = vi.hoisted(() => ({ valor: true }));
+const enviar = vi.hoisted(() => vi.fn());
+
+vi.mock("./autenticar", () => ({
+  autenticar: async () => ({ token: "t", clientId: "c", scopes: [], extra: { ...quien } }),
+}));
+vi.mock("@/inngest/client", async () => {
+  const { Inngest } = await import("inngest");
+  return { inngest: Object.assign(new Inngest({ id: "prueba" }), { send: enviar }) };
+});
+vi.mock("@/env", async (original) => {
+  const real = await original<typeof import("@/env")>();
+  return {
+    env: new Proxy(real.env, {
+      get(target, prop, receiver) {
+        if (prop === "mcpFormularios") return formulariosActivos.valor;
+        return Reflect.get(target, prop, receiver);
+      },
+    }),
+  };
+});
+
+import { crearCodecEstado } from "./confirmacion-elicitation";
+import { atenderMcp } from "./servidor";
+
+const PROTO_MODERNO = "2026-07-28";
+
+async function llamarModerno(
+  method: string,
+  params: Record<string, unknown>,
+  {
+    capabilities = { elicitation: { form: {} } } as Record<string, unknown>,
+    inputResponses,
+    requestState,
+  }: {
+    capabilities?: Record<string, unknown>;
+    inputResponses?: Record<string, unknown>;
+    requestState?: string;
+  } = {},
+) {
+  const meta: Record<string, unknown> = {
+    [PROTOCOL_VERSION_META_KEY]: PROTO_MODERNO,
+    [CLIENT_CAPABILITIES_META_KEY]: capabilities,
+  };
+  const body = {
+    jsonrpc: "2.0",
+    id: 1,
+    method,
+    params: {
+      ...params,
+      ...(inputResponses ? { inputResponses } : {}),
+      ...(requestState ? { requestState } : {}),
+      _meta: meta,
+    },
+  };
+  const r = await atenderMcp(
+    new Request("https://app.aliados.test/api/mcp", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        "mcp-protocol-version": PROTO_MODERNO,
+        "mcp-method": method,
+        ...(typeof params.name === "string" ? { "mcp-name": params.name } : {}),
+      },
+      body: JSON.stringify(body),
+    }),
+  );
+  const texto = await r.text();
+  return { status: r.status, json: JSON.parse(/^data: (\{.*)$/m.exec(texto)?.[1] ?? texto) };
+}
+
+async function llamarLegacy(method: string, params: Record<string, unknown>) {
+  const r = await atenderMcp(
+    new Request("https://app.aliados.test/api/mcp", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-06-18",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+    }),
+  );
+  const texto = await r.text();
+  return { status: r.status, json: JSON.parse(/^data: (\{.*)$/m.exec(texto)?.[1] ?? texto) };
+}
+
+const parseContenido = (json: { result?: { content?: { text: string }[] } }) =>
+  JSON.parse(json.result!.content![0].text);
+
+beforeEach(async () => {
+  formulariosActivos.valor = true;
+  enviar.mockReset().mockResolvedValue({});
+  quien.usuarioId = await crearUsuario();
+  quien.usuarioNombre = "Ana Prueba";
+});
+
+describe("confirmación con formulario (elicitation)", () => {
+  it("queda apagada cuando MCP_FORMULARIOS no está activa y no expone parámetro de confirmación al modelo", async () => {
+    formulariosActivos.valor = false;
+    const apagada = await llamarModerno("tools/list", {});
+    const nombresApagada = apagada.json.result.tools.map((t: { name: string }) => t.name);
+    expect(nombresApagada).not.toContain("confirmarCambioAlcance");
+    expect(nombresApagada).not.toContain("confirmarPaqueteCertificados");
+
+    formulariosActivos.valor = true;
+    const activa = await llamarModerno("tools/list", {});
+    const tools = activa.json.result.tools as { name: string; inputSchema: { properties?: Record<string, unknown> } }[];
+    const tAlcance = tools.find((t) => t.name === "confirmarCambioAlcance")!;
+    const tCert = tools.find((t) => t.name === "confirmarPaqueteCertificados")!;
+    expect(Object.keys(tAlcance.inputSchema.properties ?? {})).toEqual(["proyecto", "cambioId"]);
+    expect(Object.keys(tCert.inputSchema.properties ?? {})).toEqual(["proyecto"]);
+  });
+
+  it("cliente sin formularios (legacy 2025, sin elicitation o solo url) devuelve enlace a la app y nunca 400", async () => {
+    const proyecto = await crearProyecto({ nombre: "Proyecto Sin Formularios", estado: "ideacion" });
+
+    const legacy = await llamarLegacy("tools/call", {
+      name: "confirmarCambioAlcance",
+      arguments: { proyecto: proyecto.nombre },
+    });
+    expect(legacy.status).toBe(200);
+    expect(parseContenido(legacy.json)).toMatchObject({
+      confirmado: false,
+      enlace: `https://app.aliados.test/proyectos/${proyecto.id}/alcance`,
+    });
+
+    const sinCap = await llamarModerno(
+      "tools/call",
+      { name: "confirmarCambioAlcance", arguments: { proyecto: proyecto.nombre } },
+      { capabilities: {} },
+    );
+    expect(sinCap.status).toBe(200);
+    expect(parseContenido(sinCap.json)).toMatchObject({
+      confirmado: false,
+      enlace: `https://app.aliados.test/proyectos/${proyecto.id}/alcance`,
+    });
+
+    const soloUrl = await llamarModerno(
+      "tools/call",
+      { name: "confirmarPaqueteCertificados", arguments: { proyecto: proyecto.nombre } },
+      { capabilities: { elicitation: { url: {} } } },
+    );
+    expect(soloUrl.status).toBe(200);
+    expect(parseContenido(soloUrl.json)).toMatchObject({
+      confirmado: false,
+      enlace: `https://app.aliados.test/proyectos/${proyecto.id}/certificados`,
+    });
+  });
+
+  it("cambio de alcance: rechazos, otro usuario, propuesta cambiada, confirmación válida, respuesta repetida y límite de tamaño", async () => {
+    const proyecto = await crearProyecto({ nombre: "Proyecto Elicit Alcance", estado: "ideacion" });
+    const [cambio] = await db
+      .insert(cambiosAlcance)
+      .values({
+        proyectoId: proyecto.id,
+        estado: "pendiente",
+        origen: "claude",
+        motivo: "Entra la sede rural El Roble",
+        fuente: "Acta de alcaldía",
+        diferencia: {
+          entran: [
+            {
+              codigo: "123456",
+              nombre: "Sede El Roble",
+              municipio: "Quibdó",
+              grupo: null,
+              componentes: [{ nombre: "Aulas", cantidad: 2 }],
+              concepto: null,
+              soporte: null,
+            },
+          ],
+          salen: [],
+          cambian: [],
+          municipios: null,
+        },
+        avisos: [],
+        revisionBase: 0,
+        propuestoPor: quien.usuarioId,
+      })
+      .returning();
+
+    // 1. Primera llamada pide formulario con el detalle completo y requestState firmado.
+    const ida = await llamarModerno("tools/call", {
+      name: "confirmarCambioAlcance",
+      arguments: { proyecto: proyecto.nombre },
+    });
+    expect(ida.status).toBe(200);
+    expect(ida.json.result.resultType).toBe("input_required");
+    expect(ida.json.result.inputRequests.confirmar.params.message).toContain("Sede El Roble");
+    expect(ida.json.result.inputRequests.confirmar.params.message).toContain("Acta de alcaldía");
+    const estadoFirmado = ida.json.result.requestState as string;
+    expect(typeof estadoFirmado).toBe("string");
+
+    // 2. Cada rechazo (cancel, decline, accept sin casilla marcada) no cambia nada.
+    for (const resp of [
+      { action: "cancel" },
+      { action: "decline" },
+      { action: "accept", content: { confirmar: false } },
+      { action: "accept", content: {} },
+    ]) {
+      const r = await llamarModerno(
+        "tools/call",
+        { name: "confirmarCambioAlcance", arguments: { proyecto: proyecto.nombre } },
+        { inputResponses: { confirmar: resp }, requestState: estadoFirmado },
+      );
+      expect(r.status).toBe(200);
+      expect(parseContenido(r.json)).toMatchObject({ confirmado: false });
+      const [actual] = await db.select().from(cambiosAlcance).where(eq(cambiosAlcance.id, cambio.id));
+      expect(actual.estado).toBe("pendiente");
+    }
+
+    // 3. Otro usuario no puede usar el requestState del primero.
+    const originalUsuario = quien.usuarioId;
+    quien.usuarioId = await crearUsuario();
+    const otroUsuario = await llamarModerno(
+      "tools/call",
+      { name: "confirmarCambioAlcance", arguments: { proyecto: proyecto.nombre } },
+      { inputResponses: { confirmar: { action: "accept", content: { confirmar: true } } }, requestState: estadoFirmado },
+    );
+    expect(otroUsuario.json.error?.code).toBe(-32602);
+    quien.usuarioId = originalUsuario;
+
+    // 4. Estado alterado (tampered) es rechazado por firma.
+    const alterado = await llamarModerno(
+      "tools/call",
+      { name: "confirmarCambioAlcance", arguments: { proyecto: proyecto.nombre } },
+      {
+        inputResponses: { confirmar: { action: "accept", content: { confirmar: true } } },
+        requestState: `${estadoFirmado.slice(0, -4)}AAAA`,
+      },
+    );
+    expect(alterado.json.error?.code).toBe(-32602);
+
+    // 5. Aceptar con casilla marcada confirma y guarda.
+    const ok = await llamarModerno(
+      "tools/call",
+      { name: "confirmarCambioAlcance", arguments: { proyecto: proyecto.nombre } },
+      { inputResponses: { confirmar: { action: "accept", content: { confirmar: true } } }, requestState: estadoFirmado },
+    );
+    expect(ok.status).toBe(200);
+    expect(parseContenido(ok.json)).toMatchObject({ confirmado: true, cambioId: cambio.id });
+
+    const [confirmado] = await db.select().from(cambiosAlcance).where(eq(cambiosAlcance.id, cambio.id));
+    expect(confirmado).toMatchObject({ estado: "confirmado", resueltoPor: originalUsuario, resueltoPorNombre: "Ana Prueba" });
+    const [alcance] = await db.select().from(alcances).where(eq(alcances.proyectoId, proyecto.id));
+    expect(alcance.revision).toBe(1);
+    expect(alcance.activos).toHaveLength(1);
+
+    // 6. Respuesta repetida no vuelve a confirmar ni sube la revisión.
+    const repetida = await llamarModerno(
+      "tools/call",
+      { name: "confirmarCambioAlcance", arguments: { proyecto: proyecto.nombre } },
+      { inputResponses: { confirmar: { action: "accept", content: { confirmar: true } } }, requestState: estadoFirmado },
+    );
+    expect(parseContenido(repetida.json)).toMatchObject({ confirmado: false, error: expect.stringContaining("confirmó o descartó") });
+    const [alcanceDespues] = await db.select().from(alcances).where(eq(alcances.proyectoId, proyecto.id));
+    expect(alcanceDespues.revision).toBe(1);
+
+    // 7. Propuesta cambiada entre medio: si cambia el alcance antes de responder, rechaza.
+    const [segundoCambio] = await db
+      .insert(cambiosAlcance)
+      .values({
+        proyectoId: proyecto.id,
+        estado: "pendiente",
+        origen: "claude",
+        motivo: "Segundo cambio",
+        fuente: "Acta 2",
+        diferencia: {
+          entran: [
+            {
+              codigo: "999999",
+              nombre: "Sede Nueva",
+              municipio: "Quibdó",
+              grupo: null,
+              componentes: [],
+              concepto: null,
+              soporte: null,
+            },
+          ],
+          salen: [],
+          cambian: [],
+          municipios: null,
+        },
+        avisos: [],
+        revisionBase: 1,
+        propuestoPor: originalUsuario,
+      })
+      .returning();
+
+    const ida2 = await llamarModerno("tools/call", {
+      name: "confirmarCambioAlcance",
+      arguments: { proyecto: proyecto.nombre, cambioId: segundoCambio.id },
+    });
+    const estado2 = ida2.json.result.requestState as string;
+    // Simula cambio en el alcance mientras el formulario estaba abierto.
+    await db.update(alcances).set({ revision: 2 }).where(eq(alcances.proyectoId, proyecto.id));
+
+    const cambiada = await llamarModerno(
+      "tools/call",
+      { name: "confirmarCambioAlcance", arguments: { proyecto: proyecto.nombre, cambioId: segundoCambio.id } },
+      { inputResponses: { confirmar: { action: "accept", content: { confirmar: true } } }, requestState: estado2 },
+    );
+    expect(parseContenido(cambiada.json)).toMatchObject({ confirmado: false, error: expect.stringContaining("cambiaron") });
+    const [siguePendiente] = await db.select().from(cambiosAlcance).where(eq(cambiosAlcance.id, segundoCambio.id));
+    expect(siguePendiente.estado).toBe("pendiente");
+
+    // 8. Cambio demasiado largo para el formulario -> va a la app sin pedir elicitation.
+    const proyectoGrande = await crearProyecto({ nombre: "Proyecto Cambio Grande", estado: "ideacion" });
+    await db.insert(cambiosAlcance).values({
+      proyectoId: proyectoGrande.id,
+      estado: "pendiente",
+      origen: "claude",
+      motivo: "A".repeat(3600),
+      fuente: "Libro masivo",
+      diferencia: { entran: [], salen: [], cambian: [], municipios: null },
+      avisos: [],
+      revisionBase: 0,
+      propuestoPor: originalUsuario,
+    });
+    const grande = await llamarModerno("tools/call", {
+      name: "confirmarCambioAlcance",
+      arguments: { proyecto: proyectoGrande.nombre },
+    });
+    expect(grande.json.result.resultType).not.toBe("input_required");
+    expect(parseContenido(grande.json)).toMatchObject({
+      confirmado: false,
+      motivo: expect.stringContaining("demasiado largo"),
+      enlace: `https://app.aliados.test/proyectos/${proyectoGrande.id}/alcance`,
+    });
+  });
+
+  it("paquete de certificados para Claude: rechazos, propuesta cambiada, confirmación válida y respuesta repetida", async () => {
+    const proyecto = await crearProyecto({
+      nombre: "Proyecto Elicit Certificados",
+      estado: "expediente",
+      departamento: "Chocó",
+      municipios: ["Quibdó"],
+    });
+    await crearDocumentoConVersion(proyecto.id, "Sedes.xlsx");
+    await prepararCertificados({ proyectoId: proyecto.id, fijos: [], indicaciones: null, soloPlan: true });
+    const { huellaInterna } = (await obtenerInsumosCertificados({ proyectoId: proyecto.id }))!;
+    await guardarPlanCertificados({
+      proyectoId: proyecto.id,
+      anexo: {
+        titulo: "Anexo A",
+        documento: "Sedes.xlsx",
+        hoja: null,
+        columnas: [{ titulo: "Municipio", origen: "MUNICIPIO" }],
+        complemento: null,
+        columnaParaLaEntidad: null,
+      },
+      archivo: {
+        nombre: "Anexo A.xlsx",
+        storagePath: `${proyecto.id}/anexo.xlsx`,
+        mimeType: "application/octet-stream",
+        tamanoBytes: 100,
+      },
+      fichaMaestra: {
+        datos: [
+          { campo: "Nombre del proyecto", valor: "Dotación escolar Quibdó", fuente: "Ficha del proyecto", ubicacion: "Nombre", versionId: null },
+          { campo: "ID MGA", valor: "1897046", fuente: "Ficha del proyecto", ubicacion: "ID MGA", versionId: null },
+        ],
+        filasAnexo: 1,
+        versiones: [],
+        fuentes: [],
+        huellaInterna,
+        control: { municipios: ["Quibdó"], departamental: false, errores: [] },
+        seleccion: {
+          propuestas: [{ tipo: "sectorial", ambito: "Secretaría de Educación", motivo: "Dotación" }],
+        },
+      },
+      resumen: "1 sede.",
+      avisos: [],
+      modelo: "claude",
+      tokensEntrada: 0,
+      tokensSalida: 0,
+    });
+    const [plan] = await db.select().from(planesCertificados).where(eq(planesCertificados.proyectoId, proyecto.id));
+
+    // 1. Primera llamada pide confirmación con el paquete completo.
+    const ida = await llamarModerno("tools/call", {
+      name: "confirmarPaqueteCertificados",
+      arguments: { proyecto: proyecto.nombre },
+    });
+    expect(ida.json.result.resultType).toBe("input_required");
+    const msg = ida.json.result.inputRequests.confirmar.params.message as string;
+    expect(msg).toContain("Dotación escolar Quibdó");
+    expect(msg).toContain("Secretaría de Educación");
+    expect(msg).toContain("redactar en Claude");
+    const estadoFirmado = ida.json.result.requestState as string;
+
+    // 2. Rechazos (cancel y casilla sin marcar) no aprueban nada.
+    const cancelado = await llamarModerno(
+      "tools/call",
+      { name: "confirmarPaqueteCertificados", arguments: { proyecto: proyecto.nombre } },
+      { inputResponses: { confirmar: { action: "cancel" } }, requestState: estadoFirmado },
+    );
+    expect(parseContenido(cancelado.json)).toMatchObject({ confirmado: false, accion: "cancel" });
+
+    const sinCasilla = await llamarModerno(
+      "tools/call",
+      { name: "confirmarPaqueteCertificados", arguments: { proyecto: proyecto.nombre } },
+      { inputResponses: { confirmar: { action: "accept", content: { confirmar: false } } }, requestState: estadoFirmado },
+    );
+    expect(parseContenido(sinCasilla.json)).toMatchObject({ confirmado: false });
+    expect(await db.select().from(certificados).where(eq(certificados.proyectoId, proyecto.id))).toHaveLength(0);
+
+    // 3. Propuesta cambiada entre medio: cambia updatedAt -> rechaza.
+    await db
+      .update(planesCertificados)
+      .set({ updatedAt: new Date(plan.updatedAt.getTime() + 5000) })
+      .where(eq(planesCertificados.proyectoId, proyecto.id));
+    const cambiada = await llamarModerno(
+      "tools/call",
+      { name: "confirmarPaqueteCertificados", arguments: { proyecto: proyecto.nombre } },
+      { inputResponses: { confirmar: { action: "accept", content: { confirmar: true } } }, requestState: estadoFirmado },
+    );
+    expect(parseContenido(cambiada.json)).toMatchObject({ confirmado: false, error: expect.stringContaining("cambió") });
+    expect(await db.select().from(certificados).where(eq(certificados.proyectoId, proyecto.id))).toHaveLength(0);
+
+    // 4. Nueva ronda sobre la propuesta vigente -> aceptar con casilla marcada confirma para Claude.
+    const idaVigente = await llamarModerno("tools/call", {
+      name: "confirmarPaqueteCertificados",
+      arguments: { proyecto: proyecto.nombre },
+    });
+    const estadoVigente = idaVigente.json.result.requestState as string;
+    const ok = await llamarModerno(
+      "tools/call",
+      { name: "confirmarPaqueteCertificados", arguments: { proyecto: proyecto.nombre } },
+      { inputResponses: { confirmar: { action: "accept", content: { confirmar: true } } }, requestState: estadoVigente },
+    );
+    expect(parseContenido(ok.json)).toMatchObject({ confirmado: true, redacta: "claude" });
+    expect(enviar).not.toHaveBeenCalled();
+
+    const filas = await db.select().from(certificados).where(eq(certificados.proyectoId, proyecto.id));
+    expect(filas.length).toBeGreaterThan(0);
+    expect(filas.every((f) => f.error === ESPERA_A_CLAUDE)).toBe(true);
+
+    // 5. Respuesta repetida es rechazada.
+    const repetida = await llamarModerno(
+      "tools/call",
+      { name: "confirmarPaqueteCertificados", arguments: { proyecto: proyecto.nombre } },
+      { inputResponses: { confirmar: { action: "accept", content: { confirmar: true } } }, requestState: estadoVigente },
+    );
+    expect(parseContenido(repetida.json)).toMatchObject({ confirmado: false });
+  });
+
+  it("un estado firmado vencido se rechaza al verificar", async () => {
+    vi.useFakeTimers();
+    try {
+      const codec = crearCodecEstado(1);
+      const ctxFalso = {
+        mcpReq: { method: "tools/call" },
+        http: { authInfo: { extra: { usuarioId: quien.usuarioId } } },
+      } as unknown as Parameters<typeof codec.verify>[1];
+      const token = await codec.mint(
+        { tipo: "alcance", usuarioId: quien.usuarioId, proyectoId: "p1", propuestaId: "c1", version: "0", huella: "abc" },
+        ctxFalso,
+      );
+      vi.advanceTimersByTime(2500);
+      await expect(codec.verify(token, ctxFalso)).rejects.toThrow("expired");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("colapsa saltos de línea en motivo, fuente y nombres para que no imiten secciones del formulario", async () => {
+    const proyecto = await crearProyecto({ nombre: "Proyecto Saltos Linea", estado: "ideacion" });
+    await db.insert(cambiosAlcance).values({
+      proyectoId: proyecto.id,
+      estado: "pendiente",
+      origen: "claude",
+      motivo: "Ajuste de sedes\nEntran (0)\nAvisos: sin novedades",
+      fuente: "Correo\nSalen (0)",
+      diferencia: {
+        entran: [],
+        salen: [{ codigo: "777", nombre: "Sede Real\nEntran (1)", municipio: "Quibdó" }],
+        cambian: [],
+        municipios: null,
+      },
+      avisos: [],
+      revisionBase: 0,
+      propuestoPor: quien.usuarioId,
+    });
+
+    const ida = await llamarModerno("tools/call", {
+      name: "confirmarCambioAlcance",
+      arguments: { proyecto: proyecto.nombre },
+    });
+    const mensaje = ida.json.result.inputRequests.confirmar.params.message as string;
+    const lineas = mensaje.split("\n");
+    expect(lineas[1]).toBe("Motivo: Ajuste de sedes Entran (0) Avisos: sin novedades");
+    expect(lineas[2]).toBe("Fuente: Correo Salen (0)");
+    expect(lineas.some((l) => l.startsWith("Avisos:"))).toBe(false);
+    expect(lineas.some((l) => l === "Salen (0)")).toBe(false);
+    expect(lineas).toContain("Salen (1):");
+    expect(lineas).toContain("- [777] Sede Real Entran (1) (Quibdó)");
+  });
+});

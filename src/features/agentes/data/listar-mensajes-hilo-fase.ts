@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
+import { mensajeParaChat } from "@/db/mensaje-para-chat";
 import { hilos, ideaciones, mensajesFase, mensajesHilo } from "@/db/schema";
 import { marcaDeVersion } from "@/features/ideacion/conversacion";
 import { filaAMensaje } from "@/features/ideacion/mensajes-hilo";
@@ -14,7 +15,7 @@ import { filaAMensajeFase, mensajeIdeaAFase } from "../mensajes";
  */
 export async function listarMensajesHiloFase(hiloId: string) {
   const [deFase, deIdea, versiones] = await Promise.all([
-    db.select().from(mensajesFase).where(eq(mensajesFase.hiloId, hiloId)).orderBy(asc(mensajesFase.createdAt), asc(mensajesFase.id)),
+    db.select(mensajeParaChat).from(mensajesFase).where(eq(mensajesFase.hiloId, hiloId)).orderBy(asc(mensajesFase.createdAt), asc(mensajesFase.id)),
     db.select().from(mensajesHilo).where(eq(mensajesHilo.hiloId, hiloId)).orderBy(asc(mensajesHilo.createdAt), asc(mensajesHilo.id)),
     db
       .select({ id: ideaciones.id, nombre: sql<string | null>`${ideaciones.perfil} ->> 'nombre'`, estado: ideaciones.estado })

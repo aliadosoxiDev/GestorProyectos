@@ -37,14 +37,44 @@ describe("archivoDelEnlace", () => {
 });
 
 describe("leerArchivoDeHugo", () => {
-  it("lee el archivo del proyecto", async () => {
-    expect(await correr("leerArchivoDeHugo", { archivo: `${PROYECTO}/${ID}-solicitud.docx` })).toContain("55 ítems");
-    expect(descargarDocumento.mock.calls).toEqual([[`${PROYECTO}/generados/${ID}-solicitud.docx`]]);
+  it("lee el archivo del proyecto y entrega las secciones numeradas desde la fuente JSON", async () => {
+    descargarDocumento.mockImplementation(async (ruta: string) =>
+      bytes(
+        ruta.endsWith(".json")
+          ? JSON.stringify({
+              formatos: ["docx"],
+              documento: {
+                titulo: "Solicitud",
+                secciones: [
+                  { encabezado: "", texto: "Introducción sin título." },
+                  { encabezado: "Alcance", texto: "55 ítems.", vinetas: ["Uno"] },
+                ],
+              },
+            })
+          : "x",
+      ),
+    );
+    const r = await correr("leerArchivoDeHugo", { archivo: `${PROYECTO}/${ID}-solicitud.docx` });
+    expect(r).toContain("55 ítems");
+    expect(r).toContain("=== SECCIONES PARA editarDocumento ===");
+    expect(r).toContain("1. (sin título): Introducción sin título.");
+    expect(r).toContain("2. Alcance: 55 ítems. [1 viñetas]");
+    expect(descargarDocumento.mock.calls).toEqual([
+      [`${PROYECTO}/generados/${ID}-solicitud.docx`],
+      [`${PROYECTO}/generados/${ID}-solicitud.json`],
+    ]);
   });
 
   it("un archivo personal se busca solo en la carpeta de quien pregunta", async () => {
+    descargarDocumento.mockImplementation(async (ruta: string) => {
+      if (ruta.endsWith(".json")) throw new Error("sin fuente");
+      return bytes("x");
+    });
     await correr("leerArchivoDeHugo", { archivo: `/api/documentos-hugo/personal/${ID}-carta.pdf` });
-    expect(descargarDocumento.mock.calls).toEqual([[`generados/persona-1/${ID}-carta.pdf`]]);
+    expect(descargarDocumento.mock.calls).toEqual([
+      [`generados/persona-1/${ID}-carta.pdf`],
+      [`generados/persona-1/${ID}-carta.json`],
+    ]);
   });
 
   it("de un Excel trae también las fórmulas, y sin ellas lo lee igual", async () => {

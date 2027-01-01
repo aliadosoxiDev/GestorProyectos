@@ -114,6 +114,23 @@ export function cifrasCitadas(perfil: PerfilIdea): CifraCitada[] {
     .map(({ c }) => c);
 }
 
+/**
+ * Las cifras de un texto sin citas [n], como la prosa del documento técnico,
+ * para cotejarlas contra los documentos que se digan. Cada una va con su frase
+ * y con lo que le sigue, que la distingue de otra igual («12 sedes» y «12 meses»).
+ */
+export function cifrasDeProsa(campo: string, texto: string, documentos: readonly string[]): (CifraCitada & { sigue: string })[] {
+  const fuentes = documentos.map((documento, i) => ({ fuente: i + 1, documento }));
+  return texto.split(/(?<=[.!?])\s+|\n+/).flatMap((frase) =>
+    [...frase.matchAll(NUMERO)].filter((m) => digitos(m[0]).length > 1).map((m) => {
+      const despues = frase.slice(m.index + m[0].length);
+      const multiplicador = multiplicadorDe(despues);
+      const sigue = /^[\s%$]*\p{L}*/u.exec(despues)![0].trim().toLowerCase();
+      return { campo, cifra: m[0].trim(), fuentes, frase: frase.trim(), sigue, ...(multiplicador ? { multiplicador } : {}) };
+    }),
+  );
+}
+
 /** Apariciones que se miran por cifra para elegir la del contexto más parecido. */
 const MAX_APARICIONES = 200;
 

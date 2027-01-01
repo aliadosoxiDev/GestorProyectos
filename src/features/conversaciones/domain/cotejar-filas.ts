@@ -35,8 +35,28 @@ export type HallazgoCotejo = {
   sinFuente?: string[];
 };
 
+export type ColumnaDiscrepante = {
+  columna: string;
+  ejemplos: string[];
+};
+
+export type CotejoHoja = {
+  hoja: string;
+  documento: string;
+  hojaFuente: string;
+  filasComparadas: number;
+  /** Columnas numéricas escritas a mano (sin fórmula ni `llenar`) comparadas celda a celda contra la fuente. */
+  columnasComparadas: string[];
+  /** Columnas numéricas escritas a mano que no se compararon (título distinto, sin datos numéricos o mayoría distinta). */
+  columnasSinComparar: string[];
+  /** Columnas con el mismo título que la fuente donde la mayoría de las cifras difiere. */
+  columnasDiscrepantes: ColumnaDiscrepante[];
+};
+
 export type ResultadoCotejo = {
   hallazgos: HallazgoCotejo[];
+  /** Hojas en las que el comparador encontró una tabla fuente y comparó filas de verdad. */
+  cotejadas: CotejoHoja[];
   /** Documentos abiertos que no se alcanzaron a revisar por tamaño, celdas o tiempo. */
   sinRevisar: string[];
 };
@@ -271,10 +291,11 @@ export function cotejarFilasConFuentes(
   fuentes: readonly LibroAbierto[],
   { limiteMs = LIMITE_MS_DEFECTO, maxCeldas = MAX_CELDAS_DEFECTO }: OpcionesCotejo = {},
 ): ResultadoCotejo {
-  if (!fuentes.length || !hojas.length) return { hallazgos: [], sinRevisar: [] };
+  if (!fuentes.length || !hojas.length) return { hallazgos: [], cotejadas: [], sinRevisar: [] };
   const inicio = performance.now();
   const { tablas, sinRevisar } = extraerTablas(fuentes, inicio, limiteMs, maxCeldas);
   const hallazgos: HallazgoCotejo[] = [];
+  const cotejadas: CotejoHoja[] = [];
 
   for (const gen of hojas) {
     if (gen.filas.length < 2) continue;
@@ -410,20 +431,28 @@ export function cotejarFilasConFuentes(
 
     // Compara los números copiados en la misma fila y columna cuando la mayoría coincide con la fuente.
     const diferencias: string[] = [];
+    const columnasComparadas: string[] = [];
+    const columnasSinComparar: string[] = [];
+    const columnasDiscrepantes: ColumnaDiscrepante[] = [];
     for (let g = 0; g < gen.columnas.length; g++) {
       const col = gen.columnas[g];
       if (col.formula || col.llenar || (col.tipo !== "numero" && col.tipo !== "pesos" && col.tipo !== "porcentaje")) continue;
       const s = tabla.clavesCol.findIndex((c) => coincideColumnaNumerica(clavesGen[g], c));
-      if (s < 0) continue;
+      if (s < 0) {
+        columnasSinComparar.push(col.titulo);
+        continue;
+      }
 
       let iguales = 0;
       let igualesNoCero = 0;
       let noCero = 0;
+      let comparables = 0;
       const diffs: string[] = [];
       for (const [gr, sr] of pares) {
         const gVal = datoExcel(gen.filas[gr][g] ?? "", col.tipo);
         const sVal = numeroFuente(tabla.filas[sr][s], col.tipo);
         if (gVal === null || sVal === null) continue;
+        comparables++;
         if (sVal !== 0) noCero++;
         if (Math.abs(gVal - sVal) <= Math.max(1e-6, Math.abs(sVal) * 1e-6)) {
           iguales++;
@@ -433,11 +462,25 @@ export function cotejarFilasConFuentes(
         }
       }
       // Si se reescala toda una columna (p. ej. ×2), los ceros siguen dando 0: exige coincidencias también fuera de cero.
-      const esCopia = iguales >= Math.ceil(pares.length / 2) && (noCero === 0 || igualesNoCero >= Math.ceil(noCero / 2));
-      if (diffs.length > 0 && esCopia) {
-        diferencias.push(...diffs.slice(0, MAX_EJEMPLOS));
+      const esCopia = comparables > 0 && iguales >= Math.ceil(pares.length / 2) && (noCero === 0 || igualesNoCero >= Math.ceil(noCero / 2));
+      if (esCopia) {
+        columnasComparadas.push(col.titulo);
+        if (diffs.length > 0) diferencias.push(...diffs.slice(0, MAX_EJEMPLOS));
+      } else {
+        columnasSinComparar.push(col.titulo);
+        if (diffs.length > 0) columnasDiscrepantes.push({ columna: col.titulo, ejemplos: diffs.slice(0, MAX_EJEMPLOS) });
       }
     }
+
+    cotejadas.push({
+      hoja: gen.nombre,
+      documento: tabla.documento,
+      hojaFuente: tabla.hoja,
+      filasComparadas: pares.length,
+      columnasComparadas,
+      columnasSinComparar,
+      columnasDiscrepantes,
+    });
 
     if (faltantes.length || diferencias.length) {
       const grupo = filtros.length ? filtros.map((fl) => `${tabla.columnas[fl.col]} = ${fl.muestra}`).join(", ") : undefined;
@@ -445,7 +488,7 @@ export function cotejarFilasConFuentes(
     }
   }
 
-  return { hallazgos, sinRevisar: [...new Set(sinRevisar)] };
+  return { hallazgos, cotejadas, sinRevisar: [...new Set(sinRevisar)] };
 }
 
 /** Frases cortas para mostrarle al equipo o devolverle a Hugo cuando faltan filas o cambia un número copiado. */

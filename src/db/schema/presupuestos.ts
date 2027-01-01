@@ -15,6 +15,8 @@ import { proyectos } from "./proyectos";
 export type OrigenCifra = "expediente" | "equipo" | "calculado" | "estimado" | "alcance";
 
 export type FuenteCifra = {
+  /** Cuenta que conectó Claude. El origen sigue siendo el documento o el cálculo. */
+  claudePor?: string;
   origen: OrigenCifra;
   /**
    * `expediente`: el documento con la fila o la página. `calculado`: la página
@@ -60,6 +62,7 @@ export type PartidaPresupuesto = {
   /** La cantidad salió de los productos de la ficha, no de estudios ni de un presupuesto recibido. */
   cantidadEstimada: boolean;
   fuentePrecio: FuenteCifra | null;
+  fuenteFlete?: FuenteCifra;
   fuenteCantidad: FuenteCifra | null;
   /** El componente del alcance que cuenta este ítem. Su cantidad sale de ahí. */
   componenteAlcance?: string;

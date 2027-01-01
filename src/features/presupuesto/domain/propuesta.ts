@@ -416,6 +416,7 @@ export function presupuestoDePropuesta(
           ...(cotizaciones.length > 0 && { cotizaciones }),
           // Hugo escribía que el precio ya traía la entrega y aun así sumaba el flete.
           flete: p.precioIncluyeEntrega ? 0 : (noNegativo(p.flete) ?? 0),
+          ...(!p.precioIncluyeEntrega && p.flete > 0 && "referenciaFlete" in p && typeof p.referenciaFlete === "string" && { fuenteFlete: fuenteCifra("expediente", p.referenciaFlete, fecha) }),
           cantidad,
           cantidadEstimada: cantidad !== null && !conDocumento,
           fuentePrecio: valorUnitario === null ? null : fuenteCifra("expediente", p.referenciaPrecio, fecha),

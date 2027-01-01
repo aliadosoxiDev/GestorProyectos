@@ -28,7 +28,7 @@ export async function motivoParaNoRevisarEvaluacion({
 /**
  * Registra la decisión de una persona sobre la evaluación: desde el botón del
  * panel o confirmando la propuesta de Hugo en el hilo. Devuelve el motivo si
- * no se pudo. El flujo de Inngest está pausado esperando este evento.
+ * no se pudo. Inngest recibe la decisión aunque hayan pasado meses.
  */
 export async function revisarEvaluacionDe(datos: {
   evaluacionId: string;

@@ -768,6 +768,8 @@ function CambiosDeHugo({
                     </li>
                   ))}
                 </ul>
+              ) : e.tipo === "armado" ? (
+                <Fragmento antes={e.totalAntes === null ? "Sin presupuesto" : pesos(e.totalAntes)} despues={pesos(e.totalDespues)} />
               ) : e.tipo === "presupuesto" ? (
                 <ul className="space-y-1">
                   {e.cifras.map((c, n) => (
@@ -898,7 +900,7 @@ function EntradaHiloFase({
           ediciones={mensaje.edicion}
           deshecha={mensaje.deshecha ? { en: new Date(mensaje.deshecha.en), propia: mensaje.deshecha.por === usuarioId } : null}
           onDeshacer={
-            onDeshacer && !mensaje.deshecha && mensaje.edicion.every((e) => e.tipo === "presupuesto" || e.tipo === "modelo" || destinoDe(e) === revisionId || esNombreDe(e, ideaAprobadaId)) ? () => onDeshacer(mensaje.id) : undefined
+            onDeshacer && !mensaje.deshecha && mensaje.edicion.every((e) => e.tipo === "armado" || e.tipo === "presupuesto" || e.tipo === "modelo" || destinoDe(e) === revisionId || esNombreDe(e, ideaAprobadaId)) ? () => onDeshacer(mensaje.id) : undefined
           }
         />
       )}

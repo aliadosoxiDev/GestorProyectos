@@ -17,6 +17,49 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 53,
+    fecha: "2027-01-01",
+    cambios: [
+      {
+        tipo: "nuevo",
+        titulo: "Claude puede trabajar en tus proyectos",
+        texto: "Si lo conectaste, pídele que arme o corrija el presupuesto, edite el modelo MGA o corrija un capítulo. Revisas y deshaces sus cambios en el chat del proyecto. Hugo sigue igual.",
+        destacado: true,
+        lugar: "proyecto",
+      },
+      {
+        tipo: "nuevo",
+        titulo: "Una segunda opinión sobre lo que hizo Hugo",
+        texto: "Pídele a Claude que revise la evaluación, la idea o el documento técnico. Te muestra en qué no está de acuerdo, y tú decides.",
+        destacado: true,
+        lugar: "proyecto",
+      },
+      {
+        tipo: "nuevo",
+        titulo: "Archivos con membrete desde Claude",
+        texto: "Pídele un Word, un PDF o un Excel. Sale con el formato de Aliados Oxi y queda en el proyecto, donde Hugo también lo puede corregir.",
+        destacado: true,
+        lugar: "proyecto",
+      },
+      {
+        tipo: "mejora",
+        titulo: "Claude revisa Drive por ti",
+        texto: "Si acabas de subir un archivo, pídele que mire la carpeta. Pide la copia de lo que falte, sin esperar a la revisión automática.",
+      },
+      {
+        tipo: "nuevo",
+        titulo: "Crea proyectos desde Claude",
+        texto: "Te avisa si ya hay uno parecido y te da el enlace para subir los documentos. También puedes preguntarle qué sigue, o pedirle que Hugo evalúe, arme el presupuesto, redacte el documento o llene los formatos.",
+      },
+      {
+        tipo: "arreglo",
+        titulo: "Una evaluación se puede aprobar sin importar cuánto esperó",
+        texto: "Después de 30 días esperando revisión, aprobarla no tenía efecto. Ahora sí.",
+        lugar: { carpeta: "evaluacion", pieza: "revision" },
+      },
+    ],
+  },
+  {
     numero: 52,
     fecha: "2027-01-01",
     cambios: [

@@ -8,6 +8,12 @@ import { esperaConfirmacion } from "./domain/propuestas";
 export function filaAMensajeFase(fila: FilaMensajeFase): MensajeFase {
   return {
     ...fila.datos,
+    // También cuando llega una fila completa por fuera de las consultas del chat.
+    ...(fila.datos.edicion && { edicion: fila.datos.edicion.map((e) => {
+      if (e.tipo !== "armado") return e;
+      const { tipo, proyectoId, versionAntes, totalAntes, totalDespues } = e;
+      return { tipo, proyectoId, versionAntes, totalAntes, totalDespues };
+    }) }),
     id: fila.id,
     hiloId: fila.hiloId,
     de: fila.de,

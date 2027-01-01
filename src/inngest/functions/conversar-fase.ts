@@ -104,7 +104,7 @@ export const conversarFaseFn = inngest.createFunction(
           accion: seLanzaAlGuardar(previa.accion) ? previa.accion : null,
           autor,
           recompilar: [...new Set((previa.edicion ?? []).flatMap((e) => (e.tipo === "capitulo" ? [e.formulacionId] : [])))],
-          datosCambiados: (previa.edicion ?? []).some((e) => e.tipo === "modelo" || e.tipo === "presupuesto"),
+          datosCambiados: (previa.edicion ?? []).some((e) => e.tipo === "modelo" || e.tipo === "presupuesto" || e.tipo === "armado"),
         };
       }
       // Detenida o ya contestada antes de que le llegara el turno: no se le pregunta al modelo.
@@ -176,7 +176,7 @@ export const conversarFaseFn = inngest.createFunction(
         const guardada = resultado === "agregado";
         // Los capítulos que cambió: su PDF se vuelve a armar. Si cambió el modelo o el presupuesto, el documento se pone al día.
         const recompilar = guardada ? [...new Set(edicion.flatMap((e) => (e.tipo === "capitulo" ? [e.formulacionId] : [])))] : [];
-        const datosCambiados = guardada && edicion.some((e) => e.tipo === "modelo" || e.tipo === "presupuesto");
+        const datosCambiados = guardada && edicion.some((e) => e.tipo === "modelo" || e.tipo === "presupuesto" || e.tipo === "armado");
         return { guardada, respuestaId, accion, autor, recompilar, datosCambiados };
       } finally {
         detencion.parar();

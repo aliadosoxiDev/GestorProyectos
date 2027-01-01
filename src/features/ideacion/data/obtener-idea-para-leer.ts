@@ -24,7 +24,7 @@ export async function obtenerIdeaParaLeer(proyectoId: string) {
         isNotNull(ideaciones.perfil),
       ),
       orderBy: [desc(ideaciones.createdAt)],
-      columns: { id: true, estado: true, perfil: true, validacion: true, perfilValidado: true, investigacion: true, respuestas: true, comentarioRevision: true },
+      columns: { id: true, estado: true, modelo: true, perfil: true, validacion: true, perfilValidado: true, investigacion: true, respuestas: true, comentarioRevision: true },
     }),
     db.query.ideaciones.findFirst({
       where: and(eq(ideaciones.proyectoId, proyectoId), eq(ideaciones.estado, "aprobada"), isNotNull(ideaciones.perfil)),

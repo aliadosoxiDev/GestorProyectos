@@ -1,8 +1,8 @@
 import "server-only";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { expedienteConMetadatos } from "@/db/expediente";
-import { certificados, planesCertificados } from "@/db/schema";
+import { certificados, documentos as documentosTabla, planesCertificados } from "@/db/schema";
 import { obtenerAtrasados } from "@/features/alcance/data/obtener-atrasados";
 import { contextoCertificados } from "./contexto-certificados";
 import { conIdDelProyecto, PaqueteDesactualizadoError, vigenciaFicha } from "../domain/ficha-maestra";
@@ -23,8 +23,17 @@ export async function obtenerInsumosCertificados({ proyectoId, ids = [] }: { pro
     }),
     ids.length
       ? db
-          .select({ id: certificados.id, tipo: certificados.tipo, ambito: certificados.ambito, motivo: certificados.motivo, indicaciones: certificados.indicaciones })
+          .select({
+            id: certificados.id,
+            tipo: certificados.tipo,
+            ambito: certificados.ambito,
+            motivo: certificados.motivo,
+            indicaciones: certificados.indicaciones,
+            updatedAt: certificados.updatedAt,
+            versionDocumentoId: documentosTabla.versionActualId,
+          })
           .from(certificados)
+          .leftJoin(documentosTabla, and(eq(certificados.documentoId, documentosTabla.id), isNull(documentosTabla.eliminadoEn)))
           .where(and(eq(certificados.proyectoId, proyectoId), inArray(certificados.id, [...ids])))
       : Promise.resolve([]),
     db.select({ id: certificados.documentoId }).from(certificados).where(eq(certificados.proyectoId, proyectoId)),

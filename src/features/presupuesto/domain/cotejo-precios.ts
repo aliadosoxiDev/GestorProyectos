@@ -17,7 +17,7 @@ type Iva = PropuestaPresupuesto["componentes"][number]["partidas"][number]["iva"
 type Precio = { valorUnitario: number; iva: Iva };
 
 const FACTOR = 1 + TARIFA_IVA;
-const IVA_INCLUIDO = /(?<!no\s)inclu\p{L}*\s+(?:el\s+)?iva|iva\s+(?:\(?19\s*%\)?\s+)?inclu/iu;
+export const IVA_INCLUIDO = /(?<!no\s)inclu\p{L}*\s+(?:el\s+)?iva|iva\s+(?:\(?19\s*%\)?\s+)?inclu/iu;
 
 /** Las cifras de mil o más de un texto. */
 const cifrasDe = (texto: string) =>

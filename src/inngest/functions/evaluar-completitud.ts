@@ -9,7 +9,6 @@ import { guardarResultados } from "@/features/evaluaciones/data/guardar-resultad
 import { marcarEnCurso } from "@/features/evaluaciones/data/marcar-en-curso";
 import { marcarFallida } from "@/features/evaluaciones/data/marcar-fallida";
 import { ExpedienteCambiadoError, insumosConTextos } from "@/features/evaluaciones/server/textos-evaluacion";
-import { registrarRevision } from "@/features/evaluaciones/data/registrar-revision";
 import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
 import { evaluarExpediente } from "@/features/evaluaciones/server/evaluar-expediente";
 import { leerLote, planearLotes, verificarPlan } from "@/features/evaluaciones/server/lotes";
@@ -17,7 +16,7 @@ import { huellaEvaluacion } from "@/features/evaluaciones/server/huella";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
 import { conDetencion } from "../con-detencion";
-import { carpetaDriveSincronizacion, evaluacionCancelada, evaluacionRevisada, evaluacionSolicitada, formatosSolicitados } from "../events";
+import { carpetaDriveSincronizacion, evaluacionCancelada, evaluacionSolicitada } from "../events";
 
 /** Lotes que se leen a la vez: los independientes no esperan uno tras otro, sin saturar al proveedor. */
 const LOTES_EN_PARALELO = 5;
@@ -176,29 +175,6 @@ export const evaluarCompletitudFn = inngest.createFunction(
       if (!guardados) throw yaNoCorre();
     });
 
-    // Human-in-the-loop: el flujo se pausa (sin consumir cómputo) hasta que
-    // alguien del equipo apruebe o rechace la evaluación.
-    const revision = await step.waitForEvent("esperar-revision-humana", {
-      event: evaluacionRevisada,
-      timeout: "30d",
-      match: "data.evaluacionId",
-    });
-
-    // Expiró sin revisión: queda en "esperando_revision".
-    if (revision) {
-      await step.run("registrar-revision", () =>
-        registrarRevision({
-          evaluacionId,
-          proyectoId,
-          aprobada: revision.data.aprobada,
-          comentario: revision.data.comentario,
-          revisorId: revision.data.revisorId,
-        }),
-      );
-      // Ya en Formulación, Hugo llena la plantilla MGA.
-      if (revision.data.aprobada) await step.sendEvent("llenar-formatos", formatosSolicitados.create({ proyectoId }));
-    }
-
-    return { evaluacionId, revisada: Boolean(revision) };
+    return { evaluacionId };
   },
 );

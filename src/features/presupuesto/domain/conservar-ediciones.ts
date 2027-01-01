@@ -79,6 +79,7 @@ function conservarPartida(anterior: PartidaPresupuesto, nueva: PartidaPresupuest
         aplicaIva: anterior.aplicaIva,
         llevaAiu: anterior.llevaAiu,
         flete: anterior.flete,
+        fuenteFlete: anterior.fuenteFlete,
         fuentePrecio: anterior.fuentePrecio,
         proveedor: anterior.proveedor,
         cotizaciones: anterior.cotizaciones,

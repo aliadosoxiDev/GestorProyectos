@@ -31,6 +31,12 @@ const grupos = [
 const vacias = new Set("las los del que por para desde con sin una unos unas sobre como cual cuales debe son mas entre cuanto donde necesita puede tienen".split(" "));
 const normal = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 const concepto = new Map(grupos.flatMap((g, i) => g.split(" ").map((t) => [t, i] as const)));
+/** Si dos palabras están en el mismo grupo de conceptos, como «constancia» y «certificado». */
+export function mismoConcepto(a: string, b: string): boolean {
+  const de = (p: string) => concepto.get(normal(p)) ?? concepto.get(normal(p).replace(/(?:es|s)$/, ""));
+  const grupo = de(a);
+  return grupo !== undefined && grupo === de(b);
+}
 /** Términos con repetición, para contar frecuencias. */
 function terminos(s: string) {
   return (normal(s).match(/[a-z0-9]{3,}/g) ?? []).filter((t) => !vacias.has(t)).map((t) =>

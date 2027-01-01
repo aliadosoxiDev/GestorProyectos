@@ -32,8 +32,37 @@ El documento es una vista de los datos del proyecto. El árbol de problemas, el 
  */
 const MAX_INDICACIONES = 8000;
 
-/** Un capítulo en texto, como lo lee Hugo. */
-function textoCapitulo(capitulo: CapituloDocumento | undefined): string | null {
+/** Las operaciones con que se cambia un capítulo en su sitio (`aplicarOperacionesCapitulo`). */
+export const operacionesCapituloSchema = z
+  .array(
+    z.discriminatedUnion("operacion", [
+      z.object({
+        operacion: z.literal("reemplazar"),
+        buscar: z.string().describe("Texto exacto del capítulo, dentro de un mismo párrafo, ítem o celda, que aparezca una sola vez."),
+        reemplazo: z.string().describe("El texto nuevo, en texto plano. Vacío para borrar el fragmento."),
+      }),
+      z.object({
+        operacion: z.literal("agregarParrafo"),
+        despuesDe: z.string().describe("Texto exacto del párrafo, ítem, tabla o título de apartado después del cual va el nuevo."),
+        texto: z.string().describe("El párrafo nuevo, en texto plano."),
+      }),
+      z.object({
+        operacion: z.literal("agregarFila"),
+        tabla: z.string().describe("Título de la tabla, tal cual."),
+        celdas: z.array(z.string()).describe("Una celda por columna. Cifras con separador de miles colombiano."),
+      }),
+      z.object({
+        operacion: z.literal("quitarFila"),
+        tabla: z.string().describe("Título de la tabla, tal cual."),
+        fila: z.number().int().describe("Qué fila quitar, contando desde 1 sin el encabezado."),
+      }),
+    ]),
+  )
+  .min(1)
+  .max(10);
+
+/** Un capítulo en texto, como lo lee Hugo: con sus marcadores sin resolver. */
+export function textoCapitulo(capitulo: CapituloDocumento | undefined): string | null {
   if (!capitulo) return null;
   return [
     ...capitulo.bloques.map(bloqueEnTexto),
@@ -128,33 +157,7 @@ export function herramientasFormulacion(contexto: ContextoFase, registro: Return
         "Si una operación falla no cambia nada y te dice por qué. Úsala solo si el equipo pide o confirma el cambio.",
       inputSchema: z.object({
         capitulo: z.string().describe("Id del capítulo, tal como sale en el índice."),
-        operaciones: z
-          .array(
-            z.discriminatedUnion("operacion", [
-              z.object({
-                operacion: z.literal("reemplazar"),
-                buscar: z.string().describe("Texto exacto del capítulo, dentro de un mismo párrafo, ítem o celda, que aparezca una sola vez."),
-                reemplazo: z.string().describe("El texto nuevo, en texto plano. Vacío para borrar el fragmento."),
-              }),
-              z.object({
-                operacion: z.literal("agregarParrafo"),
-                despuesDe: z.string().describe("Texto exacto del párrafo, ítem, tabla o título de apartado después del cual va el nuevo."),
-                texto: z.string().describe("El párrafo nuevo, en texto plano."),
-              }),
-              z.object({
-                operacion: z.literal("agregarFila"),
-                tabla: z.string().describe("Título de la tabla, tal cual."),
-                celdas: z.array(z.string()).describe("Una celda por columna. Cifras con separador de miles colombiano."),
-              }),
-              z.object({
-                operacion: z.literal("quitarFila"),
-                tabla: z.string().describe("Título de la tabla, tal cual."),
-                fila: z.number().int().describe("Qué fila quitar, contando desde 1 sin el encabezado."),
-              }),
-            ]),
-          )
-          .min(1)
-          .max(10),
+        operaciones: operacionesCapituloSchema,
       }),
       execute: async ({ capitulo, operaciones }) => {
         const cerrado = motivoProyectoCerrado(contexto.proyecto.estado);

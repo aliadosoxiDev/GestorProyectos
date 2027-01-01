@@ -1,4 +1,5 @@
 import "server-only";
+import type { ServerContext } from "@modelcontextprotocol/server";
 import type { Tool } from "ai";
 import { z } from "zod";
 import { buscarProyectosPorReferencia } from "@/features/chat/data/buscar-proyectos-por-referencia";
@@ -9,12 +10,14 @@ export type HerramientaMcp = {
   titulo: string;
   descripcion: string;
   esquema: z.ZodObject;
-  /** Consulta un servicio de afuera (SECOP II). */
+  /** Consulta un servicio de afuera (SECOP II, Drive). */
   externa?: boolean;
   /** Guarda algo en el proyecto. Sin esto, solo lee. */
   escribe?: boolean;
+  /** Repetir la misma llamada no crea nada nuevo. Las de solo lectura lo son por defecto. */
+  idempotente?: boolean;
   /** `usuarioId` es quien conectó Claude: queda como autor de lo que guarde. */
-  ejecutar: (entrada: Record<string, unknown>, usuarioId: string) => Promise<unknown>;
+  ejecutar: (entrada: Record<string, unknown>, usuarioId: string, ctx?: ServerContext) => Promise<unknown>;
 };
 
 /** Una herramienta de Hugo por fuera de un turno: no recibe mensajes ni contexto. */
@@ -51,15 +54,15 @@ async function elegirProyecto(referencia: string): Promise<Elegido> {
 
 /** Una consulta sobre un proyecto, que se resuelve por su nombre o código en cada llamada. */
 export function deProyecto(
-  datos: Pick<HerramientaMcp, "nombre" | "titulo" | "descripcion" | "escribe"> & { esquema?: z.ZodObject },
-  ejecutar: (proyectoId: string, entrada: Record<string, unknown>, usuarioId: string) => Promise<unknown>,
+  datos: Pick<HerramientaMcp, "nombre" | "titulo" | "descripcion" | "escribe" | "idempotente" | "externa"> & { esquema?: z.ZodObject },
+  ejecutar: (proyectoId: string, entrada: Record<string, unknown>, usuarioId: string, ctx?: ServerContext) => Promise<unknown>,
 ): HerramientaMcp {
   return {
     ...datos,
     esquema: z.object({ ...CAMPO_PROYECTO, ...datos.esquema?.shape }),
-    ejecutar: async ({ proyecto, ...entrada }, usuarioId) => {
+    ejecutar: async ({ proyecto, ...entrada }, usuarioId, ctx) => {
       const elegido = await elegirProyecto(proyecto as string);
-      return "error" in elegido ? elegido : ejecutar(elegido.id, entrada, usuarioId);
+      return "error" in elegido ? elegido : ejecutar(elegido.id, entrada, usuarioId, ctx);
     },
   };
 }
@@ -72,8 +75,8 @@ export function porTramos(h: HerramientaMcp): HerramientaMcp {
   return {
     ...h,
     esquema: z.object({ ...h.esquema.shape, desde: z.number().int().min(0).optional().describe("Carácter desde el que sigue, si la respuesta anterior avisó que falta texto.") }),
-    ejecutar: async ({ desde, ...entrada }, usuarioId) => {
-      const resultado = await h.ejecutar(entrada, usuarioId);
+    ejecutar: async ({ desde, ...entrada }, usuarioId, ctx) => {
+      const resultado = await h.ejecutar(entrada, usuarioId, ctx);
       const texto = typeof resultado === "string" ? resultado : JSON.stringify(resultado);
       const inicio = (desde as number | undefined) ?? 0;
       if (inicio === 0 && texto.length <= TRAMO) return resultado;

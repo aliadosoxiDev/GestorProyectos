@@ -545,7 +545,25 @@ export function documentosDelTurno(
     conversado = [],
     librosAbiertos,
     alGenerarExcel,
-  }: { pedido?: string; originales?: readonly OriginalVisible[]; conversado?: readonly string[]; librosAbiertos?: () => readonly LibroAbierto[]; alGenerarExcel?: (archivo: string, bytes: Uint8Array) => void } = {},
+    idArchivo = () => crypto.randomUUID(),
+    sinMemoriaExcel = false,
+    aceptarAvisosExcel = false,
+    exigirFuente = false,
+  }: {
+    pedido?: string;
+    originales?: readonly OriginalVisible[];
+    conversado?: readonly string[];
+    librosAbiertos?: () => readonly LibroAbierto[];
+    alGenerarExcel?: (archivo: string, bytes: Uint8Array) => void;
+    /** Identificador UUID para el nombre del archivo. Por defecto al azar; por MCP se deriva del contenido. */
+    idArchivo?: () => string;
+    /** En MCP no hay memoria entre llamadas para los avisos revisables del Excel. */
+    sinMemoriaExcel?: boolean;
+    /** En MCP, aceptación explícita de los avisos revisables del Excel. */
+    aceptarAvisosExcel?: boolean;
+    /** En MCP la fuente `.json` debe quedar guardada antes de anunciar éxito, para que Hugo pueda editarlo. */
+    exigirFuente?: boolean;
+  } = {},
 ) {
   const descargas = descargasDelTurno();
   /** Las gráficas que hizo ejecutarCodigo en este turno, para ponerlas en un documento por su nombre corto. */
@@ -610,7 +628,7 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
     // Aquí y no al recibir la llamada: una edición también corrige lo que el documento ya traía mal.
     const { valor: doc, sinCorregir } = await restituirTildes(escrito, { omitir: SIN_CORREGIR, abortSignal });
 
-    const base = `${crypto.randomUUID()}-${nombreArchivo(doc.titulo)}`;
+    const base = `${idArchivo()}-${nombreArchivo(doc.titulo)}`;
     let paginas: number | undefined;
 
     const compilar = (diagramacion: Diagramacion) => {
@@ -690,12 +708,13 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
     return nuevas;
   }
 
-  /** Sin la fuente el archivo se descarga igual: solo no se podrá cambiar después. */
+  /** Sin la fuente el archivo se descarga igual en Hugo: en MCP (`exigirFuente`) falla si no queda guardada. */
   async function guardarFuente(archivo: ArchivoHugo, contenido: unknown) {
     try {
       await subirArchivo(rutaFuente(archivo, usuarioId), new TextEncoder().encode(JSON.stringify(contenido)), "application/json");
     } catch (err) {
       console.error("No se guardó la fuente del documento", err);
+      if (exigirFuente) throw err;
     }
   }
 
@@ -710,7 +729,7 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
   }
 
   async function entregarExcel(libro: LibroGuardado, bytes: Uint8Array, revision: readonly string[] = []): Promise<ArchivoHugo> {
-    const archivo: ArchivoHugo = { carpeta, archivo: `${crypto.randomUUID()}-${nombreArchivo(libro.titulo)}.xlsx` };
+    const archivo: ArchivoHugo = { carpeta, archivo: `${idArchivo()}-${nombreArchivo(libro.titulo)}.xlsx` };
     await subirArchivo(rutaArchivo(archivo, usuarioId), bytes, MIME_XLSX);
     await guardarFuente(archivo, { libro });
     descargas.agregar([archivo]);
@@ -800,7 +819,12 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
     },
   });
 
-  const generarExcel = herramientaExcel(entregarExcel, originales.map((o) => o.nombre), librosAbiertos);
+  const generarExcel = herramientaExcel(
+    entregarExcel,
+    originales.map((o) => o.nombre),
+    librosAbiertos,
+    sinMemoriaExcel ? { sinMemoria: true, aceptarAvisos: aceptarAvisosExcel } : undefined,
+  );
 
   /** Un PDF o una imagen que se pueda mirar: primero los que hizo Hugo y después los del expediente, por su nombre. */
   async function abrirVisible(nombre: string): Promise<ArchivoVisible | { error: string }> {

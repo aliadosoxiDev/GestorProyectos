@@ -16,6 +16,7 @@ const valor = z.number().finite().nonnegative();
 const fraccion = z.number().finite().min(0).max(1);
 
 export const fuenteCifraSchema = z.object({
+  claudePor: z.string().optional(),
   origen: z.enum(ORIGENES_CIFRA),
   referencia: z.string().trim().min(1).nullable(),
   fecha: z.string().nullable(),
@@ -39,6 +40,7 @@ export const partidaSchema = z.object({
   porMunicipio: z.array(z.object({ municipio: texto, cantidad: valor.positive() })).optional(),
   codigoAcuerdo: z.string().regex(/^\d{3}$/).optional(),
   fuentePrecio: fuenteCifraSchema.nullable(),
+  fuenteFlete: fuenteCifraSchema.optional(),
   fuenteCantidad: fuenteCifraSchema.nullable(),
   componenteAlcance: texto.optional(),
   cantidadDesplazada: z.object({ cantidad: valor.nullable(), distribucion: distribucionSchema.optional(), fuente: fuenteCifraSchema }).optional(),

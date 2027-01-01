@@ -2,21 +2,15 @@
 
 import { refresh } from "next/cache";
 import { z } from "zod";
-import { obtenerIdeaAprobada } from "@/features/ideacion/data/obtener-idea-aprobada";
 import { revisionIdeaSchema } from "@/features/ideacion/schemas";
 import { inngest } from "@/inngest/client";
-import { formatosCancelados, formatosSolicitados } from "@/inngest/events";
+import { formatosCancelados } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
 import { YA_NO_CORRE } from "@/lib/detencion";
 import { detenerFormatosDe } from "./data/detener-formatos";
-import { encolarFormato } from "./data/encolar-formato";
-import { listarFormatos } from "./data/listar-formatos";
-import { obtenerInsumosFormatos } from "./data/obtener-insumos-formatos";
 import { FORMATOS, type IdFormato } from "./domain/catalogo";
-import { formatosEnProceso } from "./domain/estados";
 import { aprobarIdeaDe } from "./server/aprobar-idea";
-import { planFormatos } from "./server/plan-formatos";
-import { prepararFormatosIdea } from "./server/preparar-formatos-idea";
+import { lanzarFormatosDe } from "./server/lanzar-formatos";
 
 /**
  * Aprueba la idea en revisión, deja listos en cola los formatos del expediente
@@ -41,12 +35,8 @@ export async function llenarFormatos(proyectoId: string) {
   await requireUser();
   const id = z.uuid().parse(proyectoId);
 
-  const idea = await obtenerIdeaAprobada(id);
-  if (!idea) throw new Error("Primero aprueba la idea del proyecto");
-  if (formatosEnProceso(await listarFormatos(id))) throw new Error("Hugo ya está llenando los formatos de este proyecto");
-
-  await prepararFormatosIdea({ proyectoId: id, ideacionId: idea.id });
-  await inngest.send(formatosSolicitados.create({ proyectoId: id, ideacionId: idea.id }));
+  const res = await lanzarFormatosDe({ proyectoId: id });
+  if (!res.ok) throw new Error(res.error);
   refresh();
 }
 
@@ -78,16 +68,7 @@ export async function rehacerFormato(input: { proyectoId: string; formato: strin
   await requireUser();
   const { proyectoId, formato } = formatoIndividualSchema.parse(input);
 
-  const idea = await obtenerIdeaAprobada(proyectoId);
-  if (!idea) throw new Error("Primero aprueba la idea del proyecto");
-  if (formatosEnProceso(await listarFormatos(proyectoId))) throw new Error("Hugo ya está llenando los formatos de este proyecto");
-
-  const insumos = await obtenerInsumosFormatos({ proyectoId, ideacionId: idea.id });
-  if (!insumos) throw new Error("Proyecto no encontrado");
-  const { aplicables } = await planFormatos(insumos.proyecto, insumos.perfil);
-  if (!aplicables.includes(formato)) throw new Error("Ese formato no aplica al proyecto");
-  await encolarFormato({ proyectoId, formato, ideacionId: idea.id });
-
-  await inngest.send(formatosSolicitados.create({ proyectoId, ideacionId: idea.id, formato }));
+  const res = await lanzarFormatosDe({ proyectoId, formato });
+  if (!res.ok) throw new Error(res.error);
   refresh();
 }

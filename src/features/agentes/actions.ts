@@ -150,7 +150,7 @@ export async function deshacerCambioDeHugo(input: z.input<typeof deshacerEdicion
     throw new Error(
       deshecho.resultado === "no-aplica"
         ? "Este cambio ya no se puede deshacer. Espera a que Hugo termine de contestar."
-        : "Lo que Hugo cambió ya cambió otra vez o ya no está en revisión: no hay nada que deshacer.",
+        : "Hubo otro cambio, hay un armado en curso o la revisión terminó. No se sobrescribió nada.",
     );
   }
 
@@ -160,7 +160,7 @@ export async function deshacerCambioDeHugo(input: z.input<typeof deshacerEdicion
     await inngest.send(formulaciones.map((formulacionId) => formulacionEditada.create({ formulacionId })));
   }
   // El documento técnico muestra el modelo y el presupuesto: se pone al día con lo que volvió.
-  if (deshecho.revertidas.some((e) => e.tipo === "modelo" || e.tipo === "presupuesto")) await avisarDatosCambiados(proyectoId);
+  if (deshecho.revertidas.some((e) => e.tipo === "modelo" || e.tipo === "presupuesto" || e.tipo === "armado")) await avisarDatosCambiados(proyectoId);
 }
 
 /**

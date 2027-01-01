@@ -107,6 +107,8 @@ describe("cambiosVigentes y notaDeEdicion", () => {
     expect(cambiosVigentes([{ edicion: [edicion] }, { edicion: [edicion], deshecha: {} }], { formulacionId: "f1" })).toEqual(["justificacion"]);
     expect(cambiosVigentes([{ edicion: [edicion] }], { formulacionId: "f2" })).toEqual([]);
     expect(notaDeEdicion({ edicion: [edicion], deshecha: { en: "", por: "" } })).toBe("(Hugo cambió el capítulo Justificación, pero el equipo lo deshizo.)");
+    // Lo que llegó de Claude no se le atribuye a Hugo.
+    expect(notaDeEdicion({ edicion: [edicion], texto: "**Nota escrita en Claude.** Cambié una frase." })).toBe("(Claude cambió el capítulo Justificación.)");
   });
 });
 

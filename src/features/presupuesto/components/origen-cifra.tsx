@@ -14,6 +14,7 @@ const COLOR: Record<FuenteCifra["origen"], string> = {
 /** El texto que explica de dónde sale una cifra. */
 export function textoOrigen(fuente: FuenteCifra | null): string {
   if (!fuente) return "Sin dato";
+  if (fuente.claudePor && fuente.origen === "calculado") return "Criterio de Claude";
   const partes = [ORIGENES[fuente.origen], fuente.referencia, fuente.fecha].filter(Boolean);
   return partes.join(". ");
 }

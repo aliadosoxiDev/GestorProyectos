@@ -1,5 +1,5 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { evaluaciones, proyectos } from "@/db/schema";
 
@@ -18,8 +18,8 @@ export async function registrarRevision({
   revisorId: string;
 }) {
   const ahora = new Date();
-  await db.transaction(async (tx) => {
-    await tx
+  return db.transaction(async (tx) => {
+    const [registrada] = await tx
       .update(evaluaciones)
       .set({
         estado: aprobada ? "aprobada" : "rechazada",
@@ -28,10 +28,13 @@ export async function registrarRevision({
         comentarioRevision: comentario,
         finalizadaEn: ahora,
       })
-      .where(eq(evaluaciones.id, evaluacionId));
+      .where(and(eq(evaluaciones.id, evaluacionId), eq(evaluaciones.proyectoId, proyectoId), eq(evaluaciones.estado, "esperando_revision")))
+      .returning({ id: evaluaciones.id });
+    if (!registrada) return false;
     await tx
       .update(proyectos)
       .set({ estado: aprobada ? "en_formulacion" : "expediente" })
       .where(eq(proyectos.id, proyectoId));
+    return true;
   });
 }

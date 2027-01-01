@@ -10,7 +10,7 @@ export type Lectura = { documento: string; texto: string; paginas: string | null
  * cortadas al final de la línea y comillas tipográficas que Hugo no siempre
  * copia igual. Se normalizan los dos lados para no rechazar una cita correcta.
  */
-const normalizar = (texto: string) =>
+export const normalizarCita = (texto: string) =>
   texto
     .normalize("NFKC")
     .replace(/\u00AD/gu, "")
@@ -34,13 +34,13 @@ export function cotejarSoportes(veredicto: Veredicto, citas: Cita[], lecturas: L
   const documentos = new Set<string>();
   const referencias: string[] = [];
   for (const { documento, fragmento } of citas) {
-    const cita = normalizar(fragmento);
+    const cita = normalizarCita(fragmento);
     if (cita.length < 12) return { error: `La cita de "${documento}" es muy corta. Copia una frase del soporte de al menos 12 caracteres.` };
     const leidas = lecturas.filter((l) => l.documento === documento && !l.pasaje);
     if (!leidas.length) {
       return { error: `"${documento}" no se leyó en este turno. Léelo con leerDocumentoExpediente y usa el nombre exacto que devuelve.` };
     }
-    const lectura = leidas.find((l) => normalizar(l.texto).includes(cita));
+    const lectura = leidas.find((l) => normalizarCita(l.texto).includes(cita));
     if (!lectura) {
       return { error: `La cita «${recorte(cita)}» no está en lo leído de "${documento}". Copia el fragmento tal cual o lee el tramo que lo contiene.` };
     }
@@ -70,13 +70,13 @@ function paginaDeCita(lectura: Lectura, cita: string): number | null {
   const tramos = [{ pagina: primeraPagina(lectura.paginas), desde: 0 }, ...marcas.map((m) => ({ pagina: Number(m[1]), desde: m.index }))];
   for (const [i, tramo] of tramos.entries()) {
     const hasta = tramos[i + 1]?.desde ?? lectura.texto.length;
-    if (normalizar(lectura.texto.slice(tramo.desde, hasta)).includes(cita)) return tramo.pagina;
+    if (normalizarCita(lectura.texto.slice(tramo.desde, hasta)).includes(cita)) return tramo.pagina;
   }
   // La cita cruza un salto de página: la del tramo donde empieza.
   const inicio = cita.slice(0, 40);
   for (const [i, tramo] of tramos.entries()) {
     const hasta = tramos[i + 1]?.desde ?? lectura.texto.length;
-    if (normalizar(lectura.texto.slice(tramo.desde, hasta)).includes(inicio)) return tramo.pagina;
+    if (normalizarCita(lectura.texto.slice(tramo.desde, hasta)).includes(inicio)) return tramo.pagina;
   }
   return primeraPagina(lectura.paginas);
 }
@@ -90,9 +90,9 @@ function paginaDeCita(lectura: Lectura, cita: string): number | null {
 export function ubicarCita(documento: string, fragmento: string, lecturas: readonly Lectura[]): { fragmento: string; pagina: number | null } | { error: string } {
   const leidas = lecturas.filter((l) => l.documento === documento);
   if (!leidas.length) return { error: `"${documento}" no se leyó en este turno. Léelo con leerDocumentoExpediente o busca el dato con buscarEnExpediente, y usa el nombre exacto que devuelven.` };
-  const cita = normalizar(fragmento);
+  const cita = normalizarCita(fragmento);
   if (cita.length < 12) return { error: `La cita de "${documento}" es muy corta. Copia una frase del soporte de al menos 12 caracteres.` };
-  const lectura = leidas.find((l) => normalizar(l.texto).includes(cita));
+  const lectura = leidas.find((l) => normalizarCita(l.texto).includes(cita));
   if (!lectura) return { error: `La cita «${recorte(cita)}» no está en lo leído de "${documento}". Copia el fragmento tal cual o lee el tramo que lo contiene.` };
   return { fragmento: cita, pagina: paginaDeCita(lectura, cita) };
 }
@@ -109,7 +109,7 @@ export function pasajesConNumero(documento: string, numeros: readonly number[], 
   for (const { texto } of lecturas.filter((l) => l.documento === documento)) {
     for (const pagina of texto.split(MARCA_PAGINA_ENTERA)) {
       for (const extracto of numeros.flatMap((n) => extractosConNumero(pagina, n))) {
-        const pasaje = normalizar(extracto);
+        const pasaje = normalizarCita(extracto);
         // La búsqueda y la lectura traen el mismo sitio con cortes distintos.
         if (pasaje.length >= 12 && !pasajes.some((p) => p.includes(pasaje) || pasaje.includes(p))) pasajes.push(pasaje);
         if (pasajes.length === MAX_PASAJES) return pasajes;

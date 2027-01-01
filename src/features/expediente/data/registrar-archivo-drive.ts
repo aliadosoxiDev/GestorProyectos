@@ -80,7 +80,7 @@ export async function registrarArchivoDrive({
             eq(documentos.origen, "manual"),
             isNull(documentos.eliminadoEn),
             eq(versionesDocumento.sha256, archivo.sha256),
-            not(escritaPorHugo(documentos.id, versionesDocumento.creadaPor)),
+            not(escritaPorHugo(documentos.id, versionesDocumento.creadaPor, versionesDocumento.id)),
           ),
         )
         .orderBy(asc(documentos.createdAt))

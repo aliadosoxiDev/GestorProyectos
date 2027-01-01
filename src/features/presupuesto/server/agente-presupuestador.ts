@@ -33,7 +33,7 @@ import { textoPresupuesto } from "../texto-agentes";
  * modelo de certificado de precios unitarios. Los textos se filtran aquí y no en el índice para no
  * tocar lo que reciben los demás agentes.
  */
-const REFERENCIA_PRESUPUESTO = new Set([
+export const REFERENCIA_PRESUPUESTO = new Set([
   "anexo-1-requisitos-viabilidad",
   "manual-operativo-oxi",
   "manual-operativo-oxi-r",
@@ -102,7 +102,7 @@ Las observaciones las lee el equipo, no un programador: di "sin valor" o "vacío
 Escribe en español formal de Colombia.`;
 
 /** La ficha de la idea aprobada: lo que le sirve al presupuesto. */
-function textoIdea(idea: PerfilIdea | null): string {
+export function textoIdea(idea: PerfilIdea | null): string {
   if (!idea) {
     return "=== IDEA APROBADA EN IDEACIÓN ===\nEl proyecto no pasó por ideación. Los componentes salen del expediente (MGA, documento técnico o presupuesto recibido).";
   }
@@ -120,7 +120,7 @@ function textoIdea(idea: PerfilIdea | null): string {
   ].join("\n");
 }
 
-function textoProyecto(p: Proyecto): string {
+export function textoProyecto(p: Proyecto): string {
   return [
     "=== PROYECTO ===",
     ...lineasIdentidad(p),
@@ -136,7 +136,7 @@ function textoProyecto(p: Proyecto): string {
 }
 
 /** El presupuesto anterior, para que el modelo reconozca los ids. */
-function textoAnterior(anterior: Presupuesto | null): string {
+export function textoAnterior(anterior: Presupuesto | null): string {
   if (!anterior) return "";
   const lineas = anterior.componentes.flatMap((c) => [
     `- Componente ${c.id}: ${c.nombre}`,

@@ -24,11 +24,8 @@ conector está apagado y rechaza todas las llamadas.
    con esa dirección, `https://<dominio>/api/mcp`.
 3. En la forma de iniciar sesión elige OAuth con su propio cliente y pega el id. El secreto va vacío.
 4. Al conectar, entra con su cuenta del Gestor y pulsa **Permitir**.
-5. En los permisos del conector, deja que pidan aprobación las herramientas que escriben: «Guardar una
-   nota en el proyecto», «Pedir la idea del proyecto», «Responder las preguntas de Hugo sobre la idea»,
-   «Entregar la idea escrita en Claude»,
-   «Preparar el paquete de certificados», «Entregar un certificado al proyecto», «Proponer el alcance con un
-   Excel» y «Proponer un cambio de alcance».
+5. En los permisos del conector, las que leen se pueden permitir siempre. Las que escriben, mejor con aprobación. Claude
+   las muestra en dos grupos.
 6. Para comprobarlo, pregunta «¿qué proyectos tengo?».
 
 En un plan Team o Enterprise de Claude, quien administra agrega el conector una vez y cada persona
@@ -41,6 +38,23 @@ revisa en su configuración de privacidad si sus conversaciones se usan para ent
 
 Si una herramienta nueva no aparece en Claude, desconecta y vuelve a conectar. Quien ya estaba conectado
 no vuelve a ver la pantalla de permiso: si el cambio le da a Claude más alcance, avísale.
+
+## Encender los formularios de confirmación
+
+1. Pon `MCP_FORMULARIOS=true` en Preview o en local y prueba con una cuenta Pro, en la web y en el escritorio.
+2. Propón un cambio de alcance y pide confirmarlo. Debe salir un formulario que contesta la persona.
+3. Prueba también cancelar y cerrar sin contestar: no debe cambiar nada.
+4. Si todo sale bien, agrégala en Production y desconecta y vuelve a conectar a Hugo en Claude.
+
+## Devolver la app a una versión anterior
+
+Las versiones de antes del 1 de enero de 2027 no conocen el cambio de presupuesto completo que guarda Claude. Si hay
+alguno, el chat de ese proyecto falla al abrirse. Antes de devolver el deploy, deshaz esos cambios en la app o publica un
+arreglo encima. Se encuentran así:
+
+```sql
+select hilo_id, id from mensajes_fase where datos->'edicion' @> '[{"tipo":"armado"}]';
+```
 
 ## Quitar el acceso
 

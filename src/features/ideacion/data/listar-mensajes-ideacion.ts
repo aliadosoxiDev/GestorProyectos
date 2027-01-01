@@ -1,6 +1,7 @@
 import "server-only";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
+import { mensajeParaChat } from "@/db/mensaje-para-chat";
 import { mensajesFase, mensajesHilo } from "@/db/schema";
 import { filaAMensaje, mensajeComunAIdea } from "@/features/ideacion/mensajes-hilo";
 
@@ -11,7 +12,7 @@ import { filaAMensaje, mensajeComunAIdea } from "@/features/ideacion/mensajes-hi
 export async function listarMensajesIdeacion(ideacionId: string) {
   const [deAntes, comunes] = await Promise.all([
     db.select().from(mensajesHilo).where(eq(mensajesHilo.ideacionId, ideacionId)).orderBy(asc(mensajesHilo.createdAt), asc(mensajesHilo.id)),
-    db.select().from(mensajesFase).where(eq(mensajesFase.ideacionId, ideacionId)).orderBy(asc(mensajesFase.createdAt), asc(mensajesFase.id)),
+    db.select(mensajeParaChat).from(mensajesFase).where(eq(mensajesFase.ideacionId, ideacionId)).orderBy(asc(mensajesFase.createdAt), asc(mensajesFase.id)),
   ]);
   return [
     ...deAntes.map(filaAMensaje),

@@ -48,6 +48,9 @@ export type CodigoControl =
   | "evaluacion"
   | "observaciones";
 
+/** Quién puede destrabar el control cuando no cumple. Lo declara cada control en vez de deducirlo del texto. */
+export type QuienResuelve = "persona" | "hugo" | "claude_o_hugo" | "esperar";
+
 export type ControlRadicacion = {
   codigo: CodigoControl;
   titulo: string;
@@ -56,6 +59,8 @@ export type ControlRadicacion = {
   detalle: string;
   /** Si no cumple: quién lo resuelve y con qué (la herramienta de Hugo o el botón de la persona). */
   resuelve?: string;
+  /** Quién puede dar el paso cuando no cumple: persona en la app, Hugo, Claude o Hugo, o esperar a que Hugo termine. */
+  quien?: QuienResuelve;
   /** Si no cumple y Hugo puede ayudar: lo que se le pide en el hilo con **Pedirle a Hugo**. */
   pedido?: string;
   /** Se muestra pero no impide declararlo listo. */
@@ -150,28 +155,30 @@ function controlDocumento({ formulacion }: InsumosRadicacion): ControlRadicacion
   const titulo = "Documento técnico aprobado con dictamen favorable";
   const no = (falta: Falta): ControlRadicacion => ({ codigo: "documento_tecnico", titulo, cumple: false, ...falta });
   if (!formulacion) {
-    return no({ detalle: "Hugo no ha redactado el documento técnico.", resuelve: "Hugo en Formulación, con redactarDocumento.", pedido: "Redacta el documento técnico." });
+    return no({ detalle: "Hugo no ha redactado el documento técnico.", resuelve: "Hugo en Formulación, con redactarDocumento.", quien: "hugo", pedido: "Redacta el documento técnico." });
   }
-  if (formulacionEnProceso(formulacion.estado)) return no({ detalle: "Hugo está redactando o validando el documento técnico.", resuelve: "Esperar a que termine." });
+  if (formulacionEnProceso(formulacion.estado)) return no({ detalle: "Hugo está redactando o validando el documento técnico.", resuelve: "Esperar a que termine.", quien: "esperar" });
   if (formulacion.estado === "fallida") {
-    return no({ detalle: "La última redacción del documento técnico falló.", resuelve: "Hugo en Formulación, con redactarDocumento.", pedido: "Vuelve a redactar el documento técnico." });
+    return no({ detalle: "La última redacción del documento técnico falló.", resuelve: "Hugo en Formulación, con redactarDocumento.", quien: "hugo", pedido: "Vuelve a redactar el documento técnico." });
   }
   // El dictamen se revisa aparte de la aprobación: los documentos aprobados antes de exigirlo pudieron pasar sin él.
   if (!dictamenVigente(formulacion) || formulacion.pdfDeEdicion !== formulacion.edicionesDocumento) {
     return no({
       detalle: "El documento técnico vigente no tiene dictamen ni PDF de su última edición.",
       resuelve: "Una persona solicita la validación desde el documento técnico.",
+      quien: "persona",
     });
   }
   if (!dictamenFavorable(formulacion)) {
     return no({
       detalle: "El validador dejó observaciones graves en el documento técnico.",
       resuelve: "Hugo en Formulación, con editarCapitulo en los capítulos observados.",
+      quien: "claude_o_hugo",
       pedido: PEDIDO_OBSERVACIONES_DOCUMENTO,
     });
   }
   if (formulacion.estado !== "aprobada") {
-    return no({ detalle: "Falta que una persona apruebe el documento técnico.", resuelve: "Una persona, con Aprobar documento en el chat de Formulación." });
+    return no({ detalle: "Falta que una persona apruebe el documento técnico.", resuelve: "Una persona, con Aprobar documento en el chat de Formulación.", quien: "persona" });
   }
   return { codigo: "documento_tecnico", titulo, cumple: true, detalle: "Aprobado, con el dictamen favorable de su última edición." };
 }
@@ -183,16 +190,18 @@ function controlRequisitos({ evaluacion }: InsumosRadicacion): ControlRadicacion
     return no({
       detalle: "El expediente no tiene una revisión de requisitos.",
       resuelve: "Hugo en Estructuración, con evaluarExpediente.",
+      quien: "hugo",
       pedido: "Evalúa el expediente contra los requisitos.",
     });
   }
   if (evaluacion.estado === "pendiente" || evaluacion.estado === "en_curso") {
-    return no({ detalle: "Hugo está evaluando el expediente contra los requisitos.", resuelve: "Esperar a que termine." });
+    return no({ detalle: "Hugo está evaluando el expediente contra los requisitos.", resuelve: "Esperar a que termine.", quien: "esperar" });
   }
   if (evaluacion.estado === "fallida") {
     return no({
       detalle: "La última revisión de requisitos falló.",
       resuelve: "Hugo en Estructuración, con evaluarExpediente.",
+      quien: "hugo",
       pedido: "Vuelve a evaluar el expediente contra los requisitos.",
     });
   }
@@ -200,6 +209,7 @@ function controlRequisitos({ evaluacion }: InsumosRadicacion): ControlRadicacion
     return no({
       detalle: "La última revisión de requisitos se rechazó. Hay que ajustar el expediente y volver a evaluarlo.",
       resuelve: "El equipo ajusta el expediente y Hugo vuelve a evaluarlo en Estructuración, con evaluarExpediente.",
+      quien: "persona",
       pedido: "¿Qué debo ajustar en el expediente antes de volver a evaluarlo?",
     });
   }
@@ -233,13 +243,14 @@ function controlRequisitos({ evaluacion }: InsumosRadicacion): ControlRadicacion
     return no({
       detalle: `${n === 1 ? "Un requisito obligatorio no cumple" : `${n} requisitos obligatorios no cumplen`}: ${lista}${n > 3 ? " y otros" : ""}.${conExcepcion}`,
       resuelve,
+      quien: "persona",
       pedido: `¿Qué falta para que ${n === 1 ? "cumpla el requisito obligatorio" : "cumplan los requisitos obligatorios"} ${lista}${n > 3 ? " y los demás" : ""}, y quién debe conseguirlo?`,
       desde: primeraEtapa(bloquean.map((r) => r.exigibleDesde)) ?? undefined,
       excepciones,
     });
   }
   if (evaluacion.estado !== "aprobada") {
-    return no({ detalle: "La última revisión de requisitos no está aprobada.", resuelve: "Una persona, con Aprobar en el chat de Estructuración.", excepciones });
+    return no({ detalle: "La última revisión de requisitos no está aprobada.", resuelve: "Una persona, con Aprobar en el chat de Estructuración.", quien: "persona", excepciones });
   }
   return {
     codigo: "requisitos",
@@ -253,11 +264,12 @@ function controlRequisitos({ evaluacion }: InsumosRadicacion): ControlRadicacion
 function controlPresupuesto({ presupuesto: fila, proyecto, costoEstimado }: InsumosRadicacion): ControlRadicacion {
   const titulo = "Presupuesto y cronograma sin pendientes graves";
   const no = (falta: Falta): ControlRadicacion => ({ codigo: "presupuesto", titulo, cumple: false, ...falta });
-  if (fila?.estado === "armando") return no({ detalle: "Hugo está armando el presupuesto.", resuelve: "Esperar a que termine." });
+  if (fila?.estado === "armando") return no({ detalle: "Hugo está armando el presupuesto.", resuelve: "Esperar a que termine.", quien: "esperar" });
   if (!fila?.presupuesto) {
     return no({
       detalle: "El proyecto no tiene presupuesto.",
       resuelve: "Hugo en Estructuración, con armarPresupuesto.",
+      quien: "claude_o_hugo",
       pedido: "Arma el presupuesto y el cronograma con el expediente.",
     });
   }
@@ -277,6 +289,7 @@ function controlPresupuesto({ presupuesto: fila, proyecto, costoEstimado }: Insu
       resuelve: soloEstimados
         ? "Una persona confirma o cambia en la tabla del presupuesto las cifras que estimó Hugo."
         : "El equipo corrige las cifras en la tabla del presupuesto. Hugo en Estructuración explica cada pendiente y llena los vacíos con estimarCifras si el equipo se lo pide.",
+      quien: soloEstimados ? "persona" : "claude_o_hugo",
       pedido: soloEstimados
         ? PEDIDO_ESTIMADOS
         : "Explícame los pendientes graves del presupuesto y cómo resolver cada uno.",
@@ -297,6 +310,7 @@ function controlElegibilidad({ proyecto, modelo, soportes }: InsumosRadicacion):
       cumple: false,
       detalle: fallan.map((r) => r.detalle).join(" "),
       resuelve: "Una persona corrige la modalidad, la opción, la línea o el territorio en la ficha del proyecto.",
+      quien: "persona",
     };
   }
   const porSustentar = reglas.filter((r) => r.veredicto === "por_confirmar");
@@ -309,6 +323,7 @@ function controlElegibilidad({ proyecto, modelo, soportes }: InsumosRadicacion):
       cumple: false,
       detalle: porSustentar.map((r) => r.detalle).join(" "),
       resuelve: `${sinMunicipios ? "Una persona elige los municipios en la ficha del proyecto. Luego el" : "El"} equipo adjunta el reporte de la UNGRD o la certificación de la entidad territorial en Afectaciones, en la carpeta MGA.`,
+      quien: "persona",
       desde: "estructuracion",
     };
   }
@@ -334,6 +349,7 @@ function controlModelo({ modelo, proyecto, presupuesto, catalogoDnp }: InsumosRa
       cumple: false,
       detalle: "El proyecto no tiene modelo MGA.",
       resuelve: "Una persona, con Armar el modelo en la carpeta MGA.",
+      quien: "persona",
     };
   }
   const altas = revisarCoherencia(modelo, { municipios: municipiosDelProyecto(proyecto), linea: proyecto.lineaInversion, presupuesto: presupuesto?.presupuesto ?? null, catalogo: catalogoDnp }).filter(
@@ -347,6 +363,7 @@ function controlModelo({ modelo, proyecto, presupuesto, catalogoDnp }: InsumosRa
       cumple: false,
       detalle: `El modelo tiene ${n === 1 ? "una observación grave" : `${n} observaciones graves`}. ${altas[0].detalle}${n > 1 ? " Revisa las demás en el modelo." : ""}`,
       resuelve: "El equipo en la carpeta MGA, o Hugo con cambiarModeloMga.",
+      quien: "claude_o_hugo",
       pedido: PEDIDO_COHERENCIA,
     };
   }
@@ -372,7 +389,7 @@ export const PEDIDO_RESPALDO = "Busca en el expediente las cifras del modelo MGA
  */
 function controlDatos({ modelo, soportes }: InsumosRadicacion): ControlRadicacion {
   const titulo = "Cifras clave del modelo con respaldo";
-  if (!modelo) return { codigo: "datos_respaldados", titulo, cumple: false, detalle: "Sin modelo MGA no hay cifras que revisar.", resuelve: "Armar el modelo primero." };
+  if (!modelo) return { codigo: "datos_respaldados", titulo, cumple: false, detalle: "Sin modelo MGA no hay cifras que revisar.", resuelve: "Armar el modelo primero.", quien: "persona" };
   const datos = datosDelModelo(modelo).filter((d) => d.clave);
   const faltan = datos.filter((d) => d.dato.valor === null);
   const sinRespaldo = datos.filter((d) => d.dato.valor !== null && d.dato.respaldo.tipo === "sin_respaldo");
@@ -392,6 +409,7 @@ function controlDatos({ modelo, soportes }: InsumosRadicacion): ControlRadicacio
     cumple: false,
     detalle: partes.join(" "),
     resuelve: "El equipo con Confirmar o Buscar respaldo en la carpeta MGA, o Hugo con fijarDatoModelo citando el expediente.",
+    quien: "claude_o_hugo",
     pedido: PEDIDO_RESPALDO,
   };
 }
@@ -409,7 +427,7 @@ function controlEvaluacion({ modelo, presupuesto, parametrosEvaluacion }: Insumo
   const codigo = "evaluacion";
   const titulo = "Evaluación económica y fuentes de financiación";
   const resuelve = "El equipo en Evaluación y Programación, en la carpeta MGA, o Hugo con cambiarModeloMga y fijarDatoModelo.";
-  if (!modelo) return { codigo, titulo, cumple: false, detalle: "Sin modelo MGA no hay evaluación ni fuentes.", resuelve: "Armar el modelo primero." };
+  if (!modelo) return { codigo, titulo, cumple: false, detalle: "Sin modelo MGA no hay evaluación ni fuentes.", resuelve: "Armar el modelo primero.", quien: "persona" };
   const disponibles = parametrosEvaluacion ?? [];
   const { resultado, financiacion: f } = analizarProyecto({ modelo, presupuesto: presupuesto?.presupuesto ?? null, cronograma: presupuesto?.cronograma ?? null, disponibles });
 
@@ -426,7 +444,7 @@ function controlEvaluacion({ modelo, presupuesto, parametrosEvaluacion }: Insumo
     const n = resultado.sinRespaldo.length;
     problemas.push(`Supuestos sin respaldo: ${resultado.sinRespaldo.slice(0, 3).join(", ")}${n > 3 ? ` y ${n - 3} más` : ""}.`);
   }
-  if (problemas.length > 0) return { codigo, titulo, cumple: false, detalle: problemas.join(" "), resuelve, pedido: PEDIDO_EVALUACION };
+  if (problemas.length > 0) return { codigo, titulo, cumple: false, detalle: problemas.join(" "), resuelve, quien: "claude_o_hugo", pedido: PEDIDO_EVALUACION };
 
   const fuentes = f.total === null ? "" : "Las fuentes suman el valor total. ";
   if (!exigida) {
@@ -438,7 +456,7 @@ function controlEvaluacion({ modelo, presupuesto, parametrosEvaluacion }: Insumo
       detalle: disponibles.length ? `${fuentes}Evaluación piloto pendiente de contraste con la MGA Web. No bloquea la radicación.` : `${fuentes}La evaluación económica no se exige mientras no haya parámetros del DNP cargados con su fuente.`,
     };
   }
-  if (resultado.estado !== "calculada") return { codigo, titulo, cumple: false, detalle: "La evaluación no se calcula.", resuelve };
+  if (resultado.estado !== "calculada") return { codigo, titulo, cumple: false, detalle: "La evaluación no se calcula.", resuelve, quien: "claude_o_hugo" };
   const i = resultado.indicadores;
   const indicadores =
     resultado.metodo === "costo_beneficio"
@@ -451,7 +469,7 @@ function controlAfectaciones({ modelo, presupuesto, soportes }: InsumosRadicacio
   const codigo = "afectaciones";
   const titulo = "Afectaciones acreditadas y presupuesto distribuido por sitio";
   const resuelve = "El equipo acredita los daños y distribuye cada partida en Afectaciones, en la carpeta MGA.";
-  if (!modelo || !presupuesto?.presupuesto) return { codigo, titulo, cumple: false, detalle: "Falta el modelo o el presupuesto para revisar afectaciones.", resuelve };
+  if (!modelo || !presupuesto?.presupuesto) return { codigo, titulo, cumple: false, detalle: "Falta el modelo o el presupuesto para revisar afectaciones.", resuelve, quien: "persona" };
   const { sinAcreditar, partidas } = coberturaOxiR(modelo, presupuesto.presupuesto, soportes ?? []);
   const pendientes = partidas.filter(p => !p.completa);
   const detalle = [
@@ -459,7 +477,7 @@ function controlAfectaciones({ modelo, presupuesto, soportes }: InsumosRadicacio
     pendientes.length ? `Revisa la distribución de ${pendientes.map(p => p.concepto).join(", ")}.` : "",
     !partidas.length ? "Faltan partidas para distribuir." : "",
   ].filter(Boolean).join(" ");
-  return { codigo, titulo, cumple: !detalle, detalle: detalle || "Todos los sitios intervenidos tienen respaldo vigente y las partidas están distribuidas.", resuelve };
+  return { codigo, titulo, cumple: !detalle, detalle: detalle || "Todos los sitios intervenidos tienen respaldo vigente y las partidas están distribuidas.", resuelve, quien: !detalle ? undefined : "persona" };
 }
 
 /**
@@ -482,6 +500,7 @@ function controlObservaciones(observaciones: NonNullable<InsumosRadicacion["obse
     cumple: false,
     detalle: `${n === 1 ? "Una observación" : `${n} observaciones`} de ${deQuien} sin responder.${plazo}`,
     resuelve: "El equipo corrige lo observado y registra la respuesta en Observaciones de la radicación.",
+    quien: "persona",
     pedido: "Ayúdame a responder las observaciones de la radicación: qué piden y qué hay que corregir en el proyecto.",
   };
 }

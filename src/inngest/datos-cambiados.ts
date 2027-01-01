@@ -7,8 +7,12 @@ import { datosProyectoCambiados } from "./events";
  * que ya se guardó no se deshace si el aviso falla: queda en el registro, y el
  * siguiente cambio lo vuelve a intentar.
  */
-export async function avisarDatosCambiados(proyectoId: string): Promise<void> {
-  await inngest
+export async function avisarDatosCambiados(proyectoId: string): Promise<boolean> {
+  return inngest
     .send(datosProyectoCambiados.create({ proyectoId }))
-    .catch((err: unknown) => console.error(`avisarDatosCambiados: no se pudo avisar del cambio en ${proyectoId}:`, err));
+    .then(() => true)
+    .catch((err: unknown) => {
+      console.error(`avisarDatosCambiados: no se pudo avisar del cambio en ${proyectoId}:`, err);
+      return false;
+    });
 }

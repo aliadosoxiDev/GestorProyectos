@@ -9,6 +9,8 @@ import { proyectos } from "./proyectos";
  * cambie de versión.
  */
 export type CitaRespaldo = {
+  /** Cuenta que conectó Claude. El origen sigue siendo el documento o el cálculo. */
+  claudePor?: string;
   documentoId: string;
   versionId: string;
   /** Nombre del documento, para mostrarlo sin otra consulta. */

@@ -6,7 +6,7 @@ import { archivosNombrados } from "../domain/repaso-documento";
 import { pasajesInternos, pasajesSinResolver, referenciasInternas } from "../domain/uso-externo";
 import { cuentasDe, FormulaInvalidaError, formulasDe, formulasVaciasEnHoja, numeroDe, plano, soloDanElIva } from "../domain/hoja-calculo";
 import { celdaExcel, datoExcel, problemaDeDatos } from "../domain/datos-excel";
-import { cotejarFilasConFuentes, lineasDeCotejo, type LibroAbierto } from "../domain/cotejar-filas";
+import { cotejarFilasConFuentes, lineasDeCotejo, type CotejoHoja, type LibroAbierto } from "../domain/cotejar-filas";
 import type { ArchivoHugo } from "../documentos";
 import { xlsxHugo } from "./xlsx-hugo";
 
@@ -200,11 +200,20 @@ export function avisosFormulasVacias(libro: LibroGuardado): string[] {
   return lineas;
 }
 
+/** Opciones para usos sin turno (como MCP), donde no hay memoria entre llamadas. */
+export type OpcionesHerramientaExcel = {
+  /** Sin memoria en el proceso: devuelve los avisos revisables en `avisos` y exige `aceptarAvisos: true` para entregar. */
+  sinMemoria?: boolean;
+  /** Solo con `sinMemoria`: true acepta los avisos revisables (IVA, fórmulas vacías, cotejo). Los errores duros siguen bloqueando. */
+  aceptarAvisos?: boolean;
+};
+
 /** `entregar` guarda el archivo con su contenido y lo deja como descarga del turno. `archivos` son los nombres del expediente. */
 export function herramientaExcel(
   entregar: (libro: LibroGuardado, bytes: Uint8Array, revision?: readonly string[]) => Promise<ArchivoHugo>,
   archivos: readonly string[] = [],
   librosAbiertos: () => readonly LibroAbierto[] = () => [],
+  opciones?: OpcionesHerramientaExcel,
 ) {
   /** Huellas ya devueltas por filas faltantes, cifras distintas o fórmulas vacías: si Hugo repite igual, se entrega con ese aviso. */
   const devueltosRevisables = new Set<string>();
@@ -213,22 +222,42 @@ export function herramientaExcel(
       "Crea un Excel (.xlsx) terminado: título, instrucciones, encabezado fijo, formato de pesos, fórmulas, celdas amarillas para llenar, total y varias hojas. " +
       `Sirve para el cuadro que llena un proveedor, el estudio de mercado con el promedio de las cotizaciones, un presupuesto, un cronograma, una lista de chequeo o un plan de trabajo. Hasta ${MAX_FILAS} filas por hoja.`,
     inputSchema: entradaNueva,
-    execute: async (entrada, { abortSignal }): Promise<{ archivos: ArchivoHugo[]; cuentas?: ReturnType<typeof cuentasDe>; notaCuentas?: string; aviso?: string; error?: string }> => {
+    execute: async (entrada, { abortSignal }): Promise<{ archivos: ArchivoHugo[]; cuentas?: ReturnType<typeof cuentasDe>; notaCuentas?: string; aviso?: string; avisos?: string[]; revision?: string[]; cotejadas?: CotejoHoja[]; sinRevisar?: string[]; error?: string }> => {
       // Las fuentes nombran archivos del expediente: no le llegan a un proveedor aunque Hugo las escriba.
       const escrito = entrada.para === "externo" ? { ...entrada, fuentes: undefined } : entrada;
       const problema = problemaDelLibro(escrito);
       if (problema) return { archivos: [], error: `${problema} Corrígelo y vuelve a llamar la herramienta.` };
 
       const cotejo = cotejarFilasConFuentes(escrito.hojas, librosAbiertos());
-      const lineasRevision = [...avisosDeIva(escrito), ...avisosFormulasVacias(escrito), ...lineasDeCotejo(cotejo.hallazgos)];
+      const discrepanciasMcp = opciones?.sinMemoria
+        ? cotejo.cotejadas.flatMap((c) =>
+            c.columnasDiscrepantes.map(
+              (d) =>
+                `En la hoja "${c.hoja}", la columna "${d.columna}" coincide en título con ${c.documento} (${c.hojaFuente}) pero la mayoría de sus cifras difiere: ${d.ejemplos.join(", ")}.`,
+            ),
+          )
+        : [];
+      const lineasRevision = [...avisosDeIva(escrito), ...avisosFormulasVacias(escrito), ...lineasDeCotejo(cotejo.hallazgos), ...discrepanciasMcp];
       if (lineasRevision.length) {
-        const huella = JSON.stringify([escrito.titulo, lineasRevision]);
-        if (!devueltosRevisables.has(huella)) {
-          devueltosRevisables.add(huella);
-          return {
-            archivos: [],
-            error: `${lineasRevision.join(" ")} Corrígelo y vuelve a llamar la herramienta. Si lo dejaste así a propósito, vuelve a llamar igual y se entrega con ese aviso para el equipo.`,
-          };
+        if (opciones?.sinMemoria) {
+          if (!opciones.aceptarAvisos) {
+            return {
+              archivos: [],
+              avisos: lineasRevision,
+              cotejadas: cotejo.cotejadas,
+              sinRevisar: cotejo.sinRevisar,
+              error: `${lineasRevision.join(" ")} Corrígelo y vuelve a llamar la herramienta. Si la persona confirma que va así, repite con aceptarAvisos en true: quedará anotado como aviso visible para el equipo.`,
+            };
+          }
+        } else {
+          const huella = JSON.stringify([escrito.titulo, lineasRevision]);
+          if (!devueltosRevisables.has(huella)) {
+            devueltosRevisables.add(huella);
+            return {
+              archivos: [],
+              error: `${lineasRevision.join(" ")} Corrígelo y vuelve a llamar la herramienta. Si lo dejaste así a propósito, vuelve a llamar igual y se entrega con ese aviso para el equipo.`,
+            };
+          }
         }
       }
 
@@ -252,7 +281,14 @@ export function herramientaExcel(
           ? `No se alcanzó a cotejar las filas con ${cotejo.sinRevisar.join(", ")} por límite de tamaño o tiempo.`
           : null;
         const aviso = [nombrados, avisoRevision, avisoSinRevisar, sinCorregir && "No se pudieron revisar todas las tildes. Dile al equipo que revise la ortografía antes de enviarlo."].filter(Boolean).join(" ");
-        return { archivos: [await entregar({ ...libro, versionNumeros: 2 }, bytes, lineasRevision)], ...(cuentas.length && { cuentas, notaCuentas: "Es lo que dan las fórmulas del archivo. Usa estas cifras en la respuesta, no hace falta abrirlo para comprobarlas." }), ...(aviso && { aviso }) };
+        return {
+          archivos: [await entregar({ ...libro, versionNumeros: 2 }, bytes, lineasRevision)],
+          ...(cuentas.length && { cuentas, notaCuentas: "Es lo que dan las fórmulas del archivo. Usa estas cifras en la respuesta, no hace falta abrirlo para comprobarlas." }),
+          ...(opciones?.sinMemoria && lineasRevision.length > 0 && { revision: lineasRevision }),
+          ...(opciones?.sinMemoria && { cotejadas: cotejo.cotejadas }),
+          ...(opciones?.sinMemoria && cotejo.sinRevisar.length > 0 && { sinRevisar: cotejo.sinRevisar }),
+          ...(aviso && { aviso }),
+        };
       } catch (error) {
         console.error("No se pudo guardar el Excel", error);
         return { archivos: [], error: "El Excel se armó pero no se pudo guardar. Intenta de nuevo." };

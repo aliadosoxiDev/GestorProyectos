@@ -1,4 +1,4 @@
-# Hugo se usa desde Claude por MCP, y desde ahí se escriben notas y certificados
+# Hugo se usa desde Claude por MCP, y desde ahí se escribe casi todo menos aprobar
 
 Decisión vigente desde el 28 de diciembre de 2026. Cómo funciona está en
 [el conector de Claude](../arquitectura/conector-claude.md).
@@ -20,6 +20,8 @@ un CLI y un servidor MCP, y decidir cuánto podía cambiar Claude.
 - Desde el 29 de diciembre Claude también lanza la ideación y contesta las preguntas de Hugo. Aprobar la idea sigue
   en la app.
 - Claude también puede escribir la idea. Hay dos caminos, y la persona elige si la arma Hugo o la escribe Claude.
+- Desde el 1 de enero de 2027 Claude también arma y corrige el presupuesto, edita el modelo MGA, corrige la evaluación
+  y el documento técnico, y entrega archivos. Hugo con DeepSeek sigue siendo la vía principal.
 
 ## Por qué
 
@@ -30,7 +32,8 @@ un CLI y un servidor MCP, y decidir cuánto podía cambiar Claude.
 - Claude llama a los datos y no al modelo de Hugo: no se paga un segundo modelo por la misma consulta.
 - Con una cuenta por persona se sabe quién guardó cada nota, y se le puede quitar el acceso solo a ella.
 - MCP no garantiza que Claude pida confirmación. Aprobar, evaluar o cambiar el presupuesto se queda en
-  la app, donde la confirmación la pone el código.
+  la app, donde la confirmación la pone el código. En enero de 2027 cambió una parte: el presupuesto se puede cambiar desde
+  Claude porque exige cita, versión y se deshace. Aprobar sigue en la app.
 - Un certificado lo redacta Claude y no Hugo porque el equipo quiere trabajarlo en su conversación. Pasa por
   los mismos controles para que el paquete no dependa de quién lo escribió.
 - La lista de documentos se confirma en la app por la misma razón: MCP no garantiza la confirmación. Lanzar
@@ -39,6 +42,11 @@ un CLI y un servidor MCP, y decidir cuánto podía cambiar Claude.
   cuenta hasta que una persona la aprueba en la app.
 - Una idea escrita en Claude pasa por el código y el validador de Hugo, como un certificado: su calidad no puede
   depender de cómo fue la conversación. Se paga la revisión y no la escritura.
+- Se abrió la escritura por dos razones: el equipo ya paga Claude, y un modelo distinto de DeepSeek atrapa errores que
+  quien redactó no ve. Por eso un botón que solo lanza a Hugo vale menos que dejar escribir a Claude.
+- Se descartó una tabla de borradores: alcanza con la versión esperada y un id que sale del contenido. Haría falta si
+  Claude redacta el documento técnico por grupos.
+- Se descartó una sola herramienta genérica de escritura: el permiso de Claude es por herramienta.
 - La nota va en un chat porque el equipo ya los ve, Hugo los busca y no hizo falta una migración. En la
   ficha o el expediente pasaría por un dato comprobado.
 

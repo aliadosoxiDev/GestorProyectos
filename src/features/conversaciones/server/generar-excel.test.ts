@@ -447,11 +447,12 @@ describe("controles de las cifras de entrada", () => {
     const segundo = (await turno.generarExcel.execute!(incompleto, contexto)) as { archivos: unknown[]; aviso?: string; error?: string };
     expect(segundo.error).toBeUndefined();
     expect(segundo.archivos).toHaveLength(1);
+    expect(Object.keys(segundo).sort()).toEqual(["archivos", "aviso", "cuentas", "notaCuentas"]);
     expect(segundo.aviso).toContain("La Mesa (063001054580)");
     expect(turno.conDescargas("Listo.")).toContain("Revisa esto en el Excel antes de usarlo");
     expect(turno.conDescargas("Listo.")).toContain("La Mesa (063001054580)");
 
-    // Si lo corrige, se entrega sin aviso de revisión.
+    // Si lo corrige, se entrega sin aviso de revisión y con la misma forma exacta de main (sin campos MCP).
     const corregido: LibroGuardado = {
       ...incompleto,
       hojas: [{
@@ -466,6 +467,7 @@ describe("controles de las cifras de entrada", () => {
     const tercero = (await turno.generarExcel.execute!(corregido, contexto)) as { archivos: unknown[]; aviso?: string; error?: string };
     expect(tercero.error).toBeUndefined();
     expect(tercero.aviso).toBeUndefined();
+    expect(Object.keys(tercero).sort()).toEqual(["archivos", "cuentas", "notaCuentas"]);
     expect(turno.conDescargas("Listo.")).not.toContain("Revisa esto en el Excel antes de usarlo");
   });
 

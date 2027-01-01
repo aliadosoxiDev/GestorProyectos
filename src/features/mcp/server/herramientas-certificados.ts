@@ -3,6 +3,7 @@ import { z } from "zod";
 import { expedienteConMetadatos } from "@/db/expediente";
 import type { TablaDeDatos } from "@/db/schema";
 import { motivoProyectoCerrado } from "@/features/agentes/domain/fases";
+import { CertificadoDesactualizadoError } from "@/features/certificados/data/guardar-certificado";
 import { listarCertificados } from "@/features/certificados/data/listar-certificados";
 import { obtenerInsumosCertificados } from "@/features/certificados/data/obtener-insumos-certificados";
 import { obtenerProyectoCertificados } from "@/features/certificados/data/obtener-proyecto-certificados";
@@ -15,7 +16,7 @@ import { certificadoRedactadoSchema, redactarCertificadosSchema, type SalidaCert
 import { lectorDeLibros } from "@/features/expediente/server/lector-libros";
 import { herramientasTablas } from "@/features/certificados/server/anexo-excel";
 import { lanzarPropuestaCertificados } from "@/features/certificados/server/lanzar-certificados";
-import { guiaParaClaude, recibirDeClaude } from "@/features/certificados/server/redactar-en-claude";
+import { guiaParaClaude, parsearVersionCertificado, recibirDeClaude } from "@/features/certificados/server/redactar-en-claude";
 import { textoPlano } from "@/features/conversaciones/domain/palabras-busqueda";
 import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
 import { correr, DESAPARECIO, deProyecto, esquemaDe, porTramos, type HerramientaMcp } from "./herramienta-mcp";
@@ -49,12 +50,12 @@ async function elegirDocumento(proyectoId: string, nombre: string) {
   return elegidos[0];
 }
 
-/** Un cambio en las fuentes mientras se escribe no es una falla: Claude tiene que saber qué sigue. */
+/** Un cambio en las fuentes o en el certificado mientras se escribe no es una falla: Claude tiene que saber qué sigue. */
 async function siVigente<T>(trabajo: () => Promise<T>) {
   try {
     return await trabajo();
   } catch (err) {
-    if (err instanceof PaqueteDesactualizadoError) return { error: err.message };
+    if (err instanceof PaqueteDesactualizadoError || err instanceof CertificadoDesactualizadoError) return { error: err.message };
     throw err;
   }
 }
@@ -89,12 +90,20 @@ async function tablasDelProyecto(proyectoId: string) {
   return insumos && tablasDe(lectorDeLibros(insumos.documentos), insumos.plan?.anexo ?? null, insumos.cobertura);
 }
 
-type Entrega = SalidaCertificado & { documento: string; tablas: (TablaDeDatos & { id: string })[]; reemplazar?: boolean; aceptarAvisos?: boolean };
+type Entrega = SalidaCertificado & { documento: string; version: string; tablas: (TablaDeDatos & { id: string })[]; reemplazar?: boolean; aceptarAvisos?: boolean };
 
-async function entregar(proyectoId: string, { documento, tablas, reemplazar, aceptarAvisos, ...entrega }: Entrega) {
+async function entregar(proyectoId: string, usuarioId: string, { documento, version, tablas, reemplazar, aceptarAvisos, ...entrega }: Entrega) {
   const elegido = await elegirDocumento(proyectoId, documento);
   if ("error" in elegido) return elegido;
   const { fila, nombre } = elegido;
+  const leida = parsearVersionCertificado(version);
+  if (!leida) {
+    return { error: "La versión no tiene el formato esperado. Usa el valor exacto que devolvió leerGuiaCertificado." };
+  }
+  const versionActualDoc = fila.documento?.versionId ?? null;
+  if (fila.updatedAt.getTime() !== leida.visto.getTime() || versionActualDoc !== leida.versionDocumentoId) {
+    return { error: `${nombre} o su Word en el expediente cambió desde que leíste la guía. Vuelve a leer leerGuiaCertificado antes de entregarlo.` };
+  }
   if (!sinTerminar(fila) && !reemplazar) {
     return { error: `${nombre} ya tiene un Word. Pregunta a la persona si lo reemplaza y, si dice que sí, entrégalo con reemplazar en true. El anterior queda como versión.` };
   }
@@ -103,7 +112,16 @@ async function entregar(proyectoId: string, { documento, tablas, reemplazar, ace
 
   return siVigente(async () => {
     const definidas = Object.fromEntries(tablas.map(({ id, ...spec }) => [id, spec]));
-    const r = await recibirDeClaude({ proyectoId, id: fila.id, visto: fila.updatedAt, entrega, tablas: definidas, aceptarAvisos: aceptarAvisos ?? false });
+    const r = await recibirDeClaude({
+      proyectoId,
+      id: fila.id,
+      visto: leida.visto,
+      versionDocumentoEsperada: leida.versionDocumentoId,
+      autor: usuarioId,
+      entrega,
+      tablas: definidas,
+      aceptarAvisos: aceptarAvisos ?? false,
+    });
     if (!r.guardado) {
       return {
         guardado: false,
@@ -191,13 +209,14 @@ export function herramientasCertificadosMcp(): HerramientaMcp[] {
         escribe: true,
         esquema: z.object({
           ...CAMPO_DOCUMENTO,
+          version: z.string().trim().min(1).max(120).describe("La versión exacta que devolvió leerGuiaCertificado (incluye el Word vigente). Si el certificado o su Word cambiaron, la entrega se rechaza."),
           certificado, pendientes, fuentes,
           tablas: z.array(tabla).max(30).describe("Las tablas que citas en tablaDeDatos, con la definición que probaste en armarTabla. Vacío si no citas ninguna."),
           reemplazar: z.boolean().optional().describe("true solo si la persona pidió reemplazar un documento que ya tiene Word."),
           aceptarAvisos: z.boolean().optional().describe("true solo si ya corregiste lo posible y la persona sabe qué avisos quedan."),
         }),
       },
-      (proyectoId, entrada) => entregar(proyectoId, entrada as unknown as Entrega),
+      (proyectoId, entrada, usuarioId) => entregar(proyectoId, usuarioId, entrada as unknown as Entrega),
     ),
   ];
 }
