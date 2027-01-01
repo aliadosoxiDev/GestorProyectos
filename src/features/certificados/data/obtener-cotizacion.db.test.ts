@@ -21,7 +21,7 @@ it("da la solicitud para su Excel mientras el Word sea el que escribió Hugo", a
 
   expect(await obtenerCotizacion(proyecto.id, id)).toMatchObject({ ambito: "Portátiles", contenido });
   expect(await obtenerCotizacion((await crearProyecto()).id, id)).toBeNull();
-  expect((await archivosDelPaquete(proyecto.id))!.archivos[0].libro?.hojas[0].filas[0].slice(0, 2)).toEqual(["Portátil", "700"]);
+  expect((await archivosDelPaquete(proyecto.id))!.archivos[0].libro?.hojas[0].filas[0].slice(0, 2)).toEqual([{ texto: "Portátil" }, { numero: 700 }]);
 
   const [nueva] = await db
     .insert(versionesDocumento)
