@@ -118,6 +118,14 @@ function Contenido({ proyecto, nombre }: { proyecto: ProyectoResumen; nombre: Re
         {/* Carpetita del color del proyecto, la misma de la vista de carpetas. */}
         <Folder className="mt-[3px] size-3.5 shrink-0" style={{ color: tonos.fondo, fill: tonos.frente }} aria-hidden />
         <h3 className="line-clamp-3 min-w-0 flex-1 text-sm leading-snug font-medium text-slate-900 dark:text-slate-100">{nombre}</h3>
+        {destinosManuales(proyecto.estado).length > 0 && (
+          <GripVertical
+            // Su sitio queda apartado: el título no salta al pasar el ratón. El margen negativo
+            // deja los puntos a la misma distancia del borde que la carpeta.
+            className="mt-0.5 -mr-1 size-4 shrink-0 text-slate-400 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 dark:text-slate-500"
+            aria-hidden
+          />
+        )}
       </div>
       {/* En una tarjeta angosta los datos aprovechan también el margen de la carpeta. */}
       <div className="mt-1 space-y-1 pl-5 tabular-nums @max-[11rem]:pl-0">
@@ -130,13 +138,6 @@ function Contenido({ proyecto, nombre }: { proyecto: ProyectoResumen; nombre: Re
         </div>
         <AccionPendiente proyecto={proyecto} className="relative mt-2.5 h-7 rounded-md px-2.5" />
       </div>
-      {destinosManuales(proyecto.estado).length > 0 && (
-        <GripVertical
-          // Los puntos caben en el relleno de la tarjeta: no tapan la fecha ni la acción.
-          className="absolute -right-0.5 bottom-2.5 size-4 text-slate-400 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 dark:text-slate-500"
-          aria-hidden
-        />
-      )}
     </>
   );
 }
