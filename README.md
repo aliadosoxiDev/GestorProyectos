@@ -370,8 +370,8 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
     `inngest`, `deps`). Se omite si el cambio es transversal.
 - **Calidad**: `pnpm quality` (docs:check, lint sin advertencias, typecheck y Vitest) debe pasar
   antes de subir cambios; CI lo corre junto con el build, gitleaks, Semgrep, la verificación
-  de migraciones y `pnpm test:db`. Si el cambio toca `data/` o el esquema, corre también
-  `pnpm test:db` en local.
+  de migraciones y `pnpm test:db`. Antes de un push a `main` corre también `pnpm test:db` en
+  local, aunque el cambio no toque `data/` ni el esquema: Vercel despliega sin esperar a CI.
 
 ## Documentos del chat y de los agentes
 

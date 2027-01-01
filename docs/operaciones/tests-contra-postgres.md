@@ -11,6 +11,10 @@ pnpm supabase:start   # si no está levantado
 pnpm test:db
 ```
 
+Se corren antes de cada push a `main`, aunque el cambio no toque `data/` ni el esquema. Tardan cerca de 35 segundos. El 2027-01-01 un
+cambio en los Excel del chat dejó vieja una prueba de certificados que mira el tipo de cada casilla. No se corrieron porque «no tocaba la
+base», y CI falló con la versión ya en producción: Vercel despliega sin esperar a CI.
+
 Por defecto usan el Postgres del Supabase local (`127.0.0.1:56322`). `TEST_DATABASE_URL` apunta a
 otro servidor, que tiene que ser local: el setup se niega a correr contra un host remoto, porque crea
 y borra bases.

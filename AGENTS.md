@@ -31,4 +31,4 @@ Lee `README.md` (stack, estructura y convenciones). Reglas clave:
   3. Prueba el control con archivos o trazas reales: qué atrapa, qué falsas alarmas da y qué no pudo revisar, que nunca pasa en silencio.
   4. Mídelo también con archivos y pedidos de otra forma, que no hayas usado al programar. El ejemplo de una instrucción nunca es la respuesta del caso medido: Hugo la copia y la prueba pasa sola.
   - No lleva control lo que es de criterio (tono, extensión) ni lo que pasó una vez sin daño: se anota. Si cambia una cifra o una fecha, o le llega a un tercero, basta una vez.
-- Antes de terminar un cambio: `pnpm quality`. Si toca `data/` o el esquema, también `pnpm test:db` (Postgres real, `*.db.test.ts`).
+- Antes de terminar un cambio: `pnpm quality`. Si toca `data/` o el esquema, y siempre antes de un push a `main`, también `pnpm test:db` (Postgres real, `*.db.test.ts`). Vercel despliega sin esperar a CI.

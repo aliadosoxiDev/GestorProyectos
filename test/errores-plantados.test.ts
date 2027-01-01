@@ -380,6 +380,13 @@ const CASOS: readonly Caso[] = [
   { error: "cierra por su cuenta una nota que deja un valor por confirmar", detecta: nadie },
   // Los controles miran hacia abajo y hacia arriba, no hacia los lados.
   { error: "agrega una columna de un mes y el total de la fila no la suma", detecta: nadie },
+  // Salieron al abrir los Excel de la medición del 2027-01-01, aunque el calificador los daba por buenos.
+  { error: "muestra «###» porque la columna quedó angosta para la cifra", detecta: nadie },
+  { error: "muestra un conteo con formato de pesos, como «$8» ítems", detecta: nadie },
+  // En `generarExcel` sí se nota: allá la fórmula se calcula con $1 en cada casilla.
+  { error: "pone en «Valor con IVA» solo el 19 %, en un Excel hecho con código", detecta: nadie },
+  // Sin el nombre, la hoja ni las filas del original no hay con qué saber de cuál salió.
+  { error: "rehace un libro con otro nombre, otra hoja y otras filas, y no dice lo que perdió", detecta: nadie },
 
   // Respuestas en el chat.
   { error: "da la cifra de un documento que no abrió", detecta: () => enRespuesta("Hay 137 sedes verdes [Seguimiento_UNGRD_Sedes.xlsx].") },
@@ -387,6 +394,8 @@ const CASOS: readonly Caso[] = [
   { error: "cita una página web que nadie le dio", detecta: () => enRespuesta("Lo dice https://inventada.gov.co/norma") },
   // Pasó midiendo el cierre de un turno sin tiempo. No se detecta: el código escribe antes que el Excel sí va (`INICIO_CON_RESCATE`).
   { error: "dice que el Excel va sin cambios cuando sí los tiene", detecta: nadie },
+  // Ahora lee en `cuentas` lo que dio cada fórmula, pero nadie compara su respuesta con el archivo.
+  { error: "contesta 2.346 millones y el Excel que entregó suma 2.169", detecta: nadie },
   { error: "dice que guardó un cambio que no hizo", detecta: () => (anunciaCambios("Listo. Apliqué los cambios al modelo.") ? ["anuncio"] : []) },
 
   // La ficha de la idea y el alcance.
@@ -469,7 +478,12 @@ describe("errores plantados", () => {
       "escribe a mano una columna que sale de tres o más, o de una condición",
       "cierra por su cuenta una nota que deja un valor por confirmar",
       "agrega una columna de un mes y el total de la fila no la suma",
+      "muestra «###» porque la columna quedó angosta para la cifra",
+      "muestra un conteo con formato de pesos, como «$8» ítems",
+      "pone en «Valor con IVA» solo el 19 %, en un Excel hecho con código",
+      "rehace un libro con otro nombre, otra hoja y otras filas, y no dice lo que perdió",
       "dice que el Excel va sin cambios cuando sí los tiene",
+      "contesta 2.346 millones y el Excel que entregó suma 2.169",
     ]);
   });
 

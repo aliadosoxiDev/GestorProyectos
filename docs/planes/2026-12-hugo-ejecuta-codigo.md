@@ -55,6 +55,23 @@ no cobra, y Hugo sigue con las otras herramientas.
 5. Poner `CODIGO_VERCEL_IMAGEN` en las variables de producción de Vercel y volver a desplegar. Para apagarlo,
    quitarla y volver a desplegar.
 
+### Cambiar la imagen
+
+Así se publicó la `v4` el 2027-01-01, salvo `pnpm test:db`, que ese día faltó. No hace falta `vercel link`: con `--scope <equipo> --project gestor-proyectos` en cada comando, la
+CLI no escribe nada en la carpeta.
+
+1. `vercel vcr login docker` y `vercel vcr build docker services/codigo gestor-codigo:vN --push`. El digest completo sale
+   con `vercel vcr tag inspect gestor-codigo vN`.
+2. `pnpm codigo:seguridad` contra Vercel, como en el paso 4 de arriba. Los 26 casos juntos pasan el cupo por minuto de Hobby: los que
+   den 429 se repiten aparte, y tienen que pasar.
+3. Uno o dos pedidos con Hugo desde local, con `CODIGO_VERCEL_IMAGEN` en el entorno. Abrir los archivos.
+4. `pnpm quality` y `pnpm test:db`.
+5. Cambiar `CODIGO_VERCEL_IMAGEN` en Production y enseguida el push a `main`. La variable solo vale desde el siguiente despliegue, así la
+   app y la imagen entran a la vez.
+6. Mirar que el despliegue quede en `Ready` y que las comprobaciones de GitHub pasen: Vercel no las espera.
+
+Para devolverse hay que devolver la app y el digest anterior a la vez.
+
 ### Prueba del 2026-12-25
 
 Imagen `gestor-codigo@sha256:aabb55df20be601de3a160109d7216785c2af430c83f5ebfbed71870e5210db0`. Pasan los 14
@@ -207,7 +224,8 @@ Vercel. Tres se repitieron aparte, porque los 26 juntos pasan el cupo por minuto
 en 30, 53 y 103 segundos, y los tres quedaron bien al abrirlos. Para devolverse: el commit anterior de la app y la `v3` a la vez.
 
 Lo que se probó y se quitó: una librería propia para hacer Excel, redondear los pesos y proteger las hojas. Los controles que daban
-avisos falsos se corrigieron o se quitaron.
+avisos falsos se corrigieron o se quitaron. También quedó por fuera devolver un promedio, un mínimo o un conteo escritos a mano: ese error
+no salió en ninguno de los 1.169 libros guardados.
 
 **Aprobar el examen no bastó.** El calificador daba por buenos casi todos estos errores, que salieron al abrir los Excel y mirar sus
 páginas. Casi todos pasaron una sola vez, y todos tienen control:
@@ -218,7 +236,7 @@ páginas. Casi todos pasaron una sola vez, y todos tienen control:
 
 La nota de un caso también estaba mal: decía 48 sedes y eran 31. Hay que abrir los Excel, y recalcular las notas desde los originales.
 
-Lo que ningún control ve:
+Lo que ningún control ve, anotado también en `test/errores-plantados.test.ts`:
 
 - Una cifra mal escrita en la respuesta aunque el Excel esté bien.
 - `float("1.187")`, que puede ser mil ciento ochenta y siete o uno con decimales.
@@ -232,8 +250,10 @@ No se ha abierto ninguno en Microsoft Excel: las fórmulas se recalculan con Lib
 
 ## Pendiente
 
+- Ver los primeros Excel que pidan Paula y Sara en producción. Con la `v4` solo se probó desde local contra Vercel.
+- Abrir en Microsoft Excel uno hecho por Hugo.
+- Decidir si Vercel espera las comprobaciones de GitHub antes de desplegar.
 - Probar en producción el pedido de gráficas con DeepSeek.
-
 - Medir con otro expediente, con hojas desordenadas y un presupuesto real. Con el modelo local solo se midió un pedido de Excel.
 - Vigilar el consumo de CPU en Vercel el primer mes: Hobby trae 5 horas.
 - Llevarlo a los demás chats si se mantiene la mejora.
