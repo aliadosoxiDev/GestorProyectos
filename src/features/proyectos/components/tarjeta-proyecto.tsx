@@ -132,7 +132,8 @@ function Contenido({ proyecto, nombre }: { proyecto: ProyectoResumen; nombre: Re
       </div>
       {destinosManuales(proyecto.estado).length > 0 && (
         <GripVertical
-          className="absolute right-1 bottom-2.5 size-4 text-slate-400 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 dark:text-slate-500"
+          // Los puntos caben en el relleno de la tarjeta: no tapan la fecha ni la acción.
+          className="absolute -right-0.5 bottom-2.5 size-4 text-slate-400 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 dark:text-slate-500"
           aria-hidden
         />
       )}
