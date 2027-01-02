@@ -437,7 +437,7 @@ export function herramientasBusqueda({ maxBusquedas, registro }: { maxBusquedas:
           if (opciones.frase || opciones.tablas || opciones.pagina || opciones.desdePagina) {
             return { error: "Usa tema sin otros filtros" };
           }
-          const { motor, resultados, sinCobertura } = await recuperar(doc.paginas.map((texto, i) => ({
+          const { resultados, sinCobertura } = recuperar(doc.paginas.map((texto, i) => ({
             documento: String(i + 1), titulo: doc.hojas?.[i] ?? doc.titulo ?? doc.url, texto, version: null,
           })), tema, 6);
           const fragmentos = resultados.map((r) => {
@@ -446,7 +446,7 @@ export function herramientasBusqueda({ maxBusquedas, registro }: { maxBusquedas:
             return crearFragmento(doc, doc.pdf ? i + 1 : null, texto);
           });
           registrar(doc, fragmentos);
-          return { url: doc.url, titulo: doc.titulo, motor, fragmentos, sinCobertura };
+          return { url: doc.url, titulo: doc.titulo, fragmentos, sinCobertura };
         } catch (err) {
           return { url, error: `No se pudo leer: ${err instanceof Error ? err.message : String(err)}` };
         }

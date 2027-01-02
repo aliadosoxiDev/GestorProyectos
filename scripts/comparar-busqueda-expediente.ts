@@ -1,6 +1,6 @@
 /**
  * Compara la búsqueda del expediente en Postgres (`buscarFragmentos`) con la
- * búsqueda en memoria, sobre un proyecto real y sin embeddings (solo BM25):
+ * búsqueda en memoria, sobre un proyecto real:
  *
  *   pnpm eval:busqueda-expediente [casos.json] [--consulta "texto"]…
  *
@@ -62,13 +62,13 @@ async function main() {
   let identicas = 0;
   for (const [i, consulta] of consultas.entries()) {
     inicio = Date.now();
-    const a = (await actual(consulta, 8, null)).resultados;
+    const a = actual(consulta).resultados;
     const ta = Date.now() - inicio;
     inicio = Date.now();
-    const m = (await igual(consulta, 8, null)).resultados;
+    const m = igual(consulta).resultados;
     const tm = Date.now() - inicio;
     inicio = Date.now();
-    const p = (await buscarFragmentos(indexadas, consulta, 8, null)).resultados;
+    const p = (await buscarFragmentos(indexadas, consulta)).resultados;
     const tp = Date.now() - inicio;
     // La primera consulta de cada buscador en memoria incluye armar el índice.
     tiempos.actual += ta;

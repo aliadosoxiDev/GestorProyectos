@@ -347,9 +347,9 @@ export async function buscarInversion(f: Filtros) {
   }));
   const necesidad = f.similaresA;
   const compatibles = candidatos.filter((c) => objetoCompatible(necesidad, c.texto));
-  const { motor, resultados } = await recuperar(compatibles, necesidad, 5);
+  const { resultados } = recuperar(compatibles, necesidad, 5);
   const elegidos = resultados.map((r) => documentos[Number(r.documento)]);
-  return { documentos: elegidos, siguiente, motor, examinados: candidatos.length, sinCobertura: cobertura(necesidad, elegidos), ...extra };
+  return { documentos: elegidos, siguiente, examinados: candidatos.length, sinCobertura: cobertura(necesidad, elegidos), ...extra };
 }
 
 /** Comprueba la estructura pública que consume cada conector sin descargar registros. */

@@ -1,6 +1,5 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { z } from "zod";
 
 export type TextoConsultable = { documento: string; titulo: string; version: string | null; texto: string };
 export type Tramo = Omit<TextoConsultable, "texto"> & { pagina: number | null; desde: number; fragmento: string; huella: string };
@@ -157,43 +156,6 @@ export function fragmentosParaIndice(texto: string): FragmentoIndice[] {
   return fragmentos;
 }
 
-export type Vectorizar = (entradas: string[]) => Promise<number[][]>;
-
-function coseno(a: number[], b: number[]) {
-  if (!a.length || a.length !== b.length) throw new Error("Dimensiones incompatibles");
-  let producto = 0, aa = 0, bb = 0;
-  for (let i = 0; i < a.length; i++) {
-    producto += a[i] * b[i];
-    aa += a[i] ** 2;
-    bb += b[i] ** 2;
-  }
-  const resultado = producto / Math.sqrt(aa * bb);
-  if (!Number.isFinite(resultado)) throw new Error("Vector inválido");
-  return resultado;
-}
-
-/** Una petición acotada por consulta. Sin servicio configurado, el texto permanece en la aplicación. */
-async function proveedor(): Promise<Vectorizar | null> {
-  const { env } = await import("@/env");
-  const { EMBEDDINGS_URL: url, EMBEDDINGS_MODELO: model, EMBEDDINGS_API_KEY: llave } = env;
-  if (!url || !model) return null;
-  return async (input) => {
-    const res = await fetch(url, {
-      method: "POST", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(8000),
-      headers: { "Content-Type": "application/json", ...(llave && { Authorization: "Bearer " + llave }) },
-      body: JSON.stringify({ model, input }),
-    });
-    if (!res.ok) throw new Error("No se pudo vectorizar la consulta");
-    const { data } = z.object({
-      data: z.array(z.object({ index: z.number().int(), embedding: z.array(z.number()).min(1).max(8192) })).length(input.length),
-    }).parse(await res.json());
-    return data.sort((a, b) => a.index - b.index).map((d, i) => {
-      if (d.index !== i) throw new Error("Falta un vector");
-      return d.embedding;
-    });
-  };
-}
-
 /**
  * Palabras de la consulta que no aparecen en ningún resultado, ni literales ni
  * por su grupo de conceptos. La búsqueda siempre devuelve algo: si de
@@ -341,7 +303,7 @@ export function puntuar(fragmentos: readonly FragmentoPuntuable[], consulta: Con
     .slice(0, cuantos);
 }
 
-/** Candidatos que pasan al reordenamiento por embeddings. */
+/** Candidatos de los que salen los resultados, con holgura para quitar las zonas repetidas de un documento. */
 export const MAX_CANDIDATOS = 24;
 
 /** Las estadísticas de un índice en memoria para una consulta. */
@@ -368,12 +330,10 @@ export function recuperarLocal(indice: Indice, consulta: string, max: number) {
 /**
  * Recuperación local con BM25 sobre términos y grupos de conceptos: una palabra
  * que aparece en pocos fragmentos pesa más que una que aparece en todos. La
- * frase literal completa va primero. El servicio opcional reordena hasta 24 candidatos.
+ * frase literal completa va primero.
  */
-export async function recuperar(
-  textos: TextoConsultable[], consulta: string, max = 8, vectorizar?: Vectorizar | null,
-) {
-  return recuperarEn(indexarTramos(tramosDe(textos)), consulta, max, vectorizar);
+export function recuperar(textos: TextoConsultable[], consulta: string, max = 8) {
+  return elegirMejores(candidatos(indexarTramos(tramosDe(textos)), consulta), consulta, max);
 }
 
 /**
@@ -385,40 +345,18 @@ export async function recuperar(
  */
 export function buscadorDe(textos: TextoConsultable[], { soloIndexables = false } = {}) {
   let indice: Indice | null = null;
-  return (consulta: string, max = 8, vectorizar?: Vectorizar | null) =>
-    recuperarEn((indice ??= indexarTramos(tramosDe(textos, soloIndexables))), consulta, max, vectorizar);
-}
-
-async function recuperarEn(indice: Indice, consulta: string, max: number, vectorizar?: Vectorizar | null) {
-  return reordenar(candidatos(indice, consulta), consulta, max, vectorizar);
+  return (consulta: string, max = 8) =>
+    elegirMejores(candidatos((indice ??= indexarTramos(tramosDe(textos, soloIndexables))), consulta), consulta, max);
 }
 
 /**
- * Reordena los candidatos de BM25 con el servicio de embeddings, si hay, y
- * elige los `max` mejores sin repetir zonas del mismo documento. Lo comparten
- * la búsqueda en memoria y la de Postgres.
+ * Los `max` mejores candidatos sin repetir zonas del mismo documento, y las
+ * palabras de la consulta que ninguno cubre. Lo comparten la búsqueda en
+ * memoria y la de Postgres.
  */
-export async function reordenar(mejores: Candidatos, consulta: string, max: number, vectorizar?: Vectorizar | null) {
-  const palabras = tokens(consulta);
-  let motor = "local";
-  if (mejores.length && palabras.length) {
-    const generar = vectorizar === undefined ? await proveedor() : vectorizar;
-    if (generar) {
-      try {
-        const [q, ...vectores] = await generar([consulta, ...mejores.map((c) => c.tramo.fragmento)]);
-        const similitudes = mejores.map((_, i) => coseno(q, vectores[i]));
-        mejores.forEach((c, i) => {
-          if (similitudes[i] >= 0.4) c.puntos += similitudes[i];
-        });
-        mejores.sort((a, b) => Number(b.exacto) - Number(a.exacto) || b.puntos - a.puntos);
-        motor = "híbrido";
-      } catch {
-        motor = "local por fallo de embeddings";
-      }
-    }
-  }
+export function elegirMejores(mejores: Candidatos, consulta: string, max: number) {
   const resultados = seleccionar(mejores, max);
-  return { motor, resultados, sinCobertura: terminosSinCobertura(consulta, resultados.map((r) => r.fragmento)) };
+  return { resultados, sinCobertura: terminosSinCobertura(consulta, resultados.map((r) => r.fragmento)) };
 }
 
 type Candidatos = ReturnType<typeof puntuar>;

@@ -61,7 +61,7 @@ export function herramientaBuscarEnExpediente({ buscables, sinTexto, indexadas, 
     }
     let buscar = buscadores.get(clave);
     if (!buscar) buscadores.set(clave, (buscar = textos(seleccion).then((cargados) => buscadorDe(cargados))));
-    return anotados(await (await buscar)(consulta, max));
+    return anotados((await buscar)(consulta, max));
   }
   // Lo que escribió Hugo va aparte: repite los datos de los originales con las
   // mismas palabras de la pregunta y les quitaba el puesto en los resultados.

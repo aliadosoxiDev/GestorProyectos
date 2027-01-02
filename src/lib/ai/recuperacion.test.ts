@@ -1,41 +1,21 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { buscadorDe, fragmentar, fragmentosParaIndice, MAX_HOJA_INDEXADA, huellaTexto, indexarTramos, objetoCompatible, recuperar, terminosSinCobertura } from "./recuperacion";
-
-vi.mock("@/env", () => ({ env: { EMBEDDINGS_URL: "http://localhost:8080/v1/embeddings", EMBEDDINGS_MODELO: "prueba" } }));
-afterEach(() => vi.unstubAllGlobals());
 
 const doc = { documento: "a", titulo: "Lista", version: "2", texto: "[Página 1]\nCompra de alimentos\n[Página 2]\nSuministro de pupitres para aulas" };
 
-it("ubica texto por concepto, conserva página, versión y posición, sin cruzar páginas", async () => {
-  const { resultados } = await recuperar([doc], "mobiliario escolar", 8, null);
+it("ubica texto por concepto, conserva página, versión y posición, sin cruzar páginas", () => {
+  const { resultados } = recuperar([doc], "mobiliario escolar");
   expect(resultados).toHaveLength(1);
   expect(resultados[0]).toMatchObject({ pagina: 2, version: "2", huella: huellaTexto(doc.texto) });
   expect(doc.texto.slice(resultados[0].desde)).toBe(resultados[0].fragmento);
   expect([...fragmentar(doc)][0].fragmento).not.toContain("pupitres");
 });
 
-it("conserva coincidencias en el borde de dos ventanas y elimina duplicados", async () => {
+it("conserva coincidencias en el borde de dos ventanas y elimina duplicados", () => {
   const d = { ...doc, texto: " ".repeat(1196) + "garantía bancaria" };
-  const salida = await recuperar([d, { ...d, documento: "otra" }], "garantía bancaria", 8, null);
+  const salida = recuperar([d, { ...d, documento: "otra" }], "garantía bancaria");
   expect(salida.resultados).toHaveLength(1);
   expect(salida.resultados[0].fragmento).toContain("garantía bancaria");
-});
-
-it("reordena por coseno aunque el servicio entregue los vectores fuera de orden", async () => {
-  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: [
-    { index: 2, embedding: [0, 2] }, { index: 0, embedding: [0, 1] }, { index: 1, embedding: [1, 0] },
-  ] })));
-  const salida = await recuperar([doc], "equipar los salones");
-  expect(salida.motor).toBe("híbrido");
-  expect(salida.resultados.map((r) => r.pagina)).toEqual([2]);
-});
-
-it("conserva los resultados locales cuando falta un vector o el proveedor falla", async () => {
-  for (const generar of [async () => [[1]], async () => { throw new Error("Sin servicio"); }]) {
-    const salida = await recuperar([doc], "alimentos", 8, generar);
-    expect(salida.motor).toContain("fallo");
-    expect(salida.resultados[0].pagina).toBe(1);
-  }
 });
 
 it("distingue bienes, sectores y contratos de interventoría", () => {
@@ -46,23 +26,23 @@ it("distingue bienes, sectores y contratos de interventoría", () => {
   expect(objetoCompatible(solicitud, "Interventoría de dotación de mobiliario escolar")).toBe(false);
 });
 
-it("reporta solo palabras ausentes de todos los resultados, por término y por concepto", async () => {
+it("reporta solo palabras ausentes de todos los resultados, por término y por concepto", () => {
   const textos = ["Suministro de pupitres para aulas", "Reparación de cubiertas"];
   expect(terminosSinCobertura("mobiliario escolar veredal 2025", textos)).toEqual(["veredal"]);
   expect(terminosSinCobertura("cubiertas en Mocoa", textos, ["Mocoa"])).toEqual([]);
   expect(terminosSinCobertura("cualquier cosa", [])).toEqual([]);
-  const { sinCobertura } = await recuperar([doc], "pupitres de madera", 8, null);
+  const { sinCobertura } = recuperar([doc], "pupitres de madera");
   expect(sinCobertura).toEqual(["madera"]);
 });
 
-it("el buscador indexa en la primera consulta y reutiliza ese índice", async () => {
+it("el buscador indexa en la primera consulta y reutiliza ese índice", () => {
   const textos = [doc];
   const buscar = buscadorDe(textos);
-  expect((await buscar("pupitres", 8, null)).resultados).toHaveLength(1);
+  expect(buscar("pupitres").resultados).toHaveLength(1);
   // Un texto que llega después no entra: el índice ya se armó.
   textos.push({ ...doc, documento: "b", texto: "Pupitres nuevos" });
-  expect((await buscar("pupitres", 8, null)).resultados).toHaveLength(1);
-  expect((await buscadorDe(textos)("pupitres", 8, null)).resultados).toHaveLength(2);
+  expect(buscar("pupitres").resultados).toHaveLength(1);
+  expect(buscadorDe(textos)("pupitres").resultados).toHaveLength(2);
 });
 
 it("fragmentosParaIndice guarda los mismos fragmentos, términos y largos que el índice en memoria", () => {

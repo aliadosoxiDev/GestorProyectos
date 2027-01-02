@@ -67,8 +67,8 @@ describe("buscarFragmentos contra Postgres", () => {
       "router modelo",
       "palabra inexistente",
     ]) {
-      const memoria = await enMemoria(consulta, 8, null);
-      const postgres = await buscarFragmentos(versiones, consulta, 8, null);
+      const memoria = await enMemoria(consulta);
+      const postgres = await buscarFragmentos(versiones, consulta);
       expect(resumen(postgres), consulta).toEqual(resumen(memoria));
       expect(postgres.sinCobertura, consulta).toEqual(memoria.sinCobertura);
     }
@@ -77,20 +77,20 @@ describe("buscarFragmentos contra Postgres", () => {
   it("encuentra por concepto, conserva la página y cuenta una vez el fragmento repetido", async () => {
     const { versiones, textos } = await expedienteIndexado();
 
-    const { resultados } = await buscarFragmentos(versiones, "escuelas", 8, null);
+    const { resultados } = await buscarFragmentos(versiones, "escuelas");
     expect(resultados[0]).toMatchObject({ titulo: TEXTOS[0].nombre, pagina: 1 });
     expect(textos[0].texto.slice(resultados[0].desde)).toMatch(new RegExp("^" + resultados[0].fragmento.slice(0, 40)));
 
     // La copia del decreto tiene los mismos fragmentos: queda el del primer documento.
-    const repetido = await buscarFragmentos(versiones, "calamidad pública", 8, null);
+    const repetido = await buscarFragmentos(versiones, "calamidad pública");
     expect(repetido.resultados.map((r) => [r.titulo, r.pagina])).toEqual([["Decreto calamidad pública.pdf", 1], ["Decreto calamidad pública.pdf", 2]]);
   });
 
   it("busca en un solo documento y sin términos no devuelve nada", async () => {
     const { versiones } = await expedienteIndexado();
 
-    const { resultados } = await buscarFragmentos([versiones[3]], "Quinchía", 8, null);
+    const { resultados } = await buscarFragmentos([versiones[3]], "Quinchía");
     expect(resultados.map((r) => r.titulo)).toEqual([TEXTOS[3].nombre]);
-    expect((await buscarFragmentos(versiones, "de la", 8, null)).resultados).toEqual([]);
+    expect((await buscarFragmentos(versiones, "de la")).resultados).toEqual([]);
   });
 });

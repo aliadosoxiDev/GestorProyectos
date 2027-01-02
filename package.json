@@ -50,7 +50,7 @@
     "catalogo-dnp:actualizar": "tsx scripts/catalogo-dnp.ts",
     "test:db": "vitest run --config vitest.db.config.mts",
     "mcp:probar": "node scripts/mcp-prueba/correr.mts",
-    "eval:recuperacion": "EVAL_DETALLE=1 vitest run src/features/referencia/server/buscar-en-biblioteca.evaluacion.test.ts --silent=false",
+    "eval:recuperacion": "EVAL_DETALLE=1 vitest run src/features/referencia/server/buscar-en-biblioteca.evaluacion.test.ts src/features/mga/domain/buscar-producto-dnp.evaluacion.test.ts --silent=false",
     "eval:busqueda-web": "node --env-file=.env.local --conditions=react-server --import tsx scripts/evaluar-busqueda.ts",
     "eval:investigacion": "tsx scripts/con-entorno.ts .env.local no-produccion tsx --conditions=react-server scripts/evaluar-investigacion.ts",
     "eval:chat": "tsx scripts/con-entorno.ts .env.local no-produccion tsx --conditions=react-server scripts/evaluar-chat.ts",

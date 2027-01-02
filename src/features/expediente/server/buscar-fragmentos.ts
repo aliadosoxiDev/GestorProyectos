@@ -1,7 +1,7 @@
 import "server-only";
 import {
-  claveFragmento, consultaBM25, MAX_CANDIDATOS, puntuar, reordenar,
-  type FragmentoPuntuable, type Vectorizar,
+  claveFragmento, consultaBM25, elegirMejores, MAX_CANDIDATOS, puntuar,
+  type FragmentoPuntuable,
 } from "@/lib/ai/recuperacion";
 import { candidatosFragmentos } from "../data/candidatos-fragmentos";
 import { estadisticasFragmentos } from "../data/estadisticas-fragmentos";
@@ -24,7 +24,7 @@ const MAX_COINCIDENCIAS = 5_000;
  * texto solo de los mejores. Dos fragmentos iguales cuentan una vez, el
  * primero en el orden de `versiones`.
  */
-export async function buscarFragmentos(versiones: readonly VersionIndexada[], consulta: string, max = 8, vectorizar?: Vectorizar | null) {
+export async function buscarFragmentos(versiones: readonly VersionIndexada[], consulta: string, max = 8) {
   const q = consultaBM25(consulta);
   const ids = versiones.map((v) => v.versionId);
   const pares = q.pares.map((par) => par.replace(" ", " <-> "));
@@ -41,7 +41,7 @@ export async function buscarFragmentos(versiones: readonly VersionIndexada[], co
     }),
     q.palabras.length ? estadisticasFragmentos({ versiones: ids, terminos: q.palabras, conceptos, pares }) : null,
   ]);
-  if (!estadisticas) return reordenar([], consulta, max, vectorizar);
+  if (!estadisticas) return elegirMejores([], consulta, max);
 
   const porVersion = new Map(versiones.map((v, i) => [v.versionId, { ...v, posicion: i }]));
   // El orden del corpus desempata, como en memoria.
@@ -73,7 +73,7 @@ export async function buscarFragmentos(versiones: readonly VersionIndexada[], co
     dfConcepto: new Map(conceptos.map((c, i) => [c, estadisticas.dfConcepto[i]])),
     dfPar: new Map(q.pares.map((par, i) => [par, estadisticas.dfPar[i]])),
   };
-  // El doble, para que quiten los repetidos y sigan quedando los que pasan al reordenamiento.
+  // El doble, para que quiten los repetidos y sigan quedando suficientes candidatos.
   const mejores = puntuar(puntuables, q, estadisticasCorpus, MAX_CANDIDATOS * 2);
   const textos = await textosFragmentos(mejores.map((m) => porTramo.get(m.tramo)!));
   const texto = new Map(textos.map((t) => [`${t.versionId}:${t.orden}`, t.texto]));
@@ -86,5 +86,5 @@ export async function buscarFragmentos(versiones: readonly VersionIndexada[], co
     vistos.add(clave);
     return [{ ...m, tramo: { ...m.tramo, fragmento } }];
   });
-  return reordenar(unicos.slice(0, MAX_CANDIDATOS), consulta, max, vectorizar);
+  return elegirMejores(unicos.slice(0, MAX_CANDIDATOS), consulta, max);
 }

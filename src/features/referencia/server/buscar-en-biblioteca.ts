@@ -10,19 +10,15 @@ import type { PiezaReferencia } from "./referencia";
  * los ocho primeros en `pnpm eval:recuperacion`). Separada de la herramienta para
  * que la evaluación mida este mismo camino.
  */
-export async function buscarEnBiblioteca(
+export function buscarEnBiblioteca(
   textos: Array<{ pieza: Pick<PiezaReferencia, "id" | "titulo" | "version">; texto: string }>,
   consulta: string,
-  { vectorizar }: {
-    /** Null para no reordenar con embeddings, como en la evaluación sin red. */
-    vectorizar?: Parameters<typeof recuperar>[3];
-  } = {},
 ) {
-  const { motor, resultados, sinCobertura } = await recuperar(textos.map(({ pieza, texto }) => ({
+  const { resultados, sinCobertura } = recuperar(textos.map(({ pieza, texto }) => ({
     documento: pieza.id, titulo: pieza.titulo, version: pieza.version, texto,
-  })), consulta, undefined, vectorizar);
+  })), consulta);
   return {
-    motor, encontrados: resultados.length,
+    encontrados: resultados.length,
     resultados, sinCobertura,
     ...(resultados.length === 0
       ? { aviso: "Sin coincidencias. Prueba con otras palabras o lee el documento que debería traerlo antes de concluir que la norma no lo exige." }

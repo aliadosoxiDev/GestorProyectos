@@ -329,14 +329,10 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   compara hasta 40 antecedentes por página dentro de los filtros. Devuelve
   hasta cinco candidatos, no una evaluación de equivalencia técnica.
   Por defecto se ordena con BM25 sobre términos y grupos de conceptos locales.
-  `pnpm eval:recuperacion` muestra los aciertos por pregunta sobre la biblioteca.
-  Al definir
-  `EMBEDDINGS_URL` (URL completa de un servicio compatible con /v1/embeddings)
-  y `EMBEDDINGS_MODELO`, el servidor envía la consulta y hasta 24 fragmentos
-  de 1200 caracteres al servicio para reordenarlos por similitud coseno. Puede
-  incluir texto privado, usa solo un servidor autorizado. La clave opcional es
-  `EMBEDDINGS_API_KEY`. Si falla la petición se conserva la clasificación local.
-  No se guarda un índice vectorial entre turnos.
+  `pnpm eval:recuperacion` muestra los aciertos por pregunta sobre la biblioteca
+  y el catálogo del DNP.
+  No se usan embeddings: ver
+  [la decisión](docs/decisiones/2027-01-busqueda-sin-embeddings.md).
   `pnpm fuentes:verificar` comprueba los campos de los nueve conjuntos de
   Datos Abiertos y muestra la última actualización reportada por el portal.
 - **Precios de mercado**. Hugo puede usar `comparar_precios` en el chat con referencias

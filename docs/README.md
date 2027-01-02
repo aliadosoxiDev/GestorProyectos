@@ -94,6 +94,7 @@ se crea con su primer documento.
 - [2026-12 Los documentos de formulación se escriben en LaTeX y se compilan en un servicio aparte](decisiones/2026-12-documentos-en-latex.md)
 - [2026-12 Un solo agente que conversa y flujos fijos, sin orquestador de subagentes](decisiones/2026-12-un-agente-con-flujos-durables.md)
 - [2026-12 Hugo se usa desde Claude por MCP, y desde ahí se escribe casi todo menos aprobar](decisiones/2026-12-claude-por-mcp.md)
+- [2027-01 Hugo busca por palabras, sin embeddings](decisiones/2027-01-busqueda-sin-embeddings.md)
 
 ### Planes
 

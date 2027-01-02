@@ -196,29 +196,9 @@ la herramienta probaba primero una búsqueda literal y BM25 solo si esa no encon
 literal respondía 19 de 22 preguntas y acertaba entre los ocho primeros en 50 %, frente a 73 %
 de BM25. Darle puntos extra a la coincidencia literal dentro de BM25 tampoco mejoraba, así que
 se quitó.
-Si se configura un servicio de embeddings, se le envían la consulta y hasta 24 fragmentos
-para reordenarlos. Si falla se usa el resultado local. El chat de cartera no recibe las
+La búsqueda no usa embeddings: se midieron y no mejoran lo que Hugo busca
+([decisión](../decisiones/2027-01-busqueda-sin-embeddings.md)). El chat de cartera no recibe las
 herramientas del expediente.
-
-Con `EMBEDDINGS_URL` y `EMBEDDINGS_MODELO`, `pnpm eval:recuperacion` mide también el camino
-híbrido y guarda los vectores en `node_modules/.cache/embeddings-eval`. En diciembre de 2026 se
-midió con bge-m3 local (llama.cpp en Docker) sobre las 22 preguntas:
-
-| Variante | En 1 | En 3 | En 8 | MRR |
-| --- | --- | --- | --- | --- |
-| BM25 | 32 % | 45 % | 73 % | 0,43 |
-| Reordenar 24 candidatos (actual) | 27 % | 64 % | 73 % | 0,45 |
-| Reordenar 50 candidatos | 27 % | 64 % | 77 % | 0,46 |
-| Solo vectores, todo el corpus | 23 % | 55 % | 73 % | 0,43 |
-| Fusión por rangos (RRF, k=20) de BM25 y vectores | 36 % | 59 % | 82 % | 0,51 |
-
-Reordenar los 24 primeros tiene techo: solo 17 de las 22 preguntas tienen su pasaje entre esos
-candidatos. Las que faltan quedan en las posiciones 25 a 28 de BM25 o más allá de la 200, donde
-solo las alcanza una búsqueda por vectores en todo el corpus. La fusión necesita los vectores
-de todos los fragmentos (2.250 en la biblioteca), así que conviene calcularlos una vez por versión
-del texto. Con 22 preguntas, y la variante elegida entre cuatro sobre esas mismas preguntas, la
-diferencia es de una o dos preguntas. Hay que confirmarla con preguntas apartadas antes de
-cambiar la herramienta.
 
 ## Índice del expediente en Postgres
 
@@ -268,10 +248,10 @@ consultas:
    aparece cada término, grupo y par. Los fragmentos con la misma `clave` cuentan una vez, como en
    memoria, que descarta los repetidos.
 3. **Texto de los mejores** (`textosFragmentos`): los 48 de mayor puntaje, para quitar los
-   repetidos y pasar 24 al reordenamiento por embeddings, igual que en memoria.
+   repetidos y elegir los resultados entre 24, igual que en memoria.
 
-`pnpm eval:busqueda-expediente casos.json` compara las dos búsquedas sobre un proyecto, sin
-embeddings. Con las 21 consultas de Risaralda (las preguntas de `eval:chat` y diez consultas cortas)
+`pnpm eval:busqueda-expediente casos.json` compara las dos búsquedas sobre un proyecto.
+Con las 21 consultas de Risaralda (las preguntas de `eval:chat` y diez consultas cortas)
 Postgres da los mismos 8 resultados en el mismo orden que la memoria sobre lo mismo que se indexa, y
 entre 30 y 500 ms por búsqueda. Frente a la búsqueda en memoria anterior, en 10 consultas cambian
 1 o 2 de los 8 resultados y en una cambian 4, por las filas de los catálogos que ya no se indexan.

@@ -56,11 +56,9 @@ queda en la arquitectura y en [producto/ideacion.md](../producto/ideacion.md).
    [plan del expediente indexado](2026-12-expediente-indexado-en-postgres.md): tablas y filas en
    Postgres con el valor numérico de la celda, y las herramientas de tablas sobre SQL. Es la de más
    retorno en Risaralda por el peso de los libros.
-4. **Búsqueda híbrida.** Vectores de todos los fragmentos calculados una vez por versión del texto
-   (pgvector) y fusión por rangos con BM25, en vez de reordenar los 24 primeros de BM25. En la
-   biblioteca subió el acierto entre los ocho primeros de 73 % a 82 %, con 22 preguntas. Necesita un
-   servicio de embeddings en producción (DeepInfra sirve bge-m3) y confirmarlo con preguntas
-   apartadas.
+4. **Búsqueda híbrida.** Descartada en enero de 2027 para la biblioteca y el catálogo del DNP: casi no
+   mejora lo que Hugo busca. En el expediente no se midió. Los números y cuándo reconsiderarla están en
+   [la decisión](../decisiones/2027-01-busqueda-sin-embeddings.md).
 
 ## Fase 3: ideador con herramientas y memoria del expediente
 
@@ -128,7 +126,5 @@ queda en la arquitectura y en [producto/ideacion.md](../producto/ideacion.md).
 - **Falsos positivos del cotejo.** Un redondeo o una conversión (de pesos a millones) aparece como
   cifra no encontrada. El validador lo decide con la regla de sus instrucciones, y el eval de
   Ideación debe medir cuántas observaciones de evidencia son correctas.
-- **Embeddings en producción.** Es otro servicio y otro costo por versión indexada. Sin él, la
-  búsqueda sigue en BM25 como hoy.
 - **Memoria desfasada.** Los hechos dependen de la huella del texto. Una versión nueva del
   documento los invalida, igual que hoy los fragmentos.
