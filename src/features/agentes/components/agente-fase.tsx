@@ -37,6 +37,7 @@ import { cn } from "@/lib/utils";
 import { confirmarPropuestaDeHugo, deshacerCambioDeHugo, detenerRespuestaEnFase, escribirAHugoEnFase } from "../actions";
 import { accesosDelMensaje } from "../domain/accesos";
 import { textoSoloAdjuntos, type AdjuntoDelMensaje } from "../domain/adjuntos";
+import { COMANDOS_CHAT } from "../domain/comandos";
 import { AdjuntosDelMensaje } from "./adjuntos-del-mensaje";
 import { conAgregados, fuentesDelCompositor, useAdjuntos, type AdjuntoCompositor } from "./use-adjuntos";
 import { etiquetaCambio } from "@/features/ideacion/domain/edicion";
@@ -67,6 +68,8 @@ const BIENVENIDA_OTRA_ETAPA =
   "El proyecto no está en esta etapa, pero Hugo tiene todo el proyecto a mano. Pregúntale o pídele un cambio, sea de esta etapa o de otra, y lo hace desde aquí.";
 
 const BIENVENIDA_CERRADO = "El proyecto ya está listo o radicado. Hugo contesta lo que le preguntes, pero no cambia nada desde el chat.";
+
+const COMANDOS = [...COMANDOS_CHAT];
 
 const PLACEHOLDER: Record<FaseHilo, string> = {
   ideacion: "Pregúntale a Hugo o dile qué cambiar",
@@ -596,6 +599,7 @@ export function AgenteFase({
                 onSend={(escrito) => (modo === "preguntas" ? responder(escrito) : mandar(escrito, true, adjuntos.adjuntos))}
                 sources={fuentesDelCompositor({ conChat: modo !== "preguntas", conDrive, conDocumentos: menciones.length > 0 })}
                 mentions={menciones}
+                commands={modo === "preguntas" ? undefined : COMANDOS}
                 attachments={adjuntos.adjuntos}
                 onRemoveAttachment={adjuntos.quitar}
                 onAttach={adjuntos.elegir}

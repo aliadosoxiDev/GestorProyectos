@@ -42,6 +42,8 @@ export type PromptBarFuente = {
   attach?: boolean;
   /** Al elegirla se abre la lista de `mentions`, como al escribir `@`. */
   mention?: boolean;
+  /** Al elegirla se abre la lista de `commands`, como al escribir `/`. */
+  command?: boolean;
 };
 
 /** Un archivo sobre el campo, listo para enviarse. Los guarda quien usa la barra. */
@@ -147,6 +149,13 @@ const MAX_MENCIONES = 40;
 
 /** Sin tildes ni mayúsculas, para buscar por nombre. */
 const plano = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** Los comandos cuyo nombre empieza así y después los que lo dicen en su descripción. */
+function buscarComandos(comandos: readonly PromptBarComando[], busqueda: string): PromptBarComando[] {
+  const q = plano(busqueda);
+  const porNombre = comandos.filter((c) => plano(c.name.replace(/^\//, "")).startsWith(q));
+  return q ? [...porNombre, ...comandos.filter((c) => !porNombre.includes(c) && plano(c.description ?? "").includes(q))] : porNombre;
+}
 
 const parseToken = (draft: string): Token | null => {
   const m = /(^|\s)([@/])([\p{L}\p{N}_.-]*)$/u.exec(draft);
@@ -341,7 +350,7 @@ export function PromptBar({
         ? sources.filter((s) => s.name.toLowerCase().includes(query))
         : mentions.filter((s) => plano(s.name).includes(plano(query))).slice(0, MAX_MENCIONES)
       : open === "slash"
-        ? commands.filter((c) => c.name.replace(/^\//, "").toLowerCase().startsWith(query))
+        ? buscarComandos(commands, query)
         : open === "model"
           ? models
           : [];
@@ -593,8 +602,8 @@ export function PromptBar({
     if ("attach" in row && row.attach) {
       setDraft(head);
       onAttach?.(row.key);
-    } else if ("mention" in row && row.mention) {
-      setDraft(`${head}${head && !/\s$/.test(head) ? " " : ""}@`);
+    } else if (("mention" in row && row.mention) || ("command" in row && row.command)) {
+      setDraft(`${head}${head && !/\s$/.test(head) ? " " : ""}${"command" in row && row.command ? "/" : "@"}`);
       setActive(0);
     } else if (open === "at") {
       setDraft(`${head}@${row.name} `);
@@ -734,7 +743,7 @@ export function PromptBar({
           role={open === "effort" ? "dialog" : "listbox"}
           aria-label={etiquetaMenu}
           data-kind={open}
-          data-list={open === "at" && !plusOpen && mentions ? "mentions" : undefined}
+          data-list={open === "at" && !plusOpen && mentions ? "mentions" : open === "slash" ? "commands" : undefined}
         >
           {open === "effort" ? (
             <>
@@ -796,7 +805,10 @@ export function PromptBar({
                   title={open === "model" ? row.name : undefined}
                   className="prompt-bar__row"
                   onMouseDown={(e) => e.preventDefault()}
-                  onPointerEnter={() => setActive(i)}
+                  // Solo si el ratón se mueve: una lista que se abre o se filtra debajo de él no debe cambiar lo que elige Enter.
+                  onPointerMove={(e) => {
+                    if (i !== cursor && (e.movementX !== 0 || e.movementY !== 0)) setActive(i);
+                  }}
                   onClick={() => pick(row)}
                 >
                   {open === "at" && "icon" in row ? (

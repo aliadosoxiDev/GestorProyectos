@@ -47,8 +47,8 @@
   transform-origin: bottom left;
 }
 
-.prompt-bar__menu[data-list='mentions'] {
-  max-height: 260px;
+.prompt-bar__menu[data-list] {
+  max-height: min(304px, 50vh);
   overflow-y: auto;
   overscroll-behavior: contain;
 }

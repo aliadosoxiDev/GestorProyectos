@@ -327,7 +327,7 @@ Los errores que cada control atrapa, y los que nadie atrapa todavía, están en 
 
 ## Adjuntar desde el compositor
 
-El + del compositor de Hugo (Ideación, Estructuración y Formulación) ofrece cuatro opciones:
+El + del compositor de Hugo (Ideación, Estructuración y Formulación) ofrece cinco opciones:
 
 | Opción | Qué pasa |
 |---|---|
@@ -335,9 +335,17 @@ El + del compositor de Hugo (Ideación, Estructuración y Formulación) ofrece c
 | **Traer de Drive** | Se elige en el selector de Google y queda una copia para ese chat. Solo sale si el selector está configurado |
 | **Documento del expediente** | Señala uno que ya está. También se abre al escribir `@` y una palabra del nombre |
 | **Agregar al expediente** | Se sube igual que desde su carpeta (versiones, huella y extracción de texto) y el mensaje lo nombra («Adjunté al expediente: …») |
+| **Crear documento** | Abre los comandos `/` |
 
 Una captura pegada en el campo entra como archivo para este chat. Si lo pegado también trae texto, como unas celdas de
 Excel, se pega el texto.
+
+### Comandos
+
+Al escribir `/` sale una lista de pedidos frecuentes: `/ficha`, `/carta`, `/acta`, `/informe`, `/cotización`, `/excel`,
+`/corregir` y `/falta`. También se busca por la descripción y sin tildes. Elegir uno escribe el comienzo del pedido en el
+campo para completarlo, y no envía nada. Hugo recibe lo mismo que se ve, así que pedirlo con otras palabras da igual
+resultado. Están en `features/agentes/domain/comandos.ts`. No hay uno de certificados, porque esos se preparan en su carpeta.
 
 ### Archivos de un chat
 

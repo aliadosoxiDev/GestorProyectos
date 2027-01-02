@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AtSign, FolderInput, MessageSquare, Paperclip } from "lucide-react";
+import { AtSign, FilePenLine, FolderInput, MessageSquare, Paperclip } from "lucide-react";
 import type { PromptBarAdjunto, PromptBarFuente } from "@/components/ui/prompt-bar";
 import { empaquetarCapas } from "@/features/expediente/components/empaquetar-capas";
 import { huellaArchivo, subirAlExpediente, validarArchivo } from "@/features/expediente/components/subir-al-expediente";
@@ -46,12 +46,21 @@ const FUENTE_DOCUMENTO: PromptBarFuente = {
   mention: true,
 };
 
+const FUENTE_COMANDOS: PromptBarFuente = {
+  key: "comandos",
+  name: "Crear documento",
+  description: "Ficha, carta, acta o Excel, también con /",
+  icon: FilePenLine,
+  command: true,
+};
+
 /** Lo que ofrece el +. Mientras Hugo espera respuestas a sus preguntas solo sirve el expediente: el ideador no lee los chats. */
 export const fuentesDelCompositor = ({ conChat, conDrive, conDocumentos }: { conChat: boolean; conDrive: boolean; conDocumentos: boolean }): PromptBarFuente[] => [
   ...(conChat ? [FUENTE_CHAT] : []),
   ...(conChat && conDrive ? [FUENTE_DRIVE] : []),
   ...(conDocumentos ? [FUENTE_DOCUMENTO] : []),
   FUENTE_EXPEDIENTE,
+  ...(conChat ? [FUENTE_COMANDOS] : []),
 ];
 
 /** Un archivo ya subido, a la espera del mensaje. */

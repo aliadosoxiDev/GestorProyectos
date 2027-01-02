@@ -17,6 +17,19 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 58,
+    fecha: "2027-01-02",
+    cambios: [
+      {
+        tipo: "nuevo",
+        titulo: "Pide un documento escribiendo /",
+        texto: "Escribe / en el chat y elige ficha, carta, acta, informe, cotización o Excel. Hugo te deja el pedido empezado para que lo completes. También hay uno para corregir el último documento y otro para saber qué falta.",
+        destacado: true,
+        lugar: "proyecto",
+      },
+    ],
+  },
+  {
     numero: 57,
     fecha: "2027-01-02",
     cambios: [
