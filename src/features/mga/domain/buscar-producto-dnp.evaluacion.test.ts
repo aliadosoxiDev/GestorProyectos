@@ -29,7 +29,8 @@ function aciertosEn8(nombre: string, casos: ConsultaCatalogo[]) {
   return aciertos;
 }
 
-describe("evaluación de la búsqueda en el catálogo del DNP", () => {
+// Mide aciertos, no velocidad: son muchas búsquedas seguidas y en el CI, con todo a la vez, pasaban de 5 segundos.
+describe("evaluación de la búsqueda en el catálogo del DNP", { timeout: 20_000 }, () => {
   it("cada código esperado existe en el catálogo", () => {
     const codigos = new Set(catalogo.map((p) => p.codigo));
     expect([...catalogoDeHugo, ...catalogoDePersona].flatMap((c) => c.codigos).filter((c) => !codigos.has(c))).toEqual([]);
