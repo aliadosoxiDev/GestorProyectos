@@ -17,6 +17,19 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 55,
+    fecha: "2027-01-01",
+    cambios: [
+      {
+        tipo: "arreglo",
+        titulo: "Los botones del chat responden al primer clic",
+        texto: "Elegir el modelo, el esfuerzo o una fuente ya no pide dos clics cuando vienes de otra parte de la pantalla.",
+        destacado: true,
+        lugar: "proyecto",
+      },
+    ],
+  },
+  {
     numero: 54,
     fecha: "2027-01-01",
     cambios: [

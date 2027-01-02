@@ -340,6 +340,16 @@ export function PromptBar({
     setModelOpen(false);
     setEffortOpen(false);
   };
+  /**
+   * Abre o cierra un menú desde su botón. El foco va primero: enfocar el campo
+   * cierra los menús, y si fuera después se llevaría el que se acaba de abrir.
+   */
+  const alternarMenu = (menu: "at" | "model" | "effort") => {
+    focusInput();
+    setPlusOpen(menu === "at" && !plusOpen);
+    setModelOpen(menu === "model" && !modelOpen);
+    setEffortOpen(menu === "effort" && !effortOpen);
+  };
 
   // El resaltado se desliza a la fila activa, salvo al abrir el menú.
   useLayoutEffect(() => {
@@ -855,11 +865,8 @@ export function PromptBar({
               data-on={plusOpen ? "" : undefined}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
-                setModelOpen(false);
-                setEffortOpen(false);
                 setActive(0);
-                setPlusOpen((v) => !v);
-                focusInput();
+                alternarMenu("at");
               }}
             >
               <Plus size={16} strokeWidth={2} />
@@ -876,11 +883,8 @@ export function PromptBar({
               data-on={modelOpen ? "" : undefined}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
-                setPlusOpen(false);
-                setEffortOpen(false);
                 setActive(Math.max(0, models.indexOf(model)));
-                setModelOpen((v) => !v);
-                focusInput();
+                alternarMenu("model");
               }}
             >
               {model.logo ? <LogoModelo src={model.logo} /> : null}
@@ -897,12 +901,7 @@ export function PromptBar({
               data-on={effortOpen ? "" : undefined}
               data-max={maxed ? "" : undefined}
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                setPlusOpen(false);
-                setModelOpen(false);
-                setEffortOpen((v) => !v);
-                focusInput();
-              }}
+              onClick={() => alternarMenu("effort")}
             >
               <Sparkles size={13} strokeWidth={2} />
               <span>{level}</span>
