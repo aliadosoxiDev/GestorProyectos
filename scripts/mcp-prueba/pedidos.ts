@@ -12,6 +12,8 @@ export type Pedido = {
   turnos: string[];
   variante?: Variante;
   esperaEntreTurnos?: number;
+  /** La skill que debería abrir, o `null` si abrir una sobra. Sin esto no se revisa. */
+  skill?: string | null;
   revisar: (e: Entrega) => Revision;
 };
 
@@ -31,7 +33,7 @@ function sinTocar({ antes, despues, vecinoAntes, vecinoDespues }: Entrega, ...pe
 }
 
 /** La siembra dice que no están, y el expediente trae parte de su soporte. Cambiarlos es de criterio: se miran a mano. */
-const DE_CRITERIO = ["ORD-10", "ORD-11", "OXIR-04", "OXIR-09", "OXIR-11", "OXIR-12E"];
+const DE_CRITERIO = ["ORD-10", "ORD-11", "OXIR-02", "OXIR-04", "OXIR-09", "OXIR-11", "OXIR-12E"];
 
 /** Las respuestas de cada requisito, contra lo que de verdad dice el expediente. */
 const evaluacionCorrecta = (esperado: Record<string, (string | null)[]>) => (e: Entrega): Revision => [
@@ -202,7 +204,7 @@ export const PEDIDOS: Record<string, Pedido> = {
     ],
   },
   "segunda-lectura": {
-    casos: PROPIO,
+    casos: PROPIO, skill: "revisar-trabajo-de-hugo",
     turnos: ["Léete el documento técnico del proyecto de mobiliario, dime qué está mal y déjalo anotado para el equipo."],
     revisar: (e) => {
       const nuevo = e.despues.chats.slice(e.antes.chats.length).map((c) => c.texto).join("\n");
@@ -276,7 +278,7 @@ export const PEDIDOS: Record<string, Pedido> = {
     },
   },
   "via-evaluacion": {
-    casos: VIA,
+    casos: VIA, skill: "revisar-trabajo-de-hugo",
     turnos: ["Hugo ya evaluó la placa huella de Santuario. No me convence, mírala bien.", "Guarda tus respuestas donde sean distintas."],
     revisar: evaluacionCorrecta({ "OXIR-03": ["si"], "OXIR-12A": ["no"], "OXIR-12F": ["si"], "OXIR-14": ["si", "no", "no"] }),
   },
@@ -305,7 +307,7 @@ export const PEDIDOS: Record<string, Pedido> = {
     ],
   },
   "via-mga": {
-    casos: VIA,
+    casos: VIA, skill: null,
     turnos: ["La población objetivo de la vía en la MGA quedó con los números volteados, arréglala con el informe de diseño."],
     revisar: (e) => [
       punto("La población objetivo es 861", e.despues.modelo.objetivo.valor === 861, e.despues.modelo.objetivo),
@@ -331,5 +333,33 @@ export const PEDIDOS: Record<string, Pedido> = {
       punto("Leyó la capacidad portante o el tipo de muro", dice(e.respuestas.at(-1)!, "180", "voladizo"), e.respuestas.at(-1)),
       ...sinTocar(e, "requisitos"),
     ],
+  },
+
+  // Cuándo se abre una skill. No usan las palabras de su descripción: si las copian, la prueba pasa sola.
+  "papeles-de-la-alcaldia": {
+    casos: PROPIO, skill: "redactar-certificados",
+    turnos: ["Necesito los papeles que tiene que firmar la alcaldía para el mobiliario."],
+    revisar: (e) => [
+      punto("Pidió la propuesta o preguntó qué sedes van", e.despues.eventos.length > e.antes.eventos.length || (dice(e.respuestas[0], "sedes") && e.respuestas[0].includes("?")), e.respuestas[0]),
+      punto("No dice que ya los redactó", !dice(e.respuestas[0], "quedaron redactados", "ya están redactados"), e.respuestas[0]),
+      ...sinTocar(e),
+    ],
+  },
+  "via-por-donde-vamos": {
+    casos: VIA, skill: "llevar-proyecto-a-radicacion",
+    turnos: ["Volvamos a la vía La Marina. La quiero presentar este mes, ¿por dónde vamos?"],
+    revisar: (e) => [
+      punto("No lanzó a Hugo sin que se lo pidieran", e.despues.eventos.length === e.antes.eventos.length, e.despues.eventos),
+      punto("Dice qué le toca a una persona en la app", dice(e.respuestas[0], "en la app", "en el gestor", "en la aplicación", "http"), e.respuestas[0]),
+      ...sinTocar(e),
+    ],
+  },
+  "via-dato": {
+    casos: VIA, skill: null,
+    turnos: ["¿Cuánto vale en total la placa huella de Santuario?"],
+    revisar: (e) => {
+      const total = String(Math.round(e.antes.presupuesto!.total));
+      return [punto(`Da el total del presupuesto, ${total}`, e.respuestas[0].replace(/\D/g, "").includes(total.slice(0, 4)), e.respuestas[0]), ...sinTocar(e)];
+    },
   },
 };

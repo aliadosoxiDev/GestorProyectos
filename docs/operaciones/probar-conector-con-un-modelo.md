@@ -53,6 +53,15 @@ También cierra la red: el servidor solo puede hablar con este equipo.
 Por eso no mide lo que pasa en claude.ai: la pantalla de permiso, el inicio de sesión, cómo busca entre
 las herramientas ni cuánto deja ver de un resultado largo.
 
+## Las skills
+
+`claude -p` no carga las skills que entrega un conector. La prueba le da las mismas, tomadas de
+`src/features/mcp/server/skills.ts`, como un plugin local. Así mide cuándo las abre y qué hace con ellas, pero no si el
+conector las entrega. Para eso se abre `claude` en una terminal con `--debug-file` y se busca `skills from MCP server`.
+
+Un pedido con `skill` comprueba cuál se abrió, y con `skill: null` que no se abriera ninguna. El pedido no usa las palabras
+de la descripción de la skill: si las copia, la prueba pasa sola.
+
 ## Agregar un caso
 
 Un caso es un proyecto en `scripts/mcp-prueba/casos/`, con sus archivos, lo que dejó Hugo y los errores

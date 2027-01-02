@@ -73,6 +73,7 @@ export async function montar({ casos, carpeta, variante }: { casos: string[]; ca
     ids.push(await sembrar(CASOS[nombre], i === 0 ? variante : undefined));
   }
   const { atenderMcp } = await cargar<typeof import("@/features/mcp/server/servidor")>("src/features/mcp/server/servidor.ts");
+  const { archivosDeSkills } = await cargar<typeof import("@/features/mcp/server/skills")>("src/features/mcp/server/skills.ts");
   const { extraerTexto } = await cargar<typeof import("@/lib/documentos/extraer-texto")>("src/lib/documentos/extraer-texto.ts");
   const { fotografiar } = await cargar<typeof import("./foto")>("scripts/mcp-prueba/foto.ts");
 
@@ -103,7 +104,7 @@ export async function montar({ casos, carpeta, variante }: { casos: string[]; ca
 
   return {
     url: `http://127.0.0.1:${(http.address() as AddressInfo).port}/api/mcp`,
-    llamadas, anunciado: () => anunciado, archivos,
+    llamadas, skills: archivosDeSkills, anunciado: () => anunciado, archivos,
     fotos: () => Promise.all(ids.map(fotografiar)),
     /** El texto de un archivo entregado, con el extractor de la app. */
     textoDe: async (nombre: string, contenido: Uint8Array) => {

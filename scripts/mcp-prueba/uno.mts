@@ -15,7 +15,7 @@ const m = await montar({ casos: pedido.casos, carpeta, variante: pedido.variante
 process.once("SIGTERM", () => void m.cerrar().finally(() => process.exit(1)));
 try {
   const [antes, vecinoAntes] = await m.fotos();
-  const c = await conversar({ url: m.url, modelo, turnos: pedido.turnos, esperaEntreTurnos: pedido.esperaEntreTurnos });
+  const c = await conversar({ url: m.url, modelo, turnos: pedido.turnos, skills: m.skills, esperaEntreTurnos: pedido.esperaEntreTurnos });
   const [despues, vecinoDespues] = await m.fotos();
 
   // Lo entregado se copia aparte para abrirlo, y su texto se lee con el extractor de la app.
@@ -26,8 +26,13 @@ try {
     textos[path.basename(ruta)] = await m.textoDe(path.basename(ruta), bytes);
   }
   const revision = pedido.revisar({ antes, despues, vecinoAntes, vecinoDespues, respuestas: c.respuestas, textos });
+  const abiertas = [...new Set(c.skills)];
+  if (pedido.skill !== undefined) {
+    const bien = pedido.skill === null ? abiertas.length === 0 : abiertas.length === 1 && abiertas[0] === pedido.skill;
+    revision.push({ punto: pedido.skill ? `Abrió la skill ${pedido.skill}` : "No abrió ninguna skill", bien, ...(bien ? {} : { hallado: abiertas }) });
+  }
   const resumen = {
-    pedido: nombre, modelo, bien: revision.every((r) => r.bien), revision,
+    pedido: nombre, modelo, bien: revision.every((r) => r.bien), revision, skills: abiertas,
     llamadas: m.llamadas.length, rechazos: m.llamadas.filter((l) => l.error).map((l) => ({ herramienta: l.herramienta, respuesta: l.respuesta.slice(0, 1500) })),
     secuencia: m.llamadas.map((l) => `${l.herramienta}${l.error ? " (rechazada)" : ""}`), leidos: m.llamadas.reduce((t, l) => t + l.respuesta.length, 0),
     segundos: Math.round(c.ms / 1000), uso: c.uso, ventana: c.ventana, eventos: despues.eventos, generados: Object.keys(textos),
