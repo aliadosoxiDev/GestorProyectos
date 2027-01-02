@@ -4,7 +4,7 @@ import { CheckIcon, CopyIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 
-/** Un valor que se pega en Claude. Si el navegador no deja copiar, el texto se selecciona entero con un clic. */
+/** Un valor que se copia para pegarlo en otra parte. Si el navegador no deja copiar, el texto se selecciona entero con un clic. */
 export function DatoParaCopiar({ nombre, valor }: { nombre: string; valor: string }) {
   const [copiado, setCopiado] = useState(false);
 

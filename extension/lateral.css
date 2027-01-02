@@ -40,6 +40,14 @@ input[type=search], select { width: 100%; margin-top: 8px; padding: 9px 12px; fo
 #faltan { margin: 8px 0 0; padding-left: 18px; }
 #faltan li { margin-top: 4px; }
 details { color: var(--suave); font-size: 13px; }
-summary { cursor: pointer; }
+summary { display: flex; align-items: center; gap: 4px; width: fit-content; cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+/* La misma flecha que usa Hugo (ChevronDown de Lucide), en vez de la del navegador. */
+.flecha { flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
+details[open] > summary .flecha { transform: rotate(180deg); }
+.lista-opciones { position: relative; display: block; }
+.lista-opciones select { appearance: none; padding-right: 34px; }
+.lista-opciones .flecha { position: absolute; right: 11px; bottom: 12px; pointer-events: none; }
 details label { display: block; margin-top: 12px; }
-input[type=file] { display: block; max-width: 100%; margin-top: 6px; font: inherit; }
+input[type=file] { display: block; max-width: 100%; margin-top: 8px; font: inherit; }
+::file-selector-button { margin-right: 10px; padding: 7px 12px; font: inherit; font-weight: 600; color: var(--texto); background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 8px; cursor: pointer; }

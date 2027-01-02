@@ -150,5 +150,15 @@
     return diferencias;
   }
 
-  globalThis.CargaMga = { normalizar, nombreDeProducto, aCentavos, centavosDeTexto, enPesos, leerArchivo, diferenciasDeCostos };
+  /** "0.10.0" es más nueva que "0.9.1". Si alguna no se entiende, no se avisa nada. */
+  function esMasNueva(otra, esta) {
+    if (![otra, esta].every((v) => /^\d+(\.\d+)*$/.test(v ?? ""))) return false;
+    const [a, b] = [otra, esta].map((v) => v.split(".").map(Number));
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
+    }
+    return false;
+  }
+
+  globalThis.CargaMga = { esMasNueva, normalizar, nombreDeProducto, aCentavos, centavosDeTexto, enPesos, leerArchivo, diferenciasDeCostos };
 })();

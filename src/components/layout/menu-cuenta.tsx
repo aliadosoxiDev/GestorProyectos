@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOutIcon, MonitorIcon, MoonIcon, SettingsIcon, SparklesIcon, SunIcon, SunMoonIcon } from "lucide-react";
+import { LogOutIcon, MonitorIcon, MoonIcon, PuzzleIcon, SettingsIcon, SparklesIcon, SunIcon, SunMoonIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRef } from "react";
@@ -96,6 +96,13 @@ export function MenuCuenta({ nombre, email, ultimaNovedad }: { nombre: string; e
       >
         <Image src="/logos-ia/claude.svg" alt="" width={16} height={16} unoptimized className="size-4 shrink-0" />
         Conectar con Claude
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        className="rounded-lg px-2 py-1.5"
+        render={<Link href="/extension-mga" onClick={() => isMobile && setOpenMobile(false)} />}
+      >
+        <PuzzleIcon />
+        Extensión para la MGA Web
       </DropdownMenuItem>
       <DropdownMenuItem
         className="rounded-lg px-2 py-1.5"

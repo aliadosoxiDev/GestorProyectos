@@ -5,6 +5,7 @@
  */
 (() => {
   const C = globalThis.CargaMga;
+  const VERSION = chrome.runtime.getManifest().version;
   const MGA = "https://mga-temp.dnp.gov.co";
   const $ = (id) => document.getElementById(id);
 
@@ -21,6 +22,7 @@
     sesion: "cargando", // cargando | lista | falta | error
     motivo: "",
     proyectos: [],
+    versionNueva: "", // la que ofrece Hugo, si es más nueva que esta
     elegido: null, // un proyecto de la lista, o el de un archivo de prueba
     datos: null,
     errorDatos: "",
@@ -54,8 +56,9 @@
     e.sesion = "cargando";
     pintar();
     try {
-      const { proyectos } = JSON.parse(await pedir("/api/cargue-mga/proyectos"));
+      const { proyectos, extension } = JSON.parse(await pedir("/api/cargue-mga/proyectos"));
       if (origen !== e.origen) return;
+      e.versionNueva = C.esMasNueva(extension, VERSION) ? extension : "";
       e.proyectos = proyectos;
       e.sesion = "lista";
       reconocer();
@@ -243,6 +246,9 @@
 
   function pintar() {
     const { elegido, datos } = e;
+    ver("version", e.versionNueva);
+    $("recargar").disabled = Boolean(e.puerto);
+    poner("version-texto", `Tienes la ${VERSION} y ya está la ${e.versionNueva}.`);
     ver("sesion", !elegido?.deArchivo && e.sesion !== "lista");
     ver("entrar", e.sesion === "falta");
     ver("reintentar", e.sesion === "falta" || e.sesion === "error");
@@ -273,6 +279,9 @@
   $("buscar").addEventListener("input", pintarProyectos);
   $("reintentar").addEventListener("click", cargarProyectos);
   $("entrar").addEventListener("click", () => chrome.tabs.create({ url: e.origen }));
+  $("descargar").addEventListener("click", () => chrome.tabs.create({ url: `${e.origen}/extension-mga#actualizar` }));
+  // Chrome vuelve a leer la carpeta. El panel se cierra y se abre de nuevo con el ícono.
+  $("recargar").addEventListener("click", () => chrome.runtime.reload());
   $("abrir-mga").addEventListener("click", () => chrome.tabs.create({ url: MGA }));
   $("ver-hugo").addEventListener("click", () => chrome.tabs.create({ url: `${e.origen}/proyectos/${e.elegido.id}` }));
   $("cambiar").addEventListener("click", () => {

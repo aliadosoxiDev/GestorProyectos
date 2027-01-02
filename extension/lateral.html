@@ -14,6 +14,13 @@
       </div>
     </header>
     <main>
+      <section id="version" class="tarjeta" hidden>
+        <h2>Hay una versión nueva de esta extensión</h2>
+        <p id="version-texto" class="suave"></p>
+        <button id="descargar">Ver cómo actualizar</button>
+        <button id="recargar" class="otro">Ya la reemplacé</button>
+      </section>
+
       <section id="sesion" class="tarjeta" hidden>
         <h2 id="sesion-titulo"></h2>
         <p id="sesion-texto"></p>
@@ -58,12 +65,15 @@
       </section>
 
       <details id="ajustes">
-        <summary>Ajustes de prueba</summary>
+        <summary>Ajustes de prueba <svg class="flecha" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
         <label>Conectar con
+          <span class="lista-opciones">
           <select id="origen">
             <option value="https://hugo.aliadosoxi.com">Hugo</option>
             <option value="http://localhost:3000">Hugo en este computador</option>
           </select>
+          <svg class="flecha" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </span>
         </label>
         <label>Usar un archivo en vez de un proyecto
           <input id="archivo" type="file" accept=".json,application/json">

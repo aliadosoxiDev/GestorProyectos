@@ -3,6 +3,7 @@
  * necesita la página: leer el archivo del Gestor y comparar costos. Un error en
  * esto pondría una cifra equivocada en un proyecto real.
  */
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -20,6 +21,7 @@ type Archivo = {
   capitulos: { cadenaDeValor: { productos: { numero: string; nombre: string; actividades: Actividad[] }[] } };
 };
 type Carga = {
+  esMasNueva: (otra: unknown, esta: string) => boolean;
   centavosDeTexto: (texto: string) => number | null;
   nombreDeProducto: (texto: string) => string;
   leerArchivo: (texto: string) => { datos: Archivo | null; errores: string[] };
@@ -135,6 +137,31 @@ describe("lectura y comparación de costos", () => {
 
   it("reconoce el producto principal por su nombre", () => {
     expect(carga.nombreDeProducto("Sedes dotadas (Producto principal del proyecto)")).toBe("sedes dotadas");
+  });
+});
+
+/**
+ * La versión publicada y la huella de sus archivos. Chrome no actualiza sola una
+ * extensión cargada desde una carpeta: la app avisa comparando versiones, así que un
+ * cambio sin versión nueva no le llega a nadie. Si esta prueba falla, sube `version`
+ * en `extension/manifest.json` y copia aquí las dos.
+ */
+const PUBLICADA = { version: "0.3.0", huella: "de935210baf6f331" };
+
+describe("versión de la extensión", () => {
+  it("todo cambio sube la versión", () => {
+    const archivos = (readdirSync(EXTENSION, { recursive: true }) as string[])
+      .map((a) => a.split(path.sep).join("/"))
+      .filter((a) => /\.(js|html|css|json|png)$/.test(a) && !a.startsWith("ejemplos/"))
+      .sort();
+    const suma = createHash("sha256");
+    for (const a of archivos) suma.update(a).update(readFileSync(path.join(EXTENSION, a)));
+    expect({ version: JSON.parse(leer("manifest.json")).version, huella: suma.digest("hex").slice(0, 16) }).toEqual(PUBLICADA);
+  });
+
+  it("solo avisa si la otra es más nueva", () => {
+    expect(carga.esMasNueva("0.10.0", "0.9.1")).toBe(true);
+    for (const otra of ["0.9.1", "0.9", "0.8.9", undefined, "", "nueva"]) expect(carga.esMasNueva(otra, "0.9.1")).toBe(false);
   });
 });
 

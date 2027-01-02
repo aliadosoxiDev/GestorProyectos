@@ -144,13 +144,26 @@ cambiar de pantalla en la MGA.
 - **Hoy Hugo nunca entrega la cadena.** Le falta el costo de cada actividad por insumo (fase 3). Mientras tanto el
   panel muestra lo que falta en cada proyecto, y el llenado se prueba con un archivo en Ajustes de prueba.
 
-Para instalarla: en `chrome://extensions`, activar el modo de desarrollador, «Cargar descomprimida» y escoger la
-carpeta `extension`. Después de un cambio se pulsa la flecha circular de su tarjeta y se recarga la MGA.
+### Instalarla y actualizarla
+
+El equipo la descarga en `/extension-mga`, en el menú de la cuenta, con los pasos para instalarla. Para desarrollo se
+carga la carpeta `extension` del repositorio.
+
+- **No está en la Chrome Web Store.** Es interna, no sirve sin cuenta en Hugo y cada cambio tendría que pasar por la
+  revisión de Google. Cuando se estabilice conviene publicarla como no listada: Chrome la actualizaría solo y
+  sobraría el modo de desarrollador.
+- **Aviso de versión.** Chrome no actualiza una extensión cargada desde una carpeta. Hugo dice cuál es la última y el
+  panel avisa al abrirlo. La persona reemplaza la carpeta y pulsa «Ya la reemplacé».
+- **Todo cambio sube `version`** en `extension/manifest.json`. Lo vigila `test/extension-mga.test.ts` con la huella de
+  los archivos.
+- **`key` en el manifest** deja el mismo identificador en todos los computadores, para no perder lo que recuerda.
+- **El modo de desarrollador se queda encendido.** Si se apaga, Chrome desactiva la extensión al recargarla.
 
 | Prueba del 2 de enero de 2027 | Resultado |
 |---|---|
 | El llenado dentro de la MGA de capacitación, con dos actividades borradas sin guardar | Reconoció 20 iguales, escribió 2 y quedaron 22 iguales en 14 segundos, sin pulsar Guardar |
 | La misma pantalla con casos malos | Vio un costo cambiado y no lo tocó, escribió centavos, frenó con un insumo que no existe, avisó de una actividad que sobra y de un proyecto con otro nombre |
+| Descargada de Hugo sobre una versión vieja | Avisó, se reemplazó la carpeta y quedó la nueva con lo que recordaba |
 | Instalada en un Chrome limpio, con Hugo en local y una copia de la pantalla en el dominio de la MGA | Entró con la sesión, listó y buscó, reconoció el proyecto por su ID, escribió 5 actividades de 2 productos, y al cerrar el panel a mitad paró sin dejar ninguna a medias |
 
 El repositorio es público: el ejemplo es inventado y el archivo real de Segovia se guarda fuera.

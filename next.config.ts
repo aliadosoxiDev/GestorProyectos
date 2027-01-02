@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
   // Los logos institucionales (Aliados Oxi y SMP ProRisaralda) para los documentos de Hugo y las solicitudes de cotización.
   outputFileTracingIncludes: {
     "/api/inngest": ["src/lib/documentos/aliados.png", "src/lib/documentos/smp.png"],
+    // La extensión de Chrome que se descarga desde la app.
+    "/api/cargue-mga/extension": ["extension/**/*"],
     "/api/chat": ["src/lib/documentos/aliados.png", "src/lib/documentos/smp.png"],
   },
   partialPrefetching: true,
