@@ -8,14 +8,15 @@ del código no cambia. La base de datos y el login siguen en Supabase.
 R2 no cobra la salida de datos e incluye 10 GB de almacenamiento al mes. El plan gratuito de Supabase
 tiene 1 GB de archivos, y sus descargas gastan los mismos 5 GB de egress que la base.
 
-## Estado al 27 de diciembre de 2026
+## Estado al 1 de enero de 2027
 
-- El código está en producción (`beb694d`) **sin** las variables `S3_*`: los archivos siguen en Supabase.
-- Existen los buckets `hugo-pruebas` (probado desde local) y `hugo-produccion` (vacío, sin CORS ni token).
-- La copia espera al 9 de enero de 2027, cuando se reinicia la cuota de egress. Descarga cerca de 0,9 GB
-  y el ciclo actual ya se pasó (5,30 de 5 GB). Adelantarla ahorraría más o menos lo mismo que cuesta.
-- Se adelanta solo si se va a llenar el almacenamiento (0,91 de 1 GB).
-- No pongas las variables en Vercel antes de copiar: la app buscaría en R2 archivos que no están.
+- Producción usa R2: bucket `hugo-produccion`, con las variables `S3_*` en Vercel desde la noche del 1 de enero.
+- Se copiaron los 1181 archivos (744 MB) y coinciden en ruta y tamaño. Se adelantó al 9 de enero porque
+  el almacenamiento de Supabase iba en 0,97 de 1 GB.
+- Los originales siguen en Supabase como respaldo y ocupan su cuota. Falta borrarlos, con confirmación del equipo.
+- Falta medir el egress de la base desde el 9 de enero, cuando se reinicia la cuota. El ciclo anterior iba en
+  6,53 de 5 GB y Supabase anunció restricciones desde el 28 de enero si se sigue por encima.
+- Para pruebas locales existe el bucket `hugo-pruebas`.
 
 ## Crear el bucket
 
