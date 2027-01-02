@@ -39,6 +39,9 @@ revisa en su configuración de privacidad si sus conversaciones se usan para ent
 Si una herramienta nueva no aparece en Claude, desconecta y vuelve a conectar. Quien ya estaba conectado
 no vuelve a ver la pantalla de permiso: si el cambio le da a Claude más alcance, avísale.
 
+Las skills no piden nada a la persona en Pro. En un plan Team o Enterprise las enciende quien administra, en la
+configuración de conectores de la organización. Si no aparecen el mismo día, hay que esperar: Claude tarda en releerlas.
+
 ## Encender los formularios de confirmación
 
 1. Pon `MCP_FORMULARIOS=true` en Preview o en local y prueba con una cuenta Pro, en la web y en el escritorio.

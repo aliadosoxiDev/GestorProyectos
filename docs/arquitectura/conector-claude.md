@@ -18,6 +18,7 @@ activarlo, ver [la guía](../operaciones/conector-claude.md). El porqué está e
 |---|---|
 | Servidor MCP (Streamable HTTP, sin estado) | `src/app/api/mcp/route.ts` y `src/features/mcp/server/servidor.ts` |
 | Qué herramientas expone | `herramientas.ts`, `herramientas-lectura.ts`, `archivos-hugo.ts`, `herramientas-ideacion.ts`, `herramientas-certificados.ts`, `herramientas-archivos.ts`, `herramientas-revision.ts` y las de presupuesto y MGA, en `src/features/mcp/server/` |
+| Skills: los recorridos paso a paso | `src/features/mcp/server/skills.ts` |
 | Guardar un cambio con su Deshacer | `src/features/mcp/data/guardar-cambio.ts` |
 | Validación del token | `src/features/mcp/server/autenticar.ts` |
 | Descubrimiento de OAuth | `src/app/api/mcp/recurso/route.ts`, publicado en `/.well-known/` por `next.config.ts` |
@@ -125,6 +126,26 @@ Valen para toda herramienta nueva que cambie algo:
 - Un Excel dice «cotejo completo» solo si comparó cada columna numérica escrita a mano y usó cada libro citado. Si no,
   nombra lo que falta.
 - Sin la fuente editable guardada no se entrega.
+
+## Las skills
+
+El conector también entrega skills, con la extensión `io.modelcontextprotocol/skills` de MCP. Son instrucciones que Claude
+carga solo cuando las necesita, para los recorridos largos que no caben en las instrucciones del conector:
+
+| Skill | Para qué |
+|---|---|
+| `revisar-trabajo-de-hugo` | Segunda opinión de la evaluación, el documento técnico o la idea, sin partir del dictamen de Hugo |
+| `redactar-certificados` | De la propuesta al último Word, con la confirmación de una persona en medio |
+| `llevar-proyecto-a-radicacion` | Qué sigue, quién lo hace y dónde se aprueba, a partir de `queFalta` |
+
+- **Solo dicen el orden.** Los datos van en las herramientas `leerGuia...` y los controles en el código. Claude puede no
+  cargar una skill y hay chats que no las reciben, así que ninguna regla puede vivir solo ahí.
+- Si no cargan, queda en los logs y el conector sigue con sus herramientas.
+- `skills.test.ts` comprueba que se puedan leer, que sean cortas y que solo nombren herramientas que existen.
+- Un cambio puede tardar horas en verse en los chats de Claude, y hasta un día la primera vez.
+- El 2027-01-01 Claude Code recibió las tres por el conector. Ese día, en seis pedidos con Sonnet, abrió la que tocaba en
+  cuatro y ninguna en los dos que no la necesitaban. Es una corrida de cada uno y sin comparar con el conector sin skills:
+  no prueba que trabaje mejor con ellas. Falta verlas en claude.ai.
 
 ## Confirmar en el chat, todavía apagado
 

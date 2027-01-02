@@ -17,6 +17,18 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 54,
+    fecha: "2027-01-01",
+    cambios: [
+      {
+        tipo: "mejora",
+        titulo: "Claude conoce los pasos de los trabajos largos",
+        texto: "Si lo conectaste, pídele que revise lo que hizo Hugo, redacte los certificados o lleve un proyecto hasta la radicación. Ahora tiene una guía para cada uno. Puede tardar un día en aparecer.",
+        destacado: true,
+      },
+    ],
+  },
+  {
     numero: 53,
     fecha: "2027-01-01",
     cambios: [

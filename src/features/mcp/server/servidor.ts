@@ -13,6 +13,7 @@ import { autenticar } from "./autenticar";
 import { crearCodecEstado } from "./confirmacion-elicitation";
 import type { HerramientaMcp } from "./herramienta-mcp";
 import { herramientasMcp } from "./herramientas";
+import { catalogoDeSkills } from "./skills";
 
 /**
  * Claude recibe hasta unos 150.000 caracteres por resultado y corta lo demás
@@ -134,7 +135,7 @@ export async function responderHerramienta(
 }
 
 const manejador = createMcpHandler(
-  ({ authInfo }) => {
+  async ({ authInfo }) => {
     const usuarioId = authInfo?.extra?.usuarioId;
     if (typeof usuarioId !== "string") throw new Error("La llamada llegó sin usuario.");
     const origen = typeof authInfo?.extra?.origen === "string" ? authInfo.extra.origen : "";
@@ -163,6 +164,7 @@ const manejador = createMcpHandler(
         (entrada, ctx) => responderHerramienta(h, entrada as Record<string, unknown>, usuarioId, ctx),
       );
     }
+    (await catalogoDeSkills())?.attach(servidor);
     return servidor;
   },
   { onerror: (err) => console.error("mcp:", err) },
