@@ -14,7 +14,7 @@ import type { CambioAlcance, FichaMaestra } from "@/db/schema";
 import { env } from "@/env";
 import { listarCambiosAlcance } from "@/features/alcance/data/listar-cambios-alcance";
 import { obtenerAlcance } from "@/features/alcance/data/obtener-alcance";
-import { sigueVigente } from "@/features/alcance/domain/alcance";
+import { porMunicipio, sigueVigente, totalesPorComponente } from "@/features/alcance/domain/alcance";
 import { confirmarCambioDe } from "@/features/alcance/server/confirmar-cambio";
 import { listarCertificados } from "@/features/certificados/data/listar-certificados";
 import { obtenerProyectoCertificados } from "@/features/certificados/data/obtener-proyecto-certificados";
@@ -25,7 +25,7 @@ import type { Aprobacion } from "@/features/certificados/schemas";
 import { rutaEscritorio } from "@/features/proyectos/domain/escritorio";
 import { deProyecto, type HerramientaMcp } from "./herramienta-mcp";
 
-/** Tope de texto del formulario: si el detalle completo no cabe, se confirma en la app. */
+/** Tope de texto del formulario: si lo que hay que mostrar no cabe, se confirma en la app. */
 export const MAX_MENSAJE_FORMULARIO = 3500;
 const TTL_ESTADO_SEGUNDOS = 300;
 const CLAVE_ELICIT = "confirmar";
@@ -95,7 +95,25 @@ function nombreUsuarioDe(ctx?: ServerContext): string {
   return typeof nombre === "string" && nombre.trim() ? nombre.trim() : "Usuario";
 }
 
-function textoCambioAlcanceCompleto(cambio: CambioAlcance): string {
+/**
+ * Las sedes que entran, por municipio y con sus totales. La primera carga de un alcance trae cientos y una por una no
+ * caben. La app también las muestra agrupadas. Lo que sale o cambia nunca se resume: ahí un error borra algo que había.
+ */
+function resumenDeEntradas(entran: CambioAlcance["diferencia"]["entran"], enlace: string): string[] {
+  const totales = totalesPorComponente(entran).map((t) => {
+    const aparte = [t.sinCantidad > 0 && `${t.sinCantidad} sin cantidad definida`, t.porConfirmar > 0 && `${t.porConfirmar} por confirmar`].filter(Boolean).join(", ");
+    return `- ${unaLinea(t.nombre)}: ${t.cantidad} en ${t.activos}${aparte ? ` (${aparte})` : ""}`;
+  });
+  return [
+    `Entran (${entran.length}), resumidas por municipio:`,
+    ...porMunicipio(entran).map((m) => `- ${unaLinea(m.municipio)}: ${m.activos.length}`),
+    ...(totales.length > 0 ? ["Lo que reciben en total:", ...totales] : []),
+    `Esto es un resumen y no nombra cada una. La lista completa está en ${enlace}`,
+  ];
+}
+
+/** Todo el cambio, una línea por sede. Con `resumirEn`, el enlace a la lista completa, las que entran van resumidas. */
+function textoCambioAlcance(cambio: CambioAlcance, resumirEn?: string): string {
   const lineas: string[] = [
     "Confirmar cambio de alcance",
     `Motivo: ${unaLinea(cambio.motivo)}`,
@@ -106,7 +124,9 @@ function textoCambioAlcanceCompleto(cambio: CambioAlcance): string {
     lineas.push(`Municipios antes: ${municipios.antes.map(unaLinea).join(", ") || "(ninguno)"}`);
     lineas.push(`Municipios después: ${municipios.despues.map(unaLinea).join(", ") || "(ninguno)"}`);
   }
-  if (entran.length > 0) {
+  if (entran.length > 0 && resumirEn) {
+    lineas.push(...resumenDeEntradas(entran, resumirEn));
+  } else if (entran.length > 0) {
     lineas.push(`Entran (${entran.length}):`);
     for (const a of entran) {
       const comps = a.componentes.map((c) => `${unaLinea(c.nombre)}: ${c.cantidad ?? "por definir"}`).join(", ");
@@ -235,7 +255,7 @@ async function ejecutarConfirmarCambioAlcance(
     if (!cambio || cambio.estado !== "pendiente") {
       return { confirmado: false, error: "Alguien ya confirmó o descartó este cambio.", enlace };
     }
-    if (String(revisionActual) !== estado.version || huellaTexto(textoCambioAlcanceCompleto(cambio)) !== estado.huella) {
+    if (String(revisionActual) !== estado.version || huellaTexto(textoCambioAlcance(cambio)) !== estado.huella) {
       return {
         confirmado: false,
         error: "La propuesta o el alcance cambiaron mientras confirmabas. Revisa de nuevo antes de confirmar.",
@@ -288,11 +308,12 @@ async function ejecutarConfirmarCambioAlcance(
     };
   }
 
-  const mensaje = textoCambioAlcanceCompleto(cambio);
+  const completo = textoCambioAlcance(cambio);
+  const mensaje = completo.length <= MAX_MENSAJE_FORMULARIO ? completo : textoCambioAlcance(cambio, enlace);
   if (mensaje.length > MAX_MENSAJE_FORMULARIO) {
     return {
       confirmado: false,
-      motivo: "El cambio de alcance es demasiado largo para mostrarlo completo en el formulario del chat. Confírmalo en la app.",
+      motivo: "El cambio de alcance es demasiado largo para el formulario del chat, aun con las sedes que entran resumidas por municipio. Confírmalo en la app.",
       enlace,
     };
   }
@@ -304,7 +325,8 @@ async function ejecutarConfirmarCambioAlcance(
       proyectoId,
       propuestaId: cambio.id,
       version: String(estadoActual.revision),
-      huella: huellaTexto(mensaje),
+      // Del detalle completo, no del resumen: cambiar una sede por otra del mismo municipio también cuenta.
+      huella: huellaTexto(completo),
     },
     ctx,
   );
@@ -472,7 +494,7 @@ export function herramientasConfirmacionMcp(
         titulo: "Confirmar un cambio de alcance",
         descripcion:
           "Abre un formulario para que la persona confirme en el chat un cambio de alcance ya propuesto. " +
-          "Si el cliente no admite formularios o el detalle completo no cabe, devuelve el enlace a la carpeta Alcance. El modelo no confirma por su cuenta.",
+          "Si entran muchas sedes, el formulario las resume por municipio. Si el cliente no admite formularios o aun así no cabe, devuelve el enlace a la carpeta Alcance: no lo dividas en varias propuestas. El modelo no confirma por su cuenta.",
         escribe: true,
         idempotente: true,
         esquema: z.object({

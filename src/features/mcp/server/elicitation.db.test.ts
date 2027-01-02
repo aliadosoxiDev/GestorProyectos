@@ -516,6 +516,59 @@ describe("confirmación con formulario (elicitation)", () => {
   });
 });
 
+describe("cambio de alcance con muchas sedes", () => {
+  const sede = (i: number, municipio: string) => ({
+    codigo: `1660450${String(i).padStart(5, "0")}`, nombre: `Sede rural número ${i}`, municipio, grupo: null, concepto: null, soporte: null,
+    componentes: [{ nombre: "Conectividad", cantidad: i === 0 ? null : 1 }, ...(i < 10 ? [{ nombre: "Portátiles", cantidad: 5, porConfirmar: true as const }] : [])],
+  });
+  const entran = Array.from({ length: 298 }, (_, i) => sede(i, i < 13 ? "Apía" : i < 58 ? "Pueblo Rico" : "Mistrató"));
+  const proponer = async (nombre: string, diferencia: Partial<(typeof cambiosAlcance.$inferInsert)["diferencia"]>) => {
+    const proyecto = await crearProyecto({ nombre, estado: "ideacion" });
+    const [cambio] = await db
+      .insert(cambiosAlcance)
+      .values({
+        proyectoId: proyecto.id, origen: "claude", motivo: "Carga el Anexo 1 sin CE Jordania", fuente: "Anexo 1", revisionBase: 0, avisos: ["Falta la dotación"],
+        diferencia: { entran: [], salen: [], cambian: [], municipios: null, ...diferencia },
+      })
+      .returning();
+    const abrir = (opciones?: Parameters<typeof llamarModerno>[2]) => llamarModerno("tools/call", { name: "confirmarCambioAlcance", arguments: { proyecto: nombre } }, opciones);
+    const aceptar = (requestState: string) => abrir({ requestState, inputResponses: { confirmar: { action: "accept", content: { confirmar: true } } } });
+    return { proyecto, cambio, abrir, aceptar };
+  };
+
+  it("resume por municipio las que entran, dice que es un resumen y confirma todas", async () => {
+    const salen = [{ codigo: "999", nombre: "Sede que se va", municipio: "Guática" }];
+    const { proyecto, abrir, aceptar } = await proponer("Carga grande", { entran, salen });
+    const { json } = await abrir();
+    expect(json.result.resultType).toBe("input_required");
+    const { message } = json.result.inputRequests.confirmar.params;
+    expect(message.length).toBeLessThanOrEqual(3500);
+    for (const texto of [
+      "Motivo: Carga el Anexo 1 sin CE Jordania", "Entran (298), resumidas por municipio", "- Apía: 13\n", "- Pueblo Rico: 45\n", "- Mistrató: 240\n",
+      "- Conectividad: 297 en 298 (1 sin cantidad definida)", "- Portátiles: 50 en 10 (10 por confirmar)",
+      `no nombra cada una. La lista completa está en https://app.aliados.test/proyectos/${proyecto.id}/alcance`, "- [999] Sede que se va (Guática)", "Avisos: Falta la dotación",
+    ]) expect(message).toContain(texto);
+
+    expect(parseContenido((await aceptar(json.result.requestState)).json)).toMatchObject({ confirmado: true });
+    const [alcance] = await db.select().from(alcances).where(eq(alcances.proyectoId, proyecto.id));
+    expect(alcance.activos).toHaveLength(298);
+  });
+
+  it("nota que cambió una sede por otra del mismo municipio, aunque el resumen sea igual", async () => {
+    const { cambio, abrir, aceptar } = await proponer("Carga que cambia", { entran });
+    const antes = (await abrir()).json.result;
+    await db.update(cambiosAlcance).set({ diferencia: { ...cambio.diferencia, entran: [sede(900, "Apía"), ...entran.slice(1)].map((a, i) => (i === 0 ? { ...a, componentes: entran[0].componentes } : a)) } }).where(eq(cambiosAlcance.id, cambio.id));
+    const despues = (await abrir()).json.result;
+    expect(despues.inputRequests.confirmar.params.message).toBe(antes.inputRequests.confirmar.params.message);
+    expect(parseContenido((await aceptar(antes.requestState)).json)).toMatchObject({ confirmado: false, error: expect.stringContaining("cambiaron") });
+  });
+
+  it("no resume las que salen: si no caben, se confirma en la app", async () => {
+    const { abrir } = await proponer("Salida grande", { salen: entran.map(({ codigo, nombre, municipio }) => ({ codigo, nombre, municipio })) });
+    expect(parseContenido((await abrir()).json)).toMatchObject({ confirmado: false, motivo: expect.stringContaining("demasiado largo") });
+  });
+});
+
 describe("preguntas de Hugo con formulario", () => {
   const preguntas: PreguntaIdea[] = [
     { id: "p1", pregunta: "¿Qué sedes cubre la primera etapa?", porQue: "El diagnóstico trae dos listas.", opciones: [{ id: "a", texto: "Las 124 del acta" }, { id: "b", texto: "Las 142 del diagnóstico" }] },

@@ -153,7 +153,10 @@ Claude puede mostrar un formulario en medio de una llamada, y lo llena la person
 encendida aparecen `confirmarCambioAlcance`, `confirmarPaqueteCertificados` y `abrirPreguntasIdea`. Sin ella no existen, y
 se confirma en la app.
 
-- Si la llamada no dice que admite formularios, o lo que se confirma no cabe completo, responde con el enlace a la app.
+- Si la llamada no dice que admite formularios, o lo que se confirma no cabe, responde con el enlace a la app.
+- En un cambio de alcance largo, las sedes que entran se resumen por municipio y por componente, con las cuentas del código
+  y el enlace a la lista. Lo que sale o cambia va siempre completo. La primera prueba en claude.ai, con 298 sedes, no abría
+  el formulario por pedir una línea por sede.
 - Solo confirma la casilla marcada. Cancelar, rechazar o no contestar no cambia nada.
 - El estado va firmado y atado a la persona, el proyecto, la propuesta y su versión, y vence a los cinco minutos.
 - `abrirPreguntasIdea` muestra las preguntas de Hugo sobre la idea. La persona elige, escribe otra respuesta o deja que
