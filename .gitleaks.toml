@@ -3,3 +3,9 @@
 # no es un secreto.
 [extend]
 useDefault = true
+
+[allowlist]
+# El campo `key` de `extension/manifest.json`: es la clave pública que fija el
+# identificador de la extensión de Chrome. La privada no se guardó.
+regexTarget = "secret"
+regexes = ['''^MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA3pwhrotgK6munUwIvraRSASui7/X11TrLZSlTrkNpM9tkL0q/HE\+ap6S45N5cFuHT/RW86sV2Wh8AqHtf6TZSDuAGDpH6hGrp36jlkeTLlia05/lZXMgTrRU5RG7tWezlpoReoHVHjjJMuzU4S/J9mCcM27Q/ONgsL9M78K5gCKG0R1sw8y9kdeIjsjWvHqUT3Xe1931NvgMRiFFHq\+xOzF4mpLvtOpwpPvcP6LjyKYi\+O7bK1A2ezibQdecZs0n/VYbQ6sTXc3Dw6MxWracxBSyuh0m7OYvolwfrTG6v6FxcJl/\+ATfJKVdQblEJ8GrQQE0vZVWjkuJmiiRfDgzewIDAQAB$''']
