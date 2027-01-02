@@ -8,7 +8,7 @@ const PARAMETROS = [{ codigo: "prueba", catalogos: CATALOGOS_INSUMOS }];
 const cargue = (cambios: Partial<InsumosCargue> = {}) =>
   armarCargue(
     {
-      proyecto: { id: "p1", nombre: "Dotación escolar" },
+      proyecto: { id: "p1", nombre: "Dotación escolar", departamento: "Risaralda", municipios: [] },
       modelo: { modelo: modeloCoherente(), version: 3 },
       presupuesto: { presupuesto: presupuestoCompleto, cronograma: null, version: 5 },
       ...cambios,

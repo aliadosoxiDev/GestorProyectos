@@ -127,7 +127,7 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   "evaluacion-economica": ["mga", "presupuesto"],
   // Lo que lee la extensión de Chrome que llena la MGA Web (`extension/`): arma el
   // archivo desde el modelo y el presupuesto, sin guardar nada. Ninguna depende de esta.
-  "cargue-mga": ["evaluacion-economica"],
+  "cargue-mga": ["catalogos", "evaluacion-economica"],
   // Conector de Claude: expone por MCP las herramientas de lectura de Hugo que ya
   // tienen estas features y lo que se ve en cada carpeta del escritorio. Escribe notas (un chat del
   // proyecto), propone cambios de alcance, entrega certificados y lanza la ideación

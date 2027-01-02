@@ -2,18 +2,20 @@ import type { Cronograma, Presupuesto } from "@/db/schema";
 import type { ModeloMga } from "@/db/schema/modelos-mga";
 import type { CatalogosRpc } from "@/db/schema/parametros-evaluacion";
 import { costearPorInsumo, type ActividadCosteada } from "@/features/evaluacion-economica/domain/costo-insumos";
+import { armarNuevoProyecto, type FichaCargue, type NuevoProyectoCargue } from "./nuevo-proyecto";
 
 /** Versión del archivo. La lee `extension/archivo.js`, que no acepta otra: las dos suben juntas. */
 export const FORMATO_CARGUE = 1;
 
 /**
  * Lo que recibe la extensión que llena la MGA Web (`extension/`). Un capítulo
- * en null no se puede llenar todavía y `faltan` dice por qué.
+ * en null no se puede llenar todavía y `faltan` dice por qué. Crear el proyecto
+ * no depende de lo demás y lleva su propia lista.
  */
 export type CargueMga = {
   formato: typeof FORMATO_CARGUE;
   proyecto: { id: string; nombre: string; version: string };
-  capitulos: { cadenaDeValor: { productos: ProductoCargue[] } | null };
+  capitulos: { nuevoProyecto: NuevoProyectoCargue; cadenaDeValor: { productos: ProductoCargue[] } | null };
   /** Una frase por cada cosa, para mostrarla tal cual. */
   faltan: string[];
 };
@@ -22,7 +24,7 @@ export type CargueMga = {
 export type ProductoCargue = { numero: string; nombre: string; actividades: ActividadCosteada[] };
 
 export type InsumosCargue = {
-  proyecto: { id: string; nombre: string };
+  proyecto: FichaCargue & { id: string };
   modelo: { modelo: ModeloMga; version: number } | null;
   presupuesto: { presupuesto: Presupuesto | null; cronograma: Cronograma | null; version: number } | null;
 };
@@ -63,7 +65,7 @@ export function armarCargue(insumos: InsumosCargue, parametros: readonly { codig
   return {
     formato: FORMATO_CARGUE,
     proyecto: { id: proyecto.id, nombre: proyecto.nombre, version: versiones.join(", ") || "sin modelo ni presupuesto" },
-    capitulos: { cadenaDeValor: productos && { productos } },
+    capitulos: { nuevoProyecto: armarNuevoProyecto(proyecto, modelo?.modelo ?? null), cadenaDeValor: productos && { productos } },
     faltan,
   };
 }

@@ -100,7 +100,7 @@ describe("archivo que lee la extensión", () => {
   });
 
   it("lee lo que arma Hugo", () => {
-    const proyecto = { id: "p1", nombre: "Dotación escolar" };
+    const proyecto = { id: "p1", nombre: "Dotación escolar", departamento: "Risaralda", municipios: ["Apía"] };
     const { modelo, presupuesto, cronograma } = proyectoCosteable();
     const pendiente = armarCargue({ proyecto, modelo: null, presupuesto: null }, []);
     const completo = armarCargue({ proyecto, modelo: { modelo, version: 1 }, presupuesto: { presupuesto, cronograma, version: 1 } }, [{ codigo: "prueba", catalogos: CATALOGOS_INSUMOS }]);
@@ -109,6 +109,18 @@ describe("archivo que lee la extensión", () => {
       const leido = carga.leerArchivo(JSON.stringify(deHugo));
       expect(leido.errores).toHaveLength(0);
       expect(leido.datos).toMatchObject(deHugo);
+    }
+  });
+
+  it("rechaza datos para crear el proyecto que no se entienden", () => {
+    const { nuevoProyecto } = armarCargue({ proyecto: { id: "p1", nombre: "Dotación escolar", departamento: "Chocó", municipios: [] }, modelo: null, presupuesto: null }, []).capitulos;
+    const con = (cambios: object) => {
+      const a = archivo();
+      return carga.leerArchivo(JSON.stringify({ ...a, capitulos: { ...a.capitulos, nuevoProyecto: { ...nuevoProyecto, ...cambios } } })).errores;
+    };
+    expect(con({})).toHaveLength(0);
+    for (const malo of [{ tipologia: "" }, { proceso: 3 }, { localizaciones: [{ departamento: "Chocó" }] }, { producto: { codigo: "22", nombre: "Sedes" } }, { faltan: null }]) {
+      expect([...con(malo)]).toEqual(["Los datos para crear el proyecto no se pueden leer."]);
     }
   });
 
@@ -155,7 +167,7 @@ describe("lectura y comparación de costos", () => {
  * cambio sin versión nueva no le llega a nadie. Si esta prueba falla, sube `version`
  * en `extension/manifest.json` y copia aquí las dos.
  */
-const PUBLICADA = { version: "0.3.0", huella: "de935210baf6f331" };
+const PUBLICADA = { version: "0.4.0", huella: "83ba949a35f2564b" };
 
 describe("versión de la extensión", () => {
   it("todo cambio sube la versión", () => {
@@ -178,17 +190,23 @@ describe("límites de la extensión", () => {
   const codigo = readdirSync(EXTENSION).filter((f) => f.endsWith(".js"));
 
   const manifest = JSON.parse(leer("manifest.json"));
+  const enLaMga: string[] = manifest.content_scripts.flatMap((c: { js: string[] }) => c.js);
 
   it("solo escribe en la MGA de capacitación y solo lee de Hugo", () => {
     expect(manifest.permissions).toEqual(["sidePanel", "storage"]);
     expect(manifest.host_permissions).toEqual(["https://mga-temp.dnp.gov.co/*", "https://hugo.aliadosoxi.com/*", "http://localhost/*"]);
-    expect(manifest.content_scripts).toHaveLength(1);
-    expect(manifest.content_scripts[0].matches).toEqual(["https://mga-temp.dnp.gov.co/*"]);
+    expect(manifest.content_scripts.map((c: { matches: string[] }) => c.matches)).toEqual([["https://mga-temp.dnp.gov.co/*"], ["https://mga-temp.dnp.gov.co/project/CreateNewProject*"]]);
+  });
+
+  it("junto al código de la MGA solo corre lo que pulsa un enlace", () => {
+    expect(manifest.content_scripts.map((c: { world?: string }) => c.world)).toEqual([undefined, "MAIN"]);
+    expect(manifest.content_scripts[1].js).toEqual(["mundo.js"]);
+    expect(leer("mundo.js").replace(/\/\*[\s\S]*?\*\//, "").trim()).toBe('document.addEventListener("hugo-pulsar", (evento) => evento.target.click());');
   });
 
   it("todo archivo que nombra existe", () => {
     const enPanel = [...leer("lateral.html").matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
-    const nombrados = [...manifest.content_scripts[0].js, manifest.background.service_worker, manifest.side_panel.default_path, ...Object.values<string>(manifest.icons), ...enPanel];
+    const nombrados = [...enLaMga, manifest.background.service_worker, manifest.side_panel.default_path, ...Object.values<string>(manifest.icons), ...enPanel];
     expect(nombrados.filter((n) => !existsSync(path.join(EXTENSION, n)))).toEqual([]);
     expect(codigo.filter((c) => !nombrados.includes(c))).toEqual([]);
   });
@@ -197,8 +215,12 @@ describe("límites de la extensión", () => {
     expect(leer(nombre)).not.toMatch(/btnSave|boton\("(Guardar|Presentar|Borrar|Continuar)|password|\.cookie|XMLHttpRequest|innerHTML/i);
   });
 
+  it("al crear un proyecto nunca usa el Cancelar de la pantalla, que lo descarta", () => {
+    expect(leer("nuevo.js")).not.toMatch(/btnCancelSaveProject|boton\("(Aceptar|Cancelar)"\)/);
+  });
+
   it("lo que corre dentro de la MGA no llama a ningún servicio", () => {
-    for (const nombre of manifest.content_scripts[0].js) expect(leer(nombre)).not.toMatch(/fetch\(/);
+    for (const nombre of enLaMga) expect(leer(nombre)).not.toMatch(/fetch\(/);
     // El panel solo pide, nunca manda datos.
     expect(leer("lateral.js").match(/fetch\(/g)).toHaveLength(1);
     expect(leer("lateral.js")).not.toMatch(/method:/);

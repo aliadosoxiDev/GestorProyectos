@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Hugo para la MGA Web, Aliados Oxi",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Llena la MGA Web de capacitación con un proyecto de Hugo. No guarda ni presenta el proyecto.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA3pwhrotgK6munUwIvraRSASui7/X11TrLZSlTrkNpM9tkL0q/HE+ap6S45N5cFuHT/RW86sV2Wh8AqHtf6TZSDuAGDpH6hGrp36jlkeTLlia05/lZXMgTrRU5RG7tWezlpoReoHVHjjJMuzU4S/J9mCcM27Q/ONgsL9M78K5gCKG0R1sw8y9kdeIjsjWvHqUT3Xe1931NvgMRiFFHq+xOzF4mpLvtOpwpPvcP6LjyKYi+O7bK1A2ezibQdecZs0n/VYbQ6sTXc3Dw6MxWracxBSyuh0m7OYvolwfrTG6v6FxcJl/+ATfJKVdQblEJ8GrQQE0vZVWjkuJmiiRfDgzewIDAQAB",
   "minimum_chrome_version": "120",
@@ -14,8 +14,13 @@
   "content_scripts": [
     {
       "matches": ["https://mga-temp.dnp.gov.co/*"],
-      "js": ["archivo.js", "pagina.js", "cadena.js", "mensajes.js"],
+      "js": ["archivo.js", "pagina.js", "cadena.js", "nuevo.js", "mensajes.js"],
       "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://mga-temp.dnp.gov.co/project/CreateNewProject*"],
+      "js": ["mundo.js"],
+      "world": "MAIN"
     }
   ]
 }

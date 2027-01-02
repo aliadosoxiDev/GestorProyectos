@@ -17,6 +17,18 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 60,
+    fecha: "2027-01-02",
+    cambios: [
+      {
+        tipo: "nuevo",
+        titulo: "Crea el proyecto en la MGA con lo que ya sabe Hugo",
+        texto: "Abre Nuevo proyecto en la MGA de capacitación, elige el proyecto en la extensión y Hugo llena el proceso, el objeto, los municipios, la tipología y el producto principal. Revisas y guardas tú. Para tenerlo, actualiza la extensión desde el menú de tu cuenta.",
+        destacado: true,
+      },
+    ],
+  },
+  {
     numero: 59,
     fecha: "2027-01-02",
     cambios: [

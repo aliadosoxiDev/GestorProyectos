@@ -13,15 +13,15 @@
   /** Cambia en cada carga: así el panel sabe que se recargó y olvida lo que mostraba. */
   const carga = crypto.randomUUID();
 
+  /** El capítulo de esta pantalla, o null si todavía no se sabe llenar. */
+  const capitulo = () => Object.keys(C.pantallas).find((nombre) => C.pantallas[nombre].estaAqui()) ?? null;
+
   const pantalla = () => ({
     carga,
     titulo: document.title.split(" - ")[0].trim(),
     proyecto: { id: new URLSearchParams(location.search).get("ProjectId"), nombre: C.nombreDelProyecto() },
-    cadena: C.estaEnCadena(),
+    capitulo: capitulo(),
   });
-
-  const paraMostrar = (filas) =>
-    filas.map(({ producto, actividad, estado, diferencias }) => ({ producto: producto.numero, nombre: actividad.nombre, estado, diferencias }));
 
   chrome.runtime.onMessage.addListener((mensaje, _quien, responder) => {
     if (mensaje?.tipo === "pantalla") responder(pantalla());
@@ -40,15 +40,17 @@
 
     async function comparar(datos) {
       comparacion = null;
-      const filas = await C.comparar(datos, control);
-      comparacion = { datos, filas };
-      return { filas: paraMostrar(filas) };
+      const llenador = C.pantallas[capitulo()];
+      if (!llenador) throw new C.Freno("Hugo no llena esta pantalla.");
+      const filas = await llenador.comparar(datos, control);
+      comparacion = { datos, filas, llenador };
+      return { filas: filas.map(llenador.mostrar) };
     }
 
     async function escribir() {
       if (!comparacion) throw new C.Freno("Primero hay que comparar.");
-      const { datos, filas } = comparacion;
-      const { escritas, freno } = await C.escribirFaltantes(filas, control);
+      const { datos, filas, llenador } = comparacion;
+      const { escritas, freno } = await llenador.escribirFaltantes(filas, control);
       detener = !abierto;
       try {
         // Se vuelve a leer todo, no solo lo escrito: al final se muestra lo que hay en la pantalla.

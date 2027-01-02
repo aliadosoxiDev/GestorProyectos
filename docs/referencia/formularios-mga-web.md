@@ -26,11 +26,18 @@ abre al completar Programación.
 
 | Campo | Límite o lista |
 |---|---|
-| Proceso | Lista de 103 |
-| Objeto | 1.000 caracteres. El nombre se arma con proceso, objeto y localización |
-| Localización | Región, departamento y municipio. Admite varias |
-| Tipo de inversión, tipología | Territorial, A - PIIP - Bienes y Servicios |
-| Producto principal | Se busca por nombre dentro del sector. La tabla trae el código del DNP |
+| Proceso | Lista de 103. «Reparación» sale dos veces |
+| Objeto | 1.000 caracteres. El nombre se arma solo con proceso, objeto y los lugares de la tabla |
+| Localización | Región, departamento y municipio, que es opcional. Admite varias, de diez en diez por página, y no deja repetir |
+| Tipo de inversión, tipología | Territorial, A - PIIP - Bienes y Servicios. La tipología se carga según el tipo de inversión |
+| Producto principal | Se escoge el sector, que son los dos primeros números del código del DNP, y se filtra la tabla por código |
+
+Las listas que se ven las dibuja la página encima de las del navegador. Si solo se cambia el valor, la pantalla
+sigue en «Seleccione»: hay que pulsar la opción dibujada.
+
+Los 32 departamentos y sus municipios se llaman igual que en `contenido/divipola.json`, salvo tildes y mayúsculas.
+Bogotá no es departamento: está en Cundinamarca. La MGA tiene además Belén de Bajirá, en Chocó, y Mapiripana, en
+Guainía.
 
 ## Identificación
 

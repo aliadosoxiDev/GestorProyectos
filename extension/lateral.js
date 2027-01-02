@@ -27,9 +27,10 @@
     datos: null,
     errorDatos: "",
     pestana: null,
-    mga: null, // lo que dice la página: título, proyecto abierto y si es la cadena de valor
+    mga: null, // lo que dice la página: título, proyecto abierto y el capítulo de la pantalla
     vinculos: {}, // id del proyecto en la MGA → id en Hugo, confirmados por la persona
     filas: null,
+    comparada: "", // página y proyecto que ya se compararon solos
     estado: ["", ""],
     puerto: null,
   };
@@ -93,6 +94,7 @@
       e.errorDatos = error.message;
     }
     pintar();
+    compararSolo();
   }
 
   /** Abre solo el proyecto que ya se sabe cuál es: por su ID de la MGA o porque la persona lo confirmó. */
@@ -114,6 +116,18 @@
     );
   }
 
+  /** La pantalla Nuevo proyecto: todavía no hay nada que confirmar, porque el proyecto no existe. */
+  const esNuevo = () => e.mga?.capitulo === "nuevoProyecto";
+  const sePuedeLlenar = () => Boolean(e.mga?.capitulo && (esNuevo() || esElMismo()) && e.datos?.capitulos[e.mga.capitulo]);
+
+  /** Nuevo proyecto se compara solo: es leer unos campos, sin abrir ventanas. Una vez por página y proyecto. */
+  function compararSolo() {
+    const cual = `${e.mga?.carga} ${e.elegido?.id}`;
+    if (e.puerto || e.comparada === cual || !esNuevo() || !sePuedeLlenar()) return;
+    e.comparada = cual;
+    trabajar({ accion: "comparar", datos: e.datos });
+  }
+
   async function mirarPestana() {
     if (e.puerto) return;
     const [activa] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -132,6 +146,7 @@
     Object.assign(e, { pestana, mga });
     reconocer();
     pintar();
+    compararSolo();
   }
 
   /** Olvida la comparación: cambió la página o el proyecto y ya no vale. */
@@ -143,12 +158,12 @@
   const cuantas = (...estados) => (e.filas ?? []).filter((f) => estados.includes(f.estado)).length;
 
   function resumen({ escritas, freno }) {
-    const partes = [`${cuantas("igual")} iguales`, `${cuantas("nueva", "sinCostos")} por escribir`];
-    if (cuantas("distinta")) partes.push(`${cuantas("distinta")} distintas`);
+    const partes = [`${cuantas("igual")} igual${cuantas("igual") === 1 ? "" : "es"}`, `${cuantas("nueva", "sinCostos")} por llenar`];
+    if (cuantas("distinta")) partes.push(`${cuantas("distinta")} con otro valor`);
     if (cuantas("sobrante")) partes.push(`${cuantas("sobrante")} que no están en Hugo`);
     const texto = `${partes.join(", ")}.`;
-    if (freno) return [`Se paró. ${freno} Se escribieron ${escritas}. ${texto}`, "alerta"];
-    if (escritas !== undefined) return [`Se escribieron ${escritas}. ${texto} Revisa y guarda en la MGA.`, "bien"];
+    if (freno) return [`Se paró. ${freno} Llenadas: ${escritas}. ${texto}`, "alerta"];
+    if (escritas !== undefined) return [`Listo. ${texto} Revisa y guarda en la MGA.`, "bien"];
     return [texto, ""];
   }
 
@@ -208,16 +223,21 @@
 
   function pintarMga() {
     const { mga, datos, elegido } = e;
-    const mismo = esElMismo();
-    const lista = Boolean(mga?.cadena && mismo && datos?.capitulos.cadenaDeValor);
+    const nuevo = esNuevo();
+    const mismo = nuevo || esElMismo();
+    const lista = sePuedeLlenar();
     let aviso = ["", ""];
     if (!mga) aviso = ["Abre el proyecto en la MGA Web y deja esa pestaña a la vista.", "suave"];
     else if (mga.sinConexion) aviso = ["Recarga la página de la MGA para conectarla con Hugo.", "alerta"];
-    else if (!mga.proyecto.id) aviso = ["Abre el proyecto con la carpeta de la lista Mis proyectos.", "suave"];
+    else if (nuevo) {
+      const yaEsta = elegido.idMga ? `el ID MGA ${elegido.idMga}` : elegido.bpin && `el BPIN ${elegido.bpin}`;
+      if (yaEsta) aviso = [`Ojo, en Hugo este proyecto ya tiene ${yaEsta}. Si ya está en la MGA, ábrelo en Mis proyectos y no lo crees otra vez.`, "alerta"];
+      else if (datos && !lista) aviso = ["Este proyecto no trae los datos para crearlo. Actualiza Hugo.", "alerta"];
+    } else if (!mga.proyecto.id) aviso = ["Abre el proyecto con la carpeta de la lista Mis proyectos.", "suave"];
     else if (!mismo) {
       const otroId = elegido.idMga ? ` En Hugo este proyecto tiene el ID MGA ${elegido.idMga} y aquí está abierto el ${mga.proyecto.id}.` : "";
       aviso = [`El nombre no es igual al de Hugo.${otroId} Confirma que es el mismo antes de llenar.`, "alerta"];
-    } else if (!mga.cadena) aviso = ["Hugo todavía no llena esta pantalla. Por ahora solo Cadena de valor, en Preparación.", "suave"];
+    } else if (!mga.capitulo) aviso = ["Hugo todavía no llena esta pantalla. Por ahora solo Nuevo proyecto y Cadena de valor, en Preparación.", "suave"];
     else if (datos && !lista) aviso = ["Es la pantalla correcta, pero a este proyecto le falta información en Hugo.", "alerta"];
 
     poner("mga-titulo", !mga || mga.sinConexion ? "MGA Web" : mga.titulo || "MGA Web");
@@ -229,13 +249,13 @@
     const faltan = cuantas("nueva", "sinCostos");
     ver("comparar", !e.puerto);
     ver("escribir", !e.puerto && faltan > 0);
-    poner("escribir", faltan === 1 ? "Escribir la que falta" : `Escribir las ${faltan} que faltan`);
+    poner("escribir", `Llenar lo que falta (${faltan})`);
     ver("detener", e.puerto);
     poner("estado", ...e.estado);
-    const variosProductos = new Set((e.filas ?? []).map((f) => f.producto)).size > 1;
+    const variosGrupos = new Set((e.filas ?? []).map((f) => f.grupo)).size > 1;
     $("resultado").replaceChildren(
       ...(e.filas ?? []).map((f) => {
-        const li = elemento("li", variosProductos ? `${f.producto} ${f.nombre}` : f.nombre);
+        const li = elemento("li", variosGrupos ? `${f.grupo} ${f.nombre}` : f.nombre);
         const [texto, clase] = ESTADOS[f.estado];
         li.append(elemento("small", texto, clase));
         if (f.estado === "distinta") li.append(...f.diferencias.map((d) => elemento("small", d, "alerta")));
@@ -268,7 +288,8 @@
     poner("elegido-nombre", nombreVisible(elegido));
     poner("elegido-datos", e.errorDatos || (datos ? [lugar(elegido), `Versión: ${datos.proyecto.version}`].filter(Boolean).join(". ") : "Leyendo el proyecto"), e.errorDatos ? "alerta" : "suave");
     pintarMga();
-    const faltan = datos?.faltan ?? [];
+    // Para crear el proyecto no hace falta el modelo ni el presupuesto: se muestra solo lo de esa pantalla.
+    const faltan = (esNuevo() ? datos?.capitulos.nuevoProyecto?.faltan : datos?.faltan) ?? [];
     ver("pendientes", faltan.length > 0);
     ver("ver-hugo", !elegido.deArchivo);
     $("faltan").replaceChildren(...faltan.map((f) => elemento("li", f)));
@@ -288,7 +309,7 @@
     soltar();
     $("archivo").value = "";
     $("errores").replaceChildren();
-    Object.assign(e, { elegido: null, datos: null, errorDatos: "" });
+    Object.assign(e, { elegido: null, datos: null, errorDatos: "", comparada: "" });
     pintar();
   });
   $("confirmar").addEventListener("click", async () => {
@@ -316,6 +337,7 @@
     soltar();
     Object.assign(e, { elegido: { id: `archivo:${archivo.name}`, nombre: datos.proyecto.nombre, nombreCorto: null, idMga: null, deArchivo: true }, datos, errorDatos: "" });
     pintar();
+    compararSolo();
   });
 
   chrome.tabs.onActivated.addListener(mirarPestana);

@@ -9,10 +9,10 @@ import { obtenerInsumosCargue } from "./obtener-insumos-cargue";
 
 describe("datos del cargue contra Postgres", () => {
   it("un proyecto recién creado sale en la lista y no trae modelo ni presupuesto", async () => {
-    const { id } = await crearProyecto({ nombreCorto: "Cargue" });
+    const { id } = await crearProyecto({ nombreCorto: "Cargue", departamento: "Risaralda", municipios: ["Apía"] });
     await db.update(proyectos).set({ idMga: "1836577" }).where(eq(proyectos.id, id));
     expect((await listarProyectosCargue()).find((p) => p.id === id)).toMatchObject({ nombreCorto: "Cargue", idMga: "1836577" });
-    expect(await obtenerInsumosCargue(id)).toMatchObject({ proyecto: { id }, modelo: null, presupuesto: null });
+    expect(await obtenerInsumosCargue(id)).toMatchObject({ proyecto: { id, departamento: "Risaralda", municipios: ["Apía"], otrosTerritorios: [] }, modelo: null, presupuesto: null });
   });
 
   it("trae el modelo con su versión", async () => {

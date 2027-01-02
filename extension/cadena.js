@@ -3,7 +3,7 @@
   const C = globalThis.CargaMga;
   const { Freno } = C;
 
-  const estaEnCadena = () => /\/Preparation\/PE05\b/i.test(location.pathname);
+  const estaAqui = () => /\/Preparation\/PE05\b/i.test(location.pathname);
 
   const tablaDeCostos = () => C.visibles("#inputsGrid")[0] ?? null;
   const campoDeNombre = () => C.visibles("#txtActivityName")[0] ?? null;
@@ -180,5 +180,7 @@
     return { escritas, freno: null };
   }
 
-  Object.assign(C, { estaEnCadena, leerProductos, comparar, escribirFaltantes });
+  const mostrar = ({ producto, actividad, estado, diferencias }) => ({ grupo: producto.numero, nombre: actividad.nombre, estado, diferencias });
+
+  C.pantallas.cadenaDeValor = { estaAqui, comparar, escribirFaltantes, mostrar };
 })();

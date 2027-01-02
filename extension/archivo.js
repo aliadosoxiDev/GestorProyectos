@@ -74,6 +74,21 @@
     }
   }
 
+  /** La pantalla Nuevo proyecto. Lo que Hugo no sabe llega en null, y dice qué es. */
+  function nuevoProyectoSeEntiende(n) {
+    const textoONada = (v) => v === null || esTexto(v);
+    return (
+      esObjeto(n) &&
+      [n.tipoInversion, n.tipologia].every(esTexto) &&
+      [n.proceso, n.objeto].every(textoONada) &&
+      (n.producto === null || (esObjeto(n.producto) && /^\d{7}$/.test(n.producto.codigo) && esTexto(n.producto.nombre))) &&
+      Array.isArray(n.localizaciones) &&
+      n.localizaciones.every((l) => esObjeto(l) && esTexto(l.region) && esTexto(l.departamento) && textoONada(l.municipio)) &&
+      Array.isArray(n.faltan) &&
+      n.faltan.every(esTexto)
+    );
+  }
+
   /** Devuelve `{ datos, errores }`. Con un solo error no hay datos: no se llena a medias. */
   function leerArchivo(texto) {
     let datos;
@@ -95,6 +110,10 @@
 
     if (datos.faltan !== undefined && !(Array.isArray(datos.faltan) && datos.faltan.every(esTexto))) {
       errores.push("La lista de lo que falta no se puede leer.");
+    }
+    // Los archivos de antes de la versión 0.4.0 no lo traen.
+    if (datos.capitulos?.nuevoProyecto !== undefined && !nuevoProyectoSeEntiende(datos.capitulos.nuevoProyecto)) {
+      errores.push("Los datos para crear el proyecto no se pueden leer.");
     }
     // Hugo manda la cadena en null cuando todavía no se puede llenar, y dice por qué.
     if (datos.capitulos?.cadenaDeValor === null && errores.length === 0 && datos.faltan?.length > 0) return { datos, errores };

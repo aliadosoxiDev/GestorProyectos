@@ -45,6 +45,7 @@ pide el capítulo.
 
 | Capítulo | De dónde sale | Estado | Qué falta |
 |---|---|---|---|
+| Proyecto nuevo | La ficha y el producto principal del modelo | Listo | Sin modelo, el producto principal lo escoge la persona |
 | Plan de desarrollo | `identificacion.alineacion` | Parcial | Estrategia de los planes territoriales. El plan nacional lo pone la MGA según el producto |
 | Problemática | `problema`, `causas`, `efectos` | Parcial | La descripción de la situación existente como campo propio |
 | Participantes | `participantes` | Parcial | El análisis de los participantes en un solo texto |
@@ -131,7 +132,9 @@ cambiar de pantalla en la MGA.
 |---|---|
 | `extension/lateral.js` | El panel: lista de proyectos, qué le falta a cada uno y los botones |
 | `extension/mensajes.js` | Une el panel con la página. Si el panel se cierra, deja de escribir |
-| `extension/cadena.js`, `extension/pagina.js` | Leen, comparan y escriben la cadena de valor |
+| `extension/nuevo.js`, `extension/cadena.js` | Una por pantalla: la leen, la comparan con Hugo y llenan lo que falta |
+| `extension/pagina.js` | Lo que comparten: escribir un campo, escoger en una lista, esperar |
+| `extension/mundo.js` | Pulsa los enlaces `javascript:` de la MGA, que Chrome no deja activar desde una extensión. Es lo único que corre junto al código de la página |
 | `extension/archivo.js` | Revisa lo que llega, de Hugo o de un archivo de prueba |
 | `src/features/cargue-mga/` y `/api/cargue-mga/proyectos` | Lo que Hugo entrega. Solo lectura |
 
@@ -140,8 +143,12 @@ cambiar de pantalla en la MGA.
 - **Permisos.** Panel lateral, guardar preferencias, la MGA de capacitación y Hugo. En la MGA escribe y en Hugo solo lee.
 - **Qué proyecto es.** Lo reconoce por el ID de la MGA que guarda Hugo o por el nombre. Si no coincide, pide
   confirmarlo una vez y lo recuerda en ese Chrome. En capacitación los ID son otros, así que siempre pregunta.
-- **Qué llena.** Solo la cadena de valor. Una actividad que ya tiene costos no se toca, y ante la primera sorpresa
+- **Qué llena.** Proyecto nuevo y la cadena de valor. Lo que ya tiene valor no se toca, y ante la primera sorpresa
   cierra la ventana sin aceptar y dice qué pasó.
+- **Proyecto nuevo.** Sale de la ficha, sin esperar el modelo ni el presupuesto, y se compara solo al abrir la
+  pantalla. El proceso es la primera palabra del nombre, si está en la lista de la MGA, y el objeto es el resto sin
+  la localización del final, que la MGA agrega sola. Lo que no se sabe se dice y queda vacío. Si Hugo ya tiene el ID
+  MGA o el BPIN, avisa para no crearlo dos veces.
 - **Cuándo entrega Hugo la cadena.** Cuando cada ítem tiene actividad e insumo (ver «El costo de las actividades»).
   Mientras tanto el panel muestra lo que falta. El llenado también se prueba con un archivo en Ajustes de prueba.
 
@@ -164,6 +171,7 @@ carga la carpeta `extension` del repositorio.
 |---|---|
 | El llenado dentro de la MGA de capacitación, con dos actividades borradas sin guardar | Reconoció 20 iguales, escribió 2 y quedaron 22 iguales en 14 segundos, sin pulsar Guardar |
 | La misma pantalla con casos malos | Vio un costo cambiado y no lo tocó, escribió centavos, frenó con un insumo que no existe, avisó de una actividad que sobra y de un proyecto con otro nombre |
+| Proyecto nuevo en la MGA de capacitación, con 12 municipios y el código de la extensión puesto en la página | Llenó los 17 datos en 7 segundos sin guardar. Respetó un proceso puesto a mano, y con un municipio o un producto que no existe paró y cerró la ventana |
 | Descargada de Hugo sobre una versión vieja | Avisó, se reemplazó la carpeta y quedó la nueva con lo que recordaba |
 | Instalada en un Chrome limpio, con Hugo en local y una copia de la pantalla en el dominio de la MGA | Entró con la sesión, listó y buscó, reconoció el proyecto por su ID, escribió 5 actividades de 2 productos, y al cerrar el panel a mitad paró sin dejar ninguna a medias |
 
@@ -174,8 +182,8 @@ queda en segundo plano, Chrome la frena y el llenado va mucho más lento.
 
 ## Cómo retomar
 
-1. Probar la extensión en el Chrome de Daniel, con la cadena de valor en capacitación.
-2. Subir a producción las rutas de `/api/cargue-mga` y la página de descarga.
+1. Probar en el Chrome de Daniel el llenado de Proyecto nuevo y el de la cadena de valor, en capacitación.
+2. Seguir con las pantallas de Identificación, que salen del modelo.
 3. Preguntar a Paula y Sara qué insumo lleva la parte del AIU que iba en transferencias, y con la ART si OXI-R
    usa la sección de emergencia.
 4. Cerrar la fase 3 con un proyecto real de dotación y uno de obra, y ver si Hugo encuentra y copia bien los
