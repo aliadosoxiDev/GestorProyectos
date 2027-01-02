@@ -33,6 +33,7 @@ const CAMBIAN = [
   "proponerAprobarEvaluacion",
   "cambiarModeloMga",
   "fijarDatoModelo",
+  "desglosarInsumo",
 ];
 
 /**
@@ -83,10 +84,12 @@ export function noDisponibles({ estado, evaluacion, presupuesto, formulacion, co
     agregar("Los capítulos solo se cambian en un documento técnico que espera revisión.", "editarCapitulo");
   }
 
+  if (conModelo && !presupuesto?.armado) agregar("Todavía no hay presupuesto: no hay ítems que desglosar por insumo.", "desglosarInsumo");
+
   if (sinCertificados) agregar(sinCertificados, "prepararCertificados");
 
   if (!conModelo) {
-    agregar("El proyecto no tiene modelo MGA: el equipo lo arma con Armar el modelo en la carpeta MGA.", "cambiarModeloMga", "fijarDatoModelo");
+    agregar("El proyecto no tiene modelo MGA: el equipo lo arma con Armar el modelo en la carpeta MGA.", "cambiarModeloMga", "fijarDatoModelo", "desglosarInsumo");
   }
   return lista;
 }

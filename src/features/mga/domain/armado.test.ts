@@ -164,6 +164,15 @@ describe("armarModelo", () => {
     expect(revisarReferencias(nuevo)).toEqual([]);
   });
 
+  it("al volver a armar conserva los ítems de una actividad del cronograma", () => {
+    const actividades = ["a1", "a2"].map((id) => ({ id, etapa: "ejecucion" as const, nombre: `Entrega ${id}`, responsable: "", inicio: 0, semanas: 2, componenteId: presupuesto.componentes[0].id, fuente: null }));
+    const fuentes: FuentesArmado = { ...soloIdea, presupuesto: { presupuesto, cronograma: { actividades }, version: 1 } };
+    const anterior = armarModelo(fuentes, null, AHORA, contador());
+    anterior.preparacion.productos[0].actividades[1].partidaIds = ["p9"];
+    const nuevas = armarModelo(fuentes, anterior, AHORA, () => `nuevo-${crypto.randomUUID()}`).preparacion.productos[0].actividades;
+    expect(nuevas.map((a) => a.partidaIds)).toEqual([undefined, ["p9"]]);
+  });
+
   it("al volver a armar conserva los ids y lo que una persona fijó", () => {
     const anterior = armarModelo(soloIdea, null, AHORA, contador());
     const confirmado: ModeloMga = {

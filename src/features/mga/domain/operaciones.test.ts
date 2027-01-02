@@ -4,7 +4,7 @@ import type { ModeloMga } from "@/db/schema/modelos-mga";
 import { modeloMgaSchema } from "../schemas";
 import { operarModelo } from "../operar";
 import { armarModelo, type FuentesArmado } from "./armado";
-import { aplicarOperacionesModelo, datosDelModelo, type AutoriaCambio } from "./operaciones";
+import { aplicarOperacionesModelo, datosDelModelo, type AutoriaCambio, type OperacionModelo } from "./operaciones";
 
 const AHORA = new Date("2026-12-18T12:00:00.000Z");
 
@@ -158,6 +158,25 @@ describe("aplicarOperacionesModelo", () => {
     expect(movida.modelo.preparacion.productos[0].actividades).toEqual([]);
     expect(movida.modelo.preparacion.productos[1].actividades.map((a) => a.nombre)).toEqual(["Compra"]);
     expect(modeloMgaSchema.safeParse(movida.modelo).success).toBe(true);
+  });
+
+  it("un ítem del presupuesto es de una sola actividad y no la sigue a otro componente", () => {
+    const m = modelo();
+    const [p1, p2] = m.preparacion.productos;
+    p1.componenteId = "c1";
+    p2.componenteId = "c2";
+    p1.actividades = ["compra", "montaje"].map((id) => ({ id, nombre: id, etapa: "inversion", cronogramaId: null }));
+    const operar = (previo: ModeloMga, op: OperacionModelo) => {
+      const r = operarModelo(previo, [op], autoria());
+      if ("error" in r) throw new Error(r.error);
+      return r;
+    };
+    const primera = operar(m, { op: "cambiarActividad", id: "compra", partidaIds: ["a", "b", "b"] });
+    expect(primera.cambios[0]).toContain("2 ítems");
+    const segunda = operar(primera.modelo, { op: "cambiarActividad", id: "montaje", partidaIds: ["b"] }).modelo;
+    expect(segunda.preparacion.productos[0].actividades.map((a) => a.partidaIds)).toEqual([["a"], ["b"]]);
+    const movida = operar(segunda, { op: "cambiarActividad", id: "montaje", productoId: p2.id }).modelo;
+    expect(movida.preparacion.productos[1].actividades.at(-1)).not.toHaveProperty("partidaIds");
   });
 
   it("lista las cifras del modelo en el orden del panel", () => {

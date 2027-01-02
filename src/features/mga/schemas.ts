@@ -124,6 +124,7 @@ export const modeloMgaSchema = z.object({
             nombre: z.string(),
             etapa: z.enum(["preinversion", "inversion", "operacion"]),
             cronogramaId: z.string().nullable(),
+            partidaIds: z.array(z.string()).optional(),
           }),
         ),
       }),
@@ -190,6 +191,9 @@ export const modeloMgaSchema = z.object({
       horizonteAnios: z.number().int().min(1).max(50).nullable(),
       parametros: z.string().nullable(),
       clasificaciones: z.array(z.object({ clave: z.string(), fila: z.number().int().positive() })).optional(),
+      desgloses: z
+        .array(z.object({ partidaId: z.string(), partes: z.array(z.object({ fila: z.number().int().positive(), valor: z.number().positive() })).min(1), respaldo: respaldoSchema }))
+        .optional(),
     })
     .default({ metodo: null, anioInicio: null, horizonteAnios: null, parametros: null }),
   programacion: z
@@ -239,6 +243,11 @@ const supuesto = textoCorto.describe("El riesgo dicho como la condición que se 
  * `fijarDato`): las cifras y su respaldo van por otro camino, porque el
  * respaldo lo pone el servidor y no quien pide el cambio.
  */
+const partidaIds = z
+  .array(z.string().min(1).max(80))
+  .max(500)
+  .describe("Los ítems del presupuesto que ejecuta la actividad, con los ids que trae la cadena de valor. Reemplaza los que tenía. Un ítem es de una sola actividad: si era de otra, pasa a esta.");
+
 export const operacionEstructuralSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("texto"), campo: z.enum(["problema", "objetivoGeneral", "poblacion", "analisisTecnico"]), texto: z.string().max(4000) }),
   z.object({ op: z.literal("agregarNodo"), arbol: z.enum(["causas", "efectos"]), texto: textoCorto, padreId: id.nullable() }),
@@ -311,7 +320,7 @@ export const operacionEstructuralSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("agregarIndicador"), productoId: id, nombre: textoCorto, codigoDnp: opcionalTexto, unidad: opcionalTexto }),
   z.object({ op: z.literal("cambiarIndicador"), id, nombre: textoCorto.optional(), codigoDnp: opcionalTexto.optional(), unidad: opcionalTexto.optional() }),
   z.object({ op: z.literal("agregarActividad"), productoId: id, nombre: textoCorto, etapa }),
-  z.object({ op: z.literal("cambiarActividad"), id, nombre: textoCorto.optional(), etapa: etapa.optional(), productoId: id.optional() }),
+  z.object({ op: z.literal("cambiarActividad"), id, nombre: textoCorto.optional(), etapa: etapa.optional(), productoId: id.optional(), partidaIds: partidaIds.optional() }),
   z.object({ op: z.literal("agregarAlineacion"), instrumento, programa: textoCorto, meta: opcionalTexto }),
   z.object({ op: z.literal("cambiarAlineacion"), id, instrumento: instrumento.optional(), programa: textoCorto.optional(), meta: opcionalTexto.optional() }),
   z.object({

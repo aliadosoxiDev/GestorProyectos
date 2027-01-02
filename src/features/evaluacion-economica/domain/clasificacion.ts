@@ -11,7 +11,35 @@ export type ConceptoRpc = {
   mercado: number;
   fila: number | null;
   fijo: boolean;
+  /** El ítem está repartido entre varios insumos. `proporcion` suma 1. */
+  partes?: ParteInsumo[];
 };
+export type ParteInsumo = { fila: number; proporcion: number };
+
+export const INSUMO_FLETES = "Transporte";
+export const INSUMO_IMPUESTOS = "Impuestos, pagos de derechos, contribuciones, multas y sanciones";
+export const INSUMO_IMPREVISTOS = "Gastos imprevistos";
+
+/** Pesos que puede faltarle o sobrarle a un desglose frente al valor unitario, por redondeo. */
+const TOLERANCIA_DESGLOSE = 1;
+
+export const sumaDesglose = (partes: readonly { valor: number }[]) => partes.reduce((a, p) => a + p.valor, 0);
+export const desgloseCuadra = (partes: readonly { valor: number }[], valorUnitario: number | null) =>
+  valorUnitario !== null && Math.abs(sumaDesglose(partes) - valorUnitario) <= TOLERANCIA_DESGLOSE;
+
+/** En qué insumos va un ítem: los de su desglose, si todavía suma el valor unitario, o el que tiene clasificado. Null si no se sabe. */
+export function partesDeInsumo(modelo: ModeloMga, catalogos: CatalogosRpc, partida: { id: string; valorUnitario: number | null }): ParteInsumo[] | null {
+  const { desgloses = [], clasificaciones = [] } = modelo.evaluacion;
+  const existe = (fila: number) => catalogos.insumos.registros.some((r) => r.fila === fila);
+  const desglose = desgloses.find((d) => d.partidaId === partida.id);
+  if (desglose) {
+    if (!desgloseCuadra(desglose.partes, partida.valorUnitario) || !desglose.partes.every((p) => existe(p.fila))) return null;
+    const suma = sumaDesglose(desglose.partes);
+    return desglose.partes.map((p) => ({ fila: p.fila, proporcion: p.valor / suma }));
+  }
+  const fila = clasificaciones.find((c) => c.clave === "partida:" + partida.id)?.fila;
+  return fila !== undefined && existe(fila) ? [{ fila, proporcion: 1 }] : null;
+}
 
 /** La clasificación sigue al id de la partida aunque cambie de posición. */
 export function conceptosRpc(modelo: ModeloMga, presupuesto: Presupuesto | null, catalogos: CatalogosRpc) {
@@ -34,15 +62,18 @@ export function conceptosRpc(modelo: ModeloMga, presupuesto: Presupuesto | null,
         if (!base) continue;
         const nombre = c.nombre + ", " + item.concepto;
         agregar("partida:" + item.id, nombre, base);
+        const partes = partesDeInsumo(modelo, catalogos, item);
+        if (partes && partes.length > 1) conceptos.at(-1)!.partes = partes;
+        else if (partes) conceptos.at(-1)!.fila = partes[0].fila;
         agregar("activo:" + item.id, "Activo de " + nombre, base, "depreciacion");
       }
     }
-    if (fletes) agregar("fletes", "Fletes", fletes, "insumos", "Transporte");
-    if (impuestos) agregar("impuestos", "IVA y GMF", impuestos, "insumos", "Impuestos, pagos de derechos, contribuciones, multas y sanciones");
+    if (fletes) agregar("fletes", "Fletes", fletes, "insumos", INSUMO_FLETES);
+    if (impuestos) agregar("impuestos", "IVA y GMF", impuestos, "insumos", INSUMO_IMPUESTOS);
     if (p.aiu?.administracion) agregar("aiu_administracion", "Administración de la obra (AIU)", p.aiu.administracion);
     if (p.aiu?.utilidad) agregar("aiu_utilidad", "Utilidad de la obra (AIU)", p.aiu.utilidad);
-    if (p.aiu?.imprevistos) agregar("aiu_imprevistos", "Imprevistos de la obra (AIU)", p.aiu.imprevistos, "insumos", "Gastos imprevistos");
-    if (p.contingente) agregar("contingente", "Contingente", p.contingente, "insumos", "Gastos imprevistos");
+    if (p.aiu?.imprevistos) agregar("aiu_imprevistos", "Imprevistos de la obra (AIU)", p.aiu.imprevistos, "insumos", INSUMO_IMPREVISTOS);
+    if (p.contingente) agregar("contingente", "Contingente", p.contingente, "insumos", INSUMO_IMPREVISTOS);
     if (p.gerencia?.subtotal) agregar("gerencia", "Gerencia", p.gerencia.subtotal);
     if (p.interventoria?.subtotal) agregar("interventoria", "Interventoría", p.interventoria.subtotal);
     if (p.polizas.base) agregar("polizas", "Pólizas", p.polizas.base);
@@ -71,6 +102,10 @@ export function convertirConceptos(conceptos: ConceptoRpc[], catalogos: Catalogo
     if (c.hoja === "depreciacion") {
       const activo = catalogos.depreciacion.registros.find((r) => r.fila === c.fila);
       if (activo) salvamento += c.mercado * activo.rpc * Math.max(0, 1 - aniosUso / activo.vidaUtilAnios);
+      continue;
+    }
+    if (c.partes) {
+      for (const parte of c.partes) inversion += c.mercado * parte.proporcion * catalogos.insumos.registros.find((r) => r.fila === parte.fila)!.rpc;
       continue;
     }
     const entrada = catalogos[c.hoja].registros.find((r) => r.fila === c.fila);

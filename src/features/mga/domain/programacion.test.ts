@@ -37,6 +37,18 @@ describe("evaluación", () => {
     expect(operar(inicial, [{ op: "evaluacion", parametros: "otro" }]).modelo.evaluacion.clasificaciones).toBeUndefined();
   });
 
+  it("un ítem va clasificado o desglosado, no los dos, y el desglose se va con el catálogo", () => {
+    const partes = [{ fila: 4, valor: 10 }, { fila: 5, valor: 20 }];
+    const desglosar = { op: "desglosarInsumo", partidaId: "p1", partes, respaldo: { tipo: "confirmado", por: "u1", cita: null } } as const;
+    const inicial = operar(modeloCoherente(), [{ op: "evaluacion", parametros: "piloto" }, { op: "clasificarRpc", clave: "partida:p1", fila: 5 }, desglosar]).modelo;
+    expect(inicial.evaluacion).toMatchObject({ clasificaciones: [], desgloses: [{ partidaId: "p1", partes }] });
+    expect(operar(inicial, [{ op: "clasificarRpc", clave: "partida:p1", fila: 5 }]).modelo.evaluacion.desgloses).toEqual([]);
+    expect(operar(inicial, [{ op: "evaluacion", parametros: "otro" }]).modelo.evaluacion.desgloses).toBeUndefined();
+    for (const malas of [[], [{ fila: 2, valor: 1 }], [{ fila: 5, valor: 0 }], [partes[0], partes[0]]]) {
+      expect(operarModelo(inicial, [{ ...desglosar, partes: malas }], autoria())).toHaveProperty("error");
+    }
+  });
+
   it("fija el método, el año 0, el horizonte y los parámetros, y valida los rangos", () => {
     const { modelo, cambios } = operar(modeloCoherente(), [{ op: "evaluacion", metodo: "costo_eficiencia", anioInicio: 2027, horizonteAnios: 10, parametros: " dnp-2025 " }]);
     expect(modelo.evaluacion).toEqual({ metodo: "costo_eficiencia", anioInicio: 2027, horizonteAnios: 10, parametros: "dnp-2025" });

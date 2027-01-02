@@ -9,12 +9,13 @@ import { codigosDnp, revisarCoherencia } from "@/features/mga/domain/coherencia"
 import { datoEn, datosDelModelo, nombreDato, tipoDeElemento, valorTexto, type OperacionModelo, type RutaDato } from "@/features/mga/domain/operaciones";
 import { operarModelo } from "@/features/mga/operar";
 import { herramientaCatalogoDnp } from "@/features/mga/server/herramienta-catalogo-dnp";
-import { NOMBRE_RESPALDO, numeroDe } from "@/features/mga/domain/respaldo";
+import { fragmentoTraeNumero, NOMBRE_RESPALDO, numeroDe } from "@/features/mga/domain/respaldo";
 import { contarAlcance, medidaEnTexto } from "@/features/mga/domain/alcance-modelo";
 import { medidaAlcanceSchema, rutaDatoSchema, valorDatoSchema } from "@/features/mga/schemas";
-import { costosDeCadena } from "@/features/presupuesto/domain/costos-cadena";
+import { costosDeCadena, partidasQueNoEstan } from "@/features/presupuesto/domain/costos-cadena";
 import { textoModelo } from "@/features/mga/texto-agentes";
 import { listarParametrosEvaluacion } from "@/features/evaluacion-economica/data/listar-parametros-evaluacion";
+import { desgloseCuadra, sumaDesglose } from "@/features/evaluacion-economica/domain/clasificacion";
 import { analizarProyecto } from "@/features/evaluacion-economica/domain/analisis";
 import { textoEvaluacion } from "@/features/evaluacion-economica/texto-agentes";
 import type { ContextoFase } from "../data/obtener-contexto-fase";
@@ -44,6 +45,8 @@ export const TAREAS_MODELO = `Con el modelo MGA (el proyecto como datos: árbol 
 - Los códigos DNP de producto e indicador los valida el catálogo: si uno no existe o el indicador no es de su producto, la coherencia lo marca.
 - Guarda por partes: apenas tengas lo de una parte, aplícala con cambiarModeloMga o fijarDatoModelo y sigue con la otra. El turno tiene un número limitado de pasos y lo que no alcances a aplicar no queda. Di que cambiaste algo solo si la herramienta lo aceptó.
 - Para clasificar costos y beneficios, elige los parámetros con el equipo. El piloto general excluye proyectos ambientales. Consulta leerModeloMga con hojaRpc y, si hace falta, buscarRpc por parte del nombre. Usa cambiarModeloMga con op clasificarRpc, clave del concepto y fila de su hoja (null para quitar). Clasifica las partidas inequívocas cuando te lo pidan, pregunta por las ambiguas y confirma antes de sustituir una elección o tratar una partida como activo depreciable. No inventes factores.
+- La MGA Web pide el costo de cada actividad por insumo, y lo calcula el código. A ti te toca decir qué ítems del presupuesto ejecuta cada actividad, cuando el producto tiene varias: cambiarActividad con partidaIds. Repártelos cuando el nombre lo deje claro y pregunta por los dudosos. Una actividad que no compra ni ejecuta nada del presupuesto no va en la cadena de valor: propón quitarla.
+- Un ítem de obra suele llevar varios insumos. Busca su análisis de precios unitarios en el expediente y usa desglosarInsumo con lo que vale cada insumo por unidad. Si el expediente no lo trae, pídelo: no repartas por porcentajes supuestos ni lo clasifiques entero como materiales.
 - La evaluación económica y la programación también van con cambiarModeloMga: el método (costo-beneficio o costo-eficiencia), el año 0, el horizonte y los parámetros del DNP (op evaluacion), las fuentes de financiación por vigencia, las categorías de focalización y las metas de cada indicador por vigencia (op metaVigencia). Sus cifras (el aporte de una fuente, los beneficiarios de una focalización) van con fijarDatoModelo.
 - El flujo económico, el valor presente neto, la tasa interna de retorno, la relación beneficio costo, el costo anual equivalente, la sensibilidad, la regionalización y si las fuentes suman el total los calcula el código: los ves abajo en EVALUACIÓN ECONÓMICA. Nunca los calcules ni los estimes tú: explícalos y di qué falta para que el código los calcule. Los parámetros del DNP no los inventes: si no hay ninguno cargado, dilo y que el equipo los cargue con su fuente. El método lo elige el equipo: propón uno con su razón y espera que lo confirme.`;
 
@@ -77,7 +80,7 @@ async function evaluacionDe(modelo: ModeloMga | null, contexto: ContextoFase): P
     cronograma: contexto.presupuesto?.presupuesto ? (contexto.presupuesto.cronograma ?? null) : null,
     disponibles: await listarParametrosEvaluacion(),
   });
-  const conceptos = analisis.conceptos.filter((c) => !c.fijo).map((c) => `[${c.clave}] ${c.nombre}, hoja ${c.hoja}, fila ${c.fila ?? "sin elegir"}`);
+  const conceptos = analisis.conceptos.filter((c) => !c.fijo).map((c) => `[${c.clave}] ${c.nombre}, hoja ${c.hoja}, ${c.partes ? `desglosado en las filas ${c.partes.map((p) => p.fila).join(", ")}` : `fila ${c.fila ?? "sin elegir"}`}`);
   return [ "", "", textoEvaluacion(analisis), ...conceptos ].join("\n");
 }
 
@@ -149,6 +152,8 @@ export function herramientasModelo({
 
   /** Aplica las operaciones y las anota para guardarlas con la respuesta. */
   const aplicarYAnotar = async (modelo: ModeloMga, operaciones: OperacionModelo[]) => {
+    const ajenos = partidasQueNoEstan(operaciones, contexto.presupuesto?.presupuesto ?? null);
+    if (ajenos.length > 0) return { error: `No son ítems del presupuesto: ${ajenos.join(", ")}. Sus ids están en la cadena de valor de leerModeloMga.` };
     const resultado = operarModelo(modelo, operaciones, { autor: null, ahora: new Date(), nuevoId: randomUUID });
     if ("error" in resultado) return { error: conPistaDeId(resultado.error, modelo) };
     const ids = idsDe(resultado.modelo);
@@ -210,6 +215,41 @@ export function herramientasModelo({
         const { modelo } = editable;
         const traducidas = operacionesDelModelo(conIdsCompletos(sinCorchetes(operaciones), idsDe(modelo)), modelo);
         return "error" in traducidas ? traducidas : aplicarYAnotar(modelo, traducidas.operaciones);
+      },
+    }),
+
+    desglosarInsumo: tool({
+      description:
+        "Reparte el valor unitario de un ítem del presupuesto entre los insumos del catálogo (hojaRpc insumos), como lo dice su análisis de precios unitarios. Las partes suman el valor unitario sin IVA: el AIU y el IVA van aparte y los pone el código. " +
+        "Con `cita` basta el nombre del documento que leíste en este turno: el código busca ahí cada valor. Con `dichoPorEquipo` queda confirmado por quien lo dijo en el chat. Para dejar el ítem en un solo insumo usa clasificarRpc, que borra el desglose.",
+      inputSchema: z.object({
+        partidaId: z.string().describe("El id del ítem, como está en la cadena de valor."),
+        partes: z.array(z.object({ fila: z.number().int().describe("La fila del insumo en la hoja insumos."), valor: z.number().positive().describe("Pesos por unidad del ítem.") })).min(1).max(21),
+        cita: citaSchema.optional(),
+        dichoPorEquipo: z.boolean().optional().describe("El equipo te dijo estos valores en el chat."),
+      }),
+      execute: async ({ partidaId, partes, cita, dichoPorEquipo }) => {
+        const editable = modeloEditable();
+        if ("error" in editable) return editable;
+        const { modelo } = editable;
+        const id = sinCorchetes(partidaId).replace(/^partida:/, "");
+        const partida = contexto.presupuesto?.presupuesto?.componentes.flatMap((c) => c.partidas).find((p) => p.id === id);
+        if (!partida) return { error: `No hay un ítem ${id} en el presupuesto. Sus ids están en la cadena de valor de leerModeloMga.` };
+        if (!desgloseCuadra(partes, partida.valorUnitario)) {
+          return { error: `Las partes suman ${valorTexto(sumaDesglose(partes))} y el valor unitario de «${partida.concepto}» es ${valorTexto(partida.valorUnitario)}. Revisa si el análisis trae el AIU o el IVA, o si es de otro ítem. No ajustes las partes para que cuadren.` };
+        }
+        let respaldo: Respaldo;
+        if (cita) {
+          const numeros = partes.map((p) => p.valor);
+          const verificada = verificarCita(contexto.documentos, lecturas, cita, numeros);
+          if ("error" in verificada) return verificada;
+          const { documento } = verificada.cita;
+          const ausentes = numeros.filter((n) => !lecturas.some((l) => l.documento === documento && fragmentoTraeNumero(l.texto, n)));
+          if (ausentes.length > 0) return { error: `En lo que leíste de "${documento}" no aparece ${ausentes.map(valorTexto).join(", ")}. Lee el análisis completo del ítem. Si tuviste que sumar renglones, pide al equipo que confirme el desglose.` };
+          respaldo = { tipo: "con_fuente", cita: verificada.cita };
+        } else if (dichoPorEquipo && autor) respaldo = { tipo: "confirmado", por: autor, cita: null };
+        else return { error: "El desglose necesita el análisis de precios unitarios citado, o que el equipo te diga los valores. Pídelo." };
+        return aplicarYAnotar(modelo, [{ op: "desglosarInsumo", partidaId: id, partes, respaldo }]);
       },
     }),
 

@@ -329,8 +329,8 @@ const contadaConElAlcance = (previa: Dato<number>, nueva: Dato<number>, idea: Fu
  *   ganan uno). Sin municipios en la ficha, todos los anteriores.
  * - De cada objetivo que sigue, las causas que atiende, si alguna sigue.
  * - De cada producto que sigue, su objetivo, código, unidad, sitios,
- *   indicadores, si es el principal y las actividades que no salen del
- *   cronograma.
+ *   indicadores, si es el principal, los ítems del presupuesto de cada
+ *   actividad y las actividades que no salen del cronograma.
  * - De cada alineación que sigue, el instrumento y la meta.
  * - Las necesidades, las alternativas, la operación y los beneficios, que no
  *   salen de ninguna fuente sino del equipo y de Hugo. Si había alternativas,
@@ -369,6 +369,7 @@ function conservarEdiciones(modelo: ModeloMga, anterior: ModeloMga, { proyecto: 
     const previo = productosPrevios.get(p.id);
     if (!previo) return { ...p, sitioIds: p.sitioIds.filter((s) => idsSitios.has(s)) };
     const deCronograma = new Set(p.actividades.map((a) => a.id));
+    const itemsPrevios = new Map(previo.actividades.map((a) => [a.id, a.partidaIds]));
     const sitioIds = previo.sitioIds.filter((s) => idsSitios.has(s));
     return {
       ...p,
@@ -378,7 +379,7 @@ function conservarEdiciones(modelo: ModeloMga, anterior: ModeloMga, { proyecto: 
       sitioIds: sitioIds.length > 0 ? sitioIds : p.sitioIds.filter((s) => idsSitios.has(s)),
       ...(previo.principal ? { principal: true } : {}),
       indicadores: previo.indicadores.length > 0 ? previo.indicadores : p.indicadores,
-      actividades: [...p.actividades, ...previo.actividades.filter((a) => a.cronogramaId === null && !deCronograma.has(a.id))],
+      actividades: [...p.actividades.map((a) => ({ ...a, ...(itemsPrevios.get(a.id) ? { partidaIds: itemsPrevios.get(a.id) } : {}) })), ...previo.actividades.filter((a) => a.cronogramaId === null && !deCronograma.has(a.id))],
     };
   });
 

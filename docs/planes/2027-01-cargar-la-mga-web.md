@@ -54,7 +54,7 @@ pide el capítulo.
 | Estudio de necesidades | `preparacion.necesidades` | Parcial | Descripción del bien, de la demanda y de la oferta |
 | Análisis técnico | `preparacion.analisisTecnico` | Listo | |
 | Localización | `sitios`, `factoresLocalizacion` | Parcial | Región, área urbana o rural y la marca de emergencia, si la pide OXI-R |
-| Cadena de valor | `preparacion.productos` y el presupuesto | Parcial | Costo de cada actividad, por insumo y por periodo. Zona urbana o rural de cada producto |
+| Cadena de valor | `preparacion.productos` y el presupuesto | Parcial | Zona urbana o rural de cada producto |
 | Riesgos | `preparacion.riesgos` | Parcial | La lista de tipos no es la misma: ambiental, político y social no existen en la MGA Web |
 | Ingresos y beneficios | `preparacion.beneficios`, `evaluacion.clasificaciones` | Parcial | Descripción de la cantidad y del valor unitario |
 | Flujo e indicadores de decisión | Los calcula la MGA Web | Solo comparar | Se contrastan con `features/evaluacion-economica/domain/flujo.ts` |
@@ -68,18 +68,19 @@ pide el capítulo.
 
 ### El costo de las actividades
 
-Es el hueco más grande. En Segovia hay 22 actividades, cada una con su costo repartido por insumo
-(mano de obra no calificada, materiales, maquinaria y equipo, transporte) y por periodo. En el Gestor
-las actividades salen del cronograma y no tienen costo: el presupuesto cuesta los productos y los
-costos transversales (`features/presupuesto/domain/costos-cadena.ts`), y cada partida lleva un solo
-insumo del catálogo del DNP (`features/evaluacion-economica/domain/clasificacion.ts`).
+La MGA pide cada actividad repartida por insumo (mano de obra, materiales, maquinaria y equipo, transporte)
+y por periodo. Lo calcula `features/evaluacion-economica/domain/costo-insumos.ts` y suma el total del
+presupuesto al centavo. Lo que no se sabe no se reparte: la cadena no se entrega y el panel dice qué falta.
 
-- **Dotación**: agrupar partidas en actividades puede bastar, porque cada una suele ser un solo insumo
-  más el flete y el IVA.
-- **Obra**: el reparto sale del análisis de precios unitarios del expediente. Sin él, se pide. No se
-  reparte con un porcentaje inventado.
-
-La suma de las actividades debe dar el total del presupuesto al centavo.
+- **Qué ejecuta cada actividad.** Con una sola actividad en el producto, todos los ítems de su componente. Con
+  varias, el equipo los elige en Preparación o se lo pide a Hugo. Volver a armar el modelo los conserva.
+- **Insumo de cada ítem.** El que tiene clasificado en Evaluación. El IVA va a impuestos y el flete, a transporte.
+- **Obra.** Hugo desglosa el ítem con `desglosarInsumo`. El código exige que las partes sumen el valor unitario y
+  que cada valor esté en el análisis de precios unitarios citado, o que lo diga el equipo. Sin eso se pide: no se
+  reparte con un porcentaje inventado. Si después cambia el precio, el desglose deja de valer y se avisa.
+- **AIU y costos transversales.** Son actividades aparte, que pone el código.
+- **Periodos.** Por partes iguales en los meses del cronograma, igual que el flujo económico de Hugo. Así la MGA
+  calcula los indicadores con las mismas cifras.
 
 ## El archivo que lee la extensión
 
@@ -99,7 +100,7 @@ se cierra con los formularios a la vista. La de la cadena de valor ya la fija
 |---|---|---|
 | 1 | Ver los formularios en capacitación | Cada campo de la tabla tiene su control, sus opciones y su límite anotados |
 | 2 | Prueba con la cadena de valor de Segovia | Las 22 actividades quedan escritas en capacitación y el total da 2.578.090.146 |
-| 3 | Costo por actividad e insumo en el Gestor | Un proyecto de dotación y uno de obra suman su presupuesto al centavo |
+| 3 | Costo por actividad e insumo en el Gestor. El cálculo está hecho y probado con proyectos inventados | Un proyecto real de dotación y uno de obra suman su presupuesto al centavo |
 | 4 | Las demás pantallas y los datos que faltan | Un proyecto completo en capacitación sale igual al del Gestor en el PDF que imprime la MGA |
 | 5 | Producción con Paula y Sara | El DNP respondió y las dos cargaron un proyecto real |
 | 6 | Soportes en PDF | Si subirlos a mano sigue siendo pesado. La MGA Web ya recibe varios a la vez |
@@ -141,8 +142,8 @@ cambiar de pantalla en la MGA.
   confirmarlo una vez y lo recuerda en ese Chrome. En capacitación los ID son otros, así que siempre pregunta.
 - **Qué llena.** Solo la cadena de valor. Una actividad que ya tiene costos no se toca, y ante la primera sorpresa
   cierra la ventana sin aceptar y dice qué pasó.
-- **Hoy Hugo nunca entrega la cadena.** Le falta el costo de cada actividad por insumo (fase 3). Mientras tanto el
-  panel muestra lo que falta en cada proyecto, y el llenado se prueba con un archivo en Ajustes de prueba.
+- **Cuándo entrega Hugo la cadena.** Cuando cada ítem tiene actividad e insumo (ver «El costo de las actividades»).
+  Mientras tanto el panel muestra lo que falta. El llenado también se prueba con un archivo en Ajustes de prueba.
 
 ### Instalarla y actualizarla
 
@@ -174,8 +175,9 @@ queda en segundo plano, Chrome la frena y el llenado va mucho más lento.
 ## Cómo retomar
 
 1. Probar la extensión en el Chrome de Daniel, con la cadena de valor en capacitación.
-2. Subir a producción las rutas de `/api/cargue-mga`, para que el panel liste los proyectos reales.
+2. Subir a producción las rutas de `/api/cargue-mga` y la página de descarga.
 3. Preguntar a Paula y Sara qué insumo lleva la parte del AIU que iba en transferencias, y con la ART si OXI-R
    usa la sección de emergencia.
-4. Seguir con la fase 3, el costo por actividad e insumo.
+4. Cerrar la fase 3 con un proyecto real de dotación y uno de obra, y ver si Hugo encuentra y copia bien los
+   análisis de precios unitarios de un expediente.
 5. Preguntarle al DNP antes de agregar producción al `extension/manifest.json`.

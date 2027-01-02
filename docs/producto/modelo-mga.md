@@ -365,6 +365,11 @@ de parámetros se borran las selecciones. El código separa fletes (transporte),
 beneficio. Una RPC de cero es válida. Si falta clasificar un costo o beneficio del flujo,
 el panel indica cuál falta.
 
+Un ítem de obra puede llevar varios insumos. Hugo lo reparte con `desglosarInsumo`, citando el análisis de
+precios unitarios, y la evaluación usa la RPC de cada parte. Elegir un solo insumo en el selector borra el
+desglose. Con estos insumos y los ítems que ejecuta cada actividad, el código calcula el costo por actividad
+que pide la MGA Web (`features/evaluacion-economica/domain/costo-insumos.ts`).
+
 **Financiación y regionalización** (`features/evaluacion-economica/domain/programacion.ts`). Las
 fuentes cuadran cuando todas dicen cuánto aportan y suman el total del presupuesto, con un peso de
 tolerancia. La regionalización reparte cada partida entre los municipios de sus sitios en

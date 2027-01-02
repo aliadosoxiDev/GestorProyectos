@@ -12,6 +12,7 @@ import { obtenerProductosDnp } from "@/features/mga/data/obtener-productos-dnp";
 import { codigosDnp, revisarCoherencia } from "@/features/mga/domain/coherencia";
 import { datosDelModelo, datoEn, type OperacionModelo } from "@/features/mga/domain/operaciones";
 import { revisarReferencias } from "@/features/mga/domain/referencias";
+import { partidasQueNoEstan } from "@/features/presupuesto/domain/costos-cadena";
 import { fragmentoTraeNumero } from "@/features/mga/domain/respaldo";
 import { operarModelo } from "@/features/mga/operar";
 import { operacionEstructuralSchema, rutaDatoSchema, valorDatoSchema } from "@/features/mga/schemas";
@@ -171,6 +172,8 @@ export const editarModeloMga = deProyecto(
     const antes = contexto.modelo.modelo;
     const r = await operacionesDe(id, usuario, datos);
     if ("error" in r) return r;
+    const ajenos = partidasQueNoEstan(r.operaciones, contexto.presupuesto?.presupuesto ?? null);
+    if (ajenos.length) return { error: "No son ítems del presupuesto: " + ajenos.join(", ") + ". Sus ids están en leerModeloMga." };
     const ids = idsDe(antes);
     const operaciones = r.operaciones.map((op) =>
       op.op === "fijarDato" ? { ...op, ruta: conIdsCompletos(sinCorchetes(op.ruta), ids) } : conIdsCompletos(sinCorchetes(op), ids),

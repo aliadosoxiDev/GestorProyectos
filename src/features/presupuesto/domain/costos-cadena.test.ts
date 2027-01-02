@@ -17,7 +17,7 @@ describe("costosDeCadena", () => {
     const costos = costosDeCadena(modelo(), presupuestoCompleto);
     expect(costos.principalId).toBe("producto");
     expect(costos.productos.producto.transversales.map((t) => t.clave)).toEqual(["gerencia", "interventoria", "polizas", "fiducia", "contingente", "gmf"]);
-    expect(costos.productos.formacion).toEqual({ transversales: [], costo: calculado.componentes[1].subtotal });
+    expect(costos.productos.formacion).toEqual({ actividades: [], sinRepartir: [{ id: "p2", concepto: "Taller" }], transversales: [], costo: calculado.componentes[1].subtotal });
     expect(costos.productos.producto.costo! + costos.productos.formacion.costo!).toBeCloseTo(calculado.total);
     expect(costos.total).toBeCloseTo(calculado.total);
     expect(costos.sinUbicar).toEqual([]);

@@ -1,6 +1,7 @@
-import type { Presupuesto } from "@/db/schema";
+import type { Cronograma, Presupuesto } from "@/db/schema";
 import type { ModeloMga } from "@/db/schema/modelos-mga";
-import { costosDeCadena } from "@/features/presupuesto/domain/costos-cadena";
+import type { CatalogosRpc } from "@/db/schema/parametros-evaluacion";
+import { costearPorInsumo, type ActividadCosteada } from "@/features/evaluacion-economica/domain/costo-insumos";
 
 /** Versión del archivo. La lee `extension/archivo.js`, que no acepta otra: las dos suben juntas. */
 export const FORMATO_CARGUE = 1;
@@ -12,45 +13,57 @@ export const FORMATO_CARGUE = 1;
 export type CargueMga = {
   formato: typeof FORMATO_CARGUE;
   proyecto: { id: string; nombre: string; version: string };
-  /** Siempre null mientras el presupuesto no cueste cada actividad por insumo (fase 3 del plan). */
-  capitulos: { cadenaDeValor: null };
+  capitulos: { cadenaDeValor: { productos: ProductoCargue[] } | null };
   /** Una frase por cada cosa, para mostrarla tal cual. */
   faltan: string[];
 };
 
+/** `numero` es el de la MGA: el objetivo específico y el puesto del producto en él, "1.2". */
+export type ProductoCargue = { numero: string; nombre: string; actividades: ActividadCosteada[] };
+
 export type InsumosCargue = {
   proyecto: { id: string; nombre: string };
   modelo: { modelo: ModeloMga; version: number } | null;
-  presupuesto: { presupuesto: Presupuesto | null; version: number } | null;
+  presupuesto: { presupuesto: Presupuesto | null; cronograma: Cronograma | null; version: number } | null;
 };
 
-const frase = (texto: string) => `${texto.charAt(0).toUpperCase()}${texto.slice(1)}.`;
+/** Los que el DNP pide no escribir en los campos de texto, porque causan errores. */
+const SIMBOLOS = /["'“”‘’°′″]/;
 
-function faltaEnCadena({ modelo, presupuesto }: InsumosCargue): string[] {
-  if (!modelo) return ["Hugo todavía no ha armado el modelo MGA de este proyecto."];
-  const { productos } = modelo.modelo.preparacion;
-  if (productos.length === 0) return ["El modelo MGA no tiene productos en la cadena de valor."];
+function cadenaDeValor({ modelo, presupuesto }: InsumosCargue, catalogos: CatalogosRpc | null): { productos: ProductoCargue[] | null; faltan: string[] } {
+  if (!modelo) return { productos: null, faltan: ["Hugo todavía no ha armado el modelo MGA de este proyecto."] };
+  const { preparacion, identificacion } = modelo.modelo;
+  if (preparacion.productos.length === 0) return { productos: null, faltan: ["El modelo MGA no tiene productos en la cadena de valor."] };
+  if (!presupuesto?.presupuesto) return { productos: null, faltan: ["El proyecto no tiene presupuesto."] };
 
-  const faltan = productos.filter((p) => p.actividades.length === 0).map((p) => `El producto «${p.nombre}» no tiene actividades.`);
-  if (!presupuesto?.presupuesto) {
-    faltan.push("El proyecto no tiene presupuesto.");
-  } else {
-    const costos = costosDeCadena(modelo.modelo, presupuesto.presupuesto);
-    if (costos.total === null) faltan.push("Al presupuesto le faltan cifras.");
-    faltan.push(...costos.sinUbicar.map(frase));
+  const costeo = costearPorInsumo({ modelo: modelo.modelo, presupuesto: presupuesto.presupuesto, cronograma: presupuesto.cronograma, catalogos });
+  const faltan = [...costeo.faltan];
+  const productos: ProductoCargue[] = [];
+  for (const p of preparacion.productos) {
+    const objetivo = identificacion.objetivosEspecificos.findIndex((o) => o.id === p.objetivoId);
+    if (objetivo < 0) faltan.push(`El producto «${p.nombre}» no tiene objetivo específico.`);
+    const puesto = preparacion.productos.filter((q) => q.objetivoId === p.objetivoId).indexOf(p);
+    const nombres = new Set<string>();
+    for (const { nombre } of p.actividades) {
+      if (SIMBOLOS.test(nombre)) faltan.push(`La actividad «${nombre}» lleva comillas o símbolos de grados, y la MGA no los recibe bien. Cámbiale el nombre.`);
+      if (nombres.has(nombre.trim().toLowerCase())) faltan.push(`En «${p.nombre}» hay dos actividades llamadas «${nombre}».`);
+      nombres.add(nombre.trim().toLowerCase());
+    }
+    productos.push({ numero: `${objetivo + 1}.${puesto + 1}`, nombre: p.nombre, actividades: costeo.productos?.find((c) => c.id === p.id)?.actividades ?? [] });
   }
-  // El presupuesto cuesta productos, no actividades. Repartirlo aquí sería inventar cifras.
-  faltan.push("Hugo todavía no calcula el costo de cada actividad por insumo.");
-  return faltan;
+  return { productos: faltan.length > 0 ? null : productos, faltan };
 }
 
-export function armarCargue(insumos: InsumosCargue): CargueMga {
+/** `parametros`: los del DNP que están cargados. De los que eligió el modelo salen los nombres de los insumos. */
+export function armarCargue(insumos: InsumosCargue, parametros: readonly { codigo: string; catalogos?: CatalogosRpc | null }[]): CargueMga {
   const { proyecto, modelo, presupuesto } = insumos;
   const versiones = [modelo && `modelo ${modelo.version}`, presupuesto?.presupuesto && `presupuesto ${presupuesto.version}`].filter(Boolean);
+  const catalogos = parametros.find((p) => p.codigo === modelo?.modelo.evaluacion.parametros)?.catalogos ?? null;
+  const { productos, faltan } = cadenaDeValor(insumos, catalogos);
   return {
     formato: FORMATO_CARGUE,
     proyecto: { id: proyecto.id, nombre: proyecto.nombre, version: versiones.join(", ") || "sin modelo ni presupuesto" },
-    capitulos: { cadenaDeValor: null },
-    faltan: faltaEnCadena(insumos),
+    capitulos: { cadenaDeValor: productos && { productos } },
+    faltan,
   };
 }

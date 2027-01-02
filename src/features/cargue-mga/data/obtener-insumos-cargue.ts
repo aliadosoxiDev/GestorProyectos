@@ -13,6 +13,7 @@ export async function obtenerInsumosCargue(proyectoId: string): Promise<InsumosC
       modelo: modelosMga.modelo,
       versionModelo: modelosMga.version,
       presupuesto: presupuestos.presupuesto,
+      cronograma: presupuestos.cronograma,
       versionPresupuesto: presupuestos.version,
     })
     .from(proyectos)
@@ -23,6 +24,6 @@ export async function obtenerInsumosCargue(proyectoId: string): Promise<InsumosC
   return {
     proyecto: { id: fila.id, nombre: fila.nombre },
     modelo: fila.modelo && fila.versionModelo !== null ? { modelo: fila.modelo, version: fila.versionModelo } : null,
-    presupuesto: fila.versionPresupuesto !== null ? { presupuesto: fila.presupuesto, version: fila.versionPresupuesto } : null,
+    presupuesto: fila.versionPresupuesto !== null ? { presupuesto: fila.presupuesto, cronograma: fila.cronograma, version: fila.versionPresupuesto } : null,
   };
 }

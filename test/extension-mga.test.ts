@@ -8,6 +8,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { describe, expect, it } from "vitest";
+import { CATALOGOS_INSUMOS, proyectoCosteable } from "@test/fixtures/costo-insumos";
 import { armarCargue } from "@/features/cargue-mga/domain/cargue";
 
 const EXTENSION = path.resolve(import.meta.dirname, "../extension");
@@ -99,8 +100,16 @@ describe("archivo que lee la extensión", () => {
   });
 
   it("lee lo que arma Hugo", () => {
-    const deHugo = armarCargue({ proyecto: { id: "p1", nombre: "Dotación escolar" }, modelo: null, presupuesto: null });
-    expect(carga.leerArchivo(JSON.stringify(deHugo)).datos).toMatchObject(deHugo);
+    const proyecto = { id: "p1", nombre: "Dotación escolar" };
+    const { modelo, presupuesto, cronograma } = proyectoCosteable();
+    const pendiente = armarCargue({ proyecto, modelo: null, presupuesto: null }, []);
+    const completo = armarCargue({ proyecto, modelo: { modelo, version: 1 }, presupuesto: { presupuesto, cronograma, version: 1 } }, [{ codigo: "prueba", catalogos: CATALOGOS_INSUMOS }]);
+    expect(completo.capitulos.cadenaDeValor).not.toBeNull();
+    for (const deHugo of [pendiente, completo]) {
+      const leido = carga.leerArchivo(JSON.stringify(deHugo));
+      expect(leido.errores).toHaveLength(0);
+      expect(leido.datos).toMatchObject(deHugo);
+    }
   });
 
   it("rechaza lo que no es un archivo del Gestor", () => {

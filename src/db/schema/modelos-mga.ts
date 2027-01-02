@@ -118,6 +118,12 @@ export type ActividadMga = {
   etapa: "preinversion" | "inversion" | "operacion";
   /** La actividad del cronograma de Estructuración que la programa, si la hay. */
   cronogramaId: string | null;
+  /**
+   * Los ítems del presupuesto que ejecuta: de ellos sale su costo. Un ítem es
+   * de una sola actividad. Si el producto tiene una sola, son todos los de su
+   * componente y no hace falta decirlo.
+   */
+  partidaIds?: string[];
 };
 
 /** Un producto de la cadena de valor: atiende un objetivo específico y lo costea un componente del presupuesto. */
@@ -249,7 +255,16 @@ export type EvaluacionMga = {
   parametros: string | null;
   /** Filas del Excel elegido. Cada concepto pertenece a una sola hoja. */
   clasificaciones?: { clave: string; fila: number }[];
+  /** Los ítems que llevan varios insumos, como los de obra. Un ítem va clasificado o desglosado, no los dos. */
+  desgloses?: DesgloseInsumos[];
 };
+
+/**
+ * El valor unitario de un ítem repartido por insumo, como lo dice el análisis
+ * de precios unitarios. `partes` suma el valor unitario del presupuesto: si
+ * el precio cambia, deja de valer (`partesDeInsumo`).
+ */
+export type DesgloseInsumos = { partidaId: string; partes: { fila: number; valor: number }[]; respaldo: Respaldo };
 
 /** Cuánto aporta una fuente en una vigencia. Todas juntas suman el valor total del proyecto. */
 export type FuenteFinanciacionMga = {

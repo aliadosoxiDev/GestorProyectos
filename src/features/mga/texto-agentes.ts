@@ -60,8 +60,13 @@ export function textoModelo(modelo: ModeloMga | null, observaciones: readonly Ob
     for (const i of p.indicadores) {
       lineas.push(`  - Indicador [${i.id}] ${i.nombre}. Código DNP: ${i.codigoDnp ?? "sin código"}. Unidad: ${i.unidad ?? "sin unidad"}. Meta: ${dato(i.meta)}`);
     }
-    for (const a of p.actividades) lineas.push(`  - Actividad [${a.id}] ${a.nombre} (${a.etapa})`);
     const costo = costos?.productos[p.id];
+    for (const a of p.actividades) {
+      const suyo = costo?.actividades.find((c) => c.id === a.id);
+      const items = suyo && (suyo.partidaIds.length > 0 ? `. Ejecuta los ítems ${suyo.partidaIds.map((id) => `[${id}]`).join(", ")}: ${enPesos(suyo.costo)}` : ". Sin ítems del presupuesto");
+      lineas.push(`  - Actividad [${a.id}] ${a.nombre} (${a.etapa})${items ?? ""}`);
+    }
+    if (costo && costo.sinRepartir.length > 0) lineas.push(`  - Ítems del presupuesto sin actividad: ${costo.sinRepartir.map((i) => `[${i.id}] ${i.concepto}`).join(", ")}`);
     if (costo) {
       for (const t of costo.transversales) lineas.push(`  - Costo del presupuesto, lo pone el código: ${t.nombre}. ${enPesos(t.costo)}`);
       lineas.push(`  - Costo del producto: ${enPesos(costo.costo)}${costos.principalId === p.id ? ". Es el producto principal: lleva los costos transversales" : ""}`);

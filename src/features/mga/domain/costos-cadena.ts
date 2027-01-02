@@ -8,7 +8,17 @@
 export type ActividadTransversal = { clave: "aiu" | "gerencia" | "interventoria" | "polizas" | "fiducia" | "contingente" | "gmf"; nombre: string; costo: number | null };
 
 /** El costo de un producto: su componente del presupuesto, el AIU si es obra y, en el principal, los transversales. */
-export type CostoProducto = { transversales: ActividadTransversal[]; costo: number | null };
+export type CostoProducto = {
+  transversales: ActividadTransversal[];
+  costo: number | null;
+  /** Lo que cuesta cada actividad por sus ítems del presupuesto, sin el AIU. */
+  actividades: CostoActividad[];
+  /** Ítems del componente que ninguna actividad ejecuta. Con una sola actividad no hay: son todos suyos. */
+  sinRepartir: { id: string; concepto: string }[];
+};
+
+/** `costo` es null si a uno de sus ítems le falta el precio o la cantidad. */
+export type CostoActividad = { id: string; partidaIds: string[]; costo: number | null };
 
 export type CostosCadena = {
   /** El producto que lleva los costos transversales. Null si ninguno tiene componente ni lo eligió el equipo. */

@@ -26,6 +26,11 @@ export const NOVEDADES: readonly Publicacion[] = [
         texto: "En el menú de tu cuenta, elige Extensión para la MGA Web y sigue los pasos. Hugo se abre al lado de la MGA, con tus proyectos y lo que les falta. Está en prueba y por ahora solo funciona en la MGA de capacitación.",
         destacado: true,
       },
+      {
+        tipo: "nuevo",
+        titulo: "El costo de cada actividad, como lo pide la MGA",
+        texto: "En Preparación, elige qué ítems del presupuesto ejecuta cada actividad y mira cuánto cuesta. En obra, pídele a Hugo que reparta un ítem entre mano de obra, materiales y equipo con su análisis de precios unitarios. Con eso la extensión puede llenar la cadena de valor.",
+      },
     ],
   },
   {

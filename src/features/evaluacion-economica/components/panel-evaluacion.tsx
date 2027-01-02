@@ -85,9 +85,14 @@ function Clasificaciones({ modelo, analisis }: { modelo: ModeloMga; analisis: An
               <SelectorSimple
                 etiqueta={"Clasificación de " + c.nombre}
                 valor={c.fila === null ? "" : String(c.fila)}
-                opciones={[{ valor: "", texto: c.hoja === "depreciacion" ? "Sin depreciación" : "Por clasificar" }, ...opciones]}
+                opciones={[{ valor: "", texto: c.partes ? "Desglosado" : c.hoja === "depreciacion" ? "Sin depreciación" : "Por clasificar" }, ...opciones]}
                 operacion={(valor) => ({ op: "clasificarRpc", clave: c.clave, fila: valor ? Number(valor) : null })}
               />
+            )}
+            {c.partes && (
+              <span className="sm:col-span-2">
+                {c.partes.map((p) => `${catalogos.insumos.registros.find((r) => r.fila === p.fila)?.nombre} ${porcentaje(p.proporcion)}`).join(", ")}
+              </span>
             )}
           </div>
         );

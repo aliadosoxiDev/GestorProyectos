@@ -2,9 +2,9 @@
 
 import { CheckCircle2, CircleAlert } from "lucide-react";
 import type { SeveridadObservacion } from "@/db/schema/ideaciones";
-import type { IndicadorSeguimientoMga, ModeloMga, NodoArbolMga, ParticipanteMga, ProductoMga, SitioMga } from "@/db/schema/modelos-mga";
+import type { ActividadMga, IndicadorSeguimientoMga, ModeloMga, NodoArbolMga, ParticipanteMga, ProductoMga, SitioMga } from "@/db/schema/modelos-mga";
 import type { ObservacionModelo } from "../domain/coherencia";
-import type { CostosCadena } from "../domain/costos-cadena";
+import type { CostoActividad, CostosCadena } from "../domain/costos-cadena";
 import type { VistaModelo } from "../server/obtener-vista-modelo";
 import { DETALLE, SUBTITULO, TARJETA, VACIO } from "./estilos";
 import { PendientesModelo } from "./pendientes-modelo";
@@ -441,7 +441,7 @@ function Sitios({ modelo, municipios }: { modelo: ModeloMga; municipios: string[
   );
 }
 
-function CadenaValor({ modelo, componentes, costos }: { modelo: ModeloMga; componentes: { id: string; nombre: string }[]; costos: CostosCadena | null }) {
+function CadenaValor({ modelo, componentes, costos }: { modelo: ModeloMga; componentes: VistaModelo["componentes"]; costos: CostosCadena | null }) {
   const { productos } = modelo.preparacion;
   const objetivos = modelo.identificacion.objetivosEspecificos.map((o) => ({ id: o.id, texto: o.texto }));
   const sitios = modelo.sitios.map((s) => ({ id: s.id, texto: s.nombre === s.municipio ? s.nombre : `${s.nombre}, ${s.municipio}` }));
@@ -490,6 +490,28 @@ function CadenaValor({ modelo, componentes, costos }: { modelo: ModeloMga; compo
   );
 }
 
+/** Los ítems del presupuesto que ejecuta una actividad y lo que suman. Con una sola actividad son todos y no se eligen. */
+function ItemsActividad({ actividad, unica, items, costo }: { actividad: ActividadMga; unica: boolean; items: { id: string; texto: string }[]; costo: CostoActividad | undefined }) {
+  const suyos = costo?.partidaIds ?? [];
+  const cuantos = suyos.length === 0 ? "Sin ítems del presupuesto" : `${suyos.length === 1 ? "1 ítem" : `${suyos.length} ítems`}, ${enPesos(costo!.costo)}`;
+  return (
+    <span className="tabular-nums">
+      {unica ? (
+        cuantos
+      ) : (
+        <EditorVinculos
+          etiqueta="Ítems del presupuesto que ejecuta"
+          multiple
+          opciones={items}
+          seleccion={suyos}
+          operacion={(partidaIds) => ({ op: "cambiarActividad", id: actividad.id, partidaIds })}
+          resumen={cuantos}
+        />
+      )}
+    </span>
+  );
+}
+
 function Producto({
   producto,
   objetivos,
@@ -500,10 +522,11 @@ function Producto({
   producto: ProductoMga;
   objetivos: { id: string; texto: string }[];
   sitios: { id: string; texto: string }[];
-  componentes: { id: string; nombre: string }[];
+  componentes: VistaModelo["componentes"];
   costos: CostosCadena | null;
 }) {
   const costo = costos?.productos[producto.id];
+  const items = componentes.find((c) => c.id === producto.componenteId)?.partidas ?? [];
   const nombreSitio = new Map(sitios.map((s) => [s.id, s.texto]));
   const objetivo = objetivos.find((o) => o.id === producto.objetivoId);
   return (
@@ -601,19 +624,27 @@ function Producto({
                 <li key={a.id} className="flex items-start gap-1">
                   <span className="min-w-0 flex-1">
                     <TextoEditable texto={a.nombre} vacio="Sin nombre" etiqueta="la actividad" operacion={(nombre) => ({ op: "cambiarActividad", id: a.id, nombre })} />{" "}
-                    <span className={DETALLE}>
+                    <span className={`flex flex-wrap gap-x-3 ${DETALLE}`}>
                       <SelectorSimple
                         etiqueta="Etapa"
                         valor={a.etapa}
                         opciones={Object.entries(ETAPAS).map(([valor, texto]) => ({ valor, texto }))}
                         operacion={(etapa) => ({ op: "cambiarActividad", id: a.id, etapa: etapa as keyof typeof ETAPAS })}
                       />
+                      {costo && items.length > 0 && <ItemsActividad actividad={a} unica={producto.actividades.length === 1} items={items} costo={costo.actividades.find((c) => c.id === a.id)} />}
                     </span>
                   </span>
                   <BotonQuitar id={a.id} que={`la actividad "${a.nombre}"`} />
                 </li>
               ))}
             </ul>
+          )}
+          {costo && costo.sinRepartir.length > 0 && producto.actividades.length > 0 && (
+            <p className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
+              <CircleAlert size={14} className="mt-px shrink-0" />
+              {costo.sinRepartir.length === 1 ? "Un ítem del presupuesto no tiene" : `${costo.sinRepartir.length} ítems del presupuesto no tienen`} actividad: {costo.sinRepartir.slice(0, 5).map((i) => i.concepto).join(", ")}
+              {costo.sinRepartir.length > 5 && ` y ${costo.sinRepartir.length - 5} más`}.
+            </p>
           )}
           {costo && costo.transversales.length > 0 && (
             <div className="space-y-0.5 pt-1">

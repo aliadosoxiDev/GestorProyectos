@@ -36,8 +36,8 @@ export async function obtenerVistaModelo(proyectoId: string) {
     arbolObjetivos: arbolSinCitas(fuentes?.formulacion?.arbolObjetivos ?? null),
     /** Municipios de la ficha, para los sitios. */
     municipios: fuentes?.proyecto.municipios ?? [],
-    /** Componentes del presupuesto, para atar un producto al que lo costea. */
-    componentes: (fuentes?.presupuesto?.presupuesto?.componentes ?? []).map((c) => ({ id: c.id, nombre: c.nombre })),
+    /** Componentes del presupuesto con sus ítems, para atar un producto al que lo costea y cada ítem a su actividad. */
+    componentes: (fuentes?.presupuesto?.presupuesto?.componentes ?? []).map((c) => ({ id: c.id, nombre: c.nombre, partidas: c.partidas.map((p) => ({ id: p.id, texto: p.concepto })) })),
     desactualizado: Boolean(fila && fuentes && fuentesCambiaron(fila.fuentes, fuentesDe(fuentes))),
     coherencia: fila
       ? revisarCoherencia(fila.modelo, {

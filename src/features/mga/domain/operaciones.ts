@@ -1,5 +1,6 @@
 import type {
   ActividadMga,
+  DesgloseInsumos,
   AlternativaMga,
   BeneficioMga,
   Dato,
@@ -102,7 +103,7 @@ export type OperacionModelo =
   | { op: "agregarIndicador"; productoId: string; nombre: string; codigoDnp: string | null; unidad: string | null }
   | { op: "cambiarIndicador"; id: string; nombre?: string; codigoDnp?: string | null; unidad?: string | null }
   | { op: "agregarActividad"; productoId: string; nombre: string; etapa: Etapa }
-  | { op: "cambiarActividad"; id: string; nombre?: string; etapa?: Etapa; productoId?: string }
+  | { op: "cambiarActividad"; id: string; nombre?: string; etapa?: Etapa; productoId?: string; partidaIds?: string[] }
   | { op: "agregarAlineacion"; instrumento: InstrumentoAlineacion; programa: string; meta: string | null }
   | { op: "cambiarAlineacion"; id: string; instrumento?: InstrumentoAlineacion; programa?: string; meta?: string | null }
   | {
@@ -138,6 +139,8 @@ export type OperacionModelo =
   | { op: "agregarBeneficio"; tipo: BeneficioMga["tipo"]; descripcion: string; unidad: string; anios: number[] }
   | { op: "cambiarBeneficio"; id: string; tipo?: BeneficioMga["tipo"]; descripcion?: string; unidad?: string; anios?: number[] }
   | { op: "clasificarRpc"; clave: string; fila: number | null }
+  /** El valor unitario de un ítem por insumo, con el documento de donde sale. Lo pide Hugo con `desglosarInsumo`. */
+  | ({ op: "desglosarInsumo" } & DesgloseInsumos)
   | { op: "evaluacion"; metodo?: EvaluacionMga["metodo"]; anioInicio?: number | null; horizonteAnios?: number | null; parametros?: string | null }
   /** La meta de un indicador en una vigencia. `meta` null la quita. */
   | { op: "metaVigencia"; indicadorId: string; vigencia: number; meta: number | null }
@@ -837,13 +840,24 @@ function aplicar(modelo: ModeloMga, op: OperacionModelo, { autor, nuevoId }: Aut
         e.actividad.nombre = nombre;
       }
       if (op.etapa !== undefined) e.actividad.etapa = op.etapa;
+      if (op.partidaIds !== undefined) {
+        const suyos = new Set(op.partidaIds);
+        for (const a of modelo.preparacion.productos.flatMap((p) => p.actividades)) {
+          if (a.partidaIds) a.partidaIds = a.partidaIds.filter((id) => !suyos.has(id));
+        }
+        e.actividad.partidaIds = [...suyos];
+      }
       if (op.productoId !== undefined && op.productoId !== e.producto.id) {
         const destino = buscar(modelo, op.productoId);
         if (destino?.tipo !== "producto") return noEsta(op.productoId, "un producto");
         e.producto.actividades = e.producto.actividades.filter((a) => a.id !== e.actividad.id);
+        // Sus ítems son del componente de antes.
+        if (destino.producto.componenteId !== e.producto.componenteId) delete e.actividad.partidaIds;
         destino.producto.actividades.push(e.actividad);
         return { cambio: `pasó la actividad ${comillas(e.actividad.nombre)} a ${comillas(destino.producto.nombre)}` };
       }
+      const items = op.partidaIds && e.actividad.partidaIds!.length;
+      if (items !== undefined) return { cambio: `dejó ${items === 1 ? "un ítem" : `${items} ítems`} del presupuesto en la actividad ${comillas(e.actividad.nombre)}` };
       return { cambio: `cambió la actividad ${comillas(e.actividad.nombre)}` };
     }
 
@@ -1041,8 +1055,22 @@ function aplicar(modelo: ModeloMga, op: OperacionModelo, { autor, nuevoId }: Aut
       const filas = ev.clasificaciones?.filter((c) => c.clave !== op.clave) ?? [];
       if (op.fila !== null) filas.push({ clave: op.clave, fila: op.fila });
       ev.clasificaciones = filas;
+      if (ev.desgloses) ev.desgloses = ev.desgloses.filter((d) => "partida:" + d.partidaId !== op.clave);
       return { cambio: op.fila === null ? `quitó la clasificación de ${op.clave}` : `clasificó ${op.clave} con la fila ${op.fila}` };
     }
+
+    case "desglosarInsumo": {
+      const ev = modelo.evaluacion;
+      if (!ev.parametros) return { error: "Elige primero los parámetros de la evaluación." };
+      if (op.partes.length === 0 || op.partes.some((p) => !Number.isInteger(p.fila) || p.fila < 3 || p.fila > 23 || !(p.valor > 0))) {
+        return { error: "Cada parte lleva la fila de un insumo, de 3 a 23, y su valor en pesos." };
+      }
+      if (new Set(op.partes.map((p) => p.fila)).size !== op.partes.length) return { error: "Un insumo está dos veces: suma sus valores en una sola parte." };
+      ev.desgloses = [...(ev.desgloses ?? []).filter((d) => d.partidaId !== op.partidaId), { partidaId: op.partidaId, partes: op.partes, respaldo: op.respaldo }];
+      ev.clasificaciones = (ev.clasificaciones ?? []).filter((c) => c.clave !== "partida:" + op.partidaId);
+      return { cambio: `desglosó por insumo el ítem ${op.partidaId}` };
+    }
+
     case "evaluacion": {
       const ev = modelo.evaluacion;
       const partes: string[] = [];
@@ -1064,7 +1092,10 @@ function aplicar(modelo: ModeloMga, op: OperacionModelo, { autor, nuevoId }: Aut
       }
       if (op.parametros !== undefined) {
         const nuevo = opcional(op.parametros) ?? null;
-        if (nuevo !== ev.parametros) delete ev.clasificaciones;
+        if (nuevo !== ev.parametros) {
+          delete ev.clasificaciones;
+          delete ev.desgloses;
+        }
         ev.parametros = nuevo;
         partes.push(ev.parametros ? `los parámetros ${ev.parametros}` : "los parámetros sin elegir");
       }
