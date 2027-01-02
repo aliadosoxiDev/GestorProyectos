@@ -128,7 +128,7 @@ VIP en OXI-R (`features/catalogos/lineas-inversion.ts`) y confirmar turismo en C
 |---|---|
 | Normalizar todo el modelo MGA y el presupuesto en tablas | La decisión del `jsonb` versionado sigue siendo válida: la foto, el control de concurrencia y la integridad interna con `revisarReferencias` salen baratos. No hay evidencia de colisiones de edición. Se saca a tablas solo lo que tenga ciclo de vida propio o se consulte entre proyectos: contribuyentes, entidades y, si el piloto lo pide, sitios y afectaciones |
 | "Las fórmulas de gerencia e interventoría están calcadas del Excel de una firma" | Falso. Siguen los Anexos 13 y 23, como dice `db/schema/presupuestos.ts` |
-| Exportar al formato de importación de la MGA Web | No conocemos un formato de importación público. Se mantiene la vista para copiar en la MGA Web y la PIIP |
+| Exportar al formato de importación de la MGA Web | No conocemos un formato de importación público. Se mantiene la vista para copiar en la MGA Web y la PIIP. Desde enero de 2027 se trabaja en [llenarla con una extensión](2027-01-cargar-la-mga-web.md) |
 | Nueve features nuevas (normativa, necesidades, alternativas, ingeniería...) | Contradice congelar el alcance. Primero se profundiza dentro de `mga`, `presupuesto` y `radicacion`. Una feature nueva se crea cuando el código lo pida, no por adelantado |
 | Motores de presupuesto por sector | Correcto como destino, prematuro hoy. Primero obra (AIU) y dotación, que son las del piloto |
 | Casos de referencia con tres proyectos OXI-R aprobados | El régimen es de 2026 y puede no haber aprobados todavía. Se usan los que existan y, si faltan, variantes construidas desde un OxI aprobado |

@@ -1,0 +1,103 @@
+{
+  "formato": 1,
+  "proyecto": {
+    "nombre": "Dotación y adecuación de la biblioteca de Villa Ejemplo",
+    "version": "ejemplo inventado"
+  },
+  "capitulos": {
+    "cadenaDeValor": {
+      "productos": [
+        {
+          "numero": "1.1",
+          "nombre": "Bibliotecas dotadas",
+          "actividades": [
+            {
+              "nombre": "Adquirir mobiliario",
+              "total": 51350000.5,
+              "costos": [
+                {
+                  "insumo": "Materiales",
+                  "periodo": 0,
+                  "valor": 48200000
+                },
+                {
+                  "insumo": "Transporte",
+                  "periodo": 0,
+                  "valor": 3150000.5
+                }
+              ]
+            },
+            {
+              "nombre": "Adquirir equipos de cómputo",
+              "total": 73066000,
+              "costos": [
+                {
+                  "insumo": "Maquinaria y Equipo",
+                  "periodo": 0,
+                  "valor": 61400000
+                },
+                {
+                  "insumo": "Impuestos, pagos de derechos, contribuciones, multas y sanciones",
+                  "periodo": 0,
+                  "valor": 11666000
+                }
+              ]
+            },
+            {
+              "nombre": "Realizar interventoría",
+              "total": 9500000.25,
+              "costos": [
+                {
+                  "insumo": "Servicios para la comunidad, sociales y personales",
+                  "periodo": 0,
+                  "valor": 7000000
+                },
+                {
+                  "insumo": "Servicios para la comunidad, sociales y personales",
+                  "periodo": 1,
+                  "valor": 2500000.25
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "numero": "2.1",
+          "nombre": "Bibliotecas adecuadas",
+          "actividades": [
+            {
+              "nombre": "Pintar muros y cielos",
+              "total": 22150000.75,
+              "costos": [
+                {
+                  "insumo": "Mano de obra no calificada",
+                  "periodo": 0,
+                  "valor": 9800000
+                },
+                {
+                  "insumo": "Materiales",
+                  "periodo": 0,
+                  "valor": 12350000.75
+                }
+              ]
+            },
+            {
+              "nombre": "Realizar interventoría",
+              "total": 4100000,
+              "costos": [
+                {
+                  "insumo": "Servicios para la comunidad, sociales y personales",
+                  "periodo": 1,
+                  "valor": 4100000
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "faltan": [
+    "Este es un ejemplo inventado. No corresponde a ningún proyecto."
+  ]
+}

@@ -203,7 +203,8 @@ Desde la fase 4, cada entregable se arma desde el modelo y no lo redacta un agen
 | Matriz de riesgos | Desde `riesgos` | Nada |
 | Resumen para MGA Web y PIIP | Una vista con los campos en el orden de las pantallas, para copiar | Nada |
 
-No se plantea cargar la MGA Web automáticamente.
+El cargue de la MGA Web con una extensión de Chrome está en
+[su propio plan](2027-01-cargar-la-mga-web.md).
 
 ## Requisitos a lo largo del ciclo
 

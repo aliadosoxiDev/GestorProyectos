@@ -1,0 +1,151 @@
+# Cargar la MGA Web con una extensión de Chrome
+
+Trabajo abierto desde el 2 de enero de 2027. El objetivo es que Paula y Sara no tengan que digitar
+en la MGA Web lo que ya está en el Gestor.
+
+## Decisión
+
+Una extensión de Chrome lee el proyecto del Gestor y llena la pantalla de la MGA Web que la persona
+tiene abierta. La persona entra con su cuenta, revisa, guarda y presenta.
+
+| Camino | Por qué sí o por qué no |
+|---|---|
+| Importar un archivo | No existe. El DNP dice que el `.dat` fue transitorio y que todo se registra en la web (preguntas frecuentes de 2018, sin nada posterior que lo cambie) |
+| Servicios internos del portal | No. No hay API pública, y las condiciones de uso del DNP prohíben la ingeniería inversa |
+| Bot que recorre todo solo | No por ahora. Necesita la sesión de la persona en un servidor y se cae completo cuando cambia una pantalla |
+| Extensión que llena cada pantalla | Elegido. No ve la contraseña, un cambio del portal daña solo esa pantalla y alguien ve cada cifra antes de guardarla |
+
+## Reglas de la extensión
+
+- No pide, lee ni guarda la contraseña de la MGA Web.
+- Solo escribe en los campos visibles. No guarda, no presenta el proyecto y no transfiere.
+- No borra ni cambia lo que ya está escrito sin mostrar antes la diferencia.
+- Un dato que falta o una opción que no aparece en la lista se dice. Nunca se escoge la más parecida.
+- Después de llenar, vuelve a leer la pantalla y la compara con el Gestor.
+- Lee una versión fija del proyecto y muestra cuál es, para no mezclar dos versiones en un cargue.
+
+## Lo que se sabe del portal
+
+- Producción: `https://mgaweb.dnp.gov.co`. El 2 de enero de 2027 estaba en mantenimiento.
+- Capacitación: `https://mga-temp.dnp.gov.co`, con registro aparte. El DNP borra cada cierto tiempo
+  usuarios y proyectos.
+- Las dos líneas entran por aquí, en tipología A. OxI ordinario y OXI-R tienen cada una su convocatoria.
+- Con el rol de formulador ciudadano, los soportes solo se adjuntan después de escoger la entidad en
+  Presentar a una entidad.
+- El DNP pide no escribir comillas ni símbolos de grados, minutos y segundos en los campos de texto:
+  causan errores (boletín de enero a marzo de 2025).
+- Las condiciones generales del DNP prohíben los robots que copian o monitorean el sitio sin
+  autorización. No mencionan llenar formularios. Falta preguntarle al DNP antes de usarla en producción.
+
+## Qué dato va en cada capítulo
+
+Los capítulos salen de la MGA impresa de Segovia (BPIN 20260214000020). Los campos de cada pantalla
+están en [su referencia](../referencia/formularios-mga-web.md). «Parcial» quiere decir que el modelo tiene el dato principal y no todo lo que
+pide el capítulo.
+
+| Capítulo | De dónde sale | Estado | Qué falta |
+|---|---|---|---|
+| Plan de desarrollo | `identificacion.alineacion` | Parcial | Estrategia de los planes territoriales. El plan nacional lo pone la MGA según el producto |
+| Problemática | `problema`, `causas`, `efectos` | Parcial | La descripción de la situación existente como campo propio |
+| Participantes | `participantes` | Parcial | El análisis de los participantes en un solo texto |
+| Población | `poblacion` | Parcial | Fuente en texto de cada cifra, región y centro poblado |
+| Objetivos | `objetivoGeneral`, `objetivosEspecificos`, `indicadoresObjetivo` | Parcial | Tipo de fuente del indicador. Un objetivo también por cada causa indirecta |
+| Alternativas | `preparacion.alternativas`, `evaluacion.metodo` | Listo | |
+| Estudio de necesidades | `preparacion.necesidades` | Parcial | Descripción del bien, de la demanda y de la oferta |
+| Análisis técnico | `preparacion.analisisTecnico` | Listo | |
+| Localización | `sitios`, `factoresLocalizacion` | Parcial | Región, área urbana o rural y la marca de emergencia, si la pide OXI-R |
+| Cadena de valor | `preparacion.productos` y el presupuesto | Parcial | Costo de cada actividad, por insumo y por periodo. Zona urbana o rural de cada producto |
+| Riesgos | `preparacion.riesgos` | Parcial | La lista de tipos no es la misma: ambiental, político y social no existen en la MGA Web |
+| Ingresos y beneficios | `preparacion.beneficios`, `evaluacion.clasificaciones` | Parcial | Descripción de la cantidad y del valor unitario |
+| Flujo e indicadores de decisión | Los calcula la MGA Web | Solo comparar | Se contrastan con `features/evaluacion-economica/domain/flujo.ts` |
+| Alcance | `objetivoGeneral`, `objetivosEspecificos`, `preparacion.productos` | Falta | Un texto de 2.000 caracteres, nuevo en esta versión de la MGA |
+| Indicadores de producto | `productos.indicadores`, `programacion.metasPorVigencia` | Parcial | Tipo y fuente de verificación |
+| Indicadores de gestión | `programacion.indicadoresGestion` | Parcial | Tipo de fuente. La pantalla no aparece en Programación |
+| Fuentes de financiación | `programacion.fuentes` | Parcial | Subprograma presupuestal. La pantalla no aparece en Programación |
+| Regionalización | `sitios`, `poblacion` | Parcial | Beneficiarios y características de la población por localización y periodo |
+| Focalización | `programacion.focalizacion` | Parcial | El reparto del costo en Construcción de Paz. La política y la categoría las puso la MGA según el producto. La exige el Anexo 10 de OxI ordinario |
+| Resumen del proyecto | Supuestos de `preparacion.riesgos` | Listo | |
+
+### El costo de las actividades
+
+Es el hueco más grande. En Segovia hay 22 actividades, cada una con su costo repartido por insumo
+(mano de obra no calificada, materiales, maquinaria y equipo, transporte) y por periodo. En el Gestor
+las actividades salen del cronograma y no tienen costo: el presupuesto cuesta los productos y los
+costos transversales (`features/presupuesto/domain/costos-cadena.ts`), y cada partida lleva un solo
+insumo del catálogo del DNP (`features/evaluacion-economica/domain/clasificacion.ts`).
+
+- **Dotación**: agrupar partidas en actividades puede bastar, porque cada una suele ser un solo insumo
+  más el flete y el IVA.
+- **Obra**: el reparto sale del análisis de precios unitarios del expediente. Sin él, se pide. No se
+  reparte con un porcentaje inventado.
+
+La suma de las actividades debe dar el total del presupuesto al centavo.
+
+## El archivo que lee la extensión
+
+Lo arma el código desde el modelo, el presupuesto y la ficha, sin IA, y no se guarda. Su forma exacta
+se cierra con los formularios a la vista. La de la cadena de valor ya la fija
+`extension/archivo.js`, con un ejemplo en `extension/ejemplos/biblioteca-inventada.json`. Lleva:
+
+- `formato`: la versión del archivo, para que una extensión vieja avise y no llene mal.
+- `proyecto`: id, nombre, línea, fase, versión del modelo y versión del presupuesto.
+- `capitulos`: uno por cada fila de la tabla, con sus campos en el orden de la pantalla. Cada campo
+  lleva el valor, el código del DNP o del DANE si sale de una lista, y su respaldo.
+- `faltan`: lo que la pantalla pide y el Gestor no tiene, por capítulo y en palabras.
+
+## Fases
+
+| # | Fase | Se termina cuando |
+|---|---|---|
+| 1 | Ver los formularios en capacitación | Cada campo de la tabla tiene su control, sus opciones y su límite anotados |
+| 2 | Prueba con la cadena de valor de Segovia | Las 22 actividades quedan escritas en capacitación y el total da 2.578.090.146 |
+| 3 | Costo por actividad e insumo en el Gestor | Un proyecto de dotación y uno de obra suman su presupuesto al centavo |
+| 4 | Las demás pantallas y los datos que faltan | Un proyecto completo en capacitación sale igual al del Gestor en el PDF que imprime la MGA |
+| 5 | Producción con Paula y Sara | El DNP respondió y las dos cargaron un proyecto real |
+| 6 | Soportes en PDF | Si subirlos a mano sigue siendo pesado. La MGA Web ya recibe varios a la vez |
+
+Si la fase 2 no funciona, se para ahí y queda la alternativa de copiar campo por campo desde una vista
+del Gestor en el orden de las pantallas.
+
+## Resultado de la fase 2
+
+El 2 de enero de 2027, en capacitación, se llenó el proyecto de prueba 1836577 con los datos de Segovia:
+Identificación completa y la cadena de valor con sus 22 actividades. El total guardado dio 2.578.090.146,
+igual al de la MGA aprobada, y siguió igual al recargar la página. Las últimas 21 actividades tardaron 13,7
+segundos.
+
+- Se hizo desde un navegador controlado, cambiando los campos visibles como lo haría la extensión.
+- La parte del AIU que iba en transferencias se sumó a servicios para la comunidad para cerrar el total,
+  porque la pantalla ya no ofrece ese insumo. En un proyecto real eso lo decide el equipo.
+- Preparación y Evaluación quedaron completas, y de Programación solo Indicadores de producto. El VPN no dio
+  igual al de la MGA aprobada. No se buscó la causa.
+- El proyecto de prueba quedó sin presentar a ninguna entidad.
+
+## La extensión
+
+Está en `extension/`, sin compilar y sin permisos. Solo corre en la MGA de capacitación y solo en la cadena de
+valor. La persona escoge el archivo, compara y pide escribir lo que falta. Una actividad que ya tiene costos no
+se toca, y ante la primera sorpresa cierra la ventana sin aceptar y dice qué pasó.
+
+Para instalarla: en `chrome://extensions`, activar el modo de desarrollador, «Cargar descomprimida» y escoger la
+carpeta `extension`. El panel sale abajo a la derecha en Preparación, Cadena de valor.
+
+| Prueba del 2 de enero de 2027 | Resultado |
+|---|---|
+| Su código dentro de la MGA de capacitación, con dos actividades borradas sin guardar | Reconoció 20 iguales, escribió 2 y quedaron 22 iguales en 14 segundos, sin pulsar Guardar |
+| La misma pantalla con casos malos | Vio un costo cambiado y no lo tocó, escribió centavos, frenó con un insumo que no existe, avisó de una actividad que sobra y de un proyecto con otro nombre |
+| Instalada en un Chrome limpio, contra una copia local de la pantalla | Escribió las 22 desde cero, 2.578.090.146, en 28 segundos |
+
+El repositorio es público: el ejemplo es inventado y el archivo real de Segovia se guarda fuera.
+
+Falta la combinación de las dos: instalada en el Chrome de una persona y contra la MGA real.
+`test/extension-mga.test.ts` prueba la lectura del archivo, la comparación y que no guarde, no presente y no
+llame a otros servicios.
+
+## Cómo retomar
+
+1. Instalar la extensión en el Chrome de Daniel y repetir la cadena de valor en capacitación.
+2. Preguntar a Paula y Sara qué insumo lleva la parte del AIU que iba en transferencias, y con la ART si OXI-R
+   usa la sección de emergencia.
+3. Seguir con la fase 3, el costo por actividad e insumo.
+4. Preguntarle al DNP antes de agregar producción al `extension/manifest.json`.

@@ -71,6 +71,7 @@ se crea con su primer documento.
 - [Precios de acuerdos marco de Colombia Compra Eficiente](referencia/precios-acuerdos-marco.md)
 - [Precios unitarios de referencia de las gobernaciones](referencia/precios-unitarios-gobernaciones.md)
 - [Honorarios de las gobernaciones en SECOP II](referencia/honorarios-gobernaciones.md)
+- [Formularios de la MGA Web: campos, límites y comportamiento](referencia/formularios-mga-web.md)
 
 ### Operaciones
 
@@ -99,6 +100,7 @@ se crea con su primer documento.
 
 ### Planes
 
+- [2027-01 Cargar la MGA Web con una extensión de Chrome](planes/2027-01-cargar-la-mga-web.md)
 - [2027-01 Skills y formularios del conector de Claude: qué está hecho y qué falta probar](planes/2027-01-skills-y-formularios-en-claude.md)
 - [2026-12 Mejoras de Hugo a partir de cinco expedientes MGA](planes/2026-12-hugo-cinco-expedientes-mga.md)
 

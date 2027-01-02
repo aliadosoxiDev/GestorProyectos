@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Cargar la MGA Web, Aliados Oxi",
+  "version": "0.1.0",
+  "description": "Llena la cadena de valor de la MGA Web de capacitación con un archivo del Gestor. No guarda ni presenta el proyecto.",
+  "minimum_chrome_version": "120",
+  "content_scripts": [
+    {
+      "matches": ["https://mga-temp.dnp.gov.co/*"],
+      "js": ["archivo.js", "pagina.js", "cadena.js", "panel.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
