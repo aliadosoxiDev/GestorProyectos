@@ -18,7 +18,7 @@ const MAX_IMAGENES = 6;
 /** Una imagen más pesada la rechaza el proveedor. El navegador las reduce antes de subirlas. */
 const MAX_BYTES_IMAGEN = 5 * 1024 * 1024;
 
-const REGLAS = `El equipo adjuntó estos archivos a este chat. No están en el expediente: son material de trabajo, como un borrador, una captura o un cuadro para comparar.
+const REGLAS = `El equipo adjuntó estos archivos a este chat. Son material de trabajo, como un borrador, una captura o un cuadro para comparar, y no están en el expediente, salvo los que lo digan.
 - Úsalos para contestar y para lo que te pidan, y di de qué archivo sale cada dato.
 - No los cites como soporte de un requisito, del alcance ni de una cifra del presupuesto o del documento técnico, y no digas que están en el expediente. Si lo que piden necesita uno como soporte, dile al equipo que lo agregue con el botón «Pasar al expediente», que está debajo de su mensaje. Si solo preguntan por su contenido, contesta y ya: el equipo sabe que no está en el expediente, no se lo adviertas.
 - Solo los lees tú, en este chat. La ideación, la evaluación, el armado del presupuesto y la redacción leen el expediente: si propones una de esas y depende de un archivo de estos, pide primero que lo pasen.
@@ -66,6 +66,8 @@ export type AdjuntosDelTurno = {
   texto: string;
   herramientas: ToolSet;
   documentos: DocumentoConMetadatos[];
+  /** Documentos del expediente que Hugo ya leyó en el turno porque el archivo del chat es idéntico. Crece si abre otro. */
+  leidosDelExpediente: Set<string>;
 };
 
 /**
@@ -77,7 +79,7 @@ export async function adjuntosDelTurno(
   { hiloId, mensajeId, ve, expediente }: { hiloId: string; mensajeId: string | null; ve: boolean; expediente: readonly string[] },
 ): Promise<AdjuntosDelTurno> {
   const guardados = await listarAdjuntosHilo(hiloId);
-  if (guardados.length === 0) return { mensaje: null, texto: "", herramientas: {}, documentos: [] };
+  if (guardados.length === 0) return { mensaje: null, texto: "", herramientas: {}, documentos: [], leidosDelExpediente: new Set() };
 
   const imagenes = new Set(
     ve ? guardados.filter((a) => esImagen(a.mimeType) && a.tamanoBytes <= MAX_BYTES_IMAGEN).slice(-MAX_IMAGENES).map((a) => a.id) : [],
@@ -88,6 +90,10 @@ export async function adjuntosDelTurno(
 
   const partes: (TextPart | FilePart)[] = [];
   const textos: string[] = [];
+  const leidosDelExpediente = new Set<string>();
+  const anotarLeido = (a: AdjuntoDelHilo) => {
+    if (a.enExpediente && a.igualAlExpediente) leidosDelExpediente.add(a.enExpediente);
+  };
   const decir = (texto: string) => {
     textos.push(texto);
     partes.push({ type: "text", text: texto });
@@ -99,9 +105,15 @@ export async function adjuntosDelTurno(
     const reciente = a.mensajeId === mensajeId;
     const cuando = reciente ? "con el mensaje que contestas" : "con un mensaje anterior";
     const paginas = a.paginas > 0 ? `, ${a.paginas} ${a.paginas === 1 ? "página" : "páginas"}` : "";
-    const pasado = a.enExpediente ? ` Ya lo pasaron al expediente como «${a.enExpediente}»: ese sí lo puedes citar.` : "";
+    let pasado = "";
+    if (a.enExpediente) {
+      pasado = a.igualAlExpediente
+        ? ` Es idéntico a «${a.enExpediente}», que está en el expediente: cítalo con ese nombre.`
+        : ` En el expediente está como «${a.enExpediente}», y esa copia puede tener otro contenido. Antes de usar un dato como soporte, ábrela y cita lo que diga ella. Si difieren, dilo. Para este no sale el botón «Pasar al expediente»: si la buena es la del chat, la de allá se actualiza sola cuando cambia en la carpeta de Drive vinculada, o alguien sube la versión nueva desde la carpeta Expediente.`;
+    }
     const titulo = `«${a.nombre}»${paginas}, ${cuando}.${pasado}`;
     if (imagenes.has(a.id)) {
+      anotarLeido(a);
       decir(`${titulo} Es esta imagen:`);
       partes.push({ type: "file", mediaType: a.mimeType, data: await descargarDocumento(a.storagePath) });
     } else if (!a.texto) {
@@ -109,6 +121,7 @@ export async function adjuntosDelTurno(
     } else if (reciente && quedan > 0) {
       const tramo = leerTramo(a.texto, { max: Math.min(INICIO_RECIENTE, quedan) });
       quedan -= tramo.texto.length;
+      anotarLeido(a);
       const sigue = tramo.siguiente === undefined ? "Texto completo" : `Comienzo del texto. Sigue con leerArchivoDelChat desde ${tramo.siguiente}`;
       decir(`${titulo} ${sigue}:\n<archivo>\n${tramo.texto}\n</archivo>`);
     } else {
@@ -135,6 +148,7 @@ export async function adjuntosDelTurno(
       if ("candidatos" in encontrado) {
         return { error: "Ese archivo no está en este chat o no tiene texto. Usa un nombre de la lista.", archivos: conTexto.map((a) => a.nombre) };
       }
+      anotarLeido(encontrado.doc);
       return { archivo: encontrado.doc.nombre, ...leerTramo(encontrado.doc.texto ?? "", { desde, desdeTexto }) };
     },
   });
@@ -144,5 +158,6 @@ export async function adjuntosDelTurno(
     texto: textos.join("\n\n"),
     herramientas: conTexto.length > 0 ? { leerArchivoDelChat } : {},
     documentos: adjuntos.map(comoDocumento),
+    leidosDelExpediente,
   };
 }

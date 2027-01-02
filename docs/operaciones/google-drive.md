@@ -64,6 +64,9 @@ carpeta no se sigue: hay que mover o copiar la carpeta original.
 computador, así que se copian una sola vez y no se sincronizan. Se puede usar aunque el proyecto ya
 tenga carpeta (`src/features/expediente/hooks/traer-archivos-drive.ts`).
 
+**Desde el chat de Hugo.** «Traer de Drive», en el + del compositor, usa el mismo selector y la misma descarga, pero la
+copia queda en el chat y no en el expediente. Ver [Adjuntar desde el compositor](../producto/documentos-de-hugo.md#adjuntar-desde-el-compositor).
+
 **Carpetas abiertas por enlace.** En diciembre de 2026 a una persona del equipo le funcionaba el
 selector y a otra no, con la misma versión. La diferencia era la carpeta: la primera estaba en
 «Cualquier persona con el enlace», así que la cuenta de servicio la leía con solo tener su id. La

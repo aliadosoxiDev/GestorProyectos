@@ -106,6 +106,7 @@ export function AgenteFase({
   hilos,
   mensajes,
   adjuntosEnviados,
+  conDrive,
   ideaciones,
   mensajesIdea,
   usuarioId,
@@ -124,6 +125,8 @@ export function AgenteFase({
   mensajes: MensajeFase[];
   /** Los archivos que se mostraron a Hugo en esos hilos, fuera del expediente. */
   adjuntosEnviados: AdjuntoDelMensaje[];
+  /** El selector de Google Drive está configurado. */
+  conDrive: boolean;
   /** Las corridas de la idea, y lo que se habló en Ideación antes del chat común. */
   ideaciones: IdeacionHilo[];
   mensajesIdea: MensajeHilo[];
@@ -196,7 +199,7 @@ export function AgenteFase({
   const esfuerzoVigente = esfuerzos.includes(esfuerzo) ? esfuerzo : esfuerzoInicial(fase, esfuerzos);
   const eleccion = { modelo, esfuerzo: esfuerzoVigente };
   // Lo que el equipo sube desde el compositor: solo para este chat, o al expediente como soporte.
-  const adjuntos = useAdjuntos(proyectoId, setError);
+  const adjuntos = useAdjuntos(proyectoId, setError, conDrive);
   const adjuntosPorMensaje = useMemo(() => Map.groupBy(adjuntosEnviados, (a) => a.mensajeId), [adjuntosEnviados]);
   const documentos = useDocumentosDelExpediente();
   const menciones = useMemo(
@@ -561,9 +564,9 @@ export function AgenteFase({
               />
             )}
 
-            {error && <ErrorAgente>{error}</ErrorAgente>}
+            {(error ?? adjuntos.errorDrive) && <ErrorAgente>{error ?? adjuntos.errorDrive}</ErrorAgente>}
 
-            <div className={cn(hero && "order-2")}>
+            <div className={cn(hero && "order-2")} onPointerEnter={adjuntos.alAcercarse} onFocus={adjuntos.alAcercarse}>
               {adjuntos.entrada}
               {adjuntos.subiendo && (
                 <p className="mb-2 flex items-center gap-2 px-2 text-xs text-slate-500 dark:text-slate-400">
@@ -587,10 +590,11 @@ export function AgenteFase({
                 onValueChange={(valor) => {
                   setTexto(valor);
                   if (error) setError(null);
+                  if (adjuntos.errorDrive) adjuntos.limpiarErrorDrive();
                 }}
                 inputRef={areaRef}
                 onSend={(escrito) => (modo === "preguntas" ? responder(escrito) : mandar(escrito, true, adjuntos.adjuntos))}
-                sources={fuentesDelCompositor({ conChat: modo !== "preguntas", conDocumentos: menciones.length > 0 })}
+                sources={fuentesDelCompositor({ conChat: modo !== "preguntas", conDrive, conDocumentos: menciones.length > 0 })}
                 mentions={menciones}
                 attachments={adjuntos.adjuntos}
                 onRemoveAttachment={adjuntos.quitar}

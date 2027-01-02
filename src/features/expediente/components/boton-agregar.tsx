@@ -28,7 +28,7 @@ export function BotonAgregar({ subida, vinculo }: { subida: Subida; vinculo: Vin
 
   async function copiarDeDrive() {
     const archivos = await vinculo.elegirArchivos();
-    if (archivos.length > 0) await subida.subir(archivos);
+    if (archivos.length > 0) await subida.subir(archivos.map((a) => a.archivo));
   }
 
   return (

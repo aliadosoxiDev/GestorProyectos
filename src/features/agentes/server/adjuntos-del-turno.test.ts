@@ -20,7 +20,7 @@ import { adjuntosDelTurno, leerAdjuntosNuevos } from "./adjuntos-del-turno";
 
 const adjunto = (extra: Partial<AdjuntoDelHilo>): AdjuntoDelHilo => ({
   id: crypto.randomUUID(), mensajeId: "m1", nombre: "nota.pdf", enExpediente: null, storagePath: "p/chat/x", mimeType: "application/pdf",
-  tamanoBytes: 10, sha256: null, createdAt: new Date(), estado: "texto", paginas: 2, texto: "Son 37 sedes.", ...extra,
+  tamanoBytes: 10, sha256: null, igualAlExpediente: false, createdAt: new Date(), estado: "texto", paginas: 2, texto: "Son 37 sedes.", ...extra,
 });
 const turno = (extra = {}) => adjuntosDelTurno({ hiloId: "h", mensajeId: "m1", ve: true, expediente: [], ...extra });
 
@@ -33,7 +33,7 @@ beforeEach(() => {
 describe("adjuntosDelTurno", () => {
   it("sin archivos no agrega nada al turno", async () => {
     listar.mockResolvedValue([]);
-    expect(await turno()).toEqual({ mensaje: null, texto: "", herramientas: {}, documentos: [] });
+    expect(await turno()).toEqual({ mensaje: null, texto: "", herramientas: {}, documentos: [], leidosDelExpediente: new Set() });
   });
 
   it("da el texto de lo recién adjuntado y solo el nombre de lo anterior", async () => {
@@ -77,6 +77,32 @@ describe("adjuntosDelTurno", () => {
     const { documentos, texto } = await turno({ expediente: ["Sedes.xlsx"] });
     expect(documentos[0].nombre).toBe("Sedes (del chat).xlsx");
     expect(texto).toContain("«Sedes (del chat).xlsx»");
+  });
+});
+
+describe("un archivo que también está en el expediente", () => {
+  it("si es idéntico, se cita con el nombre de allá", async () => {
+    listar.mockResolvedValue([adjunto({ enExpediente: "Predios/Nota.pdf", igualAlExpediente: true })]);
+    const { texto, leidosDelExpediente } = await turno();
+    expect(texto).toContain("Es idéntico a «Predios/Nota.pdf»");
+    // Sin esto, la respuesta salía con «Cité sin abrirlos» por un contenido que sí leyó.
+    expect([...leidosDelExpediente]).toEqual(["Predios/Nota.pdf"]);
+  });
+
+  it("si es de un mensaje anterior, cuenta como leído solo cuando Hugo lo abre", async () => {
+    listar.mockResolvedValue([adjunto({ mensajeId: "m0", enExpediente: "Predios/Nota.pdf", igualAlExpediente: true })]);
+    const { herramientas, leidosDelExpediente } = await turno();
+    expect(leidosDelExpediente.size).toBe(0);
+    await herramientas.leerArchivoDelChat.execute!({ archivo: "nota.pdf" }, {} as never);
+    expect(leidosDelExpediente.size).toBe(1);
+  });
+
+  it("si el contenido puede ser otro, no deja citar el del chat como si fuera el soporte", async () => {
+    listar.mockResolvedValue([adjunto({ enExpediente: "Predios/Nota.pdf" })]);
+    const { texto, leidosDelExpediente } = await turno();
+    expect(texto).toContain("puede tener otro contenido");
+    expect(leidosDelExpediente.size).toBe(0);
+    expect(texto).not.toContain("Es idéntico");
   });
 });
 

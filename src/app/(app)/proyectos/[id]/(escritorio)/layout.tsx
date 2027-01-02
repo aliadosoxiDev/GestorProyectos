@@ -31,6 +31,7 @@ import { FichaProyecto } from "@/features/proyectos/components/ficha-proyecto";
 import { FuentesExpedienteProvider } from "@/features/expediente/components/fuentes-expediente";
 import { RevisarDriveAlAbrir } from "@/features/expediente/components/revisar-drive-al-abrir";
 import { copiandoPorPrimeraVez } from "@/features/expediente/domain/drive";
+import { pickerDriveDisponible } from "@/features/expediente/server/google-drive-oauth";
 import { RefrescarSiCambia } from "@/features/proyectos/components/refrescar-si-cambia";
 import { obtenerMarcaCambios } from "@/features/proyectos/data/obtener-marca-cambios";
 import { rutaEscritorio } from "@/features/proyectos/domain/escritorio";
@@ -155,6 +156,7 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
                 hilos={hilos}
                 mensajes={mensajesProyecto}
                 adjuntosEnviados={adjuntosEnviados}
+                conDrive={pickerDriveDisponible()}
                 ideaciones={ideaciones}
                 mensajesIdea={mensajes}
                 usuarioId={usuario.id}

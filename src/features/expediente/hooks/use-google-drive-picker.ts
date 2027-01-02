@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CANAL_AUTH_DRIVE } from "../canal-drive";
 import { TIPO_CARPETA } from "../domain/drive";
-import { traerArchivosDrive, type ArchivoElegido } from "./traer-archivos-drive";
+import { traerArchivosDrive, type ArchivoElegido, type ArchivoTraido } from "./traer-archivos-drive";
 
 type CarpetaElegida = { id: string; nombre: string };
 
@@ -33,6 +33,7 @@ interface GooglePickerBuilder {
   setAppId: (appId: string) => GooglePickerBuilder;
   setLocale: (locale: string) => GooglePickerBuilder;
   setTitle: (title: string) => GooglePickerBuilder;
+  setMaxItems: (max: number) => GooglePickerBuilder;
   setCallback: (callback: (data: GooglePickerCallbackData) => void) => GooglePickerBuilder;
   build: () => GooglePickerInstance;
 }
@@ -211,7 +212,7 @@ async function pedirSesionSelector(): Promise<SesionSelector> {
 }
 
 /** Muestra el selector y devuelve lo elegido. Vacío si se canceló. */
-function abrirSelector({ accessToken, appId, pickerApiKey }: SesionSelector, modo: "carpeta" | "archivos"): Promise<GooglePickerDoc[]> {
+function abrirSelector({ accessToken, appId, pickerApiKey }: SesionSelector, modo: "carpeta" | "archivos", maximo?: number): Promise<GooglePickerDoc[]> {
   const google = window.google;
   if (!google?.picker) throw new Error("El selector de Google Drive no está disponible.");
   const { picker } = google;
@@ -238,6 +239,7 @@ function abrirSelector({ accessToken, appId, pickerApiKey }: SesionSelector, mod
         else if (datos.action === picker.Action.CANCEL) resolve([]);
       });
     if (modo === "archivos") constructor.enableFeature(picker.Feature.MULTISELECT_ENABLED);
+    if (maximo) constructor.setMaxItems(maximo);
     constructor.build().setVisible(true);
   });
 }
@@ -286,6 +288,7 @@ export function useGoogleDrivePicker(habilitado: boolean) {
       modo: "carpeta" | "archivos",
       cambiarCuenta: boolean,
       usar: (elegidos: GooglePickerDoc[], accessToken: string) => T | Promise<T>,
+      maximo?: number,
     ): Promise<T | null> => {
       setErrorPicker(null);
       setAbriendoPicker(true);
@@ -298,7 +301,7 @@ export function useGoogleDrivePicker(habilitado: boolean) {
         }
         await cargarApiPicker();
         const sesion = await pedirSesionSelector();
-        const elegidos = await abrirSelector(sesion, modo);
+        const elegidos = await abrirSelector(sesion, modo, maximo);
         return elegidos.length === 0 ? null : await usar(elegidos, sesion.accessToken);
       } catch (err) {
         if (popup && !popup.closed) popup.close();
@@ -319,12 +322,12 @@ export function useGoogleDrivePicker(habilitado: boolean) {
 
   /** Trae una copia de los archivos elegidos, para subirlos como cualquier otro. No quedan sincronizados. */
   const elegirArchivos = useCallback(
-    async (): Promise<File[]> =>
+    async (maximo?: number): Promise<ArchivoTraido[]> =>
       (await conSelector("archivos", false, async (elegidos, accessToken) => {
         const { archivos, fallos } = await traerArchivosDrive(elegidos, accessToken);
         if (fallos.length > 0) setErrorPicker(`No se copiaron de Drive: ${fallos.join(". ")}.`);
         return archivos;
-      })) ?? [],
+      }, maximo)) ?? [],
     [conSelector],
   );
 

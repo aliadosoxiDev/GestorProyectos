@@ -239,7 +239,7 @@ export function LectorExpediente({
   async function copiarDeDrive() {
     if (ocupado || bloqueado) return;
     const elegidos = await elegirArchivos();
-    if (elegidos.length > 0) await subirYLeer(elegidos);
+    if (elegidos.length > 0) await subirYLeer(elegidos.map((a) => a.archivo));
   }
 
   async function darAccesoYVincular() {

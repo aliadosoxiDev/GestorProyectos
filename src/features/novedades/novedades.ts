@@ -17,6 +17,19 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 57,
+    fecha: "2027-01-02",
+    cambios: [
+      {
+        tipo: "nuevo",
+        titulo: "Muéstrale a Hugo un archivo de Drive",
+        texto: "En el + del chat, elige Traer de Drive. Hugo recibe una copia para esa conversación. Si el archivo ya está en el expediente, el gestor lo reconoce y no queda repetido.",
+        destacado: true,
+        lugar: "proyecto",
+      },
+    ],
+  },
+  {
     numero: 56,
     fecha: "2027-01-02",
     cambios: [

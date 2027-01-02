@@ -21,6 +21,8 @@ export const mensajeFaseSchema = z.object({
 export const registrarAdjuntoSchema = archivoSchema.extend({
   storagePath: z.string().min(1).max(600),
   sha256: sha256Schema.nullable().default(null),
+  /** Id del archivo en Google Drive, si se trajo de allá. */
+  driveId: z.string().min(1).max(200).nullable().default(null),
 });
 
 /** Pasar al expediente un archivo que se adjuntó solo al chat. */

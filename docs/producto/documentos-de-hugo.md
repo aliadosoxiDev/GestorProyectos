@@ -327,11 +327,12 @@ Los errores que cada control atrapa, y los que nadie atrapa todavía, están en 
 
 ## Adjuntar desde el compositor
 
-El + del compositor de Hugo (Ideación, Estructuración y Formulación) ofrece tres opciones:
+El + del compositor de Hugo (Ideación, Estructuración y Formulación) ofrece cuatro opciones:
 
 | Opción | Qué pasa |
 |---|---|
 | **Archivo para este chat** | Hugo lo lee o lo ve en ese chat. No entra al expediente |
+| **Traer de Drive** | Se elige en el selector de Google y queda una copia para ese chat. Solo sale si el selector está configurado |
 | **Documento del expediente** | Señala uno que ya está. También se abre al escribir `@` y una palabra del nombre |
 | **Agregar al expediente** | Se sube igual que desde su carpeta (versiones, huella y extracción de texto) y el mensaje lo nombra («Adjunté al expediente: …») |
 
@@ -344,6 +345,9 @@ Excel, se pega el texto.
   alcance ni de una cifra. La ideación, la evaluación, el presupuesto y la redacción no los leen.
 - Debajo del mensaje queda **Pasar al expediente**. Guarda una copia como soporte, o reconoce el documento idéntico si ya
   estaba. Con el proyecto cerrado el botón no sale.
+- Un archivo que ya está en el expediente se reconoce al adjuntarlo: por su contenido idéntico o, si vino de Drive, por ser
+  el mismo que sincroniza la carpeta. Sale «En el expediente» y no se ofrece pasarlo. Si la copia del expediente es
+  distinta, se adelanta la sincronización y Hugo sabe que pueden diferir (`server/registrar-adjunto.ts`).
 - Caben 10 por mensaje, con los mismos tipos y el mismo peso del expediente. Las fotos de más de 3,5 MB se reducen en
   el navegador.
 - Las imágenes las ve el modelo que conversa: Claude, DeepSeek V4.1 o el local si el worker dice que ve

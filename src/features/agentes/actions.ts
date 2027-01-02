@@ -20,7 +20,6 @@ import { archivoSchema } from "@/features/expediente/schemas";
 import { requireUser } from "@/lib/auth";
 import { crearUrlDeSubida, prefijoAdjuntoChat, rutaAdjuntoChat } from "@/lib/storage";
 import { canalHiloFase } from "./canal";
-import { crearAdjunto } from "./data/crear-adjunto";
 import { agregarMensajeFase } from "./data/agregar-mensaje-fase";
 import { deshacerEdicionFase } from "./data/deshacer-edicion-fase";
 import { obtenerUltimoMensajeFase } from "./data/obtener-ultimo-mensaje-fase";
@@ -30,6 +29,7 @@ import { anotarAccionMensaje } from "./data/anotar-accion-mensaje";
 import { confirmarPropuestaFase } from "./data/confirmar-propuesta-fase";
 import { lanzarAccionFase } from "./server/lanzar-accion";
 import { copiarAdjuntoAlExpediente } from "./server/adjunto-al-expediente";
+import { registrarAdjuntoDelChat } from "./server/registrar-adjunto";
 
 /** Hugo contesta en Inngest: estas acciones solo registran el mensaje y disparan el evento. */
 
@@ -219,12 +219,12 @@ export async function prepararAdjunto(input: z.input<typeof archivoSchema>) {
 }
 
 /** Registra el archivo recién subido. Queda a la espera del mensaje que lo envíe. */
-export async function registrarAdjunto(input: z.input<typeof registrarAdjuntoSchema>): Promise<{ id: string }> {
+export async function registrarAdjunto(input: z.input<typeof registrarAdjuntoSchema>): Promise<{ id: string; enExpediente: string | null }> {
   const usuario = await requireUser();
   const datos = registrarAdjuntoSchema.parse(input);
   if (!datos.storagePath.startsWith(prefijoAdjuntoChat(datos.proyectoId))) throw new Error("Ruta de archivo inválida");
   if (!(await proyectoExiste(datos.proyectoId))) throw new Error("Proyecto no encontrado");
-  return { id: await crearAdjunto({ ...datos, subidoPor: usuario.id }) };
+  return registrarAdjuntoDelChat({ ...datos, subidoPor: usuario.id });
 }
 
 /** Pone en el expediente un archivo que se había adjuntado solo al chat: desde ahí ya es un soporte. */

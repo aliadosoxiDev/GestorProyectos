@@ -9,7 +9,7 @@ vi.mock("@/env", () => ({ env: {} }));
 vi.mock("@/lib/storage", () => ({ subirArchivo: m.subirArchivo, descargarDocumento: vi.fn(), crearUrlDeDescarga: vi.fn() }));
 vi.mock("@/lib/documentos/compilador-latex", () => ({ despertarCompilador: vi.fn() }));
 vi.mock("@/lib/codigo/ejecutor", () => ({ hayEjecutorCodigo: () => true }));
-vi.mock("./adjuntos-del-turno", () => ({ adjuntosDelTurno: async () => ({ mensaje: null, texto: "", herramientas: {}, documentos: [] }) }));
+vi.mock("./adjuntos-del-turno", () => ({ adjuntosDelTurno: async () => ({ mensaje: null, texto: "", herramientas: {}, documentos: [], leidosDelExpediente: new Set() }) }));
 vi.mock("@/lib/ai/models", () => ({ modeloVeImagenes: async () => true, CACHE: undefined, opcionesAnthropic: () => undefined, busquedaWeb: () => ({ registro: { fuentes: new Map() }, herramientas: {}, conBusquedaWeb: true, local: null }) }));
 vi.mock("@/features/conversaciones/server/modelo-elegido", () => ({ modeloElegido: m.modeloElegido }));
 vi.mock("@/features/conversaciones/server/memoria", () => ({ REGLAS_MEMORIA: "", contextoMemoria: async () => ({ texto: "", resumen: "", buscarHilos: {} }) }));

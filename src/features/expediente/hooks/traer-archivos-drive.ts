@@ -4,6 +4,9 @@ import { conversionDrive } from "../domain/drive";
 /** Un archivo elegido en el selector de Google. */
 export type ArchivoElegido = { id: string; name: string; mimeType: string; sizeBytes?: number | string };
 
+/** La copia descargada de un archivo de Drive, con el id que tiene allá. */
+export type ArchivoTraido = { driveId: string; archivo: File };
+
 const API = "https://www.googleapis.com/drive/v3/files";
 const DESCARGAS_SIMULTANEAS = 4;
 
@@ -15,7 +18,7 @@ const DESCARGAS_SIMULTANEAS = 4;
 export async function traerArchivosDrive(
   elegidos: readonly ArchivoElegido[],
   accessToken: string,
-): Promise<{ archivos: File[]; fallos: string[] }> {
+): Promise<{ archivos: ArchivoTraido[]; fallos: string[] }> {
   const fallos: string[] = [];
   const archivos = await enParalelo(elegidos, DESCARGAS_SIMULTANEAS, async (elegido) => {
     // Una barra en el nombre no es una subcarpeta: aquí no hay ruta.
@@ -32,7 +35,7 @@ export async function traerArchivosDrive(
     }`;
     try {
       const res = await fetch(url, { headers: { authorization: `Bearer ${accessToken}` } });
-      if (res.ok) return new File([await res.blob()], nombre, { type: mimeType });
+      if (res.ok) return { driveId: elegido.id, archivo: new File([await res.blob()], nombre, { type: mimeType }) };
       const detalle = await res.text().catch(() => "");
       fallos.push(
         `${elegido.name}: ${/exportSizeLimitExceeded/.test(detalle) ? "es muy grande para exportarlo desde Google" : "Google no dejó descargarlo"}`,

@@ -6,7 +6,7 @@ export type AdjuntoDelMensaje = {
   id: string;
   mensajeId: string;
   nombre: string;
-  /** Cómo se llama en el expediente, si alguien lo pasó y sigue ahí. */
+  /** Cómo se llama en el expediente, si alguien lo pasó o ya estaba, y sigue ahí. */
   enExpediente: string | null;
 };
 
@@ -16,6 +16,8 @@ export type AdjuntoDelHilo = AdjuntoDelMensaje & {
   mimeType: string;
   tamanoBytes: number;
   sha256: string | null;
+  /** La versión vigente de `enExpediente` tiene el mismo contenido. */
+  igualAlExpediente: boolean;
   createdAt: Date;
   /** Null mientras no se haya leído. */
   estado: "texto" | "sin_texto" | "no_legible" | "danado" | null;

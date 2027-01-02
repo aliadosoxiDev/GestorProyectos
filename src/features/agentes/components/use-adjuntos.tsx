@@ -8,6 +8,8 @@ import { huellaArchivo, subirAlExpediente, validarArchivo } from "@/features/exp
 import { ACEPTA_DOCUMENTOS } from "@/features/expediente/domain/archivos-admitidos";
 import { esDeSistema } from "@/features/expediente/domain/archivos-ignorados";
 import { subirConUrlFirmada } from "@/lib/subir-archivo";
+import { IconoDrive } from "@/features/expediente/components/icono-drive";
+import { useGoogleDrivePicker } from "@/features/expediente/hooks/use-google-drive-picker";
 import { prepararAdjunto, registrarAdjunto } from "../actions";
 import { MAX_ADJUNTOS_MENSAJE } from "../domain/adjuntos";
 import { reducirImagen } from "./reducir-imagen";
@@ -20,6 +22,13 @@ const FUENTE_CHAT: PromptBarFuente = {
   name: "Archivo para este chat",
   description: "Hugo lo lee y no entra al expediente",
   icon: Paperclip,
+  attach: true,
+};
+const FUENTE_DRIVE: PromptBarFuente = {
+  key: "drive",
+  name: "Traer de Drive",
+  description: "Una copia para este chat",
+  icon: <IconoDrive className="size-4" />,
   attach: true,
 };
 const FUENTE_EXPEDIENTE: PromptBarFuente = {
@@ -38,8 +47,9 @@ const FUENTE_DOCUMENTO: PromptBarFuente = {
 };
 
 /** Lo que ofrece el +. Mientras Hugo espera respuestas a sus preguntas solo sirve el expediente: el ideador no lee los chats. */
-export const fuentesDelCompositor = ({ conChat, conDocumentos }: { conChat: boolean; conDocumentos: boolean }): PromptBarFuente[] => [
+export const fuentesDelCompositor = ({ conChat, conDrive, conDocumentos }: { conChat: boolean; conDrive: boolean; conDocumentos: boolean }): PromptBarFuente[] => [
   ...(conChat ? [FUENTE_CHAT] : []),
+  ...(conChat && conDrive ? [FUENTE_DRIVE] : []),
   ...(conDocumentos ? [FUENTE_DOCUMENTO] : []),
   FUENTE_EXPEDIENTE,
 ];
@@ -55,14 +65,15 @@ export function conAgregados(texto: string, adjuntos: readonly AdjuntoCompositor
   return texto.trim() ? `${texto.trim()}\n\n${lista}` : lista;
 }
 
-async function subirAlChat(proyectoId: string, original: File): Promise<AdjuntoCompositor> {
+async function subirAlChat(proyectoId: string, original: File, driveId: string | null = null): Promise<AdjuntoCompositor> {
   const archivo = await reducirImagen(original);
   const { data: datos, error } = validarArchivo(proyectoId, archivo);
   if (!datos) throw new Error(error.issues[0].message);
   const [sha256, preparada] = await Promise.all([huellaArchivo(archivo).catch(() => null), prepararAdjunto(datos)]);
   await subirConUrlFirmada(preparada, archivo);
-  const { id } = await registrarAdjunto({ ...datos, storagePath: preparada.storagePath, sha256 });
-  return { key: id, name: datos.nombre, icon: MessageSquare, title: `${datos.nombre}, solo para este chat`, destino: "chat" };
+  const { id, enExpediente } = await registrarAdjunto({ ...datos, storagePath: preparada.storagePath, sha256, driveId });
+  const title = enExpediente ? `${datos.nombre}, en el expediente como ${enExpediente}` : `${datos.nombre}, solo para este chat`;
+  return { key: id, name: datos.nombre, icon: MessageSquare, title, destino: "chat" };
 }
 
 async function subirComoSoporte(proyectoId: string, archivo: File): Promise<AdjuntoCompositor> {
@@ -76,18 +87,21 @@ async function subirComoSoporte(proyectoId: string, archivo: File): Promise<Adju
  * Los archivos del compositor de Hugo: los que se eligen con el + y los que se
  * pegan. Cada uno se sube apenas se elige y espera al mensaje en `adjuntos`.
  */
-export function useAdjuntos(proyectoId: string, alFallar: (mensaje: string) => void) {
+export function useAdjuntos(proyectoId: string, alFallar: (mensaje: string) => void, conDrive: boolean) {
   const entradaRef = useRef<HTMLInputElement>(null);
   const destinoRef = useRef<Destino>("chat");
   const ocupado = useRef(false);
   const [subiendo, setSubiendo] = useState<string | null>(null);
   const [adjuntos, setAdjuntos] = useState<AdjuntoCompositor[]>([]);
   const cuantosEnChat = useRef(0);
+  // El selector de Google se carga cuando alguien se acerca al compositor, no en cada proyecto que se abre.
+  const [cercaDeDrive, setCercaDeDrive] = useState(false);
+  const { elegirArchivos, abriendoPicker, errorPicker, limpiarErrorPicker } = useGoogleDrivePicker(conDrive && cercaDeDrive);
   useEffect(() => {
     cuantosEnChat.current = adjuntos.filter((a) => a.destino === "chat").length;
   }, [adjuntos]);
 
-  const subir = async (seleccion: File[], destino: Destino) => {
+  const subir = async (seleccion: File[], destino: Destino, driveIds?: ReadonlyMap<File, string>) => {
     const elegidos = seleccion.filter((a) => !esDeSistema(a.name));
     if (elegidos.length === 0 || ocupado.current) return;
     ocupado.current = true;
@@ -99,7 +113,7 @@ export function useAdjuntos(proyectoId: string, alFallar: (mensaje: string) => v
       for (const [i, archivo] of porSubir.entries()) {
         setSubiendo(porSubir.length > 1 ? `Subiendo ${i + 1} de ${porSubir.length}: ${archivo.name}` : `Subiendo ${archivo.name}`);
         try {
-          const nuevo = await (destino === "chat" ? subirAlChat : subirComoSoporte)(proyectoId, archivo);
+          const nuevo = destino === "chat" ? await subirAlChat(proyectoId, archivo, driveIds?.get(archivo)) : await subirComoSoporte(proyectoId, archivo);
           setAdjuntos((previos) => [...previos.filter((a) => a.key !== nuevo.key), nuevo]);
         } catch (e) {
           fallos.push(`${archivo.name}: ${e instanceof Error ? e.message : "error desconocido"}`);
@@ -110,6 +124,15 @@ export function useAdjuntos(proyectoId: string, alFallar: (mensaje: string) => v
       ocupado.current = false;
       setSubiendo(null);
     }
+  };
+
+  /** Va directo desde el clic: con una espera antes, el navegador bloquea la ventana de acceso de Google. */
+  const traerDeDrive = async () => {
+    if (ocupado.current || abriendoPicker) return;
+    const caben = MAX_ADJUNTOS_MENSAJE - cuantosEnChat.current;
+    if (caben <= 0) return alFallar(`Máximo ${MAX_ADJUNTOS_MENSAJE} archivos por mensaje`);
+    const traidos = await elegirArchivos(caben);
+    await subir(traidos.map((t) => t.archivo), "chat", new Map(traidos.map((t) => [t.archivo, t.driveId])));
   };
 
   const entrada = (
@@ -129,10 +152,16 @@ export function useAdjuntos(proyectoId: string, alFallar: (mensaje: string) => v
 
   return {
     entrada,
-    subiendo,
+    subiendo: subiendo ?? (abriendoPicker ? "Trayendo de Drive" : null),
     adjuntos,
+    /** Lo que falló al abrir Drive o al traer un archivo. */
+    errorDrive: errorPicker,
+    limpiarErrorDrive: limpiarErrorPicker,
+    /** Alguien se acercó al compositor: deja listo el selector de Google. */
+    alAcercarse: () => setCercaDeDrive(true),
     /** Abre el selector de archivos para la fuente elegida en el +. */
     elegir: (fuente: string) => {
+      if (fuente === FUENTE_DRIVE.key) return void traerDeDrive();
       destinoRef.current = fuente === FUENTE_EXPEDIENTE.key ? "expediente" : "chat";
       entradaRef.current?.click();
     },

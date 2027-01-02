@@ -25,8 +25,8 @@ describe("traerArchivosDrive", () => {
       "tok",
     );
 
-    expect(archivos.map((a) => a.name)).toEqual(["Acta 1-2.pdf", "Informe.docx"]);
-    expect(await archivos[0].text()).toBe("contenido");
+    expect(archivos.map((a) => [a.driveId, a.archivo.name])).toEqual([["pdf", "Acta 1-2.pdf"], ["doc", "Informe.docx"]]);
+    expect(await archivos[0].archivo.text()).toBe("contenido");
     expect(pedidas).toHaveLength(3);
     expect(pedidas[0]).toContain("/pdf?alt=media");
     expect(pedidas[1]).toContain("/doc/export?mimeType=");

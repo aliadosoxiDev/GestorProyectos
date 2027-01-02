@@ -560,7 +560,7 @@ export async function responderEnFase({
     }
     const llamadas = terminados.flatMap(llamadasDelPaso);
     // Hugo ve el inventario del expediente, no su texto: una cita sin consultarlo no salió del documento.
-    const aviso = texto ? avisoSinConsulta(texto, llamadas, documentos, conocidos, respaldo) : null;
+    const aviso = texto ? avisoSinConsulta(texto, llamadas, documentos.filter((d) => !adjuntos.leidosDelExpediente.has(d)), conocidos, respaldo) : null;
     // Las cifras que solo recuerda: ni el contexto, ni el chat, ni una herramienta del turno las trae.
     // Una nota traída de Claude no respalda nada: nadie la comprobó.
     const conversado = historial.filter((m) => !esNotaExterna(m));
