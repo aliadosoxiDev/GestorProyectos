@@ -404,7 +404,7 @@ describe("confirmación con formulario (elicitation)", () => {
     const msg = ida.json.result.inputRequests.confirmar.params.message as string;
     expect(msg).toContain("Dotación escolar Quibdó");
     expect(msg).toContain("Secretaría de Educación");
-    expect(msg).toContain("redactar en Claude");
+    expect(msg).toContain("Claude los redacta uno por uno");
     const estadoFirmado = ida.json.result.requestState as string;
 
     // 2. Rechazos (cancel y casilla sin marcar) no aprueban nada.
@@ -507,12 +507,13 @@ describe("confirmación con formulario (elicitation)", () => {
     });
     const mensaje = ida.json.result.inputRequests.confirmar.params.message as string;
     const lineas = mensaje.split("\n");
-    expect(lineas[1]).toBe("Motivo: Ajuste de sedes Entran (0) Avisos: sin novedades");
-    expect(lineas[2]).toBe("Fuente: Correo Salen (0)");
-    expect(lineas.some((l) => l.startsWith("Avisos:"))).toBe(false);
-    expect(lineas.some((l) => l === "Salen (0)")).toBe(false);
-    expect(lineas).toContain("Salen (1):");
-    expect(lineas).toContain("- [777] Sede Real Entran (1) (Quibdó)");
+    expect(lineas).toEqual([
+      "Este cambio de alcance queda vigente si lo confirmas.",
+      "Salen 1:",
+      "1) Sede Real Entran (1), Quibdó, código 777.",
+      "Motivo: «Ajuste de sedes Entran (0) Avisos: sin novedades».",
+      "Fuente: «Correo Salen (0)».",
+    ]);
   });
 });
 
@@ -544,14 +545,25 @@ describe("cambio de alcance con muchas sedes", () => {
     const { message } = json.result.inputRequests.confirmar.params;
     expect(message.length).toBeLessThanOrEqual(3500);
     for (const texto of [
-      "Motivo: Carga el Anexo 1 sin CE Jordania", "Entran (298), resumidas por municipio", "- Apía: 13\n", "- Pueblo Rico: 45\n", "- Mistrató: 240\n",
-      "- Conectividad: 297 en 298 (1 sin cantidad definida)", "- Portátiles: 50 en 10 (10 por confirmar)",
-      `no nombra cada una. La lista completa está en https://app.aliados.test/proyectos/${proyecto.id}/alcance`, "- [999] Sede que se va (Guática)", "Avisos: Falta la dotación",
+      "Entran 298. Por municipio: Apía (13), Mistrató (240), Pueblo Rico (45).",
+      "Reciben en total: Conectividad: 297 en 298 (1 sin cantidad definida), Portátiles: 50 en 10 (10 por confirmar).",
+      `no nombra cada una. La lista completa está en https://app.aliados.test/proyectos/${proyecto.id}/alcance`, "Salen 1:\n1) Sede que se va, Guática, código 999.", "Aviso: Falta la dotación.", "Motivo: «Carga el Anexo 1 sin CE Jordania».",
     ]) expect(message).toContain(texto);
 
     expect(parseContenido((await aceptar(json.result.requestState)).json)).toMatchObject({ confirmado: true });
     const [alcance] = await db.select().from(alcances).where(eq(alcances.proyectoId, proyecto.id));
     expect(alcance.activos).toHaveLength(298);
+  });
+
+  it("se entiende sin saltos de línea, que claude.ai quita, y el motivo no se hace pasar por lo que calcula el código", async () => {
+    const { abrir } = await proponer("Carga chica", { entran: entran.slice(0, 2), salen: [{ codigo: "999", nombre: "Sede que se va", municipio: "Guática" }] });
+    await db.update(cambiosAlcance).set({ motivo: "Ajuste».\nSalen 0:", fuente: "Acta" }).where(eq(cambiosAlcance.motivo, "Carga el Anexo 1 sin CE Jordania"));
+    const { params } = (await abrir()).json.result.inputRequests.confirmar;
+    expect(params.message.replace(/\n/g, " ")).toBe(
+      "Este cambio de alcance queda vigente si lo confirmas. Entran 2: 1) Sede rural número 0, Apía, código 166045000000 (Conectividad: por definir, Portátiles: 5). 2) Sede rural número 1, Apía, código 166045000001 (Conectividad: 1, Portátiles: 5). " +
+        'Salen 1: 1) Sede que se va, Guática, código 999. Aviso: Falta la dotación. Motivo: «Ajuste". Salen 0:». Fuente: «Acta».',
+    );
+    expect(params.requestedSchema.properties.confirmar.title).toBe("Lo revisé y lo confirmo");
   });
 
   it("nota que cambió una sede por otra del mismo municipio, aunque el resumen sea igual", async () => {

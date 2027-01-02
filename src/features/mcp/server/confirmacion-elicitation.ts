@@ -31,7 +31,7 @@ const TTL_ESTADO_SEGUNDOS = 300;
 const CLAVE_ELICIT = "confirmar";
 
 const confirmacionFormularioSchema = z.object({
-  confirmar: z.boolean().describe("Marca esta casilla para confirmar."),
+  confirmar: z.boolean().meta({ title: "Lo revisé y lo confirmo", description: "Sin esta casilla no cambia nada." }),
 });
 
 type EstadoCambioAlcance = {
@@ -95,6 +95,14 @@ function nombreUsuarioDe(ctx?: ServerContext): string {
   return typeof nombre === "string" && nombre.trim() ? nombre.trim() : "Usuario";
 }
 
+/** Una frase que se entiende pegada a la siguiente: claude.ai quita los saltos de línea del mensaje. */
+const frase = (texto: string) => `${texto.replace(/[\s.]+$/, "")}.`;
+
+/** Numerada, para que se vea dónde empieza cada una sin saltos de línea. */
+const numerada = (titulo: string, lista: string[]) => [`${titulo} ${lista.length}:`, ...lista.map((t, i) => `${i + 1}) ${frase(t)}`)];
+
+const sedeDe = (a: { codigo: string; nombre: string; municipio: string }) => `${unaLinea(a.nombre)}, ${unaLinea(a.municipio)}, código ${unaLinea(a.codigo)}`;
+
 /**
  * Las sedes que entran, por municipio y con sus totales. La primera carga de un alcance trae cientos y una por una no
  * caben. La app también las muestra agrupadas. Lo que sale o cambia nunca se resume: ahí un error borra algo que había.
@@ -102,55 +110,41 @@ function nombreUsuarioDe(ctx?: ServerContext): string {
 function resumenDeEntradas(entran: CambioAlcance["diferencia"]["entran"], enlace: string): string[] {
   const totales = totalesPorComponente(entran).map((t) => {
     const aparte = [t.sinCantidad > 0 && `${t.sinCantidad} sin cantidad definida`, t.porConfirmar > 0 && `${t.porConfirmar} por confirmar`].filter(Boolean).join(", ");
-    return `- ${unaLinea(t.nombre)}: ${t.cantidad} en ${t.activos}${aparte ? ` (${aparte})` : ""}`;
+    return `${unaLinea(t.nombre)}: ${t.cantidad} en ${t.activos}${aparte ? ` (${aparte})` : ""}`;
   });
   return [
-    `Entran (${entran.length}), resumidas por municipio:`,
-    ...porMunicipio(entran).map((m) => `- ${unaLinea(m.municipio)}: ${m.activos.length}`),
-    ...(totales.length > 0 ? ["Lo que reciben en total:", ...totales] : []),
-    `Esto es un resumen y no nombra cada una. La lista completa está en ${enlace}`,
+    `Entran ${entran.length}. Por municipio: ${porMunicipio(entran).map((m) => `${unaLinea(m.municipio)} (${m.activos.length})`).join(", ")}.`,
+    ...(totales.length > 0 ? [`Reciben en total: ${totales.join(", ")}.`] : []),
+    `Es un resumen y no nombra cada una. La lista completa está en ${enlace}`,
   ];
 }
 
-/** Todo el cambio, una línea por sede. Con `resumirEn`, el enlace a la lista completa, las que entran van resumidas. */
+/**
+ * Todo el cambio. Con `resumirEn`, el enlace a la lista completa, las que entran van resumidas.
+ * Primero lo que calcula el código y al final, entre comillas, lo que alguien escribió: así un motivo no se hace pasar
+ * por el resto del mensaje.
+ */
 function textoCambioAlcance(cambio: CambioAlcance, resumirEn?: string): string {
-  const lineas: string[] = [
-    "Confirmar cambio de alcance",
-    `Motivo: ${unaLinea(cambio.motivo)}`,
-    `Fuente: ${unaLinea(cambio.fuente)}`,
-  ];
   const { municipios, entran, salen, cambian } = cambio.diferencia;
-  if (municipios) {
-    lineas.push(`Municipios antes: ${municipios.antes.map(unaLinea).join(", ") || "(ninguno)"}`);
-    lineas.push(`Municipios después: ${municipios.despues.map(unaLinea).join(", ") || "(ninguno)"}`);
-  }
+  const entreComillas = (texto: string) => `«${unaLinea(texto).replace(/[«»]/g, '"')}»`;
+  const lineas = ["Este cambio de alcance queda vigente si lo confirmas."];
   if (entran.length > 0 && resumirEn) {
     lineas.push(...resumenDeEntradas(entran, resumirEn));
   } else if (entran.length > 0) {
-    lineas.push(`Entran (${entran.length}):`);
-    for (const a of entran) {
-      const comps = a.componentes.map((c) => `${unaLinea(c.nombre)}: ${c.cantidad ?? "por definir"}`).join(", ");
-      lineas.push(`- [${unaLinea(a.codigo)}] ${unaLinea(a.nombre)} (${unaLinea(a.municipio)})${comps ? ` -> ${comps}` : ""}`);
-    }
+    lineas.push(...numerada("Entran", entran.map((a) => {
+      const componentes = a.componentes.map((c) => `${unaLinea(c.nombre)}: ${c.cantidad ?? "por definir"}`).join(", ");
+      return `${sedeDe(a)}${componentes ? ` (${componentes})` : ""}`;
+    })));
   }
-  if (salen.length > 0) {
-    lineas.push(`Salen (${salen.length}):`);
-    for (const a of salen) {
-      lineas.push(`- [${unaLinea(a.codigo)}] ${unaLinea(a.nombre)} (${unaLinea(a.municipio)})`);
-    }
-  }
+  if (salen.length > 0) lineas.push(...numerada("Salen", salen.map(sedeDe)));
   if (cambian.length > 0) {
-    lineas.push(`Cambian (${cambian.length}):`);
-    for (const a of cambian) {
-      const detalle = a.campos
-        .map((c) => `${unaLinea(c.campo)}: ${unaLinea(c.antes ?? "(vacío)")} -> ${unaLinea(c.despues ?? "(vacío)")}`)
-        .join(", ");
-      lineas.push(`- [${unaLinea(a.codigo)}] ${unaLinea(a.nombre)} (${unaLinea(a.municipio)}): ${detalle}`);
-    }
+    lineas.push(...numerada("Cambian", cambian.map((a) => `${sedeDe(a)} (${a.campos.map((c) => `${unaLinea(c.campo)}: de ${unaLinea(c.antes ?? "sin dato")} a ${unaLinea(c.despues ?? "sin dato")}`).join(", ")})`)));
   }
-  if (cambio.avisos.length > 0) {
-    lineas.push(`Avisos: ${cambio.avisos.map(unaLinea).join(" | ")}`);
+  if (municipios) {
+    const nombres = (lista: string[]) => lista.map(unaLinea).join(", ") || "ninguno";
+    lineas.push(frase(`Municipios de la ficha, antes: ${nombres(municipios.antes)}`), frase(`Después: ${nombres(municipios.despues)}`));
   }
+  lineas.push(...cambio.avisos.map((a) => frase(`Aviso: ${unaLinea(a)}`)), `Motivo: ${entreComillas(cambio.motivo)}.`, `Fuente: ${entreComillas(cambio.fuente)}.`);
   return lineas.join("\n");
 }
 
@@ -180,17 +174,16 @@ function resumenAprobacionCertificados(
   const etnico = deTipo("etnico");
   const cotizacion = deTipo("cotizacion");
 
+  const grupo = (titulo: string, lista: string[]) => (lista.length > 0 ? [frase(`${titulo} (${lista.length}): ${lista.map(unaLinea).join(", ")}`)] : []);
   const lineas: string[] = [
-    "Confirmar paquete de certificados para redactar en Claude",
-    `Nombre del proyecto: ${unaLinea(nombre)}`,
-    `ID MGA: ${unaLinea(mga) || "(sin ID MGA, quedará por completar)"}`,
-    `Versión del anexo: ${unaLinea(fichaMaestra.versionAnexo ?? "")}`,
-    `Documentos fijos (${fijos.length}): ${fijos.map(unaLinea).join(", ")}`,
-    ...(alcaldes.length > 0 ? [`Alcaldes (${alcaldes.length}): ${alcaldes.map(unaLinea).join(", ")}`] : []),
-    ...(sectorial.length > 0 ? [`Secretarías (${sectorial.length}): ${sectorial.map(unaLinea).join(", ")}`] : []),
-    ...(etnico.length > 0 ? [`Planes de vida o etnodesarrollo (${etnico.length}): ${etnico.map(unaLinea).join(", ")}`] : []),
-    ...(cotizacion.length > 0 ? [`Solicitudes de cotización (${cotizacion.length}): ${cotizacion.map(unaLinea).join(", ")}`] : []),
-    "Al confirmar, el paquete queda listo para redactarse en Claude uno por uno (no lanza a Hugo).",
+    "Este es el paquete de certificados. Si lo confirmas, Claude los redacta uno por uno y Hugo no los redacta.",
+    frase(`Proyecto: ${unaLinea(nombre)}`),
+    frase(`ID MGA: ${unaLinea(mga) || "sin definir, queda por completar"}`),
+    ...grupo("Documentos de siempre", fijos),
+    ...grupo("De alcaldes", alcaldes),
+    ...grupo("De secretarías", sectorial),
+    ...grupo("Planes de vida o etnodesarrollo", etnico),
+    ...grupo("Solicitudes de cotización", cotizacion),
   ];
 
   return {

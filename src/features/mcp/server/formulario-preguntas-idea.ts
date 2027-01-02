@@ -24,8 +24,9 @@ const contenidoSchema = z.record(z.string(), z.unknown());
 function mensajeDe(preguntas: PreguntaIdea[]): string {
   return [
     "Hugo necesita estas respuestas para armar la idea. Después de enviarlas no se pueden cambiar.",
-    ...preguntas.map((p, i) => `${i + 1}. ${unaLinea(p.pregunta)}${p.porQue ? `\nPor qué lo pregunta: ${unaLinea(p.porQue)}` : ""}`),
-  ].join("\n\n");
+    // Cada pregunta ya es el título de su campo. Aquí va solo el porqué, legible aunque claude.ai quite los saltos de línea.
+    ...preguntas.flatMap((p, i) => (p.porQue ? [`Por qué pregunta la ${i + 1}: ${unaLinea(p.porQue).replace(/\.*$/, "")}.`] : [])),
+  ].join("\n");
 }
 
 /** Ninguna viene marcada: una opción puesta de antemano se enviaría sin leerla. */
