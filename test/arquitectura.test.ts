@@ -125,6 +125,9 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // sensibilidad, financiación y regionalización, calculados con el modelo y el
   // presupuesto. Aparte de mga porque mga no puede depender de presupuesto.
   "evaluacion-economica": ["mga", "presupuesto"],
+  // Lo que lee la extensión de Chrome que llena la MGA Web (`extension/`): arma el
+  // archivo desde el modelo y el presupuesto, sin guardar nada. Ninguna depende de esta.
+  "cargue-mga": ["presupuesto"],
   // Conector de Claude: expone por MCP las herramientas de lectura de Hugo que ya
   // tienen estas features y lo que se ve en cada carpeta del escritorio. Escribe notas (un chat del
   // proyecto), propone cambios de alcance, entrega certificados y lanza la ideación

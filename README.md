@@ -58,7 +58,7 @@ contenido/requisitos/       Carga inicial del catálogo de requisitos (JSON). Lu
 drizzle/                    Migraciones SQL generadas
 scripts/                    seed.ts, con-entorno.ts (guardia de entornos de BD) y entorno local
 supabase/config.toml        Supabase local (CLI): puertos, bucket y Auth; sin migraciones propias
-extension/                  Extensión de Chrome que llena la MGA Web con un archivo del Gestor (piloto, solo capacitación)
+extension/                  Extensión de Chrome que llena la MGA Web con un proyecto de Hugo (piloto, solo capacitación)
 services/latex/             Servicio de compilación LaTeX (Docker, desplegado en Render): clase `hugo`, API y documento de prueba
 services/codigo/            Imagen de Docker donde Hugo ejecuta Python (piloto, solo local, sin red)
 render.yaml                 Blueprint de Render para services/latex (solo cambios en esa carpeta lo redespliegan)

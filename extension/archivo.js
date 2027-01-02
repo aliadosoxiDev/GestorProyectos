@@ -2,8 +2,8 @@
  * Lee y revisa el archivo del Gestor. No toca la página, así que se prueba en
  * Node (`test/extension-mga.test.ts`).
  *
- * Los cuatro archivos de la extensión se cargan en orden como scripts clásicos,
- * sin compilar, y comparten `globalThis.CargaMga`.
+ * Los archivos de la extensión se cargan en orden como scripts clásicos, sin
+ * compilar, y comparten `globalThis.CargaMga`. Este lo usan la página y el panel.
  */
 (() => {
   const FORMATO = 1;
@@ -93,6 +93,12 @@
     if (!esObjeto(datos.proyecto) || !esTexto(datos.proyecto.nombre)) errores.push("El archivo no dice de qué proyecto es.");
     if (!esObjeto(datos.proyecto) || !esTexto(datos.proyecto.version)) errores.push("El archivo no dice qué versión del proyecto trae.");
 
+    if (datos.faltan !== undefined && !(Array.isArray(datos.faltan) && datos.faltan.every(esTexto))) {
+      errores.push("La lista de lo que falta no se puede leer.");
+    }
+    // Hugo manda la cadena en null cuando todavía no se puede llenar, y dice por qué.
+    if (datos.capitulos?.cadenaDeValor === null && errores.length === 0 && datos.faltan?.length > 0) return { datos, errores };
+
     const productos = datos.capitulos?.cadenaDeValor?.productos;
     if (!Array.isArray(productos) || productos.length === 0) {
       errores.push("El archivo no trae la cadena de valor.");
@@ -118,9 +124,6 @@
         if (nombre && nombres.has(nombre)) errores.push(`${donde}: «${actividad.nombre}» está dos veces.`);
         nombres.add(nombre);
       }
-    }
-    if (datos.faltan !== undefined && !(Array.isArray(datos.faltan) && datos.faltan.every(esTexto))) {
-      errores.push("La lista de lo que falta no se puede leer.");
     }
     return errores.length ? { datos: null, errores } : { datos, errores };
   }

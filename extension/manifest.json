@@ -1,13 +1,19 @@
 {
   "manifest_version": 3,
-  "name": "Cargar la MGA Web, Aliados Oxi",
-  "version": "0.1.0",
-  "description": "Llena la cadena de valor de la MGA Web de capacitación con un archivo del Gestor. No guarda ni presenta el proyecto.",
+  "name": "Hugo para la MGA Web, Aliados Oxi",
+  "version": "0.2.0",
+  "description": "Llena la MGA Web de capacitación con un proyecto de Hugo. No guarda ni presenta el proyecto.",
   "minimum_chrome_version": "120",
+  "icons": { "16": "iconos/16.png", "32": "iconos/32.png", "48": "iconos/48.png", "128": "iconos/128.png" },
+  "action": { "default_title": "Abrir Hugo", "default_icon": { "16": "iconos/16.png", "32": "iconos/32.png" } },
+  "side_panel": { "default_path": "lateral.html" },
+  "background": { "service_worker": "fondo.js" },
+  "permissions": ["sidePanel", "storage"],
+  "host_permissions": ["https://mga-temp.dnp.gov.co/*", "https://hugo.aliadosoxi.com/*", "http://localhost/*"],
   "content_scripts": [
     {
       "matches": ["https://mga-temp.dnp.gov.co/*"],
-      "js": ["archivo.js", "pagina.js", "cadena.js", "panel.js"],
+      "js": ["archivo.js", "pagina.js", "cadena.js", "mensajes.js"],
       "run_at": "document_idle"
     }
   ]

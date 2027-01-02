@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <title>Hugo para la MGA Web</title>
+    <link rel="stylesheet" href="lateral.css">
+  </head>
+  <body>
+    <header>
+      <img src="iconos/128.png" alt="" width="36" height="36">
+      <div>
+        <h1>Hugo</h1>
+        <p>Aliados Oxi, cargue a la MGA Web</p>
+      </div>
+    </header>
+    <main>
+      <section id="sesion" class="tarjeta" hidden>
+        <h2 id="sesion-titulo"></h2>
+        <p id="sesion-texto"></p>
+        <button id="entrar">Entrar a Hugo</button>
+        <button id="reintentar" class="otro">Intentar de nuevo</button>
+      </section>
+
+      <section id="eleccion" hidden>
+        <h2>¿Qué proyecto vas a cargar?</h2>
+        <input id="buscar" type="search" placeholder="Buscar por nombre, municipio o BPIN" aria-label="Buscar proyecto">
+        <ul id="proyectos" class="lista"></ul>
+        <p id="sin-resultados" class="suave" hidden>Ningún proyecto coincide con la búsqueda.</p>
+      </section>
+
+      <section id="elegido" class="tarjeta" hidden>
+        <div class="fila">
+          <h2 id="elegido-nombre"></h2>
+          <button id="cambiar" class="texto">Cambiar</button>
+        </div>
+        <p id="elegido-datos" class="suave"></p>
+      </section>
+
+      <section id="mga" class="tarjeta" hidden>
+        <h2 id="mga-titulo"></h2>
+        <p id="mga-proyecto" class="suave"></p>
+        <p id="mga-aviso"></p>
+        <button id="abrir-mga" hidden>Abrir la MGA de capacitación</button>
+        <button id="confirmar" hidden>Sí, es el mismo proyecto</button>
+        <div id="acciones" class="fila" hidden>
+          <button id="comparar">Comparar</button>
+          <button id="escribir"></button>
+          <button id="detener" class="otro">Detener</button>
+        </div>
+        <p id="estado" role="status"></p>
+        <ul id="resultado" class="lista"></ul>
+      </section>
+
+      <section id="pendientes" class="tarjeta" hidden>
+        <h2>Falta en Hugo</h2>
+        <ul id="faltan"></ul>
+        <button id="ver-hugo" class="otro">Ver el proyecto en Hugo</button>
+      </section>
+
+      <details id="ajustes">
+        <summary>Ajustes de prueba</summary>
+        <label>Conectar con
+          <select id="origen">
+            <option value="https://hugo.aliadosoxi.com">Hugo</option>
+            <option value="http://localhost:3000">Hugo en este computador</option>
+          </select>
+        </label>
+        <label>Usar un archivo en vez de un proyecto
+          <input id="archivo" type="file" accept=".json,application/json">
+        </label>
+        <div id="errores"></div>
+      </details>
+    </main>
+    <script src="archivo.js"></script>
+    <script src="lateral.js"></script>
+  </body>
+</html>

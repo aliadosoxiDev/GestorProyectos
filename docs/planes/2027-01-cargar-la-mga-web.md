@@ -123,29 +123,46 @@ segundos.
 
 ## La extensión
 
-Está en `extension/`, sin compilar y sin permisos. Solo corre en la MGA de capacitación y solo en la cadena de
-valor. La persona escoge el archivo, compara y pide escribir lo que falta. Una actividad que ya tiene costos no
-se toca, y ante la primera sorpresa cierra la ventana sin aceptar y dice qué pasó.
+Está en `extension/`, sin compilar. El ícono abre un panel lateral con la marca de Hugo que sigue abierto al
+cambiar de pantalla en la MGA.
+
+| Pieza | Qué hace |
+|---|---|
+| `extension/lateral.js` | El panel: lista de proyectos, qué le falta a cada uno y los botones |
+| `extension/mensajes.js` | Une el panel con la página. Si el panel se cierra, deja de escribir |
+| `extension/cadena.js`, `extension/pagina.js` | Leen, comparan y escriben la cadena de valor |
+| `extension/archivo.js` | Revisa lo que llega, de Hugo o de un archivo de prueba |
+| `src/features/cargue-mga/` y `/api/cargue-mga/proyectos` | Lo que Hugo entrega. Solo lectura |
+
+- **Sesión.** Usa la que la persona ya tiene en Hugo en ese Chrome. Las rutas piden `requireUser()` como las demás
+  y no tienen permisos para otros sitios. Sin sesión, el panel muestra el botón para entrar.
+- **Permisos.** Panel lateral, guardar preferencias, la MGA de capacitación y Hugo. En la MGA escribe y en Hugo solo lee.
+- **Qué proyecto es.** Lo reconoce por el ID de la MGA que guarda Hugo o por el nombre. Si no coincide, pide
+  confirmarlo una vez y lo recuerda en ese Chrome. En capacitación los ID son otros, así que siempre pregunta.
+- **Qué llena.** Solo la cadena de valor. Una actividad que ya tiene costos no se toca, y ante la primera sorpresa
+  cierra la ventana sin aceptar y dice qué pasó.
+- **Hoy Hugo nunca entrega la cadena.** Le falta el costo de cada actividad por insumo (fase 3). Mientras tanto el
+  panel muestra lo que falta en cada proyecto, y el llenado se prueba con un archivo en Ajustes de prueba.
 
 Para instalarla: en `chrome://extensions`, activar el modo de desarrollador, «Cargar descomprimida» y escoger la
-carpeta `extension`. El panel sale abajo a la derecha en Preparación, Cadena de valor.
+carpeta `extension`. Después de un cambio se pulsa la flecha circular de su tarjeta y se recarga la MGA.
 
 | Prueba del 2 de enero de 2027 | Resultado |
 |---|---|
-| Su código dentro de la MGA de capacitación, con dos actividades borradas sin guardar | Reconoció 20 iguales, escribió 2 y quedaron 22 iguales en 14 segundos, sin pulsar Guardar |
+| El llenado dentro de la MGA de capacitación, con dos actividades borradas sin guardar | Reconoció 20 iguales, escribió 2 y quedaron 22 iguales en 14 segundos, sin pulsar Guardar |
 | La misma pantalla con casos malos | Vio un costo cambiado y no lo tocó, escribió centavos, frenó con un insumo que no existe, avisó de una actividad que sobra y de un proyecto con otro nombre |
-| Instalada en un Chrome limpio, contra una copia local de la pantalla | Escribió las 22 desde cero, 2.578.090.146, en 28 segundos |
+| Instalada en un Chrome limpio, con Hugo en local y una copia de la pantalla en el dominio de la MGA | Entró con la sesión, listó y buscó, reconoció el proyecto por su ID, escribió 5 actividades de 2 productos, y al cerrar el panel a mitad paró sin dejar ninguna a medias |
 
 El repositorio es público: el ejemplo es inventado y el archivo real de Segovia se guarda fuera.
 
-Falta la combinación de las dos: instalada en el Chrome de una persona y contra la MGA real.
-`test/extension-mga.test.ts` prueba la lectura del archivo, la comparación y que no guarde, no presente y no
-llame a otros servicios.
+Falta la combinación de todo: instalada en el Chrome de una persona y contra la MGA real. Si la pestaña de la MGA
+queda en segundo plano, Chrome la frena y el llenado va mucho más lento.
 
 ## Cómo retomar
 
-1. Instalar la extensión en el Chrome de Daniel y repetir la cadena de valor en capacitación.
-2. Preguntar a Paula y Sara qué insumo lleva la parte del AIU que iba en transferencias, y con la ART si OXI-R
+1. Probar la extensión en el Chrome de Daniel, con la cadena de valor en capacitación.
+2. Subir a producción las rutas de `/api/cargue-mga`, para que el panel liste los proyectos reales.
+3. Preguntar a Paula y Sara qué insumo lleva la parte del AIU que iba en transferencias, y con la ART si OXI-R
    usa la sección de emergencia.
-3. Seguir con la fase 3, el costo por actividad e insumo.
-4. Preguntarle al DNP antes de agregar producción al `extension/manifest.json`.
+4. Seguir con la fase 3, el costo por actividad e insumo.
+5. Preguntarle al DNP antes de agregar producción al `extension/manifest.json`.

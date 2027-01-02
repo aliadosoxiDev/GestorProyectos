@@ -3,10 +3,11 @@
  * necesita la página: leer el archivo del Gestor y comparar costos. Un error en
  * esto pondría una cifra equivocada en un proyecto real.
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { describe, expect, it } from "vitest";
+import { armarCargue } from "@/features/cargue-mga/domain/cargue";
 
 const EXTENSION = path.resolve(import.meta.dirname, "../extension");
 const leer = (archivo: string) => readFileSync(path.join(EXTENSION, archivo), "utf8");
@@ -89,6 +90,17 @@ describe("archivo que lee la extensión", () => {
     expect(errores(cambiar)).toMatch(frase);
   });
 
+  it("acepta una cadena que Hugo todavía no puede llenar, si dice qué falta", () => {
+    const pendiente = { ...archivo(), capitulos: { cadenaDeValor: null } };
+    expect(carga.leerArchivo(JSON.stringify({ ...pendiente, faltan: ["El proyecto no tiene presupuesto."] })).errores).toHaveLength(0);
+    for (const faltan of [undefined, [], [""]]) expect(carga.leerArchivo(JSON.stringify({ ...pendiente, faltan })).datos).toBeNull();
+  });
+
+  it("lee lo que arma Hugo", () => {
+    const deHugo = armarCargue({ proyecto: { id: "p1", nombre: "Dotación escolar" }, modelo: null, presupuesto: null });
+    expect(carga.leerArchivo(JSON.stringify(deHugo)).datos).toMatchObject(deHugo);
+  });
+
   it("rechaza lo que no es un archivo del Gestor", () => {
     for (const texto of ["", "[]", "null", "{}", '{"formato":1}']) expect(carga.leerArchivo(texto).datos).toBeNull();
   });
@@ -129,15 +141,35 @@ describe("lectura y comparación de costos", () => {
 describe("límites de la extensión", () => {
   const codigo = readdirSync(EXTENSION).filter((f) => f.endsWith(".js"));
 
-  it("no pide permisos y solo corre en la MGA de capacitación", () => {
-    const manifest = JSON.parse(leer("manifest.json"));
-    expect(manifest.permissions).toBeUndefined();
-    expect(manifest.host_permissions).toBeUndefined();
+  const manifest = JSON.parse(leer("manifest.json"));
+
+  it("solo escribe en la MGA de capacitación y solo lee de Hugo", () => {
+    expect(manifest.permissions).toEqual(["sidePanel", "storage"]);
+    expect(manifest.host_permissions).toEqual(["https://mga-temp.dnp.gov.co/*", "https://hugo.aliadosoxi.com/*", "http://localhost/*"]);
+    expect(manifest.content_scripts).toHaveLength(1);
     expect(manifest.content_scripts[0].matches).toEqual(["https://mga-temp.dnp.gov.co/*"]);
-    expect([...manifest.content_scripts[0].js].sort()).toEqual([...codigo].sort());
   });
 
-  it.each(codigo)("%s no guarda, no presenta, no lee contraseñas ni llama a otros servicios", (nombre) => {
-    expect(leer(nombre)).not.toMatch(/btnSave|boton\("(Guardar|Presentar|Borrar|Continuar)|password|document\.cookie|fetch\(|XMLHttpRequest/i);
+  it("todo archivo que nombra existe", () => {
+    const enPanel = [...leer("lateral.html").matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
+    const nombrados = [...manifest.content_scripts[0].js, manifest.background.service_worker, manifest.side_panel.default_path, ...Object.values<string>(manifest.icons), ...enPanel];
+    expect(nombrados.filter((n) => !existsSync(path.join(EXTENSION, n)))).toEqual([]);
+    expect(codigo.filter((c) => !nombrados.includes(c))).toEqual([]);
+  });
+
+  it.each(codigo)("%s no guarda, no presenta ni lee contraseñas o cookies", (nombre) => {
+    expect(leer(nombre)).not.toMatch(/btnSave|boton\("(Guardar|Presentar|Borrar|Continuar)|password|\.cookie|XMLHttpRequest|innerHTML/i);
+  });
+
+  it("lo que corre dentro de la MGA no llama a ningún servicio", () => {
+    for (const nombre of manifest.content_scripts[0].js) expect(leer(nombre)).not.toMatch(/fetch\(/);
+    // El panel solo pide, nunca manda datos.
+    expect(leer("lateral.js").match(/fetch\(/g)).toHaveLength(1);
+    expect(leer("lateral.js")).not.toMatch(/method:/);
+  });
+
+  it("los textos del panel no usan raya, semirraya, interpunto ni punto y coma", () => {
+    const texto = leer("lateral.html").replace(/<[^>]+>/g, " ");
+    expect(texto).not.toMatch(/[—–·;]/);
   });
 });
