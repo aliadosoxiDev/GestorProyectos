@@ -164,6 +164,7 @@ type SalidaHilo = {
 /** Contesta el último mensaje del equipo sobre una idea ya propuesta, cambia la ficha o pide rehacerla. */
 export async function responderSobreIdea({
   hiloId,
+  mensajeId,
   proyecto,
   perfil,
   editable,
@@ -188,6 +189,8 @@ export async function responderSobreIdea({
   abortSignal,
 }: {
   hiloId: string;
+  /** El mensaje del equipo que Hugo contesta. */
+  mensajeId?: string;
   proyecto: Proyecto;
   perfil: PerfilIdea;
   /** Si la idea está en revisión: solo entonces Hugo cambia la ficha y la valida. */
@@ -301,6 +304,7 @@ export async function responderSobreIdea({
   const salida = await responderEnFase({
     fase: "ideacion",
     hiloId,
+    mensajeId,
     proyecto,
     instrucciones: [instrucciones(Boolean(propuestas)), propuestas?.certificados.instrucciones, estado].filter(Boolean).join("\n\n"),
     contexto,

@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { documentos, evaluaciones, proyectos } from "@/db/schema";
+import { adjuntosChat, documentos, evaluaciones, proyectos } from "@/db/schema";
 import { crearEvaluacion, crearProyecto } from "@test/db/fixtures";
 import { crearDocumento } from "@/features/expediente/data/crear-documento";
 import { crearVersionDocumento } from "@/features/expediente/data/crear-version-documento";
@@ -29,8 +29,9 @@ describe("eliminarProyecto contra Postgres", () => {
       creadaPor: null,
     });
     await crearEvaluacion(proyecto.id);
+    await db.insert(adjuntosChat).values({ proyectoId: proyecto.id, nombre: "foto.png", storagePath: `${proyecto.id}/chat/foto.png`, mimeType: "image/png", tamanoBytes: 5 });
 
-    expect((await eliminarProyecto(proyecto.id))?.sort()).toEqual([`${proyecto.id}/acta-2.pdf`, `${proyecto.id}/acta.pdf`]);
+    expect((await eliminarProyecto(proyecto.id))?.sort()).toEqual([`${proyecto.id}/acta-2.pdf`, `${proyecto.id}/acta.pdf`, `${proyecto.id}/chat/foto.png`]);
 
     expect(await db.select().from(proyectos).where(eq(proyectos.id, proyecto.id))).toHaveLength(0);
     expect(await db.select().from(documentos).where(eq(documentos.proyectoId, proyecto.id))).toHaveLength(0);

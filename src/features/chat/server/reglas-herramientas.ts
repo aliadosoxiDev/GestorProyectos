@@ -14,6 +14,6 @@ export const reglasCuentasEInternet = (conBusquedaWeb: boolean) => `Cuentas e in
 
 /** Va después de las reglas de documentos, que están escritas para los chats de un proyecto. */
 export const REGLAS_CARTERA_DOCUMENTOS = `Documentos en este chat. Aquí no hay expediente ni ejecutarCodigo, y prima esto sobre lo anterior:
-- No uses "logos", "imagenes" ni "imagen", ni ofrezcas Adjuntar al expediente. Los logos de Aliados Oxi y la Sociedad de Mejoras sí están.
+- No uses "logos", "imagenes" ni "imagen", ni ofrezcas agregar archivos al expediente. Los logos de Aliados Oxi y la Sociedad de Mejoras sí están.
 - verDocumento solo mira los PDF que hiciste en este chat. Si piden copiar el diseño de un archivo o usar otro logo, sugiere pedirlo en el chat del proyecto que lo tiene.
 - Si el documento necesita datos que están dentro de los documentos de un proyecto, deja esos datos entre [corchetes] y dilo.`;

@@ -92,7 +92,7 @@ saliendo de datos. Ver [Documentos de Hugo](../producto/documentos-de-hugo.md#la
 **Desde el 2026-12-28.** Hugo puede escribir el documento entero, y después de compilar otro modelo compara la página con lo
 que pidió el equipo (`src/features/conversaciones/server/ver-documento.ts`).
 
-- **Por qué otro modelo:** DeepSeek, el de producción, no ve imágenes. Haiku ya se usaba para el OCR y lee el PDF directo,
+- **Por qué otro modelo:** DeepSeek, el de producción, ve imágenes pero no abre un PDF. Haiku ya se usaba para el OCR y lee el PDF directo,
   sin convertirlo a imagen. En local mira el modelo del worker, si ve.
 - **Por qué contra el mensaje del equipo:** Hugo daba por hecho lo que había escrito. Ver
   [el incidente](../incidentes/2026-12-hugo-dijo-que-un-cambio-quedo-y-no.md).

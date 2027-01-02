@@ -36,7 +36,7 @@ export type RolAgente = keyof typeof MODELOS;
 
 /**
  * Con `IA_PROVEEDOR=deepinfra` todos los roles usan DeepSeek V4.1 Flash en
- * DeepInfra (contexto de 1M tokens). No lee PDF: recibe el texto extraído, y
+ * DeepInfra (contexto de 1M tokens). Ve imágenes, pero no lee PDF: recibe el texto extraído, y
  * el de los escaneos sale del OCR con Claude (`lib/ai/ocr.ts`).
  */
 export const MODELO_DEEPINFRA = "deepseek-ai/DeepSeek-V4.1-Flash-1214";
@@ -225,9 +225,19 @@ export function modeloPorId(id: string) {
 }
 
 /**
- * El modelo que mira páginas e imágenes. El worker local, si el que tiene
- * cargado ve. DeepSeek no ve: ahí mira el lector de Claude, con la misma llave
- * del OCR. Null si no hay con qué.
+ * Si el modelo con que conversa Hugo ve las imágenes que se le mandan. Claude y
+ * DeepSeek V4.1 sí (en DeepInfra llevan la etiqueta `vision`, y la 1214 leyó bien
+ * un cuadro de prueba el 2027-01-02). El local, solo si el worker lo dice.
+ */
+export async function modeloVeImagenes(id: string): Promise<boolean> {
+  if (env.IA_PROVEEDOR !== "local") return true;
+  return (await modelosCargados()).some((m) => m.id === id && m.vision);
+}
+
+/**
+ * El modelo que mira páginas y documentos terminados. El worker local, si el que tiene
+ * cargado ve. Con DeepSeek mira el lector de Claude, con la misma llave del OCR:
+ * DeepSeek ve imágenes, pero no abre un PDF. Null si no hay con qué.
  */
 export async function modeloVision() {
   const visual = (await modelosCargados()).find((m) => m.vision);

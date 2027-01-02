@@ -230,10 +230,7 @@ export function Conversacion({
           inputRef={textoRef}
           onSend={responder}
           sources={adjuntar ? fuentes : undefined}
-          onAttach={() => {
-            adjuntar?.();
-            return null;
-          }}
+          onAttach={() => adjuntar?.()}
           disabled={ocupado}
           maxLength={2500}
           placeholder={ocupado ? "Hugo está trabajando" : "Escribe tu respuesta"}

@@ -11,7 +11,7 @@ it("encuentra el documento vigente del proyecto con esa huella y no los eliminad
   expect(await documentoConHuella(proyecto.id, huella)).toBeNull();
 
   const { id } = await crearDocumentoConVersion(proyecto.id, "matriz.xlsb", huella);
-  expect(await documentoConHuella(proyecto.id, huella)).toBe("matriz.xlsb");
+  expect(await documentoConHuella(proyecto.id, huella)).toEqual({ id, nombre: "matriz.xlsb" });
   expect(await documentoConHuella(proyecto.id, "c".repeat(64))).toBeNull();
 
   await eliminarDocumento(proyecto.id, id);

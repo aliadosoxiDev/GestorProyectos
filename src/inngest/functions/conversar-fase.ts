@@ -10,6 +10,7 @@ import { historialParaHugo, respuestaGuardadaFase } from "@/features/agentes/men
 import {
   RespuestaFaseCortadaError,
 } from "@/features/agentes/server/conversar-fase";
+import { leerAdjuntosNuevos } from "@/features/agentes/server/adjuntos-del-turno";
 import { criteriosParaProyecto } from "@/features/criterios/server/contexto";
 import { contestarEnEtapa } from "@/features/agentes/server/turno-etapa";
 import { contestarEnIdeacion, type SalidaIdeacion } from "@/features/agentes/server/turno-ideacion";
@@ -78,7 +79,9 @@ export const conversarFaseFn = inngest.createFunction(
     },
   },
   async ({ event, step }) => {
-    const { proyectoId, fase, hiloId, mensajeId, modelo, esfuerzo, pantalla } = event.data;
+    const { proyectoId, fase, hiloId, mensajeId, modelo, esfuerzo, pantalla, conAdjuntos } = event.data;
+
+    if (conAdjuntos) await step.run("leer-adjuntos", () => leerAdjuntosNuevos(hiloId));
 
     const respuesta = await step.run("responder", async () => {
       const mensajes = await listarMensajesHiloFase(hiloId);
@@ -132,6 +135,7 @@ export const conversarFaseFn = inngest.createFunction(
                 ...enVivoDelTurno,
                 proyectoId,
                 hiloId,
+                mensajeId,
                 ideacionId,
                 historial,
                 autor,
@@ -140,7 +144,7 @@ export const conversarFaseFn = inngest.createFunction(
                   if (canalFicha) await enVivo(() => inngest.realtime.publish(canalFicha.edicion, { mensajeId, cambios }));
                 },
               })
-            : contestarEnEtapa({ ...enVivoDelTurno, proyectoId, hiloId, fase, historial, criterios, autor });
+            : contestarEnEtapa({ ...enVivoDelTurno, proyectoId, hiloId, mensajeId, fase, historial, criterios, autor });
         const salida = await contestar().catch((err: unknown) => {
           if (detencion.signal.aborted) return "detenida" as const;
           if (err instanceof RespuestaFaseCortadaError) throw new NonRetriableError(err.message);

@@ -15,16 +15,21 @@ import { inngest } from "@/inngest/client";
 import { avisarDatosCambiados } from "@/inngest/datos-cambiados";
 import { avisarEdicionDeshecha } from "@/inngest/edicion-deshecha";
 import { faseMensaje, formulacionEditada } from "@/inngest/events";
+import { proyectoExiste } from "@/db/proyecto-existe";
+import { archivoSchema } from "@/features/expediente/schemas";
 import { requireUser } from "@/lib/auth";
+import { crearUrlDeSubida, prefijoAdjuntoChat, rutaAdjuntoChat } from "@/lib/storage";
 import { canalHiloFase } from "./canal";
+import { crearAdjunto } from "./data/crear-adjunto";
 import { agregarMensajeFase } from "./data/agregar-mensaje-fase";
 import { deshacerEdicionFase } from "./data/deshacer-edicion-fase";
 import { obtenerUltimoMensajeFase } from "./data/obtener-ultimo-mensaje-fase";
 import { faseDelProyecto, motivoProyectoCerrado } from "./domain/fases";
-import { confirmarPropuestaFaseSchema, deshacerEdicionFaseSchema, detenerRespuestaFaseSchema, mensajeFaseSchema } from "./schemas";
+import { confirmarPropuestaFaseSchema, deshacerEdicionFaseSchema, detenerRespuestaFaseSchema, mensajeFaseSchema, pasarAdjuntoSchema, registrarAdjuntoSchema } from "./schemas";
 import { anotarAccionMensaje } from "./data/anotar-accion-mensaje";
 import { confirmarPropuestaFase } from "./data/confirmar-propuesta-fase";
 import { lanzarAccionFase } from "./server/lanzar-accion";
+import { copiarAdjuntoAlExpediente } from "./server/adjunto-al-expediente";
 
 /** Hugo contesta en Inngest: estas acciones solo registran el mensaje y disparan el evento. */
 
@@ -63,7 +68,7 @@ async function ideaDelMensaje(proyectoId: string): Promise<string | null> {
  */
 export async function escribirAHugoEnFase(input: z.input<typeof mensajeFaseSchema>) {
   const usuario = await requireUser();
-  const { proyectoId, hiloId: destino, hiloNuevo, texto, modelo, esfuerzo, pantalla } = mensajeFaseSchema.parse(input);
+  const { proyectoId, hiloId: destino, hiloNuevo, texto, modelo, esfuerzo, pantalla, adjuntos } = mensajeFaseSchema.parse(input);
 
   const estado = await obtenerEstadoProyecto(proyectoId);
   if (!estado) throw new Error("Proyecto no encontrado");
@@ -82,11 +87,11 @@ export async function escribirAHugoEnFase(input: z.input<typeof mensajeFaseSchem
     respondeA: null,
     etapa: fase,
     ideacionId,
-  });
+  }, undefined, { proyectoId, ids: adjuntos });
   if (resultado !== "agregado") throw new Error("Hugo todavía está contestando en este chat");
 
   try {
-    await inngest.send(faseMensaje.create({ proyectoId, fase, hiloId, mensajeId, modelo, esfuerzo, pantalla }));
+    await inngest.send(faseMensaje.create({ proyectoId, fase, hiloId, mensajeId, modelo, esfuerzo, pantalla, conAdjuntos: adjuntos.length > 0 }));
   } catch (err) {
     // Sin el evento nadie contesta: Hugo lo dice en el hilo para que no quede esperando.
     await agregarMensajeFase({
@@ -203,4 +208,30 @@ export async function tokenHiloFase(hiloId: string) {
   await requireUser();
   const id = z.uuid().parse(hiloId);
   return getClientSubscriptionToken(inngest, { channel: canalHiloFase(id), topics: ["texto", "trabajo", "listo"] });
+}
+
+/** URL para subir un archivo que solo se le muestra a Hugo en un chat. No entra al expediente. */
+export async function prepararAdjunto(input: z.input<typeof archivoSchema>) {
+  await requireUser();
+  const { proyectoId, nombre, mimeType } = archivoSchema.parse(input);
+  if (!(await proyectoExiste(proyectoId))) throw new Error("Proyecto no encontrado");
+  return crearUrlDeSubida(rutaAdjuntoChat(proyectoId, nombre), mimeType);
+}
+
+/** Registra el archivo recién subido. Queda a la espera del mensaje que lo envíe. */
+export async function registrarAdjunto(input: z.input<typeof registrarAdjuntoSchema>): Promise<{ id: string }> {
+  const usuario = await requireUser();
+  const datos = registrarAdjuntoSchema.parse(input);
+  if (!datos.storagePath.startsWith(prefijoAdjuntoChat(datos.proyectoId))) throw new Error("Ruta de archivo inválida");
+  if (!(await proyectoExiste(datos.proyectoId))) throw new Error("Proyecto no encontrado");
+  return { id: await crearAdjunto({ ...datos, subidoPor: usuario.id }) };
+}
+
+/** Pone en el expediente un archivo que se había adjuntado solo al chat: desde ahí ya es un soporte. */
+export async function pasarAdjuntoAlExpediente(input: z.input<typeof pasarAdjuntoSchema>): Promise<{ error: string } | null> {
+  const usuario = await requireUser();
+  const { proyectoId, adjuntoId } = pasarAdjuntoSchema.parse(input);
+  const resultado = await copiarAdjuntoAlExpediente({ proyectoId, adjuntoId, usuarioId: usuario.id });
+  refresh();
+  return resultado;
 }

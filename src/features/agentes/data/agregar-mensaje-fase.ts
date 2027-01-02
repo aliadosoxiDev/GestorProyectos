@@ -6,6 +6,7 @@ import { ultimoMensajeDeHilo } from "@/features/conversaciones/data/ultimo-mensa
 import { NOTA_EDICION_NO_GUARDADA } from "../domain/edicion";
 import { datosDeMensajeFase, esperaRespuesta } from "../mensajes";
 import { cambiarEnSitio } from "./cambiar-en-sitio";
+import { enviarAdjuntos } from "./enviar-adjuntos";
 import { guardarIdeaDelTurno, type IdeaDelTurno } from "./guardar-idea-del-turno";
 
 /**
@@ -23,8 +24,9 @@ import { guardarIdeaDelTurno, type IdeaDelTurno } from "./guardar-idea-del-turno
  * Una respuesta queda sobre la misma versión de la idea y en la misma etapa que
  * el mensaje que contesta, también si es un aviso de que no se pudo. Lo que deja
  * en la idea (la ficha, el dictamen, el informe y las cuentas) va en `idea`.
+ * Los archivos que envía el equipo van en `adjuntos`: o entran con el mensaje, o no entra ninguno.
  */
-export async function agregarMensajeFase(mensaje: MensajeFase, idea?: IdeaDelTurno): Promise<"agregado" | "descartado"> {
+export async function agregarMensajeFase(mensaje: MensajeFase, idea?: IdeaDelTurno, adjuntos?: { proyectoId: string; ids: readonly string[] }): Promise<"agregado" | "descartado"> {
   return db.transaction(async (tx) => {
     const [hilo] = await tx.select({ id: hilos.id }).from(hilos).where(eq(hilos.id, mensaje.hiloId)).for("update");
     if (!hilo) return "descartado";
@@ -69,6 +71,7 @@ export async function agregarMensajeFase(mensaje: MensajeFase, idea?: IdeaDelTur
       datos: datosDeMensajeFase(guardado),
       createdAt: en,
     });
+    if (adjuntos && mensaje.autor) await enviarAdjuntos(tx, { ...adjuntos, hiloId: mensaje.hiloId, mensajeId: mensaje.id, autor: mensaje.autor });
     await tx.update(hilos).set({ updatedAt: en }).where(eq(hilos.id, mensaje.hiloId));
     return "agregado";
   });

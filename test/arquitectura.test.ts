@@ -152,7 +152,7 @@ const TABLAS: Record<string, readonly string[]> = {
   // `accesos` se llena a mano en la base (docs/operaciones/accesos.md).
   auth: ["accesos"],
   alcance: ["alcances", "cambiosAlcance"],
-  agentes: ["mensajesFase"],
+  agentes: ["adjuntosChat", "mensajesFase"],
   biblioteca: ["carpetasBiblioteca", "documentosBiblioteca", "parametrosEvaluacion", "seccionesBiblioteca", "sincronizacionesBiblioteca"],
   certificados: ["certificados", "planesCertificados"],
   chat: ["conversaciones", "mensajesChat"],

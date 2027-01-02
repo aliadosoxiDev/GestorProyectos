@@ -1,7 +1,9 @@
 import { z } from "zod";
+import { MAX_ADJUNTOS_MENSAJE } from "./domain/adjuntos";
 import { operacionEstructuralSchema } from "@/features/mga/schemas";
 import { MAX_TEXTO_MENSAJE } from "@/features/conversaciones/conversacion";
 import { eleccionModeloSchema, hiloDestinoSchema } from "@/features/conversaciones/schemas";
+import { archivoSchema, sha256Schema } from "@/features/expediente/schemas";
 import { pantallaSchema } from "@/features/proyectos/pantalla";
 
 /** Lo que el equipo le escribe a Hugo en un hilo del proyecto. */
@@ -11,7 +13,18 @@ export const mensajeFaseSchema = z.object({
   texto: z.string().trim().min(1, "Escribe algo").max(MAX_TEXTO_MENSAJE),
   ...eleccionModeloSchema.shape,
   pantalla: pantallaSchema.optional(),
+  /** Los archivos del chat que van con el mensaje, ya subidos con `registrarAdjunto`. */
+  adjuntos: z.array(z.uuid()).max(MAX_ADJUNTOS_MENSAJE, `Máximo ${MAX_ADJUNTOS_MENSAJE} archivos por mensaje`).default([]),
 });
+
+/** Un archivo del chat recién subido al almacén. */
+export const registrarAdjuntoSchema = archivoSchema.extend({
+  storagePath: z.string().min(1).max(600),
+  sha256: sha256Schema.nullable().default(null),
+});
+
+/** Pasar al expediente un archivo que se adjuntó solo al chat. */
+export const pasarAdjuntoSchema = z.object({ proyectoId: z.uuid(), adjuntoId: z.uuid() });
 
 export const detenerRespuestaFaseSchema = z.object({
   hiloId: z.uuid(),

@@ -327,7 +327,32 @@ Los errores que cada control atrapa, y los que nadie atrapa todavía, están en 
 
 ## Adjuntar desde el compositor
 
-El + del compositor de Hugo (Ideación, Estructuración y Formulación) ofrece **Adjuntar al
-expediente**: los archivos se suben al expediente igual que desde su carpeta (versiones, huella
-y extracción de texto) y el mensaje los nombra («Adjunté al expediente: …») para que Hugo los use.
-El código está en `features/expediente/components/adjuntar-al-expediente.tsx`.
+El + del compositor de Hugo (Ideación, Estructuración y Formulación) ofrece tres opciones:
+
+| Opción | Qué pasa |
+|---|---|
+| **Archivo para este chat** | Hugo lo lee o lo ve en ese chat. No entra al expediente |
+| **Documento del expediente** | Señala uno que ya está. También se abre al escribir `@` y una palabra del nombre |
+| **Agregar al expediente** | Se sube igual que desde su carpeta (versiones, huella y extracción de texto) y el mensaje lo nombra («Adjunté al expediente: …») |
+
+Una captura pegada en el campo entra como archivo para este chat. Si lo pegado también trae texto, como unas celdas de
+Excel, se pega el texto.
+
+### Archivos de un chat
+
+- Son material de trabajo y no soportes. Hugo los usa para contestar, pero no los cita como soporte de un requisito, del
+  alcance ni de una cifra. La ideación, la evaluación, el presupuesto y la redacción no los leen.
+- Debajo del mensaje queda **Pasar al expediente**. Guarda una copia como soporte, o reconoce el documento idéntico si ya
+  estaba. Con el proyecto cerrado el botón no sale.
+- Caben 10 por mensaje, con los mismos tipos y el mismo peso del expediente. Las fotos de más de 3,5 MB se reducen en
+  el navegador.
+- Las imágenes las ve el modelo que conversa: Claude, DeepSeek V4.1 o el local si el worker dice que ve
+  (`modeloVeImagenes`). Si no ve, lee lo que transcribió el OCR. En cada turno van las últimas 6.
+- De lo recién adjuntado Hugo recibe el comienzo del texto, hasta 12.000 caracteres por archivo, y sigue con
+  `leerArchivoDelChat`. Los libros los abre también con `verHojasExcel` y `ejecutarCodigo`.
+- Si un archivo se llama igual que un documento del expediente, Hugo lo ve con la marca «(del chat)».
+- Lo que se sube para un mensaje que no se envía se borra al día siguiente (`limpiar-borradores`).
+- Mientras Hugo espera respuesta a sus preguntas sobre la idea, el + no ofrece archivos para el chat: el ideador no los lee.
+
+La tabla es `adjuntos_chat`. El código está en `features/agentes/`: `components/use-adjuntos.tsx`,
+`server/adjuntos-del-turno.ts` y `server/adjunto-al-expediente.ts`.

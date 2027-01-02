@@ -50,7 +50,7 @@ export async function prepararSubida(
   const { sha256, ...datos } = prepararSubidaSchema.parse(input);
   await asegurarProyecto(datos.proyectoId);
   const duplicado = sha256 ? await documentoConHuella(datos.proyectoId, sha256) : null;
-  if (duplicado) return { duplicado };
+  if (duplicado) return { duplicado: duplicado.nombre };
   return crearUrlDeSubida(rutaDocumento(datos.proyectoId, datos.nombre), datos.mimeType);
 }
 

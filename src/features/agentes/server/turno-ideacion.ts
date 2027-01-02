@@ -20,6 +20,8 @@ import { proponedorDeIdea } from "./proponer-idea";
 type Turno = {
   proyectoId: string;
   hiloId: string;
+  /** El mensaje del equipo que Hugo contesta. */
+  mensajeId: string;
   /** La versión de la idea sobre la que escribió el equipo. Null si todavía no hay una. */
   ideacionId: string | null;
   /** Lo que se habló en el hilo hasta el mensaje que contesta. */
@@ -88,6 +90,7 @@ export async function contestarEnIdeacion({ proyectoId, ideacionId, ...turno }: 
     const certificados = certificadosEnIdeacion({ proyecto: { estado: proyecto.estado, modalidad }, documentos, certificados: paquete }, registro);
     const salida = await responderEnFase({
       hiloId: comunes.hiloId,
+      mensajeId: comunes.mensajeId,
       historial: comunes.historial,
       autor: comunes.autor,
       eleccion: comunes.eleccion,

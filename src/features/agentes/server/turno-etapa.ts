@@ -22,6 +22,8 @@ export async function contestarEnEtapa({
 }: {
   proyectoId: string;
   hiloId: string;
+  /** El mensaje del equipo que Hugo contesta. */
+  mensajeId: string;
   fase: FaseAgente;
   /** Lo que se habló en el hilo hasta el mensaje que contesta. */
   historial: { de: MensajeFase["de"]; texto: string }[];

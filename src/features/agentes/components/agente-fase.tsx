@@ -5,8 +5,9 @@ import { Check, CircleAlert, Loader2, PencilLine, Sparkles, Undo2, X } from "luc
 import type { EdicionFase, FaseHilo, Hilo, MensajeFase, MensajeHilo, OpcionHilo, RespuestaIdea } from "@/db/schema";
 import { AvisoAgente, ErrorAgente } from "@/components/hugo/agente-hugo";
 import { AutoRefresco } from "@/components/estado/auto-refresco";
+import { IconoDocumento } from "@/components/documentos/icono-documento";
 import { HaloHugo } from "@/components/hugo/hugo-identidad";
-import { FuentesExpediente } from "@/features/expediente/components/fuentes-expediente";
+import { FuentesExpediente, useDocumentosDelExpediente } from "@/features/expediente/components/fuentes-expediente";
 import { MarkdownIA } from "@/components/hugo/markdown-ia";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { useAutoVistaPreviaHugo, useVistaPreviaHugo } from "@/components/hugo/vista-previa-hugo";
@@ -30,12 +31,14 @@ import { SelectorHilos } from "@/features/conversaciones/components/selector-hil
 import { pesos, porcentaje } from "@/features/presupuesto/domain/pesos";
 import { AccesosEscritorio } from "@/features/proyectos/components/accesos-escritorio";
 import { useEspacioProyecto, usePantallaProyecto } from "@/features/proyectos/components/espacio-proyecto";
-import { conAdjuntos, FUENTE_ADJUNTAR, useAdjuntarAlExpediente } from "@/features/expediente/components/adjuntar-al-expediente";
 import { LineaBloqueo } from "@/features/proyectos/components/pedirle-a-hugo";
 import { enumerar } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 import { confirmarPropuestaDeHugo, deshacerCambioDeHugo, detenerRespuestaEnFase, escribirAHugoEnFase } from "../actions";
 import { accesosDelMensaje } from "../domain/accesos";
+import { textoSoloAdjuntos, type AdjuntoDelMensaje } from "../domain/adjuntos";
+import { AdjuntosDelMensaje } from "./adjuntos-del-mensaje";
+import { conAgregados, fuentesDelCompositor, useAdjuntos, type AdjuntoCompositor } from "./use-adjuntos";
 import { etiquetaCambio } from "@/features/ideacion/domain/edicion";
 import { etiquetaEdicion, NOMBRE_VEREDICTO } from "../domain/edicion";
 import type { ResumenEtapa, RevisionEtapa } from "../etapa";
@@ -102,6 +105,7 @@ export function AgenteFase({
   fase,
   hilos,
   mensajes,
+  adjuntosEnviados,
   ideaciones,
   mensajesIdea,
   usuarioId,
@@ -118,6 +122,8 @@ export function AgenteFase({
   hilos: Hilo[];
   /** Lo escrito en esos hilos, en orden, menos lo de Ideación de antes del chat común. */
   mensajes: MensajeFase[];
+  /** Los archivos que se mostraron a Hugo en esos hilos, fuera del expediente. */
+  adjuntosEnviados: AdjuntoDelMensaje[];
   /** Las corridas de la idea, y lo que se habló en Ideación antes del chat común. */
   ideaciones: IdeacionHilo[];
   mensajesIdea: MensajeHilo[];
@@ -189,8 +195,14 @@ export function AgenteFase({
   const esfuerzos = (modelos.find((m) => m.id === modelo) ?? modelos[0])?.esfuerzos ?? [];
   const esfuerzoVigente = esfuerzos.includes(esfuerzo) ? esfuerzo : esfuerzoInicial(fase, esfuerzos);
   const eleccion = { modelo, esfuerzo: esfuerzoVigente };
-  // Logos, fotos o soportes que el equipo adjunta desde el + del compositor: van al expediente.
-  const adjuntos = useAdjuntarAlExpediente(proyectoId, setError);
+  // Lo que el equipo sube desde el compositor: solo para este chat, o al expediente como soporte.
+  const adjuntos = useAdjuntos(proyectoId, setError);
+  const adjuntosPorMensaje = useMemo(() => Map.groupBy(adjuntosEnviados, (a) => a.mensajeId), [adjuntosEnviados]);
+  const documentos = useDocumentosDelExpediente();
+  const menciones = useMemo(
+    () => documentos.map((d) => ({ key: d.id, name: d.nombre, icon: <IconoDocumento nombre={d.nombre} className="size-4" /> })),
+    [documentos],
+  );
 
   /** Deja un pedido en el compositor, sin mandarlo, y lo enfoca: la persona lo revisa y lo envía. */
   const escribirPedido = (entrante?: string) => {
@@ -222,10 +234,11 @@ export function AgenteFase({
   const { scrollRef, contenidoRef, hayMas, seguir } = useSeguirHilo(elegido ?? "principal");
 
   /** Envía y vacía el compositor. Si falla, lo escrito vuelve. Con `limpiar` en false conserva lo que se estaba escribiendo. */
-  const ejecutar = (mostrar: string | null, accion: () => Promise<unknown>, limpiar = true, enVuelo: RespuestaIdea[] | null = null) => {
+  const ejecutar = (mostrar: string | null, accion: () => Promise<unknown>, limpiar = true, enVuelo: RespuestaIdea[] | null = null, enviados: readonly AdjuntoCompositor[] = []) => {
     const escrito = texto;
     setError(null);
     if (limpiar) setTexto("");
+    adjuntos.sacar(enviados);
     if (mostrar) seguir("pregunta");
     else if (enVuelo) seguir("final");
     iniciar(async () => {
@@ -237,14 +250,16 @@ export function AgenteFase({
         if (limpiar) startTransition(() => setElecciones({}));
       } catch (err) {
         if (limpiar) setTexto((prev) => (prev.trim() ? `${escrito}\n${prev}` : escrito));
+        adjuntos.devolver(enviados);
         setError(err instanceof Error ? err.message : "No se pudo enviar. Intenta de nuevo.");
       }
     });
   };
 
-  const mandar = (mensaje: string, limpiar = true) => {
+  const mandar = (mensaje: string, limpiar = true, enviados: readonly AdjuntoCompositor[] = []) => {
     if (pendiente || !conversa) return;
-    const limpio = mensaje.trim();
+    const delChat = enviados.filter((a) => a.destino === "chat");
+    const limpio = conAgregados(mensaje, enviados).trim() || (delChat.length > 0 ? textoSoloAdjuntos(delChat.map((a) => a.name)) : "");
     if (!limpio) {
       setError(modo === "idear" ? "Escribe tu pregunta, o pulsa Idear para que Hugo arme la idea." : "Escribe tu pregunta o lo que necesitas.");
       areaRef.current?.focus();
@@ -253,8 +268,10 @@ export function AgenteFase({
     ejecutar(
       limpio,
       () =>
-        escribirAHugoEnFase({ proyectoId, hiloId: activoId, hiloNuevo, texto: limpio, ...eleccion, pantalla }),
+        escribirAHugoEnFase({ proyectoId, hiloId: activoId, hiloNuevo, texto: limpio, ...eleccion, pantalla, adjuntos: delChat.map((a) => a.key) }),
       limpiar,
+      null,
+      enviados,
     );
   };
 
@@ -283,7 +300,9 @@ export function AgenteFase({
   const responder = (escrito: string) => {
     if (pendiente || modo !== "preguntas" || !ultima?.preguntas) return;
     const { id: ideacionId, preguntas } = ultima;
-    const limpio = escrito.trim();
+    // El ideador no lee los archivos de un chat: esos esperan al próximo mensaje.
+    const agregados = adjuntos.adjuntos.filter((a) => a.destino === "expediente");
+    const limpio = conAgregados(escrito, agregados).trim();
     const sinElegir = preguntas.filter((p) => !elecciones[p.id]);
     if (!limpio && sinElegir.length === preguntas.length) {
       setError("Elige una opción, escribe tu respuesta o deja que Hugo decida.");
@@ -296,7 +315,7 @@ export function AgenteFase({
       ...(comoRespuesta ? [{ preguntaId: comoRespuesta, opcionId: null, otra: limpio }] : []),
     ];
     const nota = comoRespuesta ? null : limpio || null;
-    ejecutar(null, () => responderPreguntasIdea({ ideacionId, respuestas, nota, ...eleccion }), true, conNota(resolverRespuestas(preguntas, respuestas), nota));
+    ejecutar(null, () => responderPreguntasIdea({ ideacionId, respuestas, nota, ...eleccion }), true, conNota(resolverRespuestas(preguntas, respuestas), nota), agregados);
   };
 
   const queHugoDecida = () => {
@@ -449,6 +468,8 @@ export function AgenteFase({
                   confirmando={confirmando}
                   revisionId={etapa.revision?.id ?? null}
                   ideaAprobadaId={enIdeacion && ultima?.estado === "aprobada" ? ultima.id : null}
+                  adjuntos={entrada.item.tipo === "mensaje" ? adjuntosPorMensaje.get(entrada.item.mensaje.id) : undefined}
+                  cerrado={cerrado}
                 />
               );
             })}
@@ -568,9 +589,13 @@ export function AgenteFase({
                   if (error) setError(null);
                 }}
                 inputRef={areaRef}
-                onSend={(escrito, { attachments }) => (modo === "preguntas" ? responder : mandar)(conAdjuntos(escrito, attachments))}
-                sources={[FUENTE_ADJUNTAR]}
-                onAttach={adjuntos.adjuntar}
+                onSend={(escrito) => (modo === "preguntas" ? responder(escrito) : mandar(escrito, true, adjuntos.adjuntos))}
+                sources={fuentesDelCompositor({ conChat: modo !== "preguntas", conDocumentos: menciones.length > 0 })}
+                mentions={menciones}
+                attachments={adjuntos.adjuntos}
+                onRemoveAttachment={adjuntos.quitar}
+                onAttach={adjuntos.elegir}
+                onPasteFiles={modo === "preguntas" ? undefined : adjuntos.pegar}
                 models={modelos.map((m) => ({ key: m.id, name: m.nombre, logo: m.logo ?? undefined }))}
                 defaultModel={modelo}
                 onModelChange={(m) => setModelo(m.key)}
@@ -858,6 +883,8 @@ function EntradaHiloFase({
   confirmando,
   revisionId,
   ideaAprobadaId,
+  adjuntos,
+  cerrado,
 }: {
   item: ItemHiloFase;
   proyectoId: string;
@@ -873,10 +900,20 @@ function EntradaHiloFase({
   revisionId: string | null;
   /** La idea aprobada, mientras el proyecto siga en Ideación: de ella solo se deshace un cambio de nombre. */
   ideaAprobadaId: string | null;
+  /** Los archivos que se enviaron con el mensaje, fuera del expediente. */
+  adjuntos?: readonly AdjuntoDelMensaje[];
+  cerrado: boolean;
 }) {
   if (item.tipo === "pensando") return <RespuestaEnVivoFase hiloId={item.hiloId} mensajeId={item.mensajeId} />;
   const { mensaje } = item;
-  if (mensaje.de === "equipo") return <BurbujaEquipo texto={mensaje.texto} etiqueta={item.propio ? "Tú" : "Equipo"} en={item.en} />;
+  if (mensaje.de === "equipo") {
+    return (
+      <div className="space-y-1.5">
+        <BurbujaEquipo texto={mensaje.texto} etiqueta={item.propio ? "Tú" : "Equipo"} en={item.en} />
+        {adjuntos && <AdjuntosDelMensaje proyectoId={proyectoId} adjuntos={adjuntos} cerrado={cerrado} />}
+      </div>
+    );
+  }
   if (mensaje.error) return <AvisoAgente tono="alerta">{mensaje.texto}</AvisoAgente>;
   return (
     <MensajeHugo>

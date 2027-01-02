@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 import { AgenteFase } from "@/features/agentes/components/agente-fase";
+import { listarAdjuntosProyecto } from "@/features/agentes/data/listar-adjuntos-proyecto";
 import { listarMensajesProyecto } from "@/features/agentes/data/listar-mensajes-proyecto";
 import { cambiosVigentes } from "@/features/agentes/domain/edicion";
 import { motivoProyectoCerrado } from "@/features/agentes/domain/fases";
@@ -57,6 +58,7 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
     formulacion,
     presupuesto,
     mensajesProyecto,
+    adjuntosEnviados,
     consultas,
   ] = await Promise.all([
     obtenerMarcaCambios(id),
@@ -68,6 +70,7 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
     obtenerFormulacionPagina(id),
     obtenerPresupuesto(id),
     listarMensajesProyecto(id),
+    listarAdjuntosProyecto(id),
     // Las consultas de cuando había chat de Consultas: privadas y de solo lectura.
     listarConversaciones(id, usuario.id),
   ]);
@@ -151,6 +154,7 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
                 fase={actual.id}
                 hilos={hilos}
                 mensajes={mensajesProyecto}
+                adjuntosEnviados={adjuntosEnviados}
                 ideaciones={ideaciones}
                 mensajesIdea={mensajes}
                 usuarioId={usuario.id}

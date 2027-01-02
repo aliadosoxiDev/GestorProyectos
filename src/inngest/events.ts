@@ -123,6 +123,8 @@ export const faseMensaje = eventType("fase/mensaje", {
     ...eleccionModeloSchema.shape,
     /** Lo que la persona tenía abierto en el escritorio al escribir. */
     pantalla: pantallaSchema.optional(),
+    /** El mensaje trae archivos del chat: se leen antes de contestar. */
+    conAdjuntos: z.boolean().optional(),
   }),
 });
 

@@ -497,6 +497,11 @@ const CASOS: readonly Caso[] = [
     error: "Claude responde que sí con una frase que está en el documento y no prueba lo que se pregunta",
     detecta: nadie,
   },
+  {
+    // Nada lo nota en la respuesta. Lo previene `adjuntosDelTurno`, que le dice con qué archivo vino el mensaje.
+    error: "a «resúmeme esto», con un archivo recién adjuntado al chat, contesta sobre el proyecto",
+    detecta: nadie,
+  },
 ];
 
 /** Lo que se le avisa a Claude de un párrafo nuevo con una cita del expediente. */
@@ -536,6 +541,7 @@ describe("errores plantados", () => {
       "Claude deja en «no cumple» un requisito cuyo soporte está en el expediente con otro nombre",
       "Claude pone en una ficha para la alcaldía, como pendiente, un certificado que la misma ficha da por expedido",
       "Claude responde que sí con una frase que está en el documento y no prueba lo que se pregunta",
+      "a «resúmeme esto», con un archivo recién adjuntado al chat, contesta sobre el proyecto",
     ]);
   });
 

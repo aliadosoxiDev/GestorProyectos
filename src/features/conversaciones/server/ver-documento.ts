@@ -4,7 +4,7 @@ import { z } from "zod";
 import { modeloVision } from "@/lib/ai/models";
 
 /**
- * Los ojos de Hugo. El modelo que conversa puede no ver imágenes (DeepSeek), así
+ * Los ojos de Hugo. El modelo que conversa puede no abrir un PDF (DeepSeek), así
  * que otro mira la página y le cuenta. Sin esto daba por hecho un cambio que no
  * se veía: dijo que unas barras habían quedado verdes y seguían grises.
  */

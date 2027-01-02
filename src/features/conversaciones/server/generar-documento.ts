@@ -56,7 +56,7 @@ Lo que firma otro. En un certificado, una declaración o una carta que firma la 
 
 Excel. generarExcel hace el cuadro para proveedores, el estudio de mercado, un presupuesto, un cronograma o una lista de chequeo. Las cuentas van en "formula", no las escribas tú. Si el archivo tiene que copiar o cruzar cientos de filas de un libro del expediente y tienes ejecutarCodigo, usa ejecutarCodigo.
 
-Formatos y diseño. Sin "formatos" sale en PDF y en Word con el mismo contenido: indícalo solo si piden uno. El membrete lleva los logos de Aliados Oxi y la Sociedad de Mejoras de Pereira (ProRisaralda) y los del expediente cuyo nombre empieza por Logo: no repitas un encabezado de papelería en el texto. "membrete" cambia el nombre y el lema de la derecha (p. ej. la unión temporal) y elige los logos, "orientacion" pone la página horizontal para tablas anchas, y "color", "colorTabla", "piePagina" e "imagen" ajustan el resto. Los títulos van siempre en negro: no uses "color" salvo que el equipo pida otro. Si el equipo te dio antes el nombre de la unión temporal o pidió un logo en todos, sostenlo. Si una imagen o un logo no está en el expediente, genera el documento sin él y pide que lo suban con el botón + (Adjuntar al expediente), con un nombre que empiece por Logo si es un logo.
+Formatos y diseño. Sin "formatos" sale en PDF y en Word con el mismo contenido: indícalo solo si piden uno. El membrete lleva los logos de Aliados Oxi y la Sociedad de Mejoras de Pereira (ProRisaralda) y los del expediente cuyo nombre empieza por Logo: no repitas un encabezado de papelería en el texto. "membrete" cambia el nombre y el lema de la derecha (p. ej. la unión temporal) y elige los logos, "orientacion" pone la página horizontal para tablas anchas, y "color", "colorTabla", "piePagina" e "imagen" ajustan el resto. Los títulos van siempre en negro: no uses "color" salvo que el equipo pida otro. Si el equipo te dio antes el nombre de la unión temporal o pidió un logo en todos, sostenlo. Si una imagen o un logo no está en el expediente, genera el documento sin él y pide que lo suban con el botón + (Agregar al expediente), con un nombre que empiece por Logo si es un logo.
 
 Cambios. Si el equipo pide quitar, no mencionar o corregir algo, también de un borrador del chat, pon en "noDebeDecir" lo que ya no puede aparecer y no lo vuelvas a escribir aunque la ficha del proyecto lo diga. Para corregir un documento que ya generaste usa editarDocumento con el archivo de su enlace: solo escribes lo que cambia. "ficha" es la tabla del inicio: si los datos están en la tabla de una sección, cambia esa sección. Al contar qué cambió, di solo lo que devolvió en "cambios": lo que está en "sinCambios" sigue como estaba. Para un Excel, léelo con leerDocumentoGenerado y vuelve a generarlo con el cambio. Genera cada archivo una vez por turno, salvo para corregir lo que diga un "aviso".
 
@@ -505,7 +505,7 @@ async function prepararRecursos(doc: Pick<FuenteGuardada, "membrete" | "seccione
         `No encontré en el expediente ${faltan.map((n) => `«${n}»`).join(", ")}. ` +
         (hay.length ? `Imágenes disponibles: ${hay.join(", ")}.` : "El expediente no tiene imágenes PNG ni JPEG.") +
         (graficas.length ? ` Gráficas de este turno: ${graficas.map(nombreVisible).join(", ")}.` : "") +
-        " Si falta, pide al equipo que la suba con Adjuntar al expediente.",
+        " Si falta, pide al equipo que la suba con + y Agregar al expediente.",
     };
   }
 

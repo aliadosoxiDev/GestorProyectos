@@ -17,6 +17,33 @@ import type { Publicacion } from "./domain/publicaciones";
  */
 export const NOVEDADES: readonly Publicacion[] = [
   {
+    numero: 56,
+    fecha: "2027-01-02",
+    cambios: [
+      {
+        tipo: "nuevo",
+        titulo: "Muéstrale un archivo a Hugo sin guardarlo en el expediente",
+        texto: "En el + del chat, elige Archivo para este chat. Hugo lo usa en esa conversación. Si resulta ser un soporte, lo guardas con Pasar al expediente, debajo de tu mensaje.",
+        destacado: true,
+        lugar: "proyecto",
+      },
+      {
+        tipo: "nuevo",
+        titulo: "Hugo ve tus capturas de pantalla",
+        texto: "Copia una captura y pégala en el chat. Hugo ve la imagen completa, no solo el texto.",
+        destacado: true,
+        lugar: "proyecto",
+      },
+      {
+        tipo: "nuevo",
+        titulo: "Señala un documento con @",
+        texto: "Escribe @ y una palabra del nombre para decirle a Hugo sobre qué documento del expediente le hablas.",
+        destacado: true,
+        lugar: "proyecto",
+      },
+    ],
+  },
+  {
     numero: 55,
     fecha: "2027-01-01",
     cambios: [

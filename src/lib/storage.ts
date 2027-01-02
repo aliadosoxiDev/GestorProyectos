@@ -31,6 +31,15 @@ export function rutaDocumento(proyectoId: string, nombre: string) {
   return `${proyectoId}/${crypto.randomUUID()}-${limpio}`;
 }
 
+/** Carpeta de los archivos que se muestran a Hugo en un chat del proyecto, fuera del expediente. */
+export const prefijoAdjuntoChat = (proyectoId: string) => `${proyectoId}/chat/`;
+
+/** Ruta única de un archivo de un chat: `<proyectoId>/chat/<uuid>-<nombre saneado>`. */
+export function rutaAdjuntoChat(proyectoId: string, nombre: string) {
+  const limpio = nombre.normalize("NFD").replace(/[^\w.\-]+/g, "_");
+  return `${prefijoAdjuntoChat(proyectoId)}${crypto.randomUUID()}-${limpio}`;
+}
+
 /**
  * Ruta de un archivo subido a la biblioteca desde la app:
  * `referencia/app/<uuid>-<nombre saneado>`. Junto a los originales del

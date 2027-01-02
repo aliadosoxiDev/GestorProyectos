@@ -24,7 +24,7 @@ import { controlarHerramientas } from "@/lib/ai/control-herramientas";
 import { herramientaCompararPrecios } from "@/lib/ai/herramientas/comparar-precios";
 import { REGLA_HONORARIOS } from "@/lib/ai/herramientas/honorarios";
 import { herramientaCalcular } from "@/lib/ai/herramientas/calculadora";
-import { busquedaWeb, CACHE, opcionesAnthropic } from "@/lib/ai/models";
+import { busquedaWeb, CACHE, modeloVeImagenes, opcionesAnthropic } from "@/lib/ai/models";
 import type { FaseHilo } from "@/db/schema";
 import { avisoCifrasDeMemoria, avisoSinConsulta, sinCifrasAvisadas } from "@/features/expediente/domain/citas-expediente";
 import { opcionConIdearSchema, opcionSugeridaSchema } from "../schemas";
@@ -34,10 +34,11 @@ import type { DocumentoConMetadatos } from "@/features/expediente/server/leer-do
 import { herramientaCodigo, RECORDATORIO_CODIGO, REGLA_CODIGO } from "@/features/expediente/server/herramienta-codigo";
 import { herramientasCronograma, REGLA_CRONOGRAMA } from "@/features/expediente/server/herramienta-cronograma";
 import { tallerDeCodigo, MAX_BYTES_VISTA } from "@/features/expediente/server/taller-codigo";
-import { hojasDeLibro, lectorDeLibros } from "@/features/expediente/server/lector-libros";
+import { hojasDeLibro, lectorDeLibros, verHojasExcel } from "@/features/expediente/server/lector-libros";
 import type { LibroAbierto } from "@/features/conversaciones/domain/cotejar-filas";
 import type { Hoja } from "@/lib/libros";
 import { herramientaSimulador, REGLA_SIMULADOR } from "@/features/expediente/server/herramienta-simulador";
+import { documentosSenalados, notaSenalados } from "../domain/adjuntos";
 import { anunciaCambios, NOTA_SIN_CAMBIOS, PEDIDO_CAMBIOS_PENDIENTES } from "../domain/cambios-anunciados";
 import { esNotaExterna } from "../domain/nota-externa";
 import { avisoPaginasSinAbrir } from "../domain/paginas-citadas";
@@ -53,6 +54,7 @@ import {
   respuestaSinTiempo,
   yaEntrego,
 } from "../domain/tiempo-del-turno";
+import { adjuntosDelTurno } from "./adjuntos-del-turno";
 import { ACOMPANAN, contestoYSugirio, respuestaDelTurno } from "@/features/conversaciones/respuesta-turno";
 
 /** Búsquedas en internet por turno: cada una se cobra aparte de los tokens. */
@@ -170,6 +172,7 @@ export function registroAccion() {
  */
 export async function responderEnFase({
   hiloId,
+  mensajeId = null,
   fase,
   proyecto,
   instrucciones,
@@ -194,6 +197,8 @@ export async function responderEnFase({
   /** La etapa en que está el proyecto: nombra la traza. En Ideación, una pregunta de antes de idear. */
   fase: FaseHilo;
   hiloId: string;
+  /** El mensaje que contesta: sus archivos adjuntos van con el comienzo de su texto. */
+  mensajeId?: string | null;
   proyecto: Proyecto;
   /** Lo propio del agente de la fase: qué hace y cuándo usa sus herramientas. */
   instrucciones: string;
@@ -234,6 +239,9 @@ export async function responderEnFase({
   const empezo = Date.now();
   const [elegido, memoria, alcance] = await Promise.all([modeloElegido("asistente", eleccion, "low"), contextoMemoria(proyecto.id, hiloId), contextoAlcance(proyecto.id)]);
   const web = busquedaWeb({ maxUses: MAX_BUSQUEDAS });
+  // Los archivos que el equipo mostró en este chat: Hugo los usa, pero no son parte del expediente.
+  const adjuntos = await adjuntosDelTurno({ hiloId, mensajeId, ve: await modeloVeImagenes(elegido.id), expediente: documentos });
+  const abribles = expediente && [...expediente, ...adjuntos.documentos];
 
   // Las páginas que trajo la búsqueda: la de Claude llega como fuentes en el stream, la local la anotan sus herramientas.
   const paginas = new Map<string, string | null>();
@@ -279,7 +287,7 @@ export async function responderEnFase({
     let cache: Hoja[] | null = null;
     librosAbiertos.set(documento, { documento, hojas: () => (cache ??= hojasDeLibro(bytes)) });
   };
-  const descargas = documentosDelTurno({ proyectoId: proyecto.id }, { pedido, originales: expediente, conversado: historial.map((m) => m.texto), librosAbiertos: () => [...librosAbiertos.values()], alGenerarExcel: (archivo, bytes) => taller?.recordar({ nombres: [archivo, nombreVisible(archivo)], bytes, docs: [], codigo: `# Parte de ${archivo}, que hizo generarExcel. Su contenido se lee con leerDocumentoGenerado.` }) });
+  const descargas = documentosDelTurno({ proyectoId: proyecto.id }, { pedido, originales: abribles, conversado: historial.map((m) => m.texto), librosAbiertos: () => [...librosAbiertos.values()], alGenerarExcel: (archivo, bytes) => taller?.recordar({ nombres: [archivo, nombreVisible(archivo)], bytes, docs: [], codigo: `# Parte de ${archivo}, que hizo generarExcel. Su contenido se lee con leerDocumentoGenerado.` }) });
   const tope = () => MAX_PASOS + (descargas.disenando() ? PASOS_DE_DISENO : 0);
   // Piloto: en los hilos de Ideación y Estructuración, y solo donde haya Docker con la imagen.
   const conCodigo = fase !== "formulacion" && expediente && hayEjecutorCodigo();
@@ -292,7 +300,7 @@ export async function responderEnFase({
           },
         })
       : herramientas;
-  const taller = expediente && tallerDeCodigo({ proyectoId: proyecto.id, documentos: expediente, agregarDescargas: descargas.agregarDescargas, alDevolver: (entregar) => (rescate.entregar = entregar), alAbrirLibro: anotarBytes });
+  const taller = expediente && tallerDeCodigo({ proyectoId: proyecto.id, documentos: abribles ?? expediente, agregarDescargas: descargas.agregarDescargas, alDevolver: (entregar) => (rescate.entregar = entregar), alAbrirLibro: anotarBytes });
   const leerLibro = expediente && lectorDeLibros(expediente, { descargar: taller?.original, alAbrir: anotarHojas });
   const todas: ToolSet = {
     ...descargas.herramientas,
@@ -307,6 +315,9 @@ export async function responderEnFase({
     ...herramientasAlcance(proyecto.id, { origen: "hugo", usuarioId: null }, { leerLibro }),
     ...herramientaSimulador({ proyectoId: proyecto.id, agregarDescargas: descargas.agregarDescargas, cotejarAlcance: cotejarConAlcance(proyecto.id) }),
     ...propias,
+    ...adjuntos.herramientas,
+    // Ver las hojas sirve también con un libro del chat. El alcance solo se propone desde el expediente.
+    ...(abribles && adjuntos.documentos.length > 0 && { verHojasExcel: verHojasExcel(lectorDeLibros(abribles, { descargar: taller?.original, alAbrir: anotarHojas })) }),
     ...(conCodigo && taller && {
       ejecutarCodigo: herramientaCodigo(taller),
       ...herramientasCronograma(taller, historial.filter((m) => m.de === "equipo").map((m) => m.texto).join("\n")),
@@ -328,6 +339,9 @@ export async function responderEnFase({
   if (alcance) mensajes.push({ role: "user", content: alcance });
   if (memoria.texto) mensajes.push({ role: "user", content: memoria.texto });
   if (pantalla) mensajes.push({ role: "user", content: pantalla });
+  if (adjuntos.mensaje) mensajes.push(adjuntos.mensaje);
+  const senalados = notaSenalados(documentosSenalados(historial.findLast((m) => m.de === "equipo")?.texto ?? "", documentos));
+  if (senalados) mensajes.push({ role: "user", content: senalados });
   // Sin la fecha, Hugo la inventa en las cartas y los informes.
   const hoy = `- Hoy es ${new Date().toLocaleDateString("es-CO", { dateStyle: "long", timeZone: "America/Bogota" })}.`;
   mensajes.push({ role: "user", content: [RECORDATORIO_TURNO, hoy, ...(conCodigo ? [RECORDATORIO_CODIGO] : [])].join("\n") });
@@ -551,12 +565,12 @@ export async function responderEnFase({
     // Una nota traída de Claude no respalda nada: nadie la comprobó.
     const conversado = historial.filter((m) => !esNotaExterna(m));
     const chat = conversado.map((m) => (m.de === "hugo" ? sinCifrasAvisadas(m.texto) : m.texto));
-    const avisoMemoria = avisoCifrasDeMemoria(texto, memoria.resumen, [contexto, ...chat], llamadas);
+    const avisoMemoria = avisoCifrasDeMemoria(texto, memoria.resumen, [contexto, adjuntos.texto, ...chat], llamadas);
     // Con Claude la búsqueda ya trae el contenido de las páginas. Con los demás, solo un extracto: cuenta lo que leyó.
     const avisoWeb = avisoPaginasSinAbrir(texto, {
       abiertas: (web.local ? web.local.lecturas : paginas).keys(),
       llamadas,
-      leido: [contexto, ...historial.filter((m) => m.de !== "hugo").map((m) => m.texto)],
+      leido: [contexto, adjuntos.texto, ...historial.filter((m) => m.de !== "hugo").map((m) => m.texto)],
       anteriores: conversado.filter((m) => m.de === "hugo").map((m) => m.texto),
     });
     for (const nota of [aviso, avisoMemoria, avisoWeb]) if (nota) texto = `${texto}\n\n${nota}`;

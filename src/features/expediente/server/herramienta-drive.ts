@@ -12,7 +12,7 @@ import { correoCuentaServicio, ErrorDrive, listarArchivosCarpeta } from "./googl
 /** Cómo usa Hugo `revisarDrive`: va en las instrucciones de cada chat de proyecto. */
 export const REGLA_DRIVE =
   "Si el equipo habla de un archivo que subió al Drive, o de uno que no encuentras en el expediente, usa revisarDrive antes de decir que no está o de pedir que lo suban: la carpeta vinculada se copia sola cada 15 minutos en horario de trabajo, y cada hora el resto del tiempo, y el archivo puede estar en camino. " +
-  "Si revisarDrive dice que se está copiando, dilo así, explica que en unos minutos lo podrás leer y no pidas subirlo a mano, porque quedaría repetido. Pide adjuntarlo con el + solo si no hay carpeta vinculada o si el archivo tampoco está en Drive.";
+  "Si revisarDrive dice que se está copiando, dilo así, explica que en unos minutos lo podrás leer y no pidas subirlo a mano, porque quedaría repetido. Pide subirlo con + y Agregar al expediente solo si no hay carpeta vinculada o si el archivo tampoco está en Drive.";
 
 /** Leer una carpeta con cientos de subcarpetas tarda. Pasado esto, Hugo contesta con lo guardado. */
 const ESPERA_LISTADO_MS = 40_000;

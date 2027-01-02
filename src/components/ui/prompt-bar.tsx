@@ -21,7 +21,7 @@ import "./prompt-bar.css";
 
 /**
  * Barra de entrada para todos los chatbots de la app. Escribir `/` abre la
- * lista de comandos y `@` la de fuentes. Modelos, esfuerzo, adjuntos y dictado
+ * lista de comandos y `@` la de `mentions` o, sin ellas, la de fuentes. Modelos, esfuerzo, adjuntos y dictado
  * son opcionales: cada uno aparece solo si se le pasan datos o un callback.
  *
  * Con `dictation` el micrófono transcribe en el navegador: el texto aparece
@@ -40,7 +40,12 @@ export type PromptBarFuente = {
   icon: LucideIcon | ReactNode;
   /** Al elegirla se llama a `onAttach` en lugar de insertar `@nombre`. */
   attach?: boolean;
+  /** Al elegirla se abre la lista de `mentions`, como al escribir `@`. */
+  mention?: boolean;
 };
+
+/** Un archivo sobre el campo, listo para enviarse. Los guarda quien usa la barra. */
+export type PromptBarAdjunto = { key: string; name: string; icon?: LucideIcon | ReactNode; title?: string };
 
 export type PromptBarComando = {
   key: string;
@@ -58,7 +63,7 @@ function LogoModelo({ src }: { src: string }) {
   return <Image className="prompt-bar__logo" src={src} alt="" width={14} height={14} aria-hidden="true" />;
 }
 
-export type PromptBarEnvio = { attachments: string[]; model?: PromptBarModelo; effort: string };
+export type PromptBarEnvio = { model?: PromptBarModelo; effort: string };
 
 export type PromptBarProps = {
   placeholder?: string;
@@ -85,8 +90,15 @@ export type PromptBarProps = {
   /** En false, Enter hace salto de línea y solo el botón envía. */
   enterSends?: boolean;
   inputRef?: RefObject<HTMLTextAreaElement | null>;
-  /** Devuelve el nombre de los archivos adjuntados. */
-  onAttach?: () => Promise<string | string[] | null | undefined> | string | string[] | null | undefined;
+  /** Lo que se puede señalar con `@`. Sin esto, `@` muestra las fuentes. */
+  mentions?: PromptBarFuente[];
+  /** Los archivos que van con el mensaje. Como `value`, no se borran solos al enviar. */
+  attachments?: PromptBarAdjunto[];
+  onRemoveAttachment?: (key: string) => void;
+  /** Recibe la fuente que se eligió en el menú. */
+  onAttach?: (source: string) => void;
+  /** Archivos pegados en el campo, como una captura de pantalla. */
+  onPasteFiles?: (files: File[]) => void;
   /** Muestra el micrófono si el navegador sabe transcribir. */
   dictation?: boolean;
   /** Idioma del dictado, BCP 47. */
@@ -130,8 +142,14 @@ const pathAt = (a: number[], b: number[], t: number) => {
 /** Aproxima la curva cubic-bezier(0.77, 0, 0.175, 1) del diseño original. */
 const easeInOut = (k: number) => (k < 0.5 ? 8 * k ** 4 : 1 - (-2 * k + 2) ** 4 / 2);
 
+/** Filas de `mentions` que se muestran a la vez: con cientos, se escribe para filtrar. */
+const MAX_MENCIONES = 40;
+
+/** Sin tildes ni mayúsculas, para buscar por nombre. */
+const plano = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
 const parseToken = (draft: string): Token | null => {
-  const m = /(^|\s)([@/])([\w-]*)$/.exec(draft);
+  const m = /(^|\s)([@/])([\p{L}\p{N}_.-]*)$/u.exec(draft);
   if (!m) return null;
   return { kind: m[2] === "@" ? "at" : "slash", query: m[3].toLowerCase(), start: m.index + m[1].length };
 };
@@ -247,7 +265,11 @@ export function PromptBar({
   sendLabel,
   enterSends = true,
   inputRef: inputRefExterno,
+  mentions,
+  attachments = [],
+  onRemoveAttachment,
   onAttach,
+  onPasteFiles,
   dictation = false,
   dictationLang = "es-CO",
   maxLength,
@@ -293,7 +315,6 @@ export function PromptBar({
     if (!controlado) setBorrador(texto);
     onValueChange?.(texto);
   };
-  const [attachments, setAttachments] = useState<string[]>([]);
   const [modelKey, setModelKey] = useState(defaultModel);
   const [plusOpen, setPlusOpen] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
@@ -311,12 +332,14 @@ export function PromptBar({
   const model = models.find((m) => m.key === modelKey) ?? models[0];
   const token = dismissed ? null : parseToken(draft);
   // Sin fuentes ni comandos, escribir `@` o `/` no abre ningún menú.
-  const tokenKind = token && (token.kind === "at" ? sources.length : commands.length) > 0 ? token.kind : null;
+  const tokenKind = token && (token.kind === "at" ? (mentions ?? sources).length : commands.length) > 0 ? token.kind : null;
   const open: Menu | null = plusOpen ? "at" : (tokenKind ?? (modelOpen ? "model" : effortOpen ? "effort" : null));
   const query = plusOpen ? "" : (token?.query ?? "");
   const list: Fila[] =
     open === "at"
-      ? sources.filter((s) => s.name.toLowerCase().includes(query))
+      ? plusOpen || !mentions
+        ? sources.filter((s) => s.name.toLowerCase().includes(query))
+        : mentions.filter((s) => plano(s.name).includes(plano(query))).slice(0, MAX_MENCIONES)
       : open === "slash"
         ? commands.filter((c) => c.name.replace(/^\//, "").toLowerCase().startsWith(query))
         : open === "model"
@@ -569,10 +592,10 @@ export function PromptBar({
     const head = token ? draft.slice(0, token.start) : draft;
     if ("attach" in row && row.attach) {
       setDraft(head);
-      void Promise.resolve(onAttach?.()).then((files) => {
-        if (!files) return;
-        setAttachments((a) => [...a, ...(Array.isArray(files) ? files : [files])]);
-      });
+      onAttach?.(row.key);
+    } else if ("mention" in row && row.mention) {
+      setDraft(`${head}${head && !/\s$/.test(head) ? " " : ""}@`);
+      setActive(0);
     } else if (open === "at") {
       setDraft(`${head}@${row.name} `);
     } else if ("text" in row && row.text) {
@@ -600,9 +623,8 @@ export function PromptBar({
   const send = () => {
     if (!canSend || busy) return;
     cancelListen();
-    onSend?.(draft.trim(), { attachments, model, effort: level });
+    onSend?.(draft.trim(), { model, effort: level });
     if (!controlado) setDraft("");
-    setAttachments([]);
     setDismissed(false);
     closeMenus();
     focusInput();
@@ -653,7 +675,9 @@ export function PromptBar({
     if (open && list.length) {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
-        setActive((cursor + (e.key === "ArrowDown" ? 1 : list.length - 1)) % list.length);
+        const siguiente = (cursor + (e.key === "ArrowDown" ? 1 : list.length - 1)) % list.length;
+        setActive(siguiente);
+        rowRefs.current[siguiente]?.scrollIntoView({ block: "nearest" });
         return;
       }
       if ((e.key === "Enter" && !e.shiftKey) || e.key === "Tab") {
@@ -710,6 +734,7 @@ export function PromptBar({
           role={open === "effort" ? "dialog" : "listbox"}
           aria-label={etiquetaMenu}
           data-kind={open}
+          data-list={open === "at" && !plusOpen && mentions ? "mentions" : undefined}
         >
           {open === "effort" ? (
             <>
@@ -814,15 +839,15 @@ export function PromptBar({
         <canvas ref={sparkRef} className="prompt-bar__sparks" aria-hidden="true" />
         {attachments.length > 0 ? (
           <div className="prompt-bar__chips">
-            {attachments.map((file, i) => (
-              <span key={`${file}-${i}`} className="prompt-bar__chip">
-                <File size={12} strokeWidth={2} />
-                <span className="prompt-bar__chip-name">{file}</span>
+            {attachments.map((file) => (
+              <span key={file.key} className="prompt-bar__chip" title={file.title ?? file.name}>
+                {renderIcon(file.icon ?? File, 12)}
+                <span className="prompt-bar__chip-name">{file.name}</span>
                 <button
                   type="button"
                   className="prompt-bar__chip-x"
-                  aria-label={`Quitar ${file}`}
-                  onClick={() => setAttachments((a) => a.filter((_, j) => j !== i))}
+                  aria-label={`Quitar ${file.name}`}
+                  onClick={() => onRemoveAttachment?.(file.key)}
                 >
                   <X size={10} strokeWidth={2.5} />
                 </button>
@@ -850,6 +875,13 @@ export function PromptBar({
             setDismissed(false);
             closeMenus();
             setActive(0);
+          }}
+          onPaste={(e) => {
+            // Unas celdas de Excel también traen una imagen: con texto, se pega el texto.
+            const files = Array.from(e.clipboardData.files);
+            if (!onPasteFiles || files.length === 0 || e.clipboardData.getData("text/plain")) return;
+            e.preventDefault();
+            onPasteFiles(files);
           }}
           onFocus={closeMenus}
           onKeyDown={onKeyDown}

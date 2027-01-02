@@ -20,6 +20,7 @@ export * from "./evaluaciones";
 export * from "./ideaciones";
 export * from "./hilos";
 export * from "./mensajes-fase";
+export * from "./adjuntos-chat";
 export * from "./mensajes-hilo";
 export * from "./formulaciones";
 export * from "./formatos";

@@ -89,6 +89,10 @@ function pasoDeLlamada(l: LlamadaHerramienta): PasoHugo[] {
       const pasa = campo(l.output, "pasa");
       return [{ tipo: "validacion", pasa: typeof pasa === "boolean" ? pasa : null }];
     }
+    case "leerArchivoDelChat": {
+      const documento = texto(campo(l.output, "archivo")) ?? texto(campo(l.input, "archivo"));
+      return documento ? [{ tipo: "expediente", documento }] : [];
+    }
     case "leerDocumentoExpediente": {
       const documento = texto(campo(l.output, "documento")) ?? texto(campo(l.input, "documento"));
       return documento ? [{ tipo: "expediente", documento }] : [];

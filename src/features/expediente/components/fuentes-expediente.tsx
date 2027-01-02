@@ -32,6 +32,11 @@ export function FuentesExpedienteProvider({ proyectoId, documentos, children }: 
   );
 }
 
+const SIN_DOCUMENTOS: FuenteExpediente[] = [];
+
+/** Los documentos del expediente, para señalar uno al escribirle a Hugo. */
+export const useDocumentosDelExpediente = () => useContext(ContextoFuentes)?.documentos ?? SIN_DOCUMENTOS;
+
 /** Archivos que se ven sin desplegar. */
 const MAX_VISIBLES = 3;
 
