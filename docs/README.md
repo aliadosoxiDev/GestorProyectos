@@ -97,6 +97,7 @@ se crea con su primer documento.
 
 ### Planes
 
+- [2027-01 Skills y formularios del conector de Claude: qué está hecho y qué falta probar](planes/2027-01-skills-y-formularios-en-claude.md)
 - [2026-12 Mejoras de Hugo a partir de cinco expedientes MGA](planes/2026-12-hugo-cinco-expedientes-mga.md)
 
 - [2026-12 Calidad de los agentes de creación de proyectos y casos de referencia](planes/2026-12-calidad-agentes-proyectos.md)

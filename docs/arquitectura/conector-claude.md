@@ -143,11 +143,10 @@ carga solo cuando las necesita, para los recorridos largos que no caben en las i
 - Si no cargan, queda en los logs y el conector sigue con sus herramientas.
 - `skills.test.ts` comprueba que se puedan leer, que sean cortas y que solo nombren herramientas que existen.
 - Un cambio puede tardar horas en verse en los chats de Claude, y hasta un día la primera vez.
-- El 2027-01-01 Claude Code recibió las tres por el conector. Ese día, en seis pedidos con Sonnet, abrió la que tocaba en
-  cuatro y ninguna en los dos que no la necesitaban. Es una corrida de cada uno y sin comparar con el conector sin skills:
-  no prueba que trabaje mejor con ellas. Falta verlas en claude.ai.
+- Claude Code las recibe por el conector y, en seis pedidos con Sonnet, abrió la que tocaba en cuatro y ninguna en los dos
+  que no la necesitaban. No está medido que trabaje mejor con ellas ni se han visto en claude.ai.
 
-## Confirmar en el chat, todavía apagado
+## Confirmar y contestar en el chat
 
 Claude puede mostrar un formulario en medio de una llamada, y lo llena la persona, no el modelo. Con `MCP_FORMULARIOS`
 encendida aparecen `confirmarCambioAlcance`, `confirmarPaqueteCertificados` y `abrirPreguntasIdea`. Sin ella no existen, y
@@ -155,8 +154,7 @@ se confirma en la app.
 
 - Si la llamada no dice que admite formularios, o lo que se confirma no cabe, responde con el enlace a la app.
 - En un cambio de alcance largo, las sedes que entran se resumen por municipio y por componente, con las cuentas del código
-  y el enlace a la lista. Lo que sale o cambia va siempre completo. La primera prueba en claude.ai, con 298 sedes, no abría
-  el formulario por pedir una línea por sede.
+  y el enlace a la lista. Lo que sale o cambia va siempre completo.
 - claude.ai quita los saltos de línea del mensaje. Se escribe en frases que se entiendan seguidas, con lo que calcula el
   código primero y el motivo entre comillas al final.
 - Solo confirma la casilla marcada. Cancelar, rechazar o no contestar no cambia nada.
@@ -164,7 +162,9 @@ se confirma en la app.
 - `abrirPreguntasIdea` muestra las preguntas de Hugo sobre la idea. La persona elige, escribe otra respuesta o deja que
   decida Hugo, y el modelo no transcribe nada. Si queda a medias no se guarda ninguna. `responderPreguntasIdea` sigue
   sirviendo cuando no hay formulario o la respuesta hay que consultarla: Claude recomienda contar con 90 segundos.
-- Nadie lo ha visto en una cuenta Pro. Hay que probarlo antes de encenderla y de pensar en mover otras aprobaciones.
+- Está encendida en producción. En claude.ai web se vio la confirmación del alcance. Lo que falta ver, incluido el
+  escritorio, está en [el plan](../planes/2027-01-skills-y-formularios-en-claude.md).
+- Aprobar la idea, la evaluación o el documento técnico no va en un formulario: hay que leer la pieza completa.
 
 ## Lo que el código no atrapa
 

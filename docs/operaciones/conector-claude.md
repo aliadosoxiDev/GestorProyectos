@@ -42,15 +42,16 @@ no vuelve a ver la pantalla de permiso: si el cambio le da a Claude más alcance
 Las skills no piden nada a la persona en Pro. En un plan Team o Enterprise las enciende quien administra, en la
 configuración de conectores de la organización. Si no aparecen el mismo día, hay que esperar: Claude tarda en releerlas.
 
-## Encender los formularios de confirmación
+## Encender o apagar los formularios
 
-1. Pon `MCP_FORMULARIOS=true` en Preview o en local y prueba con una cuenta Pro, en la web y en el escritorio.
-2. Propón un cambio de alcance y pide confirmarlo. Debe salir un formulario que contesta la persona.
-3. Prueba también cancelar y cerrar sin contestar: no debe cambiar nada.
-4. Con un proyecto de prueba en Ideación, pide la idea hasta que Hugo deje preguntas y pide contestarlas en el chat. Mira que
-   las opciones se lean completas y que otra respuesta escrita quede en la idea.
-5. Confirma también un paquete de certificados de prueba.
-6. Si todo sale bien, agrégala en Production y desconecta y vuelve a conectar a Hugo en Claude.
+Dependen de `MCP_FORMULARIOS`. En Production está en `true` desde el 1 de enero de 2027.
+
+- **Apagarlos:** quita la variable en Vercel y vuelve a desplegar. Todo se sigue confirmando y contestando en la app, y no se
+  pierde nada de lo que ya se confirmó.
+- **Probarlos:** claude.ai necesita una dirección pública, así que no sirve el entorno local. Las pruebas, con lo que se
+  escribe en cada una, están en [el plan](../planes/2027-01-skills-y-formularios-en-claude.md). Usa un proyecto de pruebas:
+  lo que se confirma se guarda de verdad.
+- **Después de cambiarlos,** desconecta y vuelve a conectar a Hugo en Claude, y abre un chat nuevo.
 
 ## Devolver la app a una versión anterior
 

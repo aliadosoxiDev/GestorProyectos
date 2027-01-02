@@ -22,6 +22,9 @@ un CLI y un servidor MCP, y decidir cuánto podía cambiar Claude.
 - Claude también puede escribir la idea. Hay dos caminos, y la persona elige si la arma Hugo o la escribe Claude.
 - Desde el 1 de enero de 2027 Claude también arma y corrige el presupuesto, edita el modelo MGA, corrige la evaluación
   y el documento técnico, y entrega archivos. Hugo con DeepSeek sigue siendo la vía principal.
+- Desde el 1 de enero de 2027 una persona también puede confirmar en el chat un cambio de alcance o la lista de
+  certificados, y contestar las preguntas de Hugo sobre la idea, en un formulario que llena ella y no el modelo. Aprobar
+  la idea, la evaluación y el documento técnico sigue en la app.
 
 ## Por qué
 
@@ -38,6 +41,9 @@ un CLI y un servidor MCP, y decidir cuánto podía cambiar Claude.
   los mismos controles para que el paquete no dependa de quién lo escribió.
 - La lista de documentos se confirma en la app por la misma razón: MCP no garantiza la confirmación. Lanzar
   la propuesta sí se puede desde Claude: cuesta una corrida de Hugo, pero no compromete nada.
+- El formulario cambia esa razón solo para lo que cabe y se entiende en él: la casilla la marca la persona y el código
+  comprueba quién, qué versión y si algo cambió. Una pieza larga hay que leerla completa, y eso se hace en la app.
+- Las skills dicen el orden de los pasos y nada más: Claude puede no cargarlas, así que los controles siguen en el código.
 - La ideación sigue la misma regla que la propuesta de certificados: lanzarla cuesta una corrida, pero la idea no
   cuenta hasta que una persona la aprueba en la app.
 - Una idea escrita en Claude pasa por el código y el validador de Hugo, como un certificado: su calidad no puede
