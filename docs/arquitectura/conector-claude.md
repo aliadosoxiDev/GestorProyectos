@@ -150,11 +150,15 @@ carga solo cuando las necesita, para los recorridos largos que no caben en las i
 ## Confirmar en el chat, todavía apagado
 
 Claude puede mostrar un formulario en medio de una llamada, y lo llena la persona, no el modelo. Con `MCP_FORMULARIOS`
-encendida aparecen `confirmarCambioAlcance` y `confirmarPaqueteCertificados`. Sin ella no existen, y se confirma en la app.
+encendida aparecen `confirmarCambioAlcance`, `confirmarPaqueteCertificados` y `abrirPreguntasIdea`. Sin ella no existen, y
+se confirma en la app.
 
 - Si la llamada no dice que admite formularios, o lo que se confirma no cabe completo, responde con el enlace a la app.
 - Solo confirma la casilla marcada. Cancelar, rechazar o no contestar no cambia nada.
 - El estado va firmado y atado a la persona, el proyecto, la propuesta y su versión, y vence a los cinco minutos.
+- `abrirPreguntasIdea` muestra las preguntas de Hugo sobre la idea. La persona elige, escribe otra respuesta o deja que
+  decida Hugo, y el modelo no transcribe nada. Si queda a medias no se guarda ninguna. `responderPreguntasIdea` sigue
+  sirviendo cuando no hay formulario o la respuesta hay que consultarla: Claude recomienda contar con 90 segundos.
 - Nadie lo ha visto en una cuenta Pro. Hay que probarlo antes de encenderla y de pensar en mover otras aprobaciones.
 
 ## Lo que el código no atrapa

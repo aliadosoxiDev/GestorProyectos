@@ -52,7 +52,16 @@ type EstadoPaqueteCertificados = {
   aprobacion: Omit<Aprobacion, "proyectoId" | "version" | "redacta">;
 };
 
-export type EstadoConfirmacion = EstadoCambioAlcance | EstadoPaqueteCertificados;
+/** El formulario con las preguntas de Hugo (`formulario-preguntas-idea.ts`). */
+type EstadoPreguntasIdea = {
+  tipo: "preguntas";
+  usuarioId: string;
+  proyectoId: string;
+  propuestaId: string;
+  version: string;
+};
+
+export type EstadoConfirmacion = EstadoCambioAlcance | EstadoPaqueteCertificados | EstadoPreguntasIdea;
 
 /** Deriva una clave HMAC-SHA256 de 32 bytes del secreto existente del servidor (`SUPABASE_SECRET_KEY`). */
 export function crearCodecEstado(ttlSeconds = TTL_ESTADO_SEGUNDOS): RequestStateCodec<EstadoConfirmacion> {
@@ -76,10 +85,10 @@ export function clienteAdmiteFormularios(ctx?: ServerContext): boolean {
   return e.form !== undefined || (e.form === undefined && e.url === undefined);
 }
 
-const huellaTexto = (texto: string) => createHash("sha256").update(texto).digest("hex").slice(0, 16);
+export const huellaTexto = (texto: string) => createHash("sha256").update(texto).digest("hex").slice(0, 16);
 
 /** Colapsa saltos de línea para que ningún campo imite secciones del formulario. */
-const unaLinea = (texto: string) => texto.replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").trim();
+export const unaLinea = (texto: string) => texto.replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").trim();
 
 function nombreUsuarioDe(ctx?: ServerContext): string {
   const nombre = ctx?.http?.authInfo?.extra?.usuarioNombre;

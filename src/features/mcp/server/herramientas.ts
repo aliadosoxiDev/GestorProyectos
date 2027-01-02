@@ -27,6 +27,7 @@ import { herramientasPresupuestoMga } from "./herramientas-presupuesto-mga";
 import { herramientasIdeacionMcp } from "./herramientas-ideacion";
 import { herramientasRevisionMcp } from "./herramientas-revision";
 import { herramientasConfirmacionMcp, type EstadoConfirmacion } from "./confirmacion-elicitation";
+import { herramientasPreguntasIdeaMcp } from "./formulario-preguntas-idea";
 import { herramientasFlujosMcp, herramientaQueFaltaMcp } from "./herramientas-flujos";
 import { correr, DESAPARECIO, deProyecto, esquemaDe, porTramos, type HerramientaMcp } from "./herramienta-mcp";
 import { lecturasDelProyecto, lecturasGenerales } from "./herramientas-lectura";
@@ -168,6 +169,7 @@ export function herramientasMcp(origen = "", codec?: RequestStateCodec<EstadoCon
     ...herramientasRevisionMcp(),
     ...herramientasFlujosMcp(origen),
     ...herramientasConfirmacionMcp(origen, codec),
+    ...herramientasPreguntasIdeaMcp(origen, codec),
     ...directas({ calcular: herramientaCalcular }, { calcular: "Calculadora" }),
     ...lecturasGenerales(),
     {

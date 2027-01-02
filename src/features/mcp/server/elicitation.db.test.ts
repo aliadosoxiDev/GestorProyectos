@@ -5,7 +5,7 @@ import {
   PROTOCOL_VERSION_META_KEY,
 } from "@modelcontextprotocol/server";
 import { db } from "@/db";
-import { alcances, cambiosAlcance, certificados, planesCertificados } from "@/db/schema";
+import { alcances, cambiosAlcance, certificados, ideaciones, planesCertificados, type PreguntaIdea } from "@/db/schema";
 import { guardarPlanCertificados } from "@/features/certificados/data/guardar-plan-certificados";
 import { obtenerInsumosCertificados } from "@/features/certificados/data/obtener-insumos-certificados";
 import { prepararCertificados } from "@/features/certificados/data/preparar-certificados";
@@ -118,6 +118,7 @@ describe("confirmación con formulario (elicitation)", () => {
     const nombresApagada = apagada.json.result.tools.map((t: { name: string }) => t.name);
     expect(nombresApagada).not.toContain("confirmarCambioAlcance");
     expect(nombresApagada).not.toContain("confirmarPaqueteCertificados");
+    expect(nombresApagada).not.toContain("abrirPreguntasIdea");
 
     formulariosActivos.valor = true;
     const activa = await llamarModerno("tools/list", {});
@@ -512,5 +513,82 @@ describe("confirmación con formulario (elicitation)", () => {
     expect(lineas.some((l) => l === "Salen (0)")).toBe(false);
     expect(lineas).toContain("Salen (1):");
     expect(lineas).toContain("- [777] Sede Real Entran (1) (Quibdó)");
+  });
+});
+
+describe("preguntas de Hugo con formulario", () => {
+  const preguntas: PreguntaIdea[] = [
+    { id: "p1", pregunta: "¿Qué sedes cubre la primera etapa?", porQue: "El diagnóstico trae dos listas.", opciones: [{ id: "a", texto: "Las 124 del acta" }, { id: "b", texto: "Las 142 del diagnóstico" }] },
+    { id: "p2", pregunta: "¿Quién asume el mantenimiento?", porQue: "", opciones: [{ id: "a", texto: "Las alcaldías" }, { id: "b", texto: "La Gobernación" }] },
+  ];
+  const sembrar = async (nombre: string, propias = preguntas) => {
+    const proyecto = await crearProyecto({ nombre, estado: "ideacion" });
+    const [idea] = await db.insert(ideaciones).values({ proyectoId: proyecto.id, estado: "esperando_respuestas", preguntas: propias }).returning();
+    const guardada = async () => (await db.select().from(ideaciones).where(eq(ideaciones.id, idea.id)))[0];
+    const abrir = (opciones?: Parameters<typeof llamarModerno>[2]) => llamarModerno("tools/call", { name: "abrirPreguntasIdea", arguments: { proyecto: nombre } }, opciones);
+    const contestar = (requestState: string, content: Record<string, unknown>) => abrir({ requestState, inputResponses: { preguntas: { action: "accept", content } } });
+    return { proyecto, idea, guardada, abrir, contestar };
+  };
+
+  it("muestra cada pregunta con sus opciones, sin ninguna marcada, y guarda lo que contestó la persona", async () => {
+    const { guardada, abrir, contestar } = await sembrar("Idea con preguntas");
+    const { json } = await abrir();
+    expect(json.result.resultType).toBe("input_required");
+    const { message, requestedSchema } = json.result.inputRequests.preguntas.params;
+    expect(message).toContain("El diagnóstico trae dos listas.");
+    expect(requestedSchema.required).toEqual(["p1", "p2"]);
+    expect(requestedSchema.properties.p1.oneOf.map((o: { const: string }) => o.const)).toEqual(["a", "b", "otra", "hugo"]);
+    expect(JSON.stringify(requestedSchema)).not.toContain('"default"');
+
+    const r = await contestar(json.result.requestState, { p1: "otra", p1_otra: "Solo las 46 de Belén de Umbría", p2: "a", nota: "Es la primera etapa" });
+    expect(parseContenido(r.json)).toMatchObject({ registradas: true });
+    expect((await guardada()).respuestas).toEqual([
+      { pregunta: preguntas[0].pregunta, respuesta: "Solo las 46 de Belén de Umbría" },
+      { pregunta: preguntas[1].pregunta, respuesta: "Las alcaldías" },
+      { pregunta: expect.any(String), respuesta: "Es la primera etapa" },
+    ]);
+    expect(enviar).toHaveBeenCalledTimes(1);
+
+    // La misma respuesta repetida no las cambia ni despierta a Hugo otra vez.
+    const repetida = await contestar(json.result.requestState, { p1: "b", p2: "b" });
+    expect(parseContenido(repetida.json)).toMatchObject({ registradas: false, error: expect.stringContaining("no tiene preguntas") });
+    expect((await guardada()).respuestas?.[1].respuesta).toBe("Las alcaldías");
+    expect(enviar).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancelar o dejarlo a medias no guarda nada", async () => {
+    const { guardada, abrir, contestar } = await sembrar("Idea a medias");
+    const estado = (await abrir()).json.result.requestState;
+    for (const action of ["cancel", "decline"]) {
+      const r = await abrir({ requestState: estado, inputResponses: { preguntas: { action } } });
+      expect(parseContenido(r.json)).toMatchObject({ registradas: false, sigue: expect.stringContaining("responderPreguntasIdea") });
+    }
+    for (const content of [{ p1: "a" }, { p1: "z", p2: "a" }, { p1: "otra", p2: "a" }, { p1: "a", p1_otra: "Otra cosa", p2: "a" }, { p1: "otra", p1_otra: "x".repeat(1001), p2: "a" }]) {
+      const r = await contestar(estado, content);
+      expect(parseContenido(r.json).problemas, JSON.stringify(content).slice(0, 60)).toHaveLength(1);
+    }
+    expect(parseContenido((await contestar(estado, {})).json).problemas).toHaveLength(2);
+    expect(await guardada()).toMatchObject({ estado: "esperando_respuestas", respuestas: [] });
+    expect(enviar).not.toHaveBeenCalled();
+  });
+
+  it("no recibe respuestas de otra persona ni de otras preguntas", async () => {
+    const { idea, guardada, abrir, contestar } = await sembrar("Idea que cambia");
+    const estado = (await abrir()).json.result.requestState;
+    const propio = quien.usuarioId;
+    quien.usuarioId = await crearUsuario();
+    expect((await contestar(estado, { p1: "a", p2: "a" })).json.error?.code).toBe(-32602);
+    quien.usuarioId = propio;
+
+    await db.update(ideaciones).set({ preguntas: [{ ...preguntas[0], pregunta: "¿Otra cosa?" }, preguntas[1]] }).where(eq(ideaciones.id, idea.id));
+    expect(parseContenido((await contestar(estado, { p1: "a", p2: "a" })).json)).toMatchObject({ registradas: false, error: expect.stringContaining("otras preguntas") });
+    expect(await guardada()).toMatchObject({ estado: "esperando_respuestas", respuestas: [] });
+  });
+
+  it("sin formularios o si no caben, dice cómo seguir sin guardar", async () => {
+    const { abrir } = await sembrar("Idea sin formulario");
+    expect(parseContenido((await abrir({ capabilities: {} })).json)).toMatchObject({ registradas: false, sigue: expect.stringContaining("en la app") });
+    const larga = await sembrar("Idea con preguntas largas", [{ ...preguntas[0], porQue: "x".repeat(3600) }]);
+    expect(parseContenido((await larga.abrir()).json)).toMatchObject({ registradas: false, motivo: expect.stringContaining("no caben") });
   });
 });

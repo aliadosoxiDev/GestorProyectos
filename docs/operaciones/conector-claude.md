@@ -47,7 +47,10 @@ configuración de conectores de la organización. Si no aparecen el mismo día, 
 1. Pon `MCP_FORMULARIOS=true` en Preview o en local y prueba con una cuenta Pro, en la web y en el escritorio.
 2. Propón un cambio de alcance y pide confirmarlo. Debe salir un formulario que contesta la persona.
 3. Prueba también cancelar y cerrar sin contestar: no debe cambiar nada.
-4. Si todo sale bien, agrégala en Production y desconecta y vuelve a conectar a Hugo en Claude.
+4. Con un proyecto de prueba en Ideación, pide la idea hasta que Hugo deje preguntas y pide contestarlas en el chat. Mira que
+   las opciones se lean completas y que otra respuesta escrita quede en la idea.
+5. Confirma también un paquete de certificados de prueba.
+6. Si todo sale bien, agrégala en Production y desconecta y vuelve a conectar a Hugo en Claude.
 
 ## Devolver la app a una versión anterior
 
