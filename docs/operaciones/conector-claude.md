@@ -79,7 +79,9 @@ retorno `http://localhost:3118/callback`, pon su id en `MCP_CLIENTES` y corre:
 claude mcp add --transport http --client-id <id> --callback-port 3118 hugo http://localhost:3000/api/mcp
 ```
 
-Si después de cambiar `.env.local` la página se recarga sin parar, reinicia `pnpm dev`.
+Si después de cambiar `.env.local` la página se recarga sin parar, reinicia `pnpm dev`. El 2 de enero de 2027 pasó también
+sin cambiarlo, con un navegador automático y el mensaje «HMR hash mismatch», y no se encontró la causa. Con `pnpm build` y
+`pnpm start` no pasa.
 
 ## Si algo falla
 

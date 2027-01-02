@@ -40,6 +40,8 @@ chat", "Chat principal"). En el código, la base de datos y esta documentación 
   si la evaluación tiene un bloqueo o el dictamen del documento no es favorable. Lo escrito en el compositor va como nota
   de la revisión. Pedir ajustes al documento se le dice a Hugo en el hilo: él cambia el capítulo o
   lanza la versión nueva.
+- El **+** del compositor, `@` y `/` sirven para mostrarle un archivo a Hugo, señalar un documento o empezar un pedido. Un
+  archivo del chat no entra al expediente. Ver [Adjuntar desde el compositor](documentos-de-hugo.md#adjuntar-desde-el-compositor).
 - El compositor no se cierra fuera de la etapa. En un hilo de Formulación se puede pedir que corrija
   un requisito o estime una cifra del presupuesto, y al revés. Con el proyecto listo o radicado
   Hugo contesta, pero no cambia ni lanza nada y no se puede deshacer (`motivoProyectoCerrado` en

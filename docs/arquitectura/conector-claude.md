@@ -272,6 +272,7 @@ al volver a la pestaña y cada 10 segundos mientras está a la vista. Solo si ca
 
 - Claude espera 240 segundos y recibe unos 150.000 caracteres por llamada. El conector corta en
   140.000 y lo avisa. Claude Code corta por su cuenta en 25.000 tokens.
+- Los archivos que el equipo adjunta solo a un chat de Hugo (`adjuntos_chat`) no se ven desde Claude.
 - De un archivo que generó Hugo, Claude lee el texto y no ve el diseño. Puede corregir un documento, pero no uno en LaTeX libre.
 - De un plano, una foto o un escaneo Claude lee el texto extraído, no la imagen.
 - Los archivos adjuntos en Claude no llegan al conector. Los documentos entran por Drive o por la app.

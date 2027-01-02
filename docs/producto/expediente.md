@@ -19,6 +19,8 @@ contenido se copia al expediente. Lo que leyó cada evaluación queda registrado
 
 ### Subir, reemplazar y quitar
 
+- Lo que se adjunta a un chat de Hugo no es parte del expediente hasta que alguien pulsa **Pasar al expediente**. Ver
+  [Archivos de un chat](documentos-de-hugo.md#archivos-de-un-chat).
 - Subir un archivo con el nombre de un documento del expediente ofrece «Reemplazar» (versión
   nueva) o «Conservar ambos» (documento nuevo). El navegador calcula el SHA-256: si coincide con el
   de la versión actual no se crea nada y se quita la copia subida.
